@@ -15252,5 +15252,14 @@
     "tag": "p",
     "replace_paragraph": "<strong>한 줄 정리:</strong> 2009년생부터 27세 전 신청한 달의 보험료 1개월분을 나라가 한 번 내 주는 제도예요.",
     "prevention": "review_only:예외·조건 누락은 글마다 문장이 달라 코드로 못 가림 — 외부 검수(원문 대조)로만 잡음"
+  },
+  {
+    "post": 9351,
+    "why": "국가보훈부 안내(key=138)·정부24 기록 183000000024 모두 '교육비 : 국가보훈부 지원'뿐 — 본인 부담 없음 문구 없음",
+    "find": "<td>사이버교육</td><td>교육비 보훈부 지원</td><td>없음</td>",
+    "tag": "tr",
+    "replace_paragraph": "<td>사이버교육</td><td>교육비 보훈부 지원</td><td>센터에 확인</td>",
+    "prevention": "review_only:예외·조건 누락은 글마다 문장이 달라 코드로 못 가림 — 외부 검수(원문 대조)로만 잡음",
+    "type": "missing_condition"
   }
 ]
