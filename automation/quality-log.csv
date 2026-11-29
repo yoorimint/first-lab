@@ -687,3 +687,4 @@ date,post,fixes,types
 2026-11-27,8712,2,missing_condition:1 wrong_fact:1
 2026-11-28,9272,3,wrong_fact:3
 2026-11-29,9351,1,missing_condition:1
+2026-11-29,9052,1,outdated:1
