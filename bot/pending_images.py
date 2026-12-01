@@ -12,7 +12,7 @@ from pathlib import Path
 from zoneinfo import ZoneInfo
 
 from . import images, photo, schedule
-from .image_check import CHECKED_META
+from .image_check import CHECKED_META, GAVE_UP_META
 from .schedule import QUEUE_META, READY
 from .settings import wp_cli
 
@@ -87,7 +87,8 @@ _BULK_PHP = ('$out = array(); foreach ( json_decode( base64_decode( "%s" ), true
              '|| "" !== (string) get_post_meta( $p->ID, "' + photo.PENDING_META + '", true ) '
              # 사진 검사가 끝난 글(나쁜 사진을 빼고 제목 카드로 둠) — 다시 채우면 같은 장면·같은 사진이 또 생겨
              # 검사 → 뺌 → 배포 때 다시 채움이 끝없이 돎 (12/1 #477·#874 같은 사진 4번째)
-             '|| "" !== (string) get_post_meta( $p->ID, "' + CHECKED_META + '", true ) ) { continue; } '
+             '|| "" !== (string) get_post_meta( $p->ID, "' + CHECKED_META + '", true ) '
+             '|| "" !== (string) get_post_meta( $p->ID, "' + GAVE_UP_META + '", true ) ) { continue; } '
              '$out[ $k ] = (string) $p->ID; } echo wp_json_encode( (object) $out );')
 BULK = 150  # 한 번에 보낼 키워드 수 (명령줄 길이 한도 128KB 안)
 

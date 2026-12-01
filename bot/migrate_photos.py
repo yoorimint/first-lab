@@ -78,8 +78,26 @@ def migrate_post(post_id: str, content: str) -> str | None:
     return f"글 {post_id}: 본문 사진 {len(names)}장 정리, 대표 사진 {keep}"
 
 
+def reopen_checked(none: list[str], meta: dict, checked: str, gave_up: str, round_key: str, max_round: int) -> list[str]:
+    """대표 사진이 없는데 '검사 끝'인 글 → 다시 검사 대상으로 (사진을 영영 못 받지 않게).
+    단 사진 검사가 일부러 뺀 글(나쁜 사진 MAX_ROUND 번)은 그대로 — 풀면 사진 채우기가 같은 장면으로 같은 나쁜 사진을
+    다시 넣어 검사 → 뺌 → 다시 채움이 끝없이 돎 (12/1 #6311·#7951)."""
+    out = []
+    for i in none:
+        m = meta[i]
+        if not m.get(checked) or m.get(gave_up):
+            continue
+        try:
+            if int(m.get(round_key) or 0) >= max_round:
+                continue
+        except ValueError:
+            pass
+        out.append(i)
+    return out
+
+
 def main() -> None:
-    from .image_check import CHECKED_META
+    from .image_check import CHECKED_META, GAVE_UP_META, MAX_ROUND, ROUND_META
     bulk = wpbulk.posts()  # 글마다 wp-cli 를 부르면 배포가 10분을 넘김 (11/5)
     ids = list(bulk)
     changed = False
@@ -97,9 +115,8 @@ def main() -> None:
     has = [i for i in ids if meta[i].get(photo.PHOTO_META)]
     waiting = [i for i in ids if i not in has and meta[i].get(photo.PENDING_META)]
     none = [i for i in ids if i not in has and i not in waiting]
-    for i in none:  # 대표 사진이 없는데 '검사 끝'이면 사진을 영영 못 받음 → 다시 검사 대상으로
-        if meta[i].get(CHECKED_META):
-            photo._delete_meta(i, CHECKED_META)
+    for i in reopen_checked(none, meta, CHECKED_META, GAVE_UP_META, ROUND_META, MAX_ROUND):
+        photo._delete_meta(i, CHECKED_META)
     left = [i for i in ids if _ANY_SRC.search(bulk[i]["content"])]  # 0 이어야 정상
     print(f"[대표 사진] 요약: 사진 {len(has)}개 · 대기 {len(waiting)}개 · 없음(제목 카드) {len(none)}개 {none[:15]}"
           f" · 본문에 AI 사진 남은 글 {len(left)}개 {left[:15]}", flush=True)

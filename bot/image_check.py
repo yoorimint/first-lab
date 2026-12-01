@@ -18,6 +18,7 @@ from .settings import load_settings, wp_cli
 
 CHECKED_META = "_firstlab_img_checked"
 ROUND_META = "_firstlab_img_round"
+GAVE_UP_META = "_firstlab_img_gaveup"  # 일부러 제목 카드로 둔 글 — 배포 때 '검사 끝'을 지우거나 사진을 다시 채우지 않음 (migrate_photos)
 MAX_ROUND = 2
 
 
@@ -59,6 +60,7 @@ def apply_check(data: dict) -> str:
 
     if remove:
         _to_title_card(post_id, current)
+        wp_cli("post", "meta", "update", str(post_id), GAVE_UP_META, "1")
     elif new_scene:
         s = load_settings()
         try:
@@ -77,6 +79,7 @@ def apply_check(data: dict) -> str:
             return f"글 {post_id} 대표 사진 없음 (사진 한도 소진 중) → 오전 9시 뒤 다음 사진 검사에서 추가"
         if rounds >= MAX_ROUND:  # 여러 번 해도 사진이 안 생기면 제목 카드로 두고 끝 (11/5 검토: #176 검사 파일 8개)
             wp_cli("post", "meta", "update", str(post_id), CHECKED_META, "1")
+            wp_cli("post", "meta", "update", str(post_id), GAVE_UP_META, "1")
             return f"글 {post_id} 사진을 {rounds}번 못 넣음 → 제목 카드로 두고 검사 끝"
         wp_cli("post", "meta", "update", str(post_id), ROUND_META, str(rounds + 1))
         return f"글 {post_id} 대표 사진 없음 → 다음 사진 검사에서 추가"

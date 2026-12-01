@@ -10,6 +10,7 @@ import json
 from .settings import wp_cli
 
 META_KEYS = ("_thumbnail_id", "_firstlab_card", "_firstlab_photo", "_firstlab_img_pending", "_firstlab_img_checked",
+             "_firstlab_img_round", "_firstlab_img_gaveup",
              "_firstlab_patches_upto", "_firstlab_refreshed", "_firstlab_card_title")
 
 _PHP = r"""

@@ -1000,6 +1000,21 @@ class ImageCheckTest(unittest.TestCase):
         card.assert_called_once()
         self.assertIn(("post", "meta", "update", "176", "_firstlab_img_checked", "1"), calls)
 
+    def test_removed_photo_marked_gave_up(self):
+        msg, calls, made, card = self.run_check({"remove": ["ai-aaaaaaaaaa"]}, rounds="2")
+        card.assert_called_once()
+        self.assertIn(("post", "meta", "update", "176", "_firstlab_img_gaveup", "1"), calls)
+
+    def test_removed_photo_not_reopened_by_migrate(self):
+        """12/1 #6311·#7951: 뺀 사진의 '검사 끝'을 배포가 지워 같은 나쁜 사진을 다시 채움 → 검사 → 뺌이 끝없이 돎."""
+        from bot import image_check as ic, migrate_photos
+        meta = {"6311": {ic.CHECKED_META: "1", ic.ROUND_META: "2"},    # 예전에 뺀 글 (표시 없음, 횟수로 판단)
+                "7951": {ic.CHECKED_META: "1", ic.GAVE_UP_META: "1"},  # 새로 뺀 글
+                "80": {ic.CHECKED_META: "1", ic.ROUND_META: "0"},      # 사진을 못 받은 채 끝난 글 → 다시
+                "81": {}}
+        out = migrate_photos.reopen_checked(list(meta), meta, ic.CHECKED_META, ic.GAVE_UP_META, ic.ROUND_META, ic.MAX_ROUND)
+        self.assertEqual(out, ["80"])
+
     def test_text_prone_new_scene_keeps_photo_and_asks_again(self):
         fix = {"old": "ai-aaaaaaaaaa", "prompt": "a printed contract on a desk", "alt": "x", "why": "글자"}
         msg, calls, made, card = self.run_check({"replace": [fix]})
