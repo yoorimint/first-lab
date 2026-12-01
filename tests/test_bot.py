@@ -7257,12 +7257,13 @@ firstlab_stats_render_page();
         evals = [c for c in calls if c[0] == "eval"]
         self.assertEqual(len(evals), 2)  # 키워드 300개 → 150개씩 2번 (예전: 400파일 × 3번)
         self.assertEqual([c[:3] for c in calls if c[0] == "post"], [("post", "meta", "update")])
-        if shutil.which("php"):  # PHP 쪽: 사진·대기 표시가 있는 글은 빼고, 없는 글만
+        if shutil.which("php"):  # PHP 쪽: 사진·대기 표시가 있는 글, 사진 검사로 사진을 뺀 글(e, 12/1 #477)은 빼고, 없는 글만
             stubs = ("const OBJECT='OBJECT'; class P{public $ID;function __construct($i){$this->ID=$i;}} function sanitize_title($s){return $s;}"
-                     "function get_page_by_path($s,$o,$t){return array('a'=>new P(1),'b'=>new P(2),'c'=>new P(3))[$s]??null;}"
-                     "function get_post_meta($id,$k,$s){return ($id==1&&$k=='_firstlab_photo')||($id==2&&$k=='_firstlab_img_pending')?'x':'';}"
+                     "function get_page_by_path($s,$o,$t){return array('a'=>new P(1),'b'=>new P(2),'c'=>new P(3),'e'=>new P(4))[$s]??null;}"
+                     "function get_post_meta($id,$k,$s){return ($id==1&&$k=='_firstlab_photo')||($id==2&&$k=='_firstlab_img_pending')"
+                     "||($id==4&&$k=='_firstlab_img_checked')?'x':'';}"
                      "function wp_json_encode($v){return json_encode($v);}")
-            code = stubs + pi._BULK_PHP % base64.b64encode(json.dumps(["a", "b", "c", "d"]).encode()).decode()
+            code = stubs + pi._BULK_PHP % base64.b64encode(json.dumps(["a", "b", "c", "d", "e"]).encode()).decode()
             r = subprocess.run(["php", "-r", code], capture_output=True, text=True)
             self.assertEqual(json.loads(r.stdout), {"c": "3"}, r.stderr)
 
