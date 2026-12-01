@@ -1092,6 +1092,7 @@ class UnreviewedTest(unittest.TestCase):
         # 계산기 파일 이름이 기록 형식(calc:<이름>)과 맞아야 대조가 된다
         calcs = self.u.all_calcs()
         self.assertIn("inheritance-tax", calcs)
+        self.assertIn("didimdol", calcs, "앱 계산기(calculators/apps/<id>/)도 계산기 목록에 들어감")
         self.assertTrue(self.u.reviewed_calcs() <= set(calcs), "reviewed.txt 의 calc: 이름이 실제 계산기에 없음")
 
 

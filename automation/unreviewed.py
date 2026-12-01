@@ -45,12 +45,15 @@ def reviewed_calcs() -> set[str]:
 
 
 def all_calcs() -> list[str]:
-    return sorted(p.stem for p in (CALC_DIR / "defs").glob("*.js"))
+    """보통 계산기(defs/<id>.js) + 앱 계산기(apps/<id>/index.html — 다른 저장소에서 만든 큰 계산기, first-lab-calculators.php)."""
+    apps = (p.parent.name for p in (CALC_DIR / "apps").glob("*/index.html"))
+    return sorted({p.stem for p in (CALC_DIR / "defs").glob("*.js")} | set(apps))
 
 
 def calc_files(calc_id: str) -> str:
-    """검수자에게 줄 계산기 파일 (defs·data·tests 중 있는 것)."""
+    """검수자에게 줄 계산기 파일 (defs·data·tests 중 있는 것, 앱 계산기는 원본 저장소를 적은 apps/<id>/app.json)."""
     paths = [CALC_DIR / sub / f"{calc_id}{ext}" for sub, ext in (("defs", ".js"), ("data", ".json"), ("tests", ".json"))]
+    paths.append(CALC_DIR / "apps" / calc_id / "app.json")
     return " ".join(str(p) for p in paths if p.exists())
 
 
