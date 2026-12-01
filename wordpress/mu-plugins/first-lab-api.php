@@ -280,7 +280,16 @@ function firstlab_api_post( WP_REST_Request $request ) {
 		'source_check' => json_decode( (string) get_post_meta( $post->ID, '_firstlab_source_check', true ), true ),
 		'keyword'      => urldecode( $post->post_name ), // 글 주소 = 키워드 (bot/publish_queue publish slug=keyword) — +@ 보강의 네이버 상위 글 검색어
 		'plus_at'      => (string) get_post_meta( $post->ID, '_firstlab_plus_at', true ), // +@ 보강한 날 (bot/refresh.PLUS_META, automation/plus_queue.py)
-	);
+	) + ( $request['render'] ? array( 'rendered_html' => firstlab_api_render( $post ) ) : array() );
+}
+
+/** 공개 전 글을 화면에 나가는 본문 그대로 (단축코드·본문 필터 적용) — 감시 세션이 초안 화면을 확인 (12/1 디딤돌 계산기 높이 문제를 미리보기로만 볼 수 있었음). */
+function firstlab_api_render( WP_Post $post ): string {
+	$GLOBALS['post'] = $post;
+	setup_postdata( $post );
+	$html = (string) apply_filters( 'the_content', $post->post_content );
+	wp_reset_postdata();
+	return $html;
 }
 
 /** 법령 감시가 찾은 '앞으로 시행될 개정' 중 아직 글을 쓰지 않은 것 (이미 쓴 것은 law_changes_done). */
