@@ -61,6 +61,7 @@ class AppBundleTest(unittest.TestCase):
                 self.assertIn("window.frameElement", fit)
                 self.assertIn("document.body.getBoundingClientRect().height", fit)
                 self.assertIn("document.documentElement.scrollHeight", fit)  # 넘치는 내용(결과 상자)까지 — 12/1 전문가 모드
+                self.assertIn(".sheet-wrap", fit)  # 앱 문의 팝업을 보이는 곳에 (12/1 '단독 팝업으로')
 
     def test_page_fits_app_itself(self):
         """12/1 운영자 '글 안에 계산기가 왜 또 스크롤이 되지 / 양옆 여백 때문에 너무 짜부':
@@ -73,7 +74,8 @@ class AppBundleTest(unittest.TestCase):
         self.assertRegex(script, r"@media \(max-width: 640px\) \{ \.firstlab-app \{ width: 100vw;[^}]*transform: translateX\(-50%\)")
         self.assertNotRegex(script, r"\.firstlab-app \{[^}]*margin-left: -50vw")  # 테마가 margin 을 !important 로 덮음 (12/1 오른쪽으로 밀림)
         self.assertIn("html.embed #app{padding-left:10px", script)
-        self.assertIn("setInterval", script)  # 휴대폰에서 load 알림을 놓쳐도 다시 잼
+        self.assertIn("setInterval", script)
+        self.assertNotIn("consult-ok", script)  # 글 화면은 문의에 답하지 않음 → 앱이 자기 팝업 (12/1 운영자 '단독 팝업으로')  # 휴대폰에서 load 알림을 놓쳐도 다시 잼
         self.assertIn('scrolling="no"', src)    # 안쪽 스크롤 막대 없음
         self.assertNotIn("height:760px", src)     # 처음 높이는 앱 전체 높이(app.json height)
         meta = json.loads((APPS / "didimdol" / "app.json").read_text(encoding="utf-8"))

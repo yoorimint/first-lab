@@ -16,6 +16,26 @@
     if (full > window.innerHeight + 1) h = Math.max(h, full);
     if (h > 200 && h < 20000 && frame.style.height !== h + 'px') frame.style.height = h + 'px';
   }
+  // 앱 자체 문의 팝업(.sheet-wrap)은 칸 전체를 덮어 맨 아래(화면 밖)에 뜸 → 지금 보이는 부분에 맞춰 띄움
+  // (12/1 운영자 '법무사 문의하기 이 사이트에서만 단독 팝업으로')
+  function place() {
+    var wrap = document.querySelector('.sheet-wrap');
+    if (!wrap) return;
+    try {
+      var r = frame.getBoundingClientRect(), vh = window.parent.innerHeight;
+      var top = Math.max(r.top, 0), bottom = Math.min(r.bottom, vh), h = Math.max(240, bottom - top);
+      wrap.style.top = (top - r.top) + 'px';
+      wrap.style.bottom = 'auto';
+      wrap.style.height = h + 'px';
+      var sheet = wrap.querySelector('.sheet');
+      if (sheet) sheet.style.maxHeight = Math.floor(h * 0.9) + 'px';
+    } catch (err) {}
+  }
+  try { new MutationObserver(place).observe(document.body, { childList: true, subtree: true }); } catch (err) {}
+  try {
+    window.parent.addEventListener('scroll', place, { passive: true });
+    window.parent.addEventListener('resize', place);
+  } catch (err) {}
   document.addEventListener('DOMContentLoaded', fit);
   window.addEventListener('load', fit);
   window.addEventListener('resize', fit);

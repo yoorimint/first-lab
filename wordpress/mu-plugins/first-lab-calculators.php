@@ -130,15 +130,8 @@ function firstlab_calc_app_script(): string {
     var frame = Array.prototype.find.call(document.querySelectorAll('.firstlab-app iframe'), function(f){ return f.contentWindow === e.source; });
     if (!frame) return;
     if (d.type === 'height' && d.height > 200 && d.height < 20000) { frame.style.height = Math.ceil(d.height) + 'px'; return; }
-    if (d.type !== 'consult') return;
-    var box = document.querySelector('.fl-consult');
-    var form = box && box.querySelector('form[data-fl-consult]');
-    if (!form) return;   // 문의 상자가 없는 화면 → 답하지 않으면 앱이 자기 문의창을 띄움
-    var details = box.querySelector('details'); if (details) details.open = true;
-    var price = form.elements['price'];
-    if (price && !price.value && typeof d.price === 'string') price.value = d.price.slice(0, 30);
-    box.scrollIntoView({ behavior: 'smooth', block: 'start' });
-    e.source.postMessage({ source: 'firstlab-page', type: 'consult-ok' }, location.origin);
+    // 문의('consult')에는 답하지 않음 → 앱이 자기 문의 팝업을 그 자리에 띄움 (embed-fit.js 가 보이는 곳에 맞춤).
+    // 12/1 운영자 '법무사 문의하기 이 사이트에서만 단독 팝업으로' — 전에는 글 아래 문의 상자로 내려갔음
   });
 })();
 </script>
