@@ -79,5 +79,12 @@ check( '퍼스트랩은 상담 안 함 안내', str_contains( $box, '퍼스트�
 $nophone = firstlab_consult_box( array( 'office' => array( 'name' => '가나법무사사무소', 'phone' => '' ), 'services' => array( '등기' ) ) );
 check( '전화 없으면 전화 줄 없음', ! str_contains( $nophone, 'tel:' ) && str_contains( $nophone, 'data-fl-consult' ) );
 
+// 전화 안내는 사무실 번호가 있을 때만, 번호와 함께 (12/1 운영자 '급하면 어디 전화하는데?' — 번호 없이 '전화 주세요'만 나왔음)
+check( '번호 없으면 전화 안내 없음', '' === firstlab_consult_call_hint( array( 'office' => array( 'name' => '가', 'phone' => '' ) ) ) );
+check( '번호 있으면 번호와 함께', ' 급하면 전화 주세요: 02-123-4567' === firstlab_consult_call_hint( array( 'office' => array( 'phone' => '021234567' ) ) ) );
+$src_all = (string) file_get_contents( $argv[1] );
+$code_only = (string) preg_replace( array( '#/\*.*?\*/#s', '#//[^\n]*#' ), '', $src_all );   // 주석 뺀 코드
+check( '번호 없이 전화하라는 고정 문구 없음 (전화 안내는 call_hint 한 곳에서만)', 1 === substr_count( $code_only, '전화 주세요' ) && 0 === substr_count( $code_only, '전화로 문의' ) );
+
 echo $fails ? 'FAIL: ' . implode( ', ', $fails ) . "\n" : "OK\n";
 exit( $fails ? 1 : 0 );
