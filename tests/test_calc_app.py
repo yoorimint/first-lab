@@ -57,6 +57,7 @@ class AppBundleTest(unittest.TestCase):
                 fit = (app / "embed-fit.js").read_text(encoding="utf-8")
                 self.assertIn("window.frameElement", fit)
                 self.assertIn("document.body.getBoundingClientRect().height", fit)
+                self.assertIn("document.documentElement.scrollHeight", fit)  # 넘치는 내용(결과 상자)까지 — 12/1 전문가 모드
 
     def test_page_fits_app_itself(self):
         """12/1 운영자 '글 안에 계산기가 왜 또 스크롤이 되지 / 양옆 여백 때문에 너무 짜부':

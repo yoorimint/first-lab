@@ -11,6 +11,9 @@
   function fit() {
     if (!document.body) return;
     var h = Math.ceil(document.body.getBoundingClientRect().height);
+    // 내용이 칸 밖으로 넘치면(본문 높이에 안 잡히는 결과 상자 등) 문서 전체 높이까지 늘림 — 12/1 운영자 '전문가 모드 밑에 잘리는 거 아닌가'
+    var full = document.documentElement.scrollHeight;
+    if (full > window.innerHeight + 1) h = Math.max(h, full);
     if (h > 200 && h < 20000 && frame.style.height !== h + 'px') frame.style.height = h + 'px';
   }
   document.addEventListener('DOMContentLoaded', fit);

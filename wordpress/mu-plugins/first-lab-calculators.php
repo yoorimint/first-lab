@@ -102,6 +102,8 @@ function firstlab_calc_app_script(): string {
       }
       // 문서 높이(scrollHeight)는 칸 높이보다 작아지지 않아 처음 높이가 크면 줄지 않음 → 내용(body) 높이로
       var h = Math.ceil(doc.body.getBoundingClientRect().height);
+      var full = doc.documentElement.scrollHeight;   // 칸 밖으로 넘치는 내용까지 (embed-fit.js 와 같음)
+      if (full > frame.clientHeight + 1) h = Math.max(h, full);
       if (h > 200 && h < 20000 && frame.style.height !== h + 'px') frame.style.height = h + 'px';
     } catch (err) {}
   }
