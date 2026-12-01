@@ -62,11 +62,14 @@ function firstlab_calc_app( string $id ): string {
 	$title = is_array( $meta ) && ! empty( $meta['title'] ) ? (string) $meta['title'] : '계산기';
 	$src   = add_query_arg( 'v', (string) filemtime( firstlab_calc_path( $index ) ), firstlab_calc_url( $index ) );   // 다시 만들면 새로 받게
 	$html  = sprintf(
-		'<div class="firstlab-app"><iframe src="%s" title="%s" data-app="%s" style="display:block;width:100%%;height:760px;border:0" loading="lazy"></iframe>'
+		'<div class="firstlab-app"><iframe src="%s" title="%s" data-app="%s" style="display:block;width:100%%;height:%dpx;border:0" scrolling="no"></iframe>'
 		. '<noscript>계산기는 자바스크립트를 켜야 동작합니다.</noscript></div>',
 		esc_url( $src ),
 		esc_attr( $title ),
-		esc_attr( $id )
+		esc_attr( $id ),
+		// 처음 높이 = 휴대폰에서 잰 앱 전체 높이 (app.json height) — 높이 맞춤 스크립트가 늦거나 못 돌아도 안쪽 스크롤 없이 다 보이게
+		// (12/1 운영자 '글 안에서 계산기만 스크롤된다': 760px 로 시작해 휴대폰에서 안쪽 스크롤)
+		max( 760, min( 6000, (int) ( is_array( $meta ) ? ( $meta['height'] ?? 0 ) : 0 ) ) )
 	);
 	static $listening = false;
 	if ( ! $listening ) {
@@ -97,7 +100,8 @@ function firstlab_calc_app_script(): string {
         var st = doc.createElement('style'); st.id = 'fl-embed-css'; st.textContent = INNER_CSS;
         (doc.head || doc.documentElement).appendChild(st);
       }
-      var h = Math.ceil(doc.documentElement.scrollHeight);
+      // 문서 높이(scrollHeight)는 칸 높이보다 작아지지 않아 처음 높이가 크면 줄지 않음 → 내용(body) 높이로
+      var h = Math.ceil(doc.body.getBoundingClientRect().height);
       if (h > 200 && h < 20000 && frame.style.height !== h + 'px') frame.style.height = h + 'px';
     } catch (err) {}
   }
@@ -110,7 +114,14 @@ function firstlab_calc_app_script(): string {
     });
     fit(frame);
   }
-  Array.prototype.forEach.call(document.querySelectorAll('.firstlab-app iframe'), watch);
+  function all(){ Array.prototype.forEach.call(document.querySelectorAll('.firstlab-app iframe'), function(f){ watch(f); fit(f); }); }
+  all();
+  // 휴대폰 브라우저가 load·크기 변화 알림을 놓쳐도 맞도록 1초마다 다시 잼 (12/1 운영자 휴대폰에서 안쪽 스크롤 —
+  // 안쪽 스크롤을 껐으니(scrolling=no) 결과를 펼쳐 길어져도 잘리지 않게 계속 봄. 높이 읽기만이라 가벼움)
+  setInterval(all, 1000);
+  document.addEventListener('DOMContentLoaded', all);
+  window.addEventListener('load', all);
+  window.addEventListener('resize', all);
   window.addEventListener('message', function(e){
     var d = e.data || {};
     if (e.origin !== location.origin || d.source !== 'firstlab-app') return;

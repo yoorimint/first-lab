@@ -55,10 +55,15 @@ class AppBundleTest(unittest.TestCase):
         script = src[src.index("function firstlab_calc_app_script"):]
         self.assertIn("frame.contentDocument", script)
         self.assertIn("ResizeObserver", script)
-        self.assertIn("doc.documentElement.scrollHeight", script)
+        self.assertIn("doc.body.getBoundingClientRect().height", script)  # 처음 높이가 커도 내용에 맞게 줄어듦
         self.assertRegex(script, r"@media \(max-width: 640px\) \{ \.firstlab-app \{ width: 100vw;[^}]*transform: translateX\(-50%\)")
         self.assertNotRegex(script, r"\.firstlab-app \{[^}]*margin-left: -50vw")  # 테마가 margin 을 !important 로 덮음 (12/1 오른쪽으로 밀림)
         self.assertIn("html.embed #app{padding-left:10px", script)
+        self.assertIn("setInterval", script)  # 휴대폰에서 load 알림을 놓쳐도 다시 잼
+        self.assertIn('scrolling="no"', src)    # 안쪽 스크롤 막대 없음
+        self.assertNotIn("height:760px", src)     # 처음 높이는 앱 전체 높이(app.json height)
+        meta = json.loads((APPS / "didimdol" / "app.json").read_text(encoding="utf-8"))
+        self.assertGreaterEqual(meta.get("height", 0), 3150, "휴대폰(320px)에서 잰 앱 전체 높이(안쪽 여백 줄이기 전 3,143px) 이상")
 
 
 @unittest.skipUnless(shutil.which("php"), "php 없음")

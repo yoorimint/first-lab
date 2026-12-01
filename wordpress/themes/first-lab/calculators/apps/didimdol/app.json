@@ -1,5 +1,6 @@
 {
   "title": "디딤돌대출 계산기 (한도·금리·자격)",
   "source": "yoorimint/sajuday-app toss-didim (npm run build:firstlab)",
-  "commit": "ed7e9caf"
+  "commit": "ed7e9caf",
+  "height": 3200
 }
