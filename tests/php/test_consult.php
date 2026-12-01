@@ -28,6 +28,17 @@ check( '너무 빠름 = 기계', '' !== firstlab_consult_validate( array_merge( 
 check( '동의 안 함', '' !== firstlab_consult_validate( array_merge( $ok_in, array( 'agree' => false ) ), array() )[1] );
 check( '전화 틀림', '' !== firstlab_consult_validate( array_merge( $ok_in, array( 'phone' => '123' ) ), array() )[1] );
 check( '내용 너무 짧음', '' !== firstlab_consult_validate( array_merge( $ok_in, array( 'text' => '네' ) ), array() )[1] );
+
+// 구입하는 주택 주소·매매금액 (12/1 운영자): 선택 칸 — 비워도 접수, 적으면 태그·줄바꿈을 지우고 길이를 자른다
+check( '주소·금액 없이도 접수', '' === $row['address'] && '' === $row['price'] );
+check( '주소·금액 없으면 줄도 없음', ! str_contains( firstlab_consult_body( $row ), '주택 주소' ) && ! str_contains( firstlab_consult_body( $row ), '매매금액' ) );
+$home = firstlab_consult_validate( array_merge( $ok_in, array( 'address' => "<i>인천 서구</i>\n가나로 12   101동", 'price' => ' 4억 5,000만 원 ' ) ), array( '상속' ) )[0];
+check( '주소: 태그·줄바꿈 정리', '인천 서구 가나로 12 101동' === $home['address'] );
+check( '금액: 앞뒤 공백 정리', '4억 5,000만 원' === $home['price'] );
+$body = firstlab_consult_body( $home );
+check( '저장 글에 주소·금액 줄', str_contains( $body, "\n주택 주소: 인천 서구 가나로 12 101동\n매매금액: 4억 5,000만 원\n\n" ) && str_contains( $body, '연락처: 010-1234-5678' ) );
+$long = firstlab_consult_validate( array_merge( $ok_in, array( 'address' => str_repeat( '가', 300 ), 'price' => str_repeat( '9', 300 ) ) ), array() )[0];
+check( '주소·금액 길이 제한', FIRSTLAB_CONSULT_ADDR_MAX === mb_strlen( $long['address'] ) && FIRSTLAB_CONSULT_PRICE_MAX === mb_strlen( $long['price'] ) );
 check( '목록 밖 분야는 기타', '기타' === firstlab_consult_validate( array_merge( $ok_in, array( 'service' => '해킹' ) ), array( '등기' ) )[0]['service'] );
 
 // 붙일 글 고르기
@@ -42,6 +53,9 @@ $box = firstlab_consult_box( array( 'office' => array( 'name' => '가나법무�
 check( '전화 링크', str_contains( $box, 'href="tel:021234567"' ) );
 check( '동의문 보관 기간', str_contains( $box, '접수 후 ' . FIRSTLAB_CONSULT_RETAIN_DAYS . '일 뒤 자동 삭제' ) && str_contains( $box, '받는 곳: 가나법무사사무소' ) );
 check( '숨은 칸', str_contains( $box, 'name="website"' ) );
+check( '주택 주소·매매금액 칸', str_contains( $box, 'name="address"' ) && str_contains( $box, 'name="price"' ) );
+check( '동의문에 주소·매매금액 항목', str_contains( $box, '구입하는 주택 주소·매매금액(선택)' ) );
+check( '보내는 값에 주소·매매금액', str_contains( (string) file_get_contents( $argv[1] ), "address:el['address'].value, price:el['price'].value" ) );
 check( '퍼스트랩은 상담 안 함 안내', str_contains( $box, '퍼스트랩은 상담을 하지 않으며' ) );
 $nophone = firstlab_consult_box( array( 'office' => array( 'name' => '가나법무사사무소', 'phone' => '' ), 'services' => array( '등기' ) ) );
 check( '전화 없으면 전화 줄 없음', ! str_contains( $nophone, 'tel:' ) && str_contains( $nophone, 'data-fl-consult' ) );
