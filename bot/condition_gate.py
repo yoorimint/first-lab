@@ -71,7 +71,8 @@ def headline_scope(title: str, excerpt: str, body_html: str) -> list[str]:
     headline = title  # 요약에 조건이 있어도 제목만 보는 사람이 많음 (#655: 요약엔 P1·P2 가 있었지만 제목엔 없음)
     sentences = _sentences(body_html)
     out = []
-    dateless = re.sub(r"\d{1,2}월(?:\s*\d{1,2}일)?", " ", title)  # '2월 17일'·'7월' 의 숫자는 날짜 자체라 비교 안 함
+    # '2월 17일'·'7월'·'12월 3~16일'(기간) 의 숫자는 날짜 자체라 비교 안 함 (12/1 진주 노인일자리 '12월 3~16일 신청' 의 16 오탐)
+    dateless = re.sub(r"\d{1,2}월(?:\s*\d{1,2}(?:\s*[~～-]\s*\d{1,2})?일)?", " ", title)
     dateless = SCOPE.sub(" ", dateless)  # 'P1·P2'·'만 19세 이상' 처럼 조건 자체에 든 숫자도
     for n in sorted(_headline_numbers(dateless)):
         pat = _num_pattern(n)

@@ -3880,6 +3880,8 @@ class ConditionGateTest(unittest.TestCase):
         self.assertTrue(g.headline_scope("회계연도 연차: 7월 입사면 비례 연차 7.6일", "", body2))           # #651
         self.assertEqual(g.headline_scope("회계연도 연차: 7월 1일 입사면 비례 연차 7.6일", "", body2), [])
         self.assertEqual(g.headline_scope("설날 2월 17일", "", "<p>2026년 설날은 2월 17일, 음력 1월 1일이에요.</p>"), [])  # 날짜 자체는 비교 안 함
+        self.assertEqual(g.headline_scope("진주 노인일자리 2027: 7,304명 모집, 12월 3~16일 신청", "",
+                                          "<p>신청기간은 12월 3일 목요일부터 12월 16일 수요일까지예요.</p><p>12월 16일까지 신청하면 돼요.</p>"), [])  # 날짜 기간도 날짜
         self.assertEqual(g.headline_scope("연차 15일", "", "<p>1년 80% 출근하면 15일이에요.</p>"), [])     # 조건 없는 값
 
     def test_alternative_in_other_article(self):

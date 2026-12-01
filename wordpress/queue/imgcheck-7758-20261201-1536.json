@@ -1,0 +1,14 @@
+{
+ "type": "image_check",
+ "post_id": 7758,
+ "replace": [
+  {
+   "old": "ai-f39706c059",
+   "prompt": "a ceramic coffee cup on a clean wooden cafe counter beside small potted plants in soft morning light, no machines",
+   "alt": "아침 햇살이 드는 카페 나무 계산대 위 커피잔",
+   "why": "커피 머신 표시창에 숫자처럼 보이는 글자가 있음"
+  }
+ ],
+ "remove": [],
+ "add": []
+}

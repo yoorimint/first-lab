@@ -1,0 +1,14 @@
+{
+ "type": "image_check",
+ "post_id": 7744,
+ "replace": [
+  {
+   "old": "ai-0b71f16a3f",
+   "prompt": "a small neighborhood bakery counter with fresh bread on plain wooden shelves in warm evening light, no people",
+   "alt": "저녁 햇살이 드는 동네 빵집 진열대",
+   "why": "의자 등받이에 엉터리 글씨 같은 낙서가 보임"
+  }
+ ],
+ "remove": [],
+ "add": []
+}
