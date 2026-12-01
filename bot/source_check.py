@@ -17,6 +17,7 @@ import datetime as dt
 import html
 import json
 import re
+import ssl
 import sys
 import urllib.error
 import urllib.parse
@@ -210,11 +211,28 @@ def law_shell(url: str, text: str | None) -> bool:
     return bool(text) and "law.go.kr/법령/" in urllib.parse.unquote(url) and not re.search(r"제\s*\d+\s*조", text)
 
 
+def _legacy_tls():
+    """옛 TLS 만 받는 공공 사이트(11/30 yongin.go.kr: handshake failure, curl 은 열림)용."""
+    ctx = ssl.create_default_context()
+    ctx.set_ciphers("DEFAULT:@SECLEVEL=1")
+    ctx.options |= getattr(ssl, "OP_LEGACY_SERVER_CONNECT", 0x4)
+    return ctx
+
+
+def _urlopen(req, timeout):
+    try:
+        return urllib.request.urlopen(req, timeout=timeout)
+    except urllib.error.URLError as e:
+        if not isinstance(e.reason, ssl.SSLError):
+            raise
+        return urllib.request.urlopen(req, timeout=timeout, context=_legacy_tls())
+
+
 def _raw(url: str) -> tuple[bytes, str | None, str] | None:
     quoted = urllib.parse.quote(url, safe=":/?#[]@!$&'()*+,;=%")
     req = urllib.request.Request(quoted, headers={"User-Agent": "Mozilla/5.0 (first-lab source check)"})
     try:
-        with urllib.request.urlopen(req, timeout=TIMEOUT) as resp:
+        with _urlopen(req, TIMEOUT) as resp:
             if resp.status >= 400:
                 return None
             return resp.read(MAX_BYTES), resp.headers.get_content_charset(), resp.headers.get("Content-Type", "")
@@ -288,7 +306,7 @@ def _fetch(url: str) -> str | None:
     quoted = urllib.parse.quote(readable_url(url), safe=":/?#[]@!$&'()*+,;=%")
     req = urllib.request.Request(quoted, headers={"User-Agent": "Mozilla/5.0 (first-lab source check)"})
     try:
-        with urllib.request.urlopen(req, timeout=TIMEOUT) as resp:
+        with _urlopen(req, TIMEOUT) as resp:
             ctype = resp.headers.get("Content-Type", "")
             if resp.status >= 400:
                 return None
