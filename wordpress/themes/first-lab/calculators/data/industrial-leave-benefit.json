@@ -1,5 +1,6 @@
 {
-  "basis_date": "2026-11-07", "yearly_checked": 2026, "year": 2026,
+  "basis_date": "2026-11-07",
+  "law_checked": ["산업재해보상보험법|2027-03-30"], "yearly_checked": 2026, "year": 2026,
   "yearly_recheck": "2027-01-02",
   "yearly_pending": "2027년 최고·최저 보상기준 금액 고용노동부 고시(매년 12월 말) 확인, 2027년 최저임금 시간급 10,700원 반영",
   "sources": [

@@ -1,0 +1,10 @@
+{
+ "type": "image_check",
+ "post_id": 3941,
+ "replace": [],
+ "remove": [
+  "ai-394b33b182"
+ ],
+ "add": [],
+ "why": "간판에 엉터리 영문 글자(GREEN CAFRE)"
+}
