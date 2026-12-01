@@ -48,6 +48,18 @@ class AppBundleTest(unittest.TestCase):
         self.assertIn("firstlab-app", js, "글 안에서 높이·상담을 알리는 끼워 넣기 모드")
 
 
+    def test_page_fits_app_itself(self):
+        """12/1 운영자 '글 안에 계산기가 왜 또 스크롤이 되지 / 양옆 여백 때문에 너무 짜부':
+        높이는 앱 알림에만 기대지 않고 글 화면이 직접 재고(같은 출처), 휴대폰에선 화면 폭을 꽉 채움."""
+        src = PLUGIN.read_text(encoding="utf-8")
+        script = src[src.index("function firstlab_calc_app_script"):]
+        self.assertIn("frame.contentDocument", script)
+        self.assertIn("ResizeObserver", script)
+        self.assertIn("doc.documentElement.scrollHeight", script)
+        self.assertRegex(script, r"@media \(max-width: 640px\) \{ \.firstlab-app \{ width: 100vw;")
+        self.assertIn("html.embed #app{padding-left:10px", script)
+
+
 @unittest.skipUnless(shutil.which("php"), "php 없음")
 class AppShortcodeTest(unittest.TestCase):
     def test_php(self):

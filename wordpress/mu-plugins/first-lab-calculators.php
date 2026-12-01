@@ -79,8 +79,37 @@ function firstlab_calc_app( string $id ): string {
 /** 앱 iframe 의 메시지 받기: 높이 맞춤, 상담 배너 → 글의 문의 상자 열기 (같은 출처·우리 iframe 이 보낸 것만). */
 function firstlab_calc_app_script(): string {
 	return <<<'JS'
+<style>
+/* 휴대폰: 글 여백 밖으로 화면 폭을 꽉 채움 (12/1 운영자 '양옆 여백 때문에 너무 짜부') */
+@media (max-width: 640px) { .firstlab-app { width: 100vw; position: relative; left: 50%; margin-left: -50vw; } }
+</style>
 <script>
 (function(){
+  // 높이 맞춤을 앱의 알림에만 기대지 않고 글 화면이 직접 잰다 (같은 출처라 읽을 수 있음) —
+  // 12/1 운영자 '글 안에 계산기가 왜 또 스크롤이 되지': 알림만으로는 실제 화면에서 높이가 안 맞음
+  var INNER_CSS = 'html.embed #app{padding-left:10px;padding-right:10px}';
+  function fit(frame){
+    try {
+      var doc = frame.contentDocument;
+      if (!doc || !doc.body) return;
+      if (!doc.getElementById('fl-embed-css')) {
+        var st = doc.createElement('style'); st.id = 'fl-embed-css'; st.textContent = INNER_CSS;
+        (doc.head || doc.documentElement).appendChild(st);
+      }
+      var h = Math.ceil(doc.documentElement.scrollHeight);
+      if (h > 200 && h < 20000 && frame.style.height !== h + 'px') frame.style.height = h + 'px';
+    } catch (err) {}
+  }
+  function watch(frame){
+    if (frame.dataset.flWatch) return;
+    frame.dataset.flWatch = '1';
+    frame.addEventListener('load', function(){
+      fit(frame);
+      try { new ResizeObserver(function(){ fit(frame); }).observe(frame.contentDocument.body); } catch (err) {}
+    });
+    fit(frame);
+  }
+  Array.prototype.forEach.call(document.querySelectorAll('.firstlab-app iframe'), watch);
   window.addEventListener('message', function(e){
     var d = e.data || {};
     if (e.origin !== location.origin || d.source !== 'firstlab-app') return;
