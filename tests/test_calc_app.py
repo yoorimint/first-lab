@@ -56,7 +56,8 @@ class AppBundleTest(unittest.TestCase):
         self.assertIn("frame.contentDocument", script)
         self.assertIn("ResizeObserver", script)
         self.assertIn("doc.documentElement.scrollHeight", script)
-        self.assertRegex(script, r"@media \(max-width: 640px\) \{ \.firstlab-app \{ width: 100vw;")
+        self.assertRegex(script, r"@media \(max-width: 640px\) \{ \.firstlab-app \{ width: 100vw;[^}]*transform: translateX\(-50%\)")
+        self.assertNotRegex(script, r"\.firstlab-app \{[^}]*margin-left: -50vw")  # 테마가 margin 을 !important 로 덮음 (12/1 오른쪽으로 밀림)
         self.assertIn("html.embed #app{padding-left:10px", script)
 
 

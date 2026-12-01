@@ -81,7 +81,8 @@ function firstlab_calc_app_script(): string {
 	return <<<'JS'
 <style>
 /* 휴대폰: 글 여백 밖으로 화면 폭을 꽉 채움 (12/1 운영자 '양옆 여백 때문에 너무 짜부') */
-@media (max-width: 640px) { .firstlab-app { width: 100vw; position: relative; left: 50%; margin-left: -50vw; } }
+/* 테마(블록 constrained)가 본문 블록 좌우 margin 을 !important 로 고정 → margin 대신 transform 으로 가운데 (12/1 margin 으로 했다가 오른쪽으로 절반 밀림) */
+@media (max-width: 640px) { .firstlab-app { width: 100vw; max-width: none !important; position: relative; left: 50%; transform: translateX(-50%); } }
 </style>
 <script>
 (function(){
