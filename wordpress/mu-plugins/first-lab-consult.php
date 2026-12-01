@@ -8,6 +8,7 @@
  * - 11/27 디딤돌 계산기 웹판(사주데이 저장소 toss-didim, VITE_CONSULT_URL)의 문의창도 같은 주소로 보낸다. 글 배너는 match 가 비면 안 붙음.
  * - 알림: 서버 봇이 매분 새 문의를 텔레그램으로 보냄 (bot/consult_notify.py). 텔레그램 키는 워드프레스에 두지 않는다.
  * - 개인정보: 동의(필수) 받고, FIRSTLAB_CONSULT_RETAIN_DAYS 일 지나면 봇이 지움 (동의문에 적은 기간과 같게 — tests 가 확인).
+ * - 12/1 운영자 '구입하는 주택 주소·매매금액 칸': 둘 다 선택 칸 (근저당 말소처럼 집을 사지 않는 문의도 있어서). 동의문 수집 항목에도 적는다.
  * - 스팸: 숨은 칸(사람은 못 봄)·너무 빠른 제출·같은 IP 1시간 3건·하루 전체 100건 제한.
  * 저장된 글 본문은 그대로, 화면에서만 붙인다.
  */
@@ -20,6 +21,8 @@ const FIRSTLAB_CONSULT_IP_HOUR     = 3;    // 같은 IP 1시간 최대
 const FIRSTLAB_CONSULT_DAY_MAX     = 100;  // 하루 전체 최대 (폭주 막기)
 const FIRSTLAB_CONSULT_MIN_MS      = 3000; // 폼을 연 뒤 이보다 빨리 보내면 기계로 봄
 const FIRSTLAB_CONSULT_TEXT_MAX    = 1000; // 문의 내용 최대 글자
+const FIRSTLAB_CONSULT_ADDR_MAX    = 100;  // 구입하는 주택 주소 최대 글자 (선택 칸)
+const FIRSTLAB_CONSULT_PRICE_MAX   = 30;   // 매매금액 최대 글자 (선택 칸 — '4억 5,000만 원'처럼 글자로 받음)
 
 /** consult.json → 설정. 문의를 받을 조건(켬 + 사무실 이름)이 안 되면 null. */
 function firstlab_consult_spec(): ?array {
@@ -71,7 +74,7 @@ function firstlab_consult_matches( array $spec, string $title, array $tags ): bo
 
 /** 동의문 (개인정보 보호법 제15조·제17조 고지 항목: 항목·목적·받는 자·보유 기간·거부 권리와 불이익). */
 function firstlab_consult_consent_text( string $office ): string {
-	return '수집 항목: 이름(선택), 연락처, 문의 분야·내용 / 목적: 상담 연락 / 받는 곳: ' . $office
+	return '수집 항목: 이름(선택), 연락처, 구입하는 주택 주소·매매금액(선택), 문의 분야·내용 / 목적: 상담 연락 / 받는 곳: ' . $office
 		. '(상담을 위해 문의 내용을 전달합니다) / 퍼스트랩 보관: 접수 후 ' . FIRSTLAB_CONSULT_RETAIN_DAYS . '일 뒤 자동 삭제'
 		. ' / 동의하지 않을 수 있으며, 동의하지 않으면 문의를 보낼 수 없습니다.';
 }
@@ -101,6 +104,8 @@ function firstlab_consult_box( array $spec ): string {
 	$html .= '<label>이름 (선택)<input name="name" maxlength="20" autocomplete="name"></label>';
 	$html .= '<label>연락처<input name="phone" type="tel" inputmode="tel" maxlength="20" required autocomplete="tel" placeholder="010-0000-0000"></label>';
 	$html .= '<label>문의 분야<select name="service">' . $options . '</select></label>';
+	$html .= '<label>구입하는 주택 주소 (선택)<input name="address" maxlength="' . FIRSTLAB_CONSULT_ADDR_MAX . '" autocomplete="off" placeholder="예) 인천 서구 ○○로 12, ○○아파트 101동"></label>';
+	$html .= '<label>매매금액 (선택)<input name="price" maxlength="' . FIRSTLAB_CONSULT_PRICE_MAX . '" autocomplete="off" placeholder="예) 4억 5,000만 원"></label>';
 	$html .= '<label>문의 내용<textarea name="text" rows="4" maxlength="' . FIRSTLAB_CONSULT_TEXT_MAX . '" required></textarea></label>';
 	$html .= '<label class="fl-consult-hp" aria-hidden="true">홈페이지<input name="website" tabindex="-1" autocomplete="off"></label>';
 	$html .= '<label class="fl-consult-agree"><input type="checkbox" name="agree" required> 개인정보 수집·이용·제공에 동의합니다 (필수)</label>';
@@ -130,6 +135,27 @@ add_filter(
 	16 // 글 흐름(15) 뒤
 );
 
+/** 한 줄 칸 정리: 태그 지우고, 줄바꿈·겹친 공백은 한 칸으로 (저장 글의 줄 구분이 깨지지 않게), 길이 자름. */
+function firstlab_consult_line( $raw, int $max ): string {
+	return mb_substr( trim( (string) preg_replace( '/\s+/u', ' ', wp_strip_all_tags( (string) $raw ) ) ), 0, $max );
+}
+
+/** 저장할 글 본문 (텔레그램에도 그대로 감). 선택 칸은 적었을 때만 줄을 만든다. */
+function firstlab_consult_body( array $row ): string {
+	$lines = array(
+		'분야: ' . $row['service'],
+		'이름: ' . ( '' !== $row['name'] ? $row['name'] : '이름 없음' ),
+		'연락처: ' . firstlab_consult_phone_view( $row['phone'] ),
+	);
+	if ( '' !== $row['address'] ) {
+		$lines[] = '주택 주소: ' . $row['address'];
+	}
+	if ( '' !== $row['price'] ) {
+		$lines[] = '매매금액: ' . $row['price'];
+	}
+	return implode( "\n", $lines ) . "\n\n" . $row['text'];
+}
+
 /** 받은 값 검사 → [저장할 값, 오류 문구]. 오류가 없으면 오류 문구 ''. */
 function firstlab_consult_validate( array $in, array $services ): array {
 	if ( '' !== trim( (string) ( $in['website'] ?? '' ) ) || (int) ( $in['elapsed'] ?? 0 ) < FIRSTLAB_CONSULT_MIN_MS ) {
@@ -149,8 +175,10 @@ function firstlab_consult_validate( array $in, array $services ): array {
 	$service = (string) ( $in['service'] ?? '' );
 	return array(
 		array(
-			'name'    => mb_substr( trim( wp_strip_all_tags( (string) ( $in['name'] ?? '' ) ) ), 0, 20 ),
+			'name'    => firstlab_consult_line( $in['name'] ?? '', 20 ),
 			'phone'   => $phone,
+			'address' => firstlab_consult_line( $in['address'] ?? '', FIRSTLAB_CONSULT_ADDR_MAX ),
+			'price'   => firstlab_consult_line( $in['price'] ?? '', FIRSTLAB_CONSULT_PRICE_MAX ),
 			'service' => in_array( $service, array_merge( $services, array( '기타' ) ), true ) ? $service : '기타',
 			'text'    => mb_substr( $text, 0, FIRSTLAB_CONSULT_TEXT_MAX ),
 		),
@@ -214,7 +242,7 @@ add_action(
 						return new WP_REST_Response( array( 'ok' => false, 'error' => '잠시 후 다시 보내 주세요. 급하면 전화 주세요.' ), 429 );
 					}
 					$who  = '' !== $row['name'] ? $row['name'] : '이름 없음';
-					$body = "분야: {$row['service']}\n이름: {$who}\n연락처: " . firstlab_consult_phone_view( $row['phone'] ) . "\n\n{$row['text']}";
+					$body = firstlab_consult_body( $row );
 					$id   = wp_insert_post(
 						array(
 							'post_type'    => FIRSTLAB_CONSULT_TYPE,
@@ -264,7 +292,7 @@ add_action(
       e.preventDefault();
       var msg = f.querySelector('.fl-consult-msg'), btn = f.querySelector('button');
       var el = f.elements;   // f.name 은 폼 자체의 name 속성이라 입력 칸은 elements 로 읽음
-      var d = {name:el['name'].value, phone:el['phone'].value, service:el['service'].value, text:el['text'].value, website:el['website'].value, agree:el['agree'].checked, elapsed:Date.now()-opened};
+      var d = {name:el['name'].value, phone:el['phone'].value, address:el['address'].value, price:el['price'].value, service:el['service'].value, text:el['text'].value, website:el['website'].value, agree:el['agree'].checked, elapsed:Date.now()-opened};
       if (!d.agree) { msg.textContent = '개인정보 수집·이용·제공에 동의해 주세요.'; return; }
       btn.disabled = true; msg.textContent = '보내는 중…';
       fetch(<?php echo wp_json_encode( $url ); ?>, {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(d)})
