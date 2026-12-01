@@ -5,6 +5,7 @@
 """
 from __future__ import annotations
 
+import hashlib
 import json
 import re
 import shutil
@@ -32,7 +33,7 @@ class AppBundleTest(unittest.TestCase):
                 self.assertTrue(refs)
                 for ref in refs:
                     self.assertTrue(ref.startswith("./"), f"테마 폴더 안에서 열리게 상대 경로: {ref}")
-                    self.assertTrue((app / ref[2:]).is_file(), f"없는 파일: {ref}")
+                    self.assertTrue((app / ref[2:].split("?")[0]).is_file(), f"없는 파일: {ref}")  # ?v= 는 캐시 무효화
                 meta = json.loads((app / "app.json").read_text(encoding="utf-8"))
                 self.assertTrue(meta.get("title") and meta.get("source"), "app.json: 제목·원본")
                 for js in app.glob("assets/*.js"):
@@ -53,8 +54,10 @@ class AppBundleTest(unittest.TestCase):
         앱을 다시 빌드(npm run build:firstlab)하면 index.html 이 새로 생기므로 이 줄이 빠지면 여기서 막음."""
         for app in APPS.iterdir():
             if (app / "index.html").is_file():
-                self.assertIn('src="./embed-fit.js"', (app / "index.html").read_text(encoding="utf-8"), app.name)
                 fit = (app / "embed-fit.js").read_text(encoding="utf-8")
+                # 휴대폰 캐시가 30일이라 내용이 바뀌면 주소(?v=내용 해시 8자)도 바꿔야 새 파일을 받음 (12/1)
+                v = hashlib.sha256((app / "embed-fit.js").read_bytes()).hexdigest()[:8]
+                self.assertIn(f'src="./embed-fit.js?v={v}"', (app / "index.html").read_text(encoding="utf-8"), app.name)
                 self.assertIn("window.frameElement", fit)
                 self.assertIn("document.body.getBoundingClientRect().height", fit)
                 self.assertIn("document.documentElement.scrollHeight", fit)  # 넘치는 내용(결과 상자)까지 — 12/1 전문가 모드
