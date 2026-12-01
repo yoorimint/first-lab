@@ -1,5 +1,5 @@
 {
-  "_설명": "법무사 사무실 상담 문의 배너 (wordpress/mu-plugins/first-lab-consult.php). enabled=true 이고 이름이 있어야 문의를 받는다(전화는 있으면 배너에 표시). 글 배너는 match 가 비면 안 붙는다 — 지금은 디딤돌 계산기 웹판 문의창만 씀. 문의는 bot/consult_notify.py 가 텔레그램으로 보낸다. no_price: 이 분야를 고르면 매매금액 칸을 숨기고 받지 않음 (services 에 있는 이름만).",
+  "_설명": "법무사 사무실 상담 문의 배너 (wordpress/mu-plugins/first-lab-consult.php). enabled=true 이고 이름이 있어야 문의를 받는다(전화는 있으면 배너에 표시). 글 배너는 match 에 맞는 글에만 붙는다 — 지금은 제목에 '디딤돌'이 든 글(12/1 운영자 '디딤돌을 퍼스트랩에 글로')과 디딤돌 계산기 앱의 상담 배너. 문의는 bot/consult_notify.py 가 텔레그램으로 보낸다. no_price: 이 분야를 고르면 매매금액 칸을 숨기고 받지 않음 (services 에 있는 이름만).",
   "enabled": true,
   "office": {
     "name": "법무사 정철석 사무소",
@@ -19,6 +19,8 @@
   "match": {
     "all": false,
     "tags": [],
-    "keywords": []
+    "keywords": [
+      "디딤돌"
+    ]
   }
 }

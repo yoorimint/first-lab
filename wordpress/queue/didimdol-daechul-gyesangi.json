@@ -1,0 +1,811 @@
+{
+ "title": "디딤돌대출 계산기: 한도·금리·월 상환액, 생애최초 2.4억까지",
+ "excerpt": "디딤돌대출 한도는 상품 한도·LTV·DTI 중 가장 작은 금액이에요. 집값·소득을 넣는 계산기와 지방 아파트 4억원 계산 예시, 소득별 금리표까지 정리했어요.",
+ "content_html": "<p>디딤돌대출 한도는 가구별 상품 한도, LTV, DTI로 나온 금액 중 가장 작은 금액이에요.<br>아래 계산기에 집값과 소득을 넣으면 바로 나와요.<br>✔ 일반 2억, 생애최초 2.4억<br>✔ 신혼·2자녀 이상 3.2억<br>✔ 금리 연 2.85~4.15%<br>(2026년 12월 주택도시기금 기준)</p>\n<p>내집마련 디딤돌대출은 세대주가 집을 살 때 받는 주택도시기금 대출이에요. 세대주를 포함한 세대원 모두가 무주택이어야 하고, 분양권·조합원 입주권도 주택으로 쳐요.</p>\n<p>만 30세 미만 단독세대주는 원칙적으로 받을 수 없어요. 순자산이 5.11억원 이하이고, 대출을 받은 집에 직접 들어가 살아야 해요.</p>\n<h2>디딤돌대출 계산기에 무엇을 넣나요</h2>\n<p>계산기 맨 위에서 집 위치, 주택 종류, 가구를 고르고 생애최초 주택 구입 여부와 자녀 수를 골라요. 그다음 본인 연소득과 배우자 연소득, 매매가와 KB시세를 넣어요.</p>\n<p>KB시세를 모르면 매매가만 넣어도 돼요. 다른 대출이 있으면 다른 대출 원금 칸에 넣어야 DTI가 맞게 나와요.</p>\n[firstlab_calc id=\"didimdol\"]\n<p>결과는 '결과 보기'를 누르면 나오고, 가장 작은 한도가 무엇 때문에 정해졌는지도 함께 보여요. 입력을 바꾸면 결과가 다시 접히니 한 번 더 눌러 보세요.</p>\n<p>기간을 10년, 15년, 20년, 30년으로 바꿔 보면 금리와 월 상환액이 함께 바뀌어요.</p>\n<h2>디딤돌대출 한도는 어떻게 계산되나요</h2>\n<p>예를 들어 지방 아파트를 4억원에 생애최초로 사면, LTV 80%로 3억 2,000만원까지 볼 수 있어요. 하지만 생애최초 상품 한도가 2.4억원이라 2억 4,000만원이 한도예요.</p>\n<p>이렇게 세 가지 금액을 구해서 가장 작은 쪽을 따라요. 대출 총액이 매매가격을 넘을 수는 없어요.</p>\n<ul>\n<li><strong>상품 한도</strong>: 가구 유형마다 정해진 최대 금액이에요.</li>\n<li><strong>LTV</strong>: 집값(담보주택 평가액)에 대한 대출 비율이에요. 기본 70%이고, 생애최초 주택구입자는 80%예요. 다만 수도권·규제지역 집이면 생애최초도 70%예요.</li>\n<li><strong>DTI</strong>: 연소득에서 1년 원리금 상환액이 차지하는 비율이에요. 60% 이내여야 해요.</li>\n</ul>\n<p>가구 유형별 기준은 아래와 같아요. 소득은 대출신청인과 배우자의 연소득을 합친 금액이에요.</p>\n<table>\n<thead><tr><th>가구</th><th>부부 소득</th><th>집값</th><th>한도</th></tr></thead>\n<tbody>\n<tr><td>일반</td><td>6천만원 이하</td><td>5억원 이하</td><td>2억원</td></tr>\n<tr><td>생애최초</td><td>7천만원 이하</td><td>5억원 이하</td><td>2.4억원</td></tr>\n<tr><td>2자녀 이상</td><td>7천만원 이하</td><td>6억원 이하</td><td>3.2억원</td></tr>\n<tr><td>신혼가구</td><td>8.5천만원 이하</td><td>6억원 이하</td><td>3.2억원</td></tr>\n</tbody>\n</table>\n<p>신혼가구는 혼인 7년 이내이거나 3개월 안에 결혼할 예정인 가구예요. 부부 소득이 8.5천만원을 넘어도 대출신청인 소득이 6천만원 이하면 받을 수 있어요.</p>\n<p>이때 금리는 기간별 최고 금리에 0.3%p를 더해요. DTI는 대출신청인 한 사람의 소득·부채로 따져요.</p>\n<p>집은 주거 전용면적 85㎡ 이하여야 해요. 수도권을 뺀 도시지역이 아닌 읍·면 지역은 100㎡ 이하예요.</p>\n<p>만 30세 이상 미혼 단독세대주는 기준이 더 좁아요. 평가액 3억원 이하이고 전용면적 60㎡ 이하인 집만 되는데, 수도권을 뺀 도시지역이 아닌 읍·면 지역은 70㎡ 이하예요.</p>\n<p>이때 한도는 1.5억원이고, 생애최초 주택구입자는 2억원이에요.</p>\n<p>2025년 6월 27일까지 계약한 집은 그날 계약분까지 예전 한도를 써요. 일반 2.5억원, 생애최초 3억원, 신혼가구·2자녀 이상 4억원이에요.</p>\n<p class=\"fl-basis\">근거: 주택도시기금 내집마련디딤돌대출 상품 안내</p>\n<h2>계산 예시: 지방 아파트 4억원, 소득 5천만원</h2>\n<p>수도권·규제지역이 아닌 지방 아파트를 4억원에 산다고 해 볼게요. 부부 소득 5,000만원, 다른 대출 없음, 30년 원리금균등 상환이에요.</p>\n<table>\n<thead><tr><th>항목</th><th>생애최초 일반</th><th>생애최초 신혼</th></tr></thead>\n<tbody>\n<tr><td>상품 한도</td><td>2억 4,000만원</td><td>3억 2,000만원</td></tr>\n<tr><td>LTV 80%</td><td>3억 2,000만원</td><td>3억 2,000만원</td></tr>\n<tr><td>대출 금액</td><td>2억 4,000만원</td><td>3억 2,000만원</td></tr>\n<tr><td>금리</td><td>연 3.40%</td><td>연 3.30%</td></tr>\n<tr><td>월 상환액</td><td>1,064,355원</td><td>1,401,457원</td></tr>\n<tr><td>DTI</td><td>25.5%</td><td>33.6%</td></tr>\n</tbody>\n</table>\n<p>일반 가구 금리는 소득 4천만원 초과~7천만원 이하 30년 금리 3.80%에서 시작해요. 생애최초 우대 0.2%p와 지방 인하 0.2%p를 빼면 3.40%예요.</p>\n<p>다만 생애최초 우대는 대출실행일부터 최대 5년만 적용돼요. 그 뒤에는 금리가 올라 월 상환액도 늘 수 있어요.</p>\n<p>생애최초 신혼가구는 신혼부부전용 구입자금 금리표를 써서 30년 3.50%에서 지방 인하 0.2%p를 빼요. 두 경우 모두 DTI가 60%보다 낮아요.</p>\n<p>다만 이 예시는 방 공제가 없다고 보고 계산했어요. 방 공제를 하면 생애최초 신혼 사례는 LTV 금액이 3억 2,000만원보다 줄어 한도도 줄 수 있어요.</p>\n<h2>디딤돌대출 금리는 얼마인가요</h2>\n<p>금리는 부부 소득과 대출 기간으로 정해져요. 아래는 일반 디딤돌대출의 기본 금리예요.</p>\n<table>\n<thead><tr><th>부부 소득</th><th>10년</th><th>15년</th><th>20년</th><th>30년</th></tr></thead>\n<tbody>\n<tr><td>2천만원 이하</td><td>2.85%</td><td>2.95%</td><td>3.05%</td><td>3.10%</td></tr>\n<tr><td>2천만~4천만원</td><td>3.20%</td><td>3.30%</td><td>3.40%</td><td>3.45%</td></tr>\n<tr><td>4천만~7천만원</td><td>3.55%</td><td>3.65%</td><td>3.75%</td><td>3.80%</td></tr>\n<tr><td>7천만~8.5천만원</td><td>3.90%</td><td>4.00%</td><td>4.10%</td><td>4.15%</td></tr>\n</tbody>\n</table>\n<p>표의 구간은 앞 금액 초과, 뒤 금액 이하예요. 생애최초 신혼가구는 신혼부부전용 구입자금으로 연 2.55~3.85%예요.</p>\n<p>집이 지방에 있으면 0.2%p를 낮춰 줘요. 반대로 5년 단위 변동금리는 0.1%p, 10년 고정금리는 0.2%p, 순수 고정금리는 0.3%p를 더해요.</p>\n<p>다만 10년 고정 후 변동금리를 고르면서 대출 기간을 10년으로 하면 0.3%p를 더해요.</p>\n<h3>우대금리</h3>\n<p>아래 첫째 묶음은 하나만, 둘째 묶음은 여러 개를 함께 받을 수 있어요. 다만 우대금리를 모두 합쳐도 0.5%p(다자녀가구 0.7%p)까지예요.</p>\n<ul>\n<li>하나만: 연소득 6천만원 이하 한부모가구 0.5%p, 장애인·다문화·신혼가구·생애최초 0.2%p, 다자녀 0.7%p·2자녀 0.5%p·1자녀 0.3%p</li>\n<li>함께: 청약저축 가입 기간·납입 회차에 따라 0.3~0.5%p, 부동산 전자계약 0.1%p, 산정 금액의 30% 이하만 빌리면 0.1%p</li>\n<li>함께: 대출 실행 1년 뒤부터 원금의 40% 이상을 미리 갚으면 0.2%p, 지방 준공 후 미분양주택 0.2%p</li>\n</ul>\n<p>부동산 전자계약 우대는 2026년 12월 31일 신규 접수분까지예요. 우대를 받아도 최종 금리가 연 1.5%보다 낮아지지는 않아요.</p>\n<p>우대는 대부분 대출실행일부터 최대 5년만 적용돼요. 자녀 우대는 2025년 3월 24일 신규 접수분부터 자녀 1명당 5년씩, 최대 15년이에요.</p>\n<p>신혼부부전용 구입자금은 첫째 묶음 중 자녀 우대만 있어요. 이 상품의 최저 금리는 연 1.2%예요.</p>\n<p class=\"fl-basis\">근거: 주택도시기금 내집마련디딤돌대출·신혼부부전용 구입자금 상품 안내, 주택도시기금 대출 금리 목록</p>\n<h2>계산기 결과와 실제 한도가 다른 이유</h2>\n<p>계산기는 정해진 기준으로 미리 보는 금액이에요. 은행 심사에서는 아래 이유로 더 적게 나올 수 있어요.</p>\n<ul>\n<li><strong>방 공제</strong>: 집값에 LTV를 곱한 금액에서 선순위채권과 임대보증금, 최우선변제 소액임차보증금을 빼요.</li>\n<li><strong>집값 기준</strong>: 평가액은 가격정보, 국토교통부 공시가격, 분양가액, 감정가액 순서로 정해요. 매매가보다 낮게 잡힐 수 있어요.</li>\n<li><strong>다른 대출</strong>: 다른 대출이 있으면 DTI에 들어가서 한도가 줄 수 있어요.</li>\n<li><strong>신용도</strong>: 신용평가 점수가 일정 수준보다 낮거나 연체 정보가 있으면 대출을 받을 수 없어요.</li>\n</ul>\n<p>그래서 계약 전에 수탁은행에서 한 번 더 확인하는 게 안전해요. 대출 심사 상담은 주택도시보증공사 콜센터 1566-9009에서도 받아요.</p>\n<p class=\"fl-basis\">근거: 주택도시기금 내집마련디딤돌대출 상품 안내</p>\n<h2>대출받은 뒤 지켜야 할 것</h2>\n<p>대출받은 날부터 1개월 안에 그 집에 전입해서 2년 이상 살아야 해요. 정당한 이유 없이 지키지 않으면 대출금을 갚아야 해요.</p>\n<p>세입자가 늦게 나가거나 집을 고쳐야 하면 사유서를 내고 전입을 2개월 늘릴 수 있어요. 대출 기간에는 1주택을 유지해야 하고, 다른 집을 얻고 6개월 안에 팔지 않으면 대출금을 회수해요.</p>\n<p>이 1주택 유지 의무는 2024년 6월 19일 신규 접수분부터예요. 상속·결혼·분양권 취득처럼 부득이한 경우는 처분 기한이 3개월~3년으로 따로 있어요.</p>\n<p>중도상환수수료는 3년 안에 갚은 원금에 0.6% 한도로 붙고, 시간이 지날수록 줄어요. 다만 2024년 8월 12일부터 2026년 12월 31일까지 갚은 원금은 수수료가 면제예요.</p>\n<p class=\"fl-basis\">근거: 주택도시기금 내집마련디딤돌대출 상품 안내</p>\n<p><strong>이런 건 꼭 확인하세요</strong></p>\n<ul>\n<li>한도는 상품 한도, LTV, DTI 중 가장 작은 금액이에요.</li>\n<li>수도권·규제지역 집은 생애최초도 LTV 70%예요.</li>\n<li>방 공제와 집값 평가로 실제 한도가 줄 수 있어요.</li>\n<li>대출받은 집에 1개월 안에 전입해서 2년 이상 살아야 해요.</li>\n</ul>\n<p><strong>한 줄 정리:</strong> 디딤돌대출 계산기로 가구 유형과 집값, 소득을 넣어 상품 한도·LTV·DTI 중 가장 작은 금액을 먼저 확인하세요.</p>\n<h2>자주 묻는 질문</h2>\n<h3>신생아 특례 디딤돌대출은 무엇이 다른가요?</h3>\n<p>대출접수일 기준 2년 안에 아이를 낳거나 입양한 가구가 받는 대출로, 2023년 1월 1일 이후 출생아부터예요. 부부 소득 1.3억원 이하, 집값 9억원 이하, 한도 4억원이에요.</p>\n<p>맞벌이는 합산 2억원 이하면 되고, 부부 각자 소득이 1.3억원 이하여야 해요.</p>\n<h3>디딤돌대출은 어디서 신청하나요?</h3>\n<p>주택도시기금 수탁은행에서 신청해요. 내집마련디딤돌대출 안내에 나온 취급은행은 우리·KB국민·하나·NH농협·신한·iM뱅크·부산은행이에요.</p>\n<h3>언제까지 신청해야 하나요?</h3>\n<p>소유권이전등기를 하기 전에 신청해요. 이미 등기했다면 등기 접수일부터 3개월 안에 신청할 수 있어요.</p>\n<h3>대출 기간과 상환 방식은 어떻게 고르나요?</h3>\n<p>기간은 10년, 15년, 20년, 30년 중에서 골라요. 1년 거치나 비거치로 원리금균등, 원금균등, 체증식 상환을 고를 수 있어요.</p>\n",
+ "tags": [
+  "디딤돌대출",
+  "디딤돌대출계산기",
+  "생애최초",
+  "신혼부부",
+  "주택구입자금"
+ ],
+ "category": "부동산·이사",
+ "images": [
+  {
+   "prompt": "a bright empty living room of a newly built Korean apartment with wooden floor and morning sunlight through large windows",
+   "alt": "아침 햇살이 드는 새 아파트의 빈 거실"
+  }
+ ],
+ "keyword": "디딤돌대출계산기",
+ "status": "auto",
+ "serp": {
+  "urls": [
+   "https://blog.naver.com/myway3018/224494611412",
+   "https://blog.naver.com/l-ll-lll-llll-lllll/224485711728",
+   "https://blog.naver.com/ryalsdl6/224497466938",
+   "https://blog.naver.com/honghong0-0/224462791856",
+   "https://blog.naver.com/goon789456/224423158640",
+   "https://blog.naver.com/blueworld109/224496815642",
+   "https://blog.naver.com/kd7150b/224494040979"
+  ],
+  "questions": [
+   "디딤돌대출 한도는 어떻게 계산되나요?",
+   "디딤돌대출 계산기에는 무엇을 넣어야 하나요?",
+   "디딤돌대출 금리는 소득과 만기에 따라 얼마나 달라지나요?",
+   "디딤돌대출 계산기 결과와 실제 은행 승인 한도가 다를 수 있나요?",
+   "디딤돌대출 월 상환액은 얼마나 나오나요?",
+   "중도상환수수료는 얼마인가요?"
+  ],
+  "added": [
+   {
+    "type": "@계산기",
+    "text": "글 안에서 바로 쓰는 디딤돌대출 계산기 (가구·집값·소득으로 한도·금리·월 상환액, 가장 작은 한도의 이유까지)"
+   },
+   {
+    "type": "@계산예시",
+    "text": "지방 아파트 4억원·소득 5천만원으로 생애최초 일반(2억 4,000만원) vs 생애최초 신혼(3억 2,000만원) 한도·금리·월 상환액·DTI 비교"
+   },
+   {
+    "type": "@최신개정",
+    "text": "중도상환수수료 면제와 부동산 전자계약 우대가 2026년 12월 31일까지라는 점"
+   },
+   {
+    "type": "@상황판단",
+    "text": "계산기 결과보다 실제 한도가 적게 나오는 이유 4가지(방 공제·평가액·다른 대출·신용도)"
+   }
+  ]
+ },
+ "review": [
+  {
+   "claim": "디딤돌대출 생애최초 주택구입자 한도 2.4억원 (생애최초 2.4억까지)",
+   "urls": [
+    "https://nhuf.molit.go.kr/FP/FP05/FP0503/FP05030101.jsp"
+   ],
+   "verdict": "맞음",
+   "action": "유지",
+   "round": 2
+  },
+  {
+   "claim": "디딤돌대출 한도는 상품 한도·LTV·DTI 중 가장 작은 금액 (다음 중 작은 금액으로 산정)",
+   "urls": [
+    "https://nhuf.molit.go.kr/FP/FP05/FP0503/FP05030101.jsp"
+   ],
+   "verdict": "맞음",
+   "action": "유지",
+   "round": 2
+  },
+  {
+   "claim": "일반 2억원 한도",
+   "urls": [
+    "https://nhuf.molit.go.kr/FP/FP05/FP0503/FP05030101.jsp"
+   ],
+   "verdict": "맞음",
+   "action": "유지",
+   "round": 2
+  },
+  {
+   "claim": "신혼가구·2자녀 이상 가구 한도 3.2억원",
+   "urls": [
+    "https://nhuf.molit.go.kr/FP/FP05/FP0503/FP05030101.jsp"
+   ],
+   "verdict": "맞음",
+   "action": "유지",
+   "round": 2
+  },
+  {
+   "claim": "대출금리 연 2.85~4.15%",
+   "urls": [
+    "https://nhuf.molit.go.kr/FP/FP05/FP0503/FP05030101.jsp",
+    "https://nhuf.molit.go.kr/init/include/NewBabyGetInform.jsp?newBabyGetBuySelect=newMearryHouse&productgb=F"
+   ],
+   "verdict": "맞음",
+   "action": "유지",
+   "round": 2
+  },
+  {
+   "claim": "2026년 12월 주택도시기금 기준 (순자산 2026년도 기준 5.11억원)",
+   "urls": [
+    "https://nhuf.molit.go.kr/FP/FP05/FP0503/FP05030101.jsp"
+   ],
+   "verdict": "맞음",
+   "action": "유지",
+   "round": 2
+  },
+  {
+   "claim": "세대주가 집을 살 때 받는 주택도시기금 대출",
+   "urls": [
+    "https://nhuf.molit.go.kr/FP/FP05/FP0503/FP05030101.jsp"
+   ],
+   "verdict": "맞음",
+   "action": "수정",
+   "round": 2,
+   "rechecked": true
+  },
+  {
+   "claim": "세대주를 포함한 세대원 모두가 무주택이어야 함",
+   "urls": [
+    "https://nhuf.molit.go.kr/FP/FP05/FP0503/FP05030101.jsp"
+   ],
+   "verdict": "맞음",
+   "action": "수정",
+   "round": 2,
+   "rechecked": true
+  },
+  {
+   "claim": "분양권·조합원 입주권도 주택 보유로 봄",
+   "urls": [
+    "https://nhuf.molit.go.kr/FP/FP05/FP0503/FP05030101.jsp"
+   ],
+   "verdict": "맞음",
+   "action": "수정",
+   "round": 2,
+   "rechecked": true
+  },
+  {
+   "claim": "만 30세 미만 단독세대주는 원칙적으로 대출 제외",
+   "urls": [
+    "https://nhuf.molit.go.kr/FP/FP05/FP0503/FP05030101.jsp"
+   ],
+   "verdict": "맞음",
+   "action": "수정",
+   "round": 2,
+   "rechecked": true
+  },
+  {
+   "claim": "순자산 5.11억원 이하",
+   "urls": [
+    "https://nhuf.molit.go.kr/FP/FP05/FP0503/FP05030101.jsp"
+   ],
+   "verdict": "맞음",
+   "action": "유지",
+   "round": 2
+  },
+  {
+   "claim": "대출받은 집에 직접 들어가 살아야 함 (실거주 의무)",
+   "urls": [
+    "https://nhuf.molit.go.kr/FP/FP05/FP0503/FP05030101.jsp"
+   ],
+   "verdict": "맞음",
+   "action": "유지",
+   "round": 2
+  },
+  {
+   "claim": "계산기 입력: 집 위치·주택 종류·가구·생애최초 주택 구입·자녀 수, 본인 연소득·배우자 연소득·매매가·KB시세",
+   "urls": [
+    "https://nhuf.molit.go.kr/FP/FP05/FP0503/FP05030101.jsp"
+   ],
+   "verdict": "맞음",
+   "action": "유지",
+   "round": 2
+  },
+  {
+   "claim": "주택가격은 KB시세(가격정보)와 매매가 중 낮은 금액 — KB시세를 모르면 매매가로 봄",
+   "urls": [
+    "https://nhuf.molit.go.kr/FP/FP05/FP0503/FP05030101.jsp"
+   ],
+   "verdict": "맞음",
+   "action": "유지",
+   "round": 2
+  },
+  {
+   "claim": "다른 대출이 있으면 DTI에 들어감",
+   "urls": [
+    "https://nhuf.molit.go.kr/FP/FP05/FP0503/FP05030101.jsp"
+   ],
+   "verdict": "맞음",
+   "action": "유지",
+   "round": 2
+  },
+  {
+   "claim": "결과는 '결과 보기'를 누르면 나오고 입력을 바꾸면 다시 접힘 (계산기 화면)",
+   "urls": [
+    "https://nhuf.molit.go.kr/FP/FP05/FP0503/FP05030101.jsp"
+   ],
+   "verdict": "맞음",
+   "action": "수정",
+   "round": 2,
+   "rechecked": true
+  },
+  {
+   "claim": "대출 기간 10년·15년·20년·30년에 따라 금리가 달라짐",
+   "urls": [
+    "https://nhuf.molit.go.kr/FP/FP05/FP0503/FP05030101.jsp",
+    "https://nhuf.molit.go.kr/init/include/NewBabyGetInform.jsp?newBabyGetBuySelect=newMearryHouse&productgb=F"
+   ],
+   "verdict": "맞음",
+   "action": "유지",
+   "round": 2
+  },
+  {
+   "claim": "예시: 지방 아파트 4억원을 생애최초로 사면 LTV 80%로 3억 2,000만원, 생애최초 상품 한도 2.4억원이라 2억 4,000만원이 한도",
+   "urls": [
+    "https://nhuf.molit.go.kr/FP/FP05/FP0503/FP05030101.jsp"
+   ],
+   "verdict": "맞음",
+   "action": "유지",
+   "round": 2
+  },
+  {
+   "claim": "대출 총액은 매매가격을 넘을 수 없음",
+   "urls": [
+    "https://nhuf.molit.go.kr/FP/FP05/FP0503/FP05030101.jsp"
+   ],
+   "verdict": "맞음",
+   "action": "유지",
+   "round": 2
+  },
+  {
+   "claim": "LTV 기본 70%, 생애최초 주택구입자 80%, 수도권·규제지역은 생애최초도 70%",
+   "urls": [
+    "https://nhuf.molit.go.kr/FP/FP05/FP0503/FP05030101.jsp"
+   ],
+   "verdict": "맞음",
+   "action": "유지",
+   "round": 2
+  },
+  {
+   "claim": "DTI 60% 이내",
+   "urls": [
+    "https://nhuf.molit.go.kr/FP/FP05/FP0503/FP05030101.jsp"
+   ],
+   "verdict": "맞음",
+   "action": "유지",
+   "round": 2
+  },
+  {
+   "claim": "소득은 대출신청인과 배우자의 연소득 합산",
+   "urls": [
+    "https://nhuf.molit.go.kr/FP/FP05/FP0503/FP05030101.jsp"
+   ],
+   "verdict": "맞음",
+   "action": "유지",
+   "round": 2
+  },
+  {
+   "claim": "일반: 부부 소득 6천만원 이하, 집값 5억원 이하, 한도 2억원",
+   "urls": [
+    "https://nhuf.molit.go.kr/FP/FP05/FP0503/FP05030101.jsp"
+   ],
+   "verdict": "맞음",
+   "action": "유지",
+   "round": 2
+  },
+  {
+   "claim": "생애최초: 부부 소득 7천만원 이하, 집값 5억원 이하, 한도 2.4억원",
+   "urls": [
+    "https://nhuf.molit.go.kr/FP/FP05/FP0503/FP05030101.jsp"
+   ],
+   "verdict": "맞음",
+   "action": "유지",
+   "round": 2
+  },
+  {
+   "claim": "2자녀 이상: 부부 소득 7천만원 이하, 집값 6억원 이하, 한도 3.2억원",
+   "urls": [
+    "https://nhuf.molit.go.kr/FP/FP05/FP0503/FP05030101.jsp"
+   ],
+   "verdict": "맞음",
+   "action": "유지",
+   "round": 2
+  },
+  {
+   "claim": "신혼가구: 부부 소득 8.5천만원 이하, 집값 6억원 이하, 한도 3.2억원",
+   "urls": [
+    "https://nhuf.molit.go.kr/FP/FP05/FP0503/FP05030101.jsp"
+   ],
+   "verdict": "맞음",
+   "action": "유지",
+   "round": 2
+  },
+  {
+   "claim": "신혼가구는 혼인 7년 이내 또는 3개월 안 결혼 예정 가구",
+   "urls": [
+    "https://nhuf.molit.go.kr/FP/FP05/FP0503/FP05030601.jsp"
+   ],
+   "verdict": "맞음",
+   "action": "유지",
+   "round": 2
+  },
+  {
+   "claim": "부부 소득이 8.5천만원을 넘어도 대출신청인 소득이 6천만원 이하면 신혼가구 대출 가능",
+   "urls": [
+    "https://nhuf.molit.go.kr/FP/FP05/FP0503/FP05030101.jsp"
+   ],
+   "verdict": "맞음",
+   "action": "유지",
+   "round": 2
+  },
+  {
+   "claim": "그 경우 금리는 기간별 최고 금리에 0.3%p 가산",
+   "urls": [
+    "https://nhuf.molit.go.kr/FP/FP05/FP0503/FP05030101.jsp"
+   ],
+   "verdict": "맞음",
+   "action": "수정",
+   "round": 2,
+   "rechecked": true
+  },
+  {
+   "claim": "그 경우 DTI는 대출신청인 한 사람의 소득·부채로 산정",
+   "urls": [
+    "https://nhuf.molit.go.kr/FP/FP05/FP0503/FP05030101.jsp"
+   ],
+   "verdict": "맞음",
+   "action": "수정",
+   "round": 2,
+   "rechecked": true
+  },
+  {
+   "claim": "주거 전용면적 85㎡ 이하, 수도권을 뺀 도시지역이 아닌 읍·면 지역은 100㎡ 이하",
+   "urls": [
+    "https://nhuf.molit.go.kr/FP/FP05/FP0503/FP05030101.jsp"
+   ],
+   "verdict": "맞음",
+   "action": "유지",
+   "round": 2
+  },
+  {
+   "claim": "만 30세 이상 미혼 단독세대주: 평가액 3억원 이하, 전용면적 60㎡(읍·면 지역 70㎡) 이하",
+   "urls": [
+    "https://nhuf.molit.go.kr/FP/FP05/FP0503/FP05030101.jsp"
+   ],
+   "verdict": "맞음",
+   "action": "수정",
+   "round": 2,
+   "rechecked": true
+  },
+  {
+   "claim": "미혼 단독세대주 한도 1.5억원, 생애최초 주택구입자는 2억원",
+   "urls": [
+    "https://nhuf.molit.go.kr/FP/FP05/FP0503/FP05030101.jsp"
+   ],
+   "verdict": "맞음",
+   "action": "유지",
+   "round": 2
+  },
+  {
+   "claim": "2025년 6월 27일 계약분까지 예전 한도: 일반 2.5억원, 생애최초 3억원, 신혼가구·2자녀 이상 4억원",
+   "urls": [
+    "https://nhuf.molit.go.kr/FP/FP05/FP0503/FP05030101.jsp",
+    "https://www.fsc.go.kr/no010101/84824"
+   ],
+   "verdict": "맞음",
+   "action": "수정",
+   "round": 2,
+   "rechecked": true
+  },
+  {
+   "claim": "예시 조건: 지방 아파트 4억원, 부부 소득 5,000만원, 30년 원리금균등",
+   "urls": [
+    "https://nhuf.molit.go.kr/FP/FP05/FP0503/FP05030101.jsp",
+    "https://nhuf.molit.go.kr/init/include/NewBabyGetInform.jsp?newBabyGetBuySelect=newMearryHouse&productgb=F"
+   ],
+   "verdict": "맞음",
+   "action": "유지",
+   "round": 2
+  },
+  {
+   "claim": "예시 생애최초 일반: 대출 2억 4,000만원, 연 3.40%, 월 상환액 1,064,355원, DTI 25.5%",
+   "urls": [
+    "https://nhuf.molit.go.kr/FP/FP05/FP0503/FP05030101.jsp",
+    "https://nhuf.molit.go.kr/init/include/NewBabyGetInform.jsp?newBabyGetBuySelect=newMearryHouse&productgb=F"
+   ],
+   "verdict": "맞음",
+   "action": "유지",
+   "round": 2
+  },
+  {
+   "claim": "예시 생애최초 신혼: 상품 한도·LTV 80% 3억 2,000만원, 연 3.30%, 월 상환액 1,401,457원, DTI 33.6%",
+   "urls": [
+    "https://nhuf.molit.go.kr/init/include/NewBabyGetInform.jsp?newBabyGetBuySelect=newMearryHouse&productgb=H",
+    "https://nhuf.molit.go.kr/FP/FP05/FP0503/FP05030601.jsp"
+   ],
+   "verdict": "맞음",
+   "action": "유지",
+   "round": 2
+  },
+  {
+   "claim": "일반 소득 4천만원 초과~7천만원 이하 30년 금리 3.80%, 생애최초 우대 0.2%p와 지방 인하 0.2%p를 빼면 3.40%",
+   "urls": [
+    "https://nhuf.molit.go.kr/FP/FP05/FP0503/FP05030101.jsp",
+    "https://nhuf.molit.go.kr/init/include/NewBabyGetInform.jsp?newBabyGetBuySelect=newMearryHouse&productgb=F"
+   ],
+   "verdict": "맞음",
+   "action": "유지",
+   "round": 2
+  },
+  {
+   "claim": "생애최초 우대는 대출실행일부터 최대 5년 적용",
+   "urls": [
+    "https://nhuf.molit.go.kr/FP/FP05/FP0503/FP05030101.jsp"
+   ],
+   "verdict": "맞음",
+   "action": "수정",
+   "round": 2,
+   "rechecked": true
+  },
+  {
+   "claim": "생애최초 신혼가구는 신혼부부전용 구입자금 금리표: 30년 3.50%에서 지방 0.2%p 인하 → 3.30%",
+   "urls": [
+    "https://nhuf.molit.go.kr/init/include/NewBabyGetInform.jsp?newBabyGetBuySelect=newMearryHouse&productgb=H",
+    "https://nhuf.molit.go.kr/FP/FP05/FP0503/FP05030601.jsp"
+   ],
+   "verdict": "맞음",
+   "action": "유지",
+   "round": 2
+  },
+  {
+   "claim": "두 예시 모두 DTI 60%보다 낮음",
+   "urls": [
+    "https://nhuf.molit.go.kr/FP/FP05/FP0503/FP05030101.jsp"
+   ],
+   "verdict": "맞음",
+   "action": "유지",
+   "round": 2
+  },
+  {
+   "claim": "예시는 방 공제가 없다고 보고 계산, 방 공제를 하면 LTV 금액이 3억 2,000만원보다 줄 수 있음 (대출금액 산식)",
+   "urls": [
+    "https://nhuf.molit.go.kr/FP/FP05/FP0503/FP05030601.jsp"
+   ],
+   "verdict": "맞음",
+   "action": "수정",
+   "round": 2,
+   "rechecked": true
+  },
+  {
+   "claim": "금리는 부부 소득과 대출 기간으로 정함",
+   "urls": [
+    "https://nhuf.molit.go.kr/FP/FP05/FP0503/FP05030101.jsp"
+   ],
+   "verdict": "맞음",
+   "action": "유지",
+   "round": 2
+  },
+  {
+   "claim": "일반 디딤돌 금리 2천만원 이하: 2.85%·2.95%·3.05%·3.10%",
+   "urls": [
+    "https://nhuf.molit.go.kr/init/include/NewBabyGetInform.jsp?newBabyGetBuySelect=newMearryHouse&productgb=F",
+    "https://nhuf.molit.go.kr/FP/FP05/FP0503/FP05030101.jsp"
+   ],
+   "verdict": "맞음",
+   "action": "유지",
+   "round": 2
+  },
+  {
+   "claim": "2천만~4천만원: 3.20%·3.30%·3.40%·3.45%",
+   "urls": [
+    "https://nhuf.molit.go.kr/init/include/NewBabyGetInform.jsp?newBabyGetBuySelect=newMearryHouse&productgb=F",
+    "https://nhuf.molit.go.kr/FP/FP05/FP0503/FP05030101.jsp"
+   ],
+   "verdict": "맞음",
+   "action": "유지",
+   "round": 2
+  },
+  {
+   "claim": "4천만~7천만원: 3.55%·3.65%·3.75%·3.80%",
+   "urls": [
+    "https://nhuf.molit.go.kr/init/include/NewBabyGetInform.jsp?newBabyGetBuySelect=newMearryHouse&productgb=F",
+    "https://nhuf.molit.go.kr/FP/FP05/FP0503/FP05030101.jsp"
+   ],
+   "verdict": "맞음",
+   "action": "유지",
+   "round": 2
+  },
+  {
+   "claim": "7천만~8.5천만원: 3.90%·4.00%·4.10%·4.15%",
+   "urls": [
+    "https://nhuf.molit.go.kr/init/include/NewBabyGetInform.jsp?newBabyGetBuySelect=newMearryHouse&productgb=F",
+    "https://nhuf.molit.go.kr/FP/FP05/FP0503/FP05030101.jsp"
+   ],
+   "verdict": "맞음",
+   "action": "유지",
+   "round": 2
+  },
+  {
+   "claim": "소득 구간은 앞 금액 초과, 뒤 금액 이하",
+   "urls": [
+    "https://nhuf.molit.go.kr/FP/FP05/FP0503/FP05030101.jsp"
+   ],
+   "verdict": "맞음",
+   "action": "유지",
+   "round": 2
+  },
+  {
+   "claim": "생애최초 신혼가구는 신혼부부전용 구입자금으로 연 2.55~3.85%",
+   "urls": [
+    "https://nhuf.molit.go.kr/FP/FP05/FP0503/FP05030601.jsp",
+    "https://nhuf.molit.go.kr/init/include/NewBabyGetInform.jsp?newBabyGetBuySelect=newMearryHouse&productgb=H"
+   ],
+   "verdict": "맞음",
+   "action": "유지",
+   "round": 2
+  },
+  {
+   "claim": "지방 주택 0.2%p 인하",
+   "urls": [
+    "https://nhuf.molit.go.kr/FP/FP05/FP0503/FP05030101.jsp"
+   ],
+   "verdict": "맞음",
+   "action": "유지",
+   "round": 2
+  },
+  {
+   "claim": "5년 단위 변동금리 0.1%p, 10년 고정금리 0.2%p, 순수 고정금리 0.3%p 가산",
+   "urls": [
+    "https://nhuf.molit.go.kr/FP/FP05/FP0503/FP05030101.jsp"
+   ],
+   "verdict": "맞음",
+   "action": "유지",
+   "round": 2
+  },
+  {
+   "claim": "10년 고정 후 변동금리를 고르면서 대출 기간을 10년으로 하면 0.3%p 가산",
+   "urls": [
+    "https://nhuf.molit.go.kr/FP/FP05/FP0503/FP05030101.jsp"
+   ],
+   "verdict": "맞음",
+   "action": "수정",
+   "round": 2,
+   "rechecked": true
+  },
+  {
+   "claim": "중복 안 되는 우대: 연소득 6천만원 이하 한부모가구 0.5%p, 장애인·다문화·신혼가구·생애최초 0.2%p, 다자녀 0.7%p·2자녀 0.5%p·1자녀 0.3%p",
+   "urls": [
+    "https://nhuf.molit.go.kr/FP/FP05/FP0503/FP05030101.jsp"
+   ],
+   "verdict": "맞음",
+   "action": "유지",
+   "round": 2
+  },
+  {
+   "claim": "우대금리 합계 상한 0.5%p(다자녀가구 0.7%p)",
+   "urls": [
+    "https://nhuf.molit.go.kr/FP/FP05/FP0503/FP05030101.jsp"
+   ],
+   "verdict": "맞음",
+   "action": "유지",
+   "round": 2
+  },
+  {
+   "claim": "함께 받는 우대: 청약저축 가입 기간·납입 회차에 따라 0.3~0.5%p",
+   "urls": [
+    "https://nhuf.molit.go.kr/FP/FP05/FP0503/FP05030101.jsp"
+   ],
+   "verdict": "맞음",
+   "action": "수정",
+   "round": 2,
+   "rechecked": true
+  },
+  {
+   "claim": "함께 받는 우대: 부동산 전자계약 0.1%p, 산정 금액의 30% 이하 신청 0.1%p",
+   "urls": [
+    "https://nhuf.molit.go.kr/FP/FP05/FP0503/FP05030101.jsp"
+   ],
+   "verdict": "맞음",
+   "action": "유지",
+   "round": 2
+  },
+  {
+   "claim": "함께 받는 우대: 실행 1년 뒤부터 원금 40% 이상 중도상환 0.2%p, 지방 준공 후 미분양주택 0.2%p",
+   "urls": [
+    "https://nhuf.molit.go.kr/FP/FP05/FP0503/FP05030101.jsp"
+   ],
+   "verdict": "맞음",
+   "action": "수정",
+   "round": 2,
+   "rechecked": true
+  },
+  {
+   "claim": "부동산 전자계약 우대는 2026년 12월 31일 신규 접수분까지",
+   "urls": [
+    "https://nhuf.molit.go.kr/FP/FP05/FP0503/FP05030101.jsp"
+   ],
+   "verdict": "맞음",
+   "action": "유지",
+   "round": 2
+  },
+  {
+   "claim": "우대 후 최종 금리가 연 1.5%보다 낮아지지 않음",
+   "urls": [
+    "https://nhuf.molit.go.kr/FP/FP05/FP0503/FP05030101.jsp"
+   ],
+   "verdict": "맞음",
+   "action": "유지",
+   "round": 2
+  },
+  {
+   "claim": "우대는 대부분 대출실행일부터 최대 5년 적용",
+   "urls": [
+    "https://nhuf.molit.go.kr/FP/FP05/FP0503/FP05030101.jsp"
+   ],
+   "verdict": "맞음",
+   "action": "수정",
+   "round": 2,
+   "rechecked": true
+  },
+  {
+   "claim": "자녀 우대는 2025년 3월 24일 신규 접수분부터 자녀 1명당 5년, 최대 15년",
+   "urls": [
+    "https://nhuf.molit.go.kr/FP/FP05/FP0503/FP05030101.jsp"
+   ],
+   "verdict": "맞음",
+   "action": "수정",
+   "round": 2,
+   "rechecked": true
+  },
+  {
+   "claim": "신혼부부전용 구입자금 우대는 자녀 우대만, 최저 금리 연 1.2%",
+   "urls": [
+    "https://nhuf.molit.go.kr/FP/FP05/FP0503/FP05030601.jsp"
+   ],
+   "verdict": "맞음",
+   "action": "수정",
+   "round": 2,
+   "rechecked": true
+  },
+  {
+   "claim": "방 공제: 집값×LTV에서 선순위채권·임대보증금·최우선변제 소액임차보증금을 뺌",
+   "urls": [
+    "https://nhuf.molit.go.kr/FP/FP05/FP0503/FP05030101.jsp"
+   ],
+   "verdict": "맞음",
+   "action": "유지",
+   "round": 2
+  },
+  {
+   "claim": "평가액 순서: 가격정보, 국토교통부 공시가격, 분양가액, 감정가액",
+   "urls": [
+    "https://nhuf.molit.go.kr/FP/FP05/FP0503/FP05030101.jsp"
+   ],
+   "verdict": "맞음",
+   "action": "유지",
+   "round": 2
+  },
+  {
+   "claim": "신용평가 점수가 일정 수준 미만이거나 연체 정보가 있으면 대출 불가",
+   "urls": [
+    "https://nhuf.molit.go.kr/FP/FP05/FP0503/FP05030101.jsp"
+   ],
+   "verdict": "맞음",
+   "action": "유지",
+   "round": 2
+  },
+  {
+   "claim": "대출 심사 상담 주택도시보증공사 콜센터 1566-9009",
+   "urls": [
+    "https://nhuf.molit.go.kr/FP/FP05/FP0503/FP05030101.jsp"
+   ],
+   "verdict": "맞음",
+   "action": "유지",
+   "round": 2
+  },
+  {
+   "claim": "대출받은 날부터 1개월 안에 전입해 2년 이상 실거주, 정당한 이유 없이 어기면 대출금 상환",
+   "urls": [
+    "https://nhuf.molit.go.kr/FP/FP05/FP0503/FP05030101.jsp"
+   ],
+   "verdict": "맞음",
+   "action": "유지",
+   "round": 2
+  },
+  {
+   "claim": "세입자 퇴거 지연·집수리 등은 사유서를 내면 전입 2개월 연장",
+   "urls": [
+    "https://nhuf.molit.go.kr/FP/FP05/FP0503/FP05030101.jsp"
+   ],
+   "verdict": "맞음",
+   "action": "유지",
+   "round": 2
+  },
+  {
+   "claim": "대출 기간 1주택 유지, 추가 주택을 6개월 안에 처분하지 않으면 대출금 회수",
+   "urls": [
+    "https://nhuf.molit.go.kr/FP/FP05/FP0503/FP05030101.jsp"
+   ],
+   "verdict": "맞음",
+   "action": "수정",
+   "round": 2,
+   "rechecked": true
+  },
+  {
+   "claim": "1주택 유지 의무는 2024년 6월 19일 신규 접수분부터, 상속·결혼·분양권 취득 등은 처분 기한 3개월~3년",
+   "urls": [
+    "https://nhuf.molit.go.kr/FP/FP05/FP0503/FP05030101.jsp"
+   ],
+   "verdict": "맞음",
+   "action": "수정",
+   "round": 2,
+   "rechecked": true
+  },
+  {
+   "claim": "중도상환수수료: 3년 안 상환 원금에 0.6% 한도, 경과일수에 따라 줄어듦",
+   "urls": [
+    "https://nhuf.molit.go.kr/FP/FP05/FP0503/FP05030101.jsp"
+   ],
+   "verdict": "맞음",
+   "action": "유지",
+   "round": 2
+  },
+  {
+   "claim": "2024년 8월 12일부터 2026년 12월 31일까지 상환 원금은 중도상환수수료 면제",
+   "urls": [
+    "https://nhuf.molit.go.kr/FP/FP05/FP0503/FP05030101.jsp"
+   ],
+   "verdict": "맞음",
+   "action": "유지",
+   "round": 2
+  },
+  {
+   "claim": "신생아 특례: 대출접수일 기준 2년 안 출산·입양, 2023년 1월 1일 이후 출생아",
+   "urls": [
+    "https://nhuf.molit.go.kr/FP/FP05/FP0503/FP05030801.jsp"
+   ],
+   "verdict": "맞음",
+   "action": "수정",
+   "round": 2,
+   "rechecked": true
+  },
+  {
+   "claim": "신생아 특례: 부부 소득 1.3억원 이하, 집값 9억원 이하, 한도 4억원",
+   "urls": [
+    "https://nhuf.molit.go.kr/FP/FP05/FP0503/FP05030801.jsp"
+   ],
+   "verdict": "맞음",
+   "action": "유지",
+   "round": 2
+  },
+  {
+   "claim": "신생아 특례 맞벌이: 합산 2억원 이하, 부부 각자 1.3억원 이하",
+   "urls": [
+    "https://nhuf.molit.go.kr/FP/FP05/FP0503/FP05030801.jsp"
+   ],
+   "verdict": "맞음",
+   "action": "수정",
+   "round": 2,
+   "rechecked": true
+  },
+  {
+   "claim": "취급은행: 우리·KB국민·하나·NH농협·신한·iM뱅크·부산은행",
+   "urls": [
+    "https://nhuf.molit.go.kr/FP/FP05/FP0503/FP05030101.jsp"
+   ],
+   "verdict": "맞음",
+   "action": "수정",
+   "round": 2,
+   "rechecked": true
+  },
+  {
+   "claim": "신청 시기: 소유권이전등기 전, 등기했으면 등기 접수일부터 3개월 안",
+   "urls": [
+    "https://nhuf.molit.go.kr/FP/FP05/FP0503/FP05030101.jsp"
+   ],
+   "verdict": "맞음",
+   "action": "유지",
+   "round": 2
+  },
+  {
+   "claim": "대출기간 10년·15년·20년·30년, 1년 거치 또는 비거치, 원리금균등·원금균등·체증식",
+   "urls": [
+    "https://nhuf.molit.go.kr/FP/FP05/FP0503/FP05030101.jsp"
+   ],
+   "verdict": "맞음",
+   "action": "유지",
+   "round": 2
+  }
+ ],
+ "sources": [
+  {
+   "name": "주택도시기금 내집마련디딤돌대출 상품 안내",
+   "url": "https://nhuf.molit.go.kr/FP/FP05/FP0503/FP05030101.jsp"
+  },
+  {
+   "name": "주택도시기금 신혼부부전용 구입자금 상품 안내",
+   "url": "https://nhuf.molit.go.kr/FP/FP05/FP0503/FP05030601.jsp"
+  },
+  {
+   "name": "주택도시기금 신생아 특례 디딤돌대출 상품 안내",
+   "url": "https://nhuf.molit.go.kr/FP/FP05/FP0503/FP05030801.jsp"
+  }
+ ]
+}

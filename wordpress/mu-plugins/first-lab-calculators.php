@@ -5,6 +5,11 @@
  *
  * 요율(data/<id>.json)은 화면에 data-rates 로 넣어 추가 요청 없이 계산한다.
  * 스크립트·스타일은 계산기가 들어간 페이지에서만 불러온다.
+ *
+ * 앱 계산기 (12/1 운영자 '디딤돌을 퍼스트랩에 글로'): defs 대신 calculators/apps/<id>/index.html 이 있으면 그 화면을 iframe 으로 넣는다.
+ * 원본이 다른 저장소에 있는 큰 계산기용 — 디딤돌대출 계산기는 사주데이 toss-didim 을 `npm run build:firstlab` 으로 만든 것 (apps/<id>/app.json 에 원본).
+ * 코드를 두 벌로 두지 않으려고 옮겨 쓰지 않는다. 같은 [firstlab_calc id] 라 독립 검수(calc:<id>)·계산기 홈 등 관문은 그대로 적용.
+ * 높이·상담은 같은 출처 postMessage: {source:'firstlab-app', type:'height'|'consult'} → 높이 맞춤 / 글의 법무사 문의 상자(first-lab-consult.php) 열기.
  */
 
 defined( 'ABSPATH' ) || exit;
@@ -47,12 +52,65 @@ function firstlab_calc_rates( string $rel ): string {
 	return (string) wp_json_encode( $data, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES );
 }
 
+/** 앱 계산기 iframe (+ 한 페이지에 한 번만 메시지 받는 스크립트). 앱이 없으면 ''. */
+function firstlab_calc_app( string $id ): string {
+	$index = "/apps/$id/index.html";
+	if ( '' === $id || ! is_readable( firstlab_calc_path( $index ) ) ) {
+		return '';
+	}
+	$meta  = json_decode( (string) @file_get_contents( firstlab_calc_path( "/apps/$id/app.json" ) ), true );
+	$title = is_array( $meta ) && ! empty( $meta['title'] ) ? (string) $meta['title'] : '계산기';
+	$src   = add_query_arg( 'v', (string) filemtime( firstlab_calc_path( $index ) ), firstlab_calc_url( $index ) );   // 다시 만들면 새로 받게
+	$html  = sprintf(
+		'<div class="firstlab-app"><iframe src="%s" title="%s" data-app="%s" style="display:block;width:100%%;height:760px;border:0" loading="lazy"></iframe>'
+		. '<noscript>계산기는 자바스크립트를 켜야 동작합니다.</noscript></div>',
+		esc_url( $src ),
+		esc_attr( $title ),
+		esc_attr( $id )
+	);
+	static $listening = false;
+	if ( ! $listening ) {
+		$listening = true;
+		$html     .= firstlab_calc_app_script();
+	}
+	return $html;
+}
+
+/** 앱 iframe 의 메시지 받기: 높이 맞춤, 상담 배너 → 글의 문의 상자 열기 (같은 출처·우리 iframe 이 보낸 것만). */
+function firstlab_calc_app_script(): string {
+	return <<<'JS'
+<script>
+(function(){
+  window.addEventListener('message', function(e){
+    var d = e.data || {};
+    if (e.origin !== location.origin || d.source !== 'firstlab-app') return;
+    var frame = Array.prototype.find.call(document.querySelectorAll('.firstlab-app iframe'), function(f){ return f.contentWindow === e.source; });
+    if (!frame) return;
+    if (d.type === 'height' && d.height > 200 && d.height < 20000) { frame.style.height = Math.ceil(d.height) + 'px'; return; }
+    if (d.type !== 'consult') return;
+    var box = document.querySelector('.fl-consult');
+    var form = box && box.querySelector('form[data-fl-consult]');
+    if (!form) return;   // 문의 상자가 없는 화면 → 답하지 않으면 앱이 자기 문의창을 띄움
+    var details = box.querySelector('details'); if (details) details.open = true;
+    var price = form.elements['price'];
+    if (price && !price.value && typeof d.price === 'string') price.value = d.price.slice(0, 30);
+    box.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    e.source.postMessage({ source: 'firstlab-page', type: 'consult-ok' }, location.origin);
+  });
+})();
+</script>
+JS;
+}
+
 add_shortcode(
 	'firstlab_calc',
 	static function ( $atts ): string {
 		$id   = sanitize_key( (string) ( $atts['id'] ?? '' ) );
 		$def  = "/defs/$id.js";
 		$data = "/data/$id.json";
+		if ( '' !== $id && ! is_readable( firstlab_calc_path( $def ) ) && '' !== ( $app = firstlab_calc_app( $id ) ) ) {
+			return $app;
+		}
 		if ( '' === $id || ! is_readable( firstlab_calc_path( $def ) ) || ! is_readable( firstlab_calc_path( $data ) ) ) {
 			return ''; // 없는 계산기는 조용히 생략 (글은 그대로 보임)
 		}
