@@ -220,6 +220,16 @@ add_action(
 	}
 );
 
+/** 연속 작성 칸 기록(continuous, continuous_2 …)을 뺀 상태 — 다음 시작 때 새로 시작 (bot/run.py slot_key) */
+function firstlab_bot_clear_slots( array $state ): array {
+	foreach ( array_keys( $state ) as $key ) {
+		if ( 'continuous' === $key || preg_match( '/^continuous_\d+$/', (string) $key ) ) {
+			unset( $state[ $key ] );
+		}
+	}
+	return $state;
+}
+
 const FIRSTLAB_BOT_CONTINUOUS = 'firstlab_bot_continuous'; // 연속 작성 켜짐(1)/꺼짐(0) — 서버 봇이 1분마다 확인 (bot/run.py continuous_step)
 
 // '연속 작성 시작·정지' → 값만 바꾸고, 실제 실행은 서버 봇이 처리
@@ -230,6 +240,10 @@ add_action(
 			wp_die( '권한이 없습니다.' );
 		}
 		check_admin_referer( 'firstlab_bot_continuous' );
+		if ( empty( $_POST['start'] ) ) {
+			// 정지 → 칸 기록도 바로 지움. 1분 안에 정지·시작을 누르면 봇이 '꺼짐'을 못 봐서 실패한 칸이 90분을 그대로 기다렸음 (12/1 11:4x)
+			update_option( FIRSTLAB_BOT_STATE, firstlab_bot_clear_slots( (array) get_option( FIRSTLAB_BOT_STATE, array() ) ), false );
+		}
 		update_option( FIRSTLAB_BOT_CONTINUOUS, empty( $_POST['start'] ) ? '0' : '1', false );
 		wp_safe_redirect( admin_url( 'options-general.php?page=firstlab-bot' ) );
 		exit;

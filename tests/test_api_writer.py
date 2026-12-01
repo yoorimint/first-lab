@@ -144,6 +144,25 @@ class DispatchTest(_Base):
         self.assertEqual(state["continuous"]["fails"], 1)  # 시작 성공(mock) → 이전 실패 1번만 남음
         self.assertNotIn("start_failed", state["continuous"])
 
+    def test_stop_button_clears_slots(self):
+        """12/1: 정지·시작을 1분 안에 누르면 봇이 정지를 못 봐서 실패한 칸이 그대로 남음 → 정지 버튼이 칸 기록을 바로 지움."""
+        import shutil, subprocess, tempfile, os, json as _json
+        if not shutil.which("php"):
+            self.skipTest("php 없음")
+        src = (ROOT / "wordpress" / "mu-plugins" / "first-lab-bot-settings.php").read_text(encoding="utf-8")
+        self.assertIn("firstlab_bot_clear_slots( (array) get_option( FIRSTLAB_BOT_STATE", src)
+        func = src[src.index("function firstlab_bot_clear_slots"):src.index("const FIRSTLAB_BOT_CONTINUOUS =")]
+        code = "<?php\n" + func + "echo json_encode(firstlab_bot_clear_slots(json_decode(getenv('S'), true)));"
+        with tempfile.NamedTemporaryFile("w", suffix=".php", delete=False, encoding="utf-8") as f:
+            f.write(code)
+        try:
+            out = subprocess.run(["php", f.name], capture_output=True, text=True, check=True,
+                                 env={**os.environ, "S": _json.dumps({"continuous": {"fired_at": "x"}, "continuous_2": {},
+                                                                     "continuous_was": True, "log": []})}).stdout
+        finally:
+            os.unlink(f.name)
+        self.assertEqual(_json.loads(out), {"continuous_was": True, "log": []})
+
     def test_busy_waits_and_keeps_request(self):
         """쓰는 중이면 시작하지 않고 미룸 — 수동 요청은 지우지 않고, 시각은 '했음'으로 적지 않음 (끝나면 3시간 안에 시작)."""
         api_fire, _, pop, state = self.run_main(settings("bot", direct_times="07:40", maint_times="07:40"), manual=True,
