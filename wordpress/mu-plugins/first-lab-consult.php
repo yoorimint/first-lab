@@ -8,7 +8,8 @@
  * - 11/27 디딤돌 계산기 웹판(사주데이 저장소 toss-didim, VITE_CONSULT_URL)의 문의창도 같은 주소로 보낸다. 글 배너는 match 가 비면 안 붙음.
  * - 알림: 서버 봇이 매분 새 문의를 텔레그램으로 보냄 (bot/consult_notify.py). 텔레그램 키는 워드프레스에 두지 않는다.
  * - 개인정보: 동의(필수) 받고, FIRSTLAB_CONSULT_RETAIN_DAYS 일 지나면 봇이 지움 (동의문에 적은 기간과 같게 — tests 가 확인).
- * - 12/1 운영자 '구입하는 주택 주소·매매금액 칸': 둘 다 선택 칸 (근저당 말소처럼 집을 사지 않는 문의도 있어서). 동의문 수집 항목에도 적는다.
+ * - 12/1 운영자 '구입하는 주택 주소·매매금액 칸': 처음엔 선택 칸 → 같은 날 운영자 '필수로 바꿔라' — 둘 다 필수(칸 이름에 '(필수)'). 동의문 수집 항목에도 적는다.
+ *   단, consult.json no_price 분야(근저당 말소)를 고르면 매매금액 칸을 숨기고 받지 않는다 (같은 날 운영자 '말소 선택하면 금액칸은 안나오게').
  * - 스팸: 숨은 칸(사람은 못 봄)·너무 빠른 제출·같은 IP 1시간 3건·하루 전체 100건 제한.
  * 저장된 글 본문은 그대로, 화면에서만 붙인다.
  */
@@ -21,8 +22,9 @@ const FIRSTLAB_CONSULT_IP_HOUR     = 3;    // 같은 IP 1시간 최대
 const FIRSTLAB_CONSULT_DAY_MAX     = 100;  // 하루 전체 최대 (폭주 막기)
 const FIRSTLAB_CONSULT_MIN_MS      = 3000; // 폼을 연 뒤 이보다 빨리 보내면 기계로 봄
 const FIRSTLAB_CONSULT_TEXT_MAX    = 1000; // 문의 내용 최대 글자
-const FIRSTLAB_CONSULT_ADDR_MAX    = 100;  // 구입하는 주택 주소 최대 글자 (선택 칸)
-const FIRSTLAB_CONSULT_PRICE_MAX   = 30;   // 매매금액 최대 글자 (선택 칸 — '4억 5,000만 원'처럼 글자로 받음)
+const FIRSTLAB_CONSULT_ADDR_MAX    = 100;  // 구입하는 주택 주소 최대 글자 (필수 칸)
+const FIRSTLAB_CONSULT_PRICE_MAX   = 30;   // 매매금액 최대 글자 (필수 칸 — '4억 5,000만 원'처럼 글자로 받음)
+const FIRSTLAB_CONSULT_ADDR_MIN    = 5;    // 주소로 볼 최소 글자 ('서울'처럼 너무 짧으면 다시 적게)
 
 /** consult.json → 설정. 문의를 받을 조건(켬 + 사무실 이름)이 안 되면 null. */
 function firstlab_consult_spec(): ?array {
@@ -37,6 +39,12 @@ function firstlab_consult_spec(): ?array {
 		$spec = $data;
 	}
 	return $spec;
+}
+
+/** 매매금액을 받지 않는 분야 (consult.json no_price 중 services 에 있는 것만 — 오타로 엉뚱한 분야가 빠지지 않게). */
+function firstlab_consult_no_price( array $spec ): array {
+	$services = array_map( 'strval', (array) ( $spec['services'] ?? array() ) );
+	return array_values( array_intersect( array_map( 'strval', (array) ( $spec['no_price'] ?? array() ) ), $services ) );
 }
 
 /** 전화번호 → 숫자만 (0으로 시작, 9~11자리). 아니면 ''. */
@@ -74,7 +82,7 @@ function firstlab_consult_matches( array $spec, string $title, array $tags ): bo
 
 /** 동의문 (개인정보 보호법 제15조·제17조 고지 항목: 항목·목적·받는 자·보유 기간·거부 권리와 불이익). */
 function firstlab_consult_consent_text( string $office ): string {
-	return '수집 항목: 이름(선택), 연락처, 구입하는 주택 주소·매매금액(선택), 문의 분야·내용 / 목적: 상담 연락 / 받는 곳: ' . $office
+	return '수집 항목: 이름(선택), 연락처, 구입하는 주택 주소·매매금액, 문의 분야·내용 / 목적: 상담 연락 / 받는 곳: ' . $office
 		. '(상담을 위해 문의 내용을 전달합니다) / 퍼스트랩 보관: 접수 후 ' . FIRSTLAB_CONSULT_RETAIN_DAYS . '일 뒤 자동 삭제'
 		. ' / 동의하지 않을 수 있으며, 동의하지 않으면 문의를 보낼 수 없습니다.';
 }
@@ -100,12 +108,12 @@ function firstlab_consult_box( array $spec ): string {
 		. ( '' !== $hours ? ' · ' . esc_html( $hours ) : '' ) : '';
 	$html .= '<p class="fl-consult-sub">' . esc_html( implode( ' · ', $services ) ) . ( $services && $call ? '<br>' : '' ) . $call . '</p>';
 	$html .= '<details class="fl-consult-form"><summary>글로 문의 남기기</summary>';
-	$html .= '<form data-fl-consult novalidate>';
+	$html .= '<form data-fl-consult data-no-price="' . esc_attr( (string) wp_json_encode( firstlab_consult_no_price( $spec ) ) ) . '" novalidate>';
 	$html .= '<label>이름 (선택)<input name="name" maxlength="20" autocomplete="name"></label>';
 	$html .= '<label>연락처<input name="phone" type="tel" inputmode="tel" maxlength="20" required autocomplete="tel" placeholder="010-0000-0000"></label>';
 	$html .= '<label>문의 분야<select name="service">' . $options . '</select></label>';
-	$html .= '<label>구입하는 주택 주소 (선택)<input name="address" maxlength="' . FIRSTLAB_CONSULT_ADDR_MAX . '" autocomplete="off" placeholder="예) 인천 서구 ○○로 12, ○○아파트 101동"></label>';
-	$html .= '<label>매매금액 (선택)<input name="price" maxlength="' . FIRSTLAB_CONSULT_PRICE_MAX . '" autocomplete="off" placeholder="예) 4억 5,000만 원"></label>';
+	$html .= '<label>구입하는 주택 주소 (필수)<input name="address" maxlength="' . FIRSTLAB_CONSULT_ADDR_MAX . '" required autocomplete="off" placeholder="예) 인천 서구 ○○로 12, ○○아파트 101동"></label>';
+	$html .= '<label class="fl-consult-price">매매금액 (필수)<input name="price" maxlength="' . FIRSTLAB_CONSULT_PRICE_MAX . '" required autocomplete="off" placeholder="예) 4억 5,000만 원"></label>';
 	$html .= '<label>문의 내용<textarea name="text" rows="4" maxlength="' . FIRSTLAB_CONSULT_TEXT_MAX . '" required></textarea></label>';
 	$html .= '<label class="fl-consult-hp" aria-hidden="true">홈페이지<input name="website" tabindex="-1" autocomplete="off"></label>';
 	$html .= '<label class="fl-consult-agree"><input type="checkbox" name="agree" required> 개인정보 수집·이용·제공에 동의합니다 (필수)</label>';
@@ -140,24 +148,22 @@ function firstlab_consult_line( $raw, int $max ): string {
 	return mb_substr( trim( (string) preg_replace( '/\s+/u', ' ', wp_strip_all_tags( (string) $raw ) ) ), 0, $max );
 }
 
-/** 저장할 글 본문 (텔레그램에도 그대로 감). 선택 칸은 적었을 때만 줄을 만든다. */
+/** 저장할 글 본문 (텔레그램에도 그대로 감). */
 function firstlab_consult_body( array $row ): string {
 	$lines = array(
 		'분야: ' . $row['service'],
 		'이름: ' . ( '' !== $row['name'] ? $row['name'] : '이름 없음' ),
 		'연락처: ' . firstlab_consult_phone_view( $row['phone'] ),
+		'주택 주소: ' . $row['address'],
 	);
-	if ( '' !== $row['address'] ) {
-		$lines[] = '주택 주소: ' . $row['address'];
-	}
-	if ( '' !== $row['price'] ) {
+	if ( '' !== $row['price'] ) {   // 근저당 말소처럼 금액을 안 받는 분야는 줄을 만들지 않음
 		$lines[] = '매매금액: ' . $row['price'];
 	}
 	return implode( "\n", $lines ) . "\n\n" . $row['text'];
 }
 
 /** 받은 값 검사 → [저장할 값, 오류 문구]. 오류가 없으면 오류 문구 ''. */
-function firstlab_consult_validate( array $in, array $services ): array {
+function firstlab_consult_validate( array $in, array $services, array $no_price = array() ): array {
 	if ( '' !== trim( (string) ( $in['website'] ?? '' ) ) || (int) ( $in['elapsed'] ?? 0 ) < FIRSTLAB_CONSULT_MIN_MS ) {
 		return array( null, '잠시 후 다시 보내 주세요.' );   // 숨은 칸이 채워졌거나 너무 빠름 — 기계로 봄
 	}
@@ -168,18 +174,27 @@ function firstlab_consult_validate( array $in, array $services ): array {
 	if ( '' === $phone ) {
 		return array( null, '연락처를 확인해 주세요. (예: 010-1234-5678)' );
 	}
+	$address = firstlab_consult_line( $in['address'] ?? '', FIRSTLAB_CONSULT_ADDR_MAX );
+	if ( mb_strlen( $address ) < FIRSTLAB_CONSULT_ADDR_MIN ) {
+		return array( null, '구입하는 주택 주소를 적어 주세요.' );
+	}
+	$service = (string) ( $in['service'] ?? '' );
+	$service = in_array( $service, array_merge( $services, array( '기타' ) ), true ) ? $service : '기타';
+	$price   = in_array( $service, $no_price, true ) ? '' : firstlab_consult_line( $in['price'] ?? '', FIRSTLAB_CONSULT_PRICE_MAX );
+	if ( '' === $price && ! in_array( $service, $no_price, true ) ) {
+		return array( null, '매매금액을 적어 주세요.' );
+	}
 	$text = trim( wp_strip_all_tags( (string) ( $in['text'] ?? '' ) ) );
 	if ( mb_strlen( $text ) < 5 ) {
 		return array( null, '문의 내용을 조금 더 적어 주세요.' );
 	}
-	$service = (string) ( $in['service'] ?? '' );
 	return array(
 		array(
 			'name'    => firstlab_consult_line( $in['name'] ?? '', 20 ),
 			'phone'   => $phone,
-			'address' => firstlab_consult_line( $in['address'] ?? '', FIRSTLAB_CONSULT_ADDR_MAX ),
-			'price'   => firstlab_consult_line( $in['price'] ?? '', FIRSTLAB_CONSULT_PRICE_MAX ),
-			'service' => in_array( $service, array_merge( $services, array( '기타' ) ), true ) ? $service : '기타',
+			'address' => $address,
+			'price'   => $price,
+			'service' => $service,
 			'text'    => mb_substr( $text, 0, FIRSTLAB_CONSULT_TEXT_MAX ),
 		),
 		'',
@@ -234,7 +249,7 @@ add_action(
 					if ( null === $spec ) {
 						return new WP_REST_Response( array( 'ok' => false, 'error' => '지금은 문의를 받지 않아요.' ), 404 );
 					}
-					list( $row, $error ) = firstlab_consult_validate( (array) $request->get_json_params(), array_map( 'strval', (array) ( $spec['services'] ?? array() ) ) );
+					list( $row, $error ) = firstlab_consult_validate( (array) $request->get_json_params(), array_map( 'strval', (array) ( $spec['services'] ?? array() ) ), firstlab_consult_no_price( $spec ) );
 					if ( '' !== $error ) {
 						return new WP_REST_Response( array( 'ok' => false, 'error' => $error ), 400 );
 					}
@@ -279,6 +294,7 @@ add_action(
 .fl-consult-form label{display:block;margin:10px 0 0;font-size:.95em}
 .fl-consult-form input,.fl-consult-form select,.fl-consult-form textarea{display:block;width:100%;margin-top:4px;padding:10px;border:1px solid #cbd5e1;border-radius:8px;font:inherit;box-sizing:border-box}
 .fl-consult-agree input{display:inline;width:auto;margin-right:6px}
+.fl-consult-form label[hidden]{display:none}
 .fl-consult-hp{position:absolute;left:-9999px;width:1px;height:1px;overflow:hidden}
 .fl-consult-form button{margin-top:12px;width:100%;padding:12px;border:0;border-radius:8px;background:#1d4ed8;color:#fff;font:inherit;font-weight:700}
 .fl-consult-msg{min-height:1.2em;font-size:.95em}
@@ -288,16 +304,21 @@ add_action(
   document.querySelectorAll('form[data-fl-consult]').forEach(function(f){
     var opened = Date.now();
     var box = f.closest('details'); if (box) box.addEventListener('toggle', function(){ if (box.open) opened = Date.now(); });
+    var noPrice = []; try { noPrice = JSON.parse(f.getAttribute('data-no-price') || '[]'); } catch (x) {}
+    var priceBox = f.querySelector('.fl-consult-price');
+    var skipPrice = function(){ return noPrice.indexOf(f.elements['service'].value) >= 0; };
+    var syncPrice = function(){ if (priceBox) priceBox.hidden = skipPrice(); };   // 근저당 말소 등: 매매금액 칸 숨김
+    f.elements['service'].addEventListener('change', syncPrice); syncPrice();
     f.addEventListener('submit', function(e){
       e.preventDefault();
       var msg = f.querySelector('.fl-consult-msg'), btn = f.querySelector('button');
       var el = f.elements;   // f.name 은 폼 자체의 name 속성이라 입력 칸은 elements 로 읽음
-      var d = {name:el['name'].value, phone:el['phone'].value, address:el['address'].value, price:el['price'].value, service:el['service'].value, text:el['text'].value, website:el['website'].value, agree:el['agree'].checked, elapsed:Date.now()-opened};
+      var d = {name:el['name'].value, phone:el['phone'].value, address:el['address'].value, price:skipPrice() ? '' : el['price'].value, service:el['service'].value, text:el['text'].value, website:el['website'].value, agree:el['agree'].checked, elapsed:Date.now()-opened};
       if (!d.agree) { msg.textContent = '개인정보 수집·이용·제공에 동의해 주세요.'; return; }
       btn.disabled = true; msg.textContent = '보내는 중…';
       fetch(<?php echo wp_json_encode( $url ); ?>, {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(d)})
         .then(function(r){ return r.json(); })
-        .then(function(j){ if (j && j.ok) { f.reset(); msg.textContent = '문의를 보냈어요. 사무실에서 연락드릴 거예요.'; } else { msg.textContent = (j && j.error) || '보내지 못했어요. 전화로 문의해 주세요.'; btn.disabled = false; } })
+        .then(function(j){ if (j && j.ok) { f.reset(); syncPrice(); msg.textContent = '문의를 보냈어요. 사무실에서 연락드릴 거예요.'; } else { msg.textContent = (j && j.error) || '보내지 못했어요. 전화로 문의해 주세요.'; btn.disabled = false; } })
         .catch(function(){ msg.textContent = '보내지 못했어요. 전화로 문의해 주세요.'; btn.disabled = false; });
     });
   });
