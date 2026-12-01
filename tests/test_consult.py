@@ -125,6 +125,38 @@ class ChatIdScriptTest(unittest.TestCase):
         self.assertFalse(re.search(r"echo[^\n]*\$\{?TOKEN", text))
         self.assertIn("FIRSTLAB_TELEGRAM_CHAT", text)
 
+    def _run(self, updates: str):
+        """가짜 텔레그램(curl)으로 실행 → (출력, 종료코드). 토큰은 화면에 안 나와야 함."""
+        import os
+        import tempfile
+        with tempfile.TemporaryDirectory() as tmp:
+            (Path(tmp) / "secrets.env").write_text("FIRSTLAB_TELEGRAM_TOKEN=123:SECRETTOKEN\n")
+            curl = Path(tmp) / "curl"
+            curl.write_text("#!/bin/sh\ncase \"$*\" in *getMe*) echo '{\"ok\":true,\"result\":{\"username\":\"didim_alert_bot\"}}';; "
+                            "*) cat \"$UPDATES\";; esac\n")
+            curl.chmod(0o755)
+            (Path(tmp) / "updates.json").write_text(updates)
+            env = {**os.environ, "PATH": f"{tmp}:{os.environ['PATH']}", "FIRSTLAB_SECRETS": str(Path(tmp) / "secrets.env"),
+                   "UPDATES": str(Path(tmp) / "updates.json")}
+            r = subprocess.run(["bash", str(ROOT / "server" / "telegram-chat-id.sh")], capture_output=True, text=True, env=env)
+        out = r.stdout + r.stderr
+        self.assertNotIn("SECRETTOKEN", out)
+        return out, r.returncode
+
+    def test_no_updates_tells_exact_group_command(self):
+        """12/1 운영자 '/start 보냈는데 반응없다': 단톡방에선 그냥 /start 가 봇에게 안 감 → 봇 아이디를 붙인 명령을 알려 줌."""
+        out, code = self._run('{"ok":true,"result":[]}')
+        self.assertNotEqual(code, 0)
+        self.assertIn("@didim_alert_bot", out)
+        self.assertIn("/start@didim_alert_bot", out)
+
+    def test_lists_group(self):
+        upd = {"ok": True, "result": [{"message": {"chat": {"id": -100123, "type": "supergroup", "title": "디딤돌알림"}}}]}
+        out, code = self._run(json.dumps(upd))
+        self.assertEqual(code, 0)
+        self.assertIn("-100123", out)
+        self.assertIn("디딤돌알림", out)
+
 
 @unittest.skipUnless(shutil.which("php"), "php 없음")
 class ConsultPhpTest(unittest.TestCase):

@@ -53,6 +53,15 @@ function firstlab_consult_phone( string $raw ): string {
 	return preg_match( '/^0\d{8,10}$/', (string) $digits ) ? (string) $digits : '';
 }
 
+/**
+ * 실패 문구 뒤에 붙일 전화 안내. 사무실 번호가 있을 때만 ' 급하면 전화 주세요: 02-…' — 번호 없이 '전화 주세요'만 쓰면
+ * 걸 곳이 없다 (12/1 운영자 '급하면 어디 전화하는데?' — consult.json office.phone 이 비어 있었음).
+ */
+function firstlab_consult_call_hint( array $spec ): string {
+	$phone = firstlab_consult_phone( (string) ( $spec['office']['phone'] ?? '' ) );
+	return '' !== $phone ? ' 급하면 전화 주세요: ' . firstlab_consult_phone_view( $phone ) : '';
+}
+
 /** 숫자 전화번호 → 010-1234-5678 꼴 (보여 주기용). */
 function firstlab_consult_phone_view( string $digits ): string {
 	if ( str_starts_with( $digits, '02' ) ) {
@@ -254,7 +263,7 @@ add_action(
 						return new WP_REST_Response( array( 'ok' => false, 'error' => $error ), 400 );
 					}
 					if ( ! firstlab_consult_rate_ok( (string) ( $_SERVER['REMOTE_ADDR'] ?? '' ) ) ) {
-						return new WP_REST_Response( array( 'ok' => false, 'error' => '잠시 후 다시 보내 주세요. 급하면 전화 주세요.' ), 429 );
+						return new WP_REST_Response( array( 'ok' => false, 'error' => '같은 곳에서 문의가 너무 많이 왔어요. 1시간 뒤에 다시 보내 주세요.' . firstlab_consult_call_hint( $spec ) ), 429 );
 					}
 					$who  = '' !== $row['name'] ? $row['name'] : '이름 없음';
 					$body = firstlab_consult_body( $row );
@@ -268,7 +277,7 @@ add_action(
 						true
 					);
 					if ( is_wp_error( $id ) ) {
-						return new WP_REST_Response( array( 'ok' => false, 'error' => '저장하지 못했어요. 전화로 문의해 주세요.' ), 500 );
+						return new WP_REST_Response( array( 'ok' => false, 'error' => '저장하지 못했어요. 잠시 후 다시 보내 주세요.' . firstlab_consult_call_hint( $spec ) ), 500 );
 					}
 					return array( 'ok' => true );
 				},
@@ -284,7 +293,8 @@ add_action(
 		if ( ! is_singular( 'post' ) || null === firstlab_consult_spec() ) {
 			return;
 		}
-		$url = esc_url_raw( rest_url( 'firstlab/v1/consult' ) );
+		$url  = esc_url_raw( rest_url( 'firstlab/v1/consult' ) );
+		$hint = firstlab_consult_call_hint( (array) firstlab_consult_spec() );   // 번호가 없으면 '' (전화 안내 안 함)
 		?>
 <style>
 .fl-consult{margin:32px 0 8px;padding:18px;border:1px solid #d7dde4;border-radius:12px;background:#f7f9fb}
@@ -301,6 +311,7 @@ add_action(
 </style>
 <script>
 (function(){
+  var callHint = <?php echo wp_json_encode( $hint ); ?>;
   document.querySelectorAll('form[data-fl-consult]').forEach(function(f){
     var opened = Date.now();
     var box = f.closest('details'); if (box) box.addEventListener('toggle', function(){ if (box.open) opened = Date.now(); });
@@ -318,8 +329,8 @@ add_action(
       btn.disabled = true; msg.textContent = '보내는 중…';
       fetch(<?php echo wp_json_encode( $url ); ?>, {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(d)})
         .then(function(r){ return r.json(); })
-        .then(function(j){ if (j && j.ok) { f.reset(); syncPrice(); msg.textContent = '문의를 보냈어요. 사무실에서 연락드릴 거예요.'; } else { msg.textContent = (j && j.error) || '보내지 못했어요. 전화로 문의해 주세요.'; btn.disabled = false; } })
-        .catch(function(){ msg.textContent = '보내지 못했어요. 전화로 문의해 주세요.'; btn.disabled = false; });
+        .then(function(j){ if (j && j.ok) { f.reset(); syncPrice(); msg.textContent = '문의를 보냈어요. 사무실에서 연락드릴 거예요.'; } else { msg.textContent = (j && j.error) || '보내지 못했어요. 잠시 후 다시 보내 주세요.' + callHint; btn.disabled = false; } })
+        .catch(function(){ msg.textContent = '보내지 못했어요. 인터넷 연결을 확인하고 다시 보내 주세요.' + callHint; btn.disabled = false; });
     });
   });
 })();
