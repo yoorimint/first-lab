@@ -48,6 +48,16 @@ class AppBundleTest(unittest.TestCase):
         self.assertIn("firstlab-app", js, "글 안에서 높이·상담을 알리는 끼워 넣기 모드")
 
 
+    def test_app_fits_its_own_frame(self):
+        """12/1 운영자 휴대폰: 글 화면 스크립트가 안 돌아 안쪽 스크롤·빈칸 → 앱 안에서 자기 칸 높이를 맞춤.
+        앱을 다시 빌드(npm run build:firstlab)하면 index.html 이 새로 생기므로 이 줄이 빠지면 여기서 막음."""
+        for app in APPS.iterdir():
+            if (app / "index.html").is_file():
+                self.assertIn('src="./embed-fit.js"', (app / "index.html").read_text(encoding="utf-8"), app.name)
+                fit = (app / "embed-fit.js").read_text(encoding="utf-8")
+                self.assertIn("window.frameElement", fit)
+                self.assertIn("document.body.getBoundingClientRect().height", fit)
+
     def test_page_fits_app_itself(self):
         """12/1 운영자 '글 안에 계산기가 왜 또 스크롤이 되지 / 양옆 여백 때문에 너무 짜부':
         높이는 앱 알림에만 기대지 않고 글 화면이 직접 재고(같은 출처), 휴대폰에선 화면 폭을 꽉 채움."""
