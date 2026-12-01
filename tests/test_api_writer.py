@@ -110,6 +110,26 @@ class DispatchTest(_Base):
         self.assertEqual(api_fire.call_count, 1)
         self.assertNotIn("continuous_2", state)
 
+    def test_switch_to_api_restarts_direct_slot(self):
+        """12/1 10:04: 월정액으로 뜬 칸이 '봇 방식이라 쉼'으로 끝난 뒤 90분 기다리던 것 → 방식이 바뀌면 실패로 안 세고 API 봇으로 바로 다시 시작."""
+        now = FixedDT.now().strftime("%Y-%m-%d %H:%M")
+        st = {"log": [], "dashboard_at": "2026-11-12 07:00", "continuous_was": True,
+              "continuous": {"fired_at": now, "fails": 0, "count": 0, "seen": "", "mode": "direct"},
+              "continuous_2": {"fired_at": now, "fails": 0, "count": 0, "seen": "", "mode": "direct"}}
+        api_fire, cloud_fire, _, state = self.run_main(settings("bot"), continuous=True, state=st)
+        self.assertEqual(api_fire.call_count, 1)
+        cloud_fire.assert_not_called()
+        self.assertEqual(state["continuous"]["fails"], 0)
+        self.assertEqual(state["continuous"]["mode"], "bot")
+        self.assertNotIn("continuous_2", state)
+        self.assertTrue(any("API 봇으로 다시 시작" in e["msg"] for e in state["log"]))
+        # 반대(API 봇으로 쓰는 중에 월정액으로)는 서버 안 실행이 계속 도니 기다림
+        st2 = {"log": [], "dashboard_at": "2026-11-12 07:00", "continuous_was": True,
+               "continuous": {"fired_at": now, "fails": 0, "count": 0, "seen": "", "mode": "bot"}}
+        api_fire, cloud_fire, _, _ = self.run_main(settings("direct"), continuous=True, state=st2)
+        api_fire.assert_not_called()
+        self.assertEqual(cloud_fire.call_count, 1)  # 2번 칸만 새로 시작
+
     def test_busy_waits_and_keeps_request(self):
         """쓰는 중이면 시작하지 않고 미룸 — 수동 요청은 지우지 않고, 시각은 '했음'으로 적지 않음 (끝나면 3시간 안에 시작)."""
         api_fire, _, pop, state = self.run_main(settings("bot", direct_times="07:40", maint_times="07:40"), manual=True,

@@ -213,6 +213,11 @@ def _slot_step(state: dict, settings: BotSettings, now: datetime, slot: int) -> 
     stamp = now.strftime("%Y-%m-%d %H:%M")
     fails, count = c.get("fails", 0), c.get("count", 0)
     done_of = (lambda: slot_done_log(state, slot)) if WRITERS > 1 else (lambda: latest_post_log(state))
+    if c.get("fired_at") and c.get("mode") == "direct" and settings.write_mode == "bot":
+        # 월정액으로 시작한 뒤 작성 방식이 'API 봇'으로 바뀜 → 그 실행은 /next 의 write_mode 를 보고 '봇 방식이라 쉼'으로 바로 끝남.
+        # 시간 제한(90분)까지 기다리지 않고 실패로도 세지 않고 API 봇으로 다시 시작 (12/1 10:04: 설정을 바꾸는 사이 두 칸이 월정액으로 떠 26초 만에 끝남)
+        add_log(state, True, f"연속 작성 {slot}번 칸: 작성 방식이 API 봇으로 바뀜 → 월정액 실행은 쉬고 API 봇으로 다시 시작")
+        c = {k: v for k, v in c.items() if k not in ("fired_at", "mode")}
     if c.get("fired_at"):
         seen = c.get("seen")
         done = done_of()
@@ -239,7 +244,8 @@ def _slot_step(state: dict, settings: BotSettings, now: datetime, slot: int) -> 
     # API 봇(한 칸)은 칸 번호 없이 — /next 가 후보 전부를 줌 (칸 번호가 있으면 2번 칸 몫을 뺌)
     text = f"slot-{slot}" if WRITERS > 1 and settings.write_mode != "bot" else ""
     ok = fire_routine(state, settings, label, text)
-    state[key] = {"fired_at": stamp, "fails": fails if ok else fails + 1, "count": count, "seen": seen}
+    state[key] = {"fired_at": stamp, "fails": fails if ok else fails + 1, "count": count, "seen": seen,
+                  "mode": settings.write_mode}
     return True
 
 
