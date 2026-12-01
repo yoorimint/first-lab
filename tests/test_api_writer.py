@@ -130,6 +130,20 @@ class DispatchTest(_Base):
         api_fire.assert_not_called()
         self.assertEqual(cloud_fire.call_count, 1)  # 2번 칸만 새로 시작
 
+    def test_failed_start_retries_after_short_wait(self):
+        """12/1 11:34: 'API 봇 사용' 꺼짐으로 시작 실패 → 90분이 아니라 10분 뒤 다시 시도, 실패는 한 번만 셈."""
+        from datetime import timedelta
+        def st(ago):
+            t = (FixedDT.now() - timedelta(minutes=ago)).strftime("%Y-%m-%d %H:%M")
+            return {"log": [], "dashboard_at": "2026-11-12 07:00", "continuous_was": True,
+                    "continuous": {"fired_at": t, "fails": 1, "count": 0, "seen": "", "mode": "bot", "start_failed": True}}
+        api_fire, _, _, _ = self.run_main(settings("bot"), continuous=True, state=st(5))
+        api_fire.assert_not_called()                       # 10분 안 — 기다림
+        api_fire, _, _, state = self.run_main(settings("bot"), continuous=True, state=st(11))
+        self.assertEqual(api_fire.call_count, 1)           # 10분 지남 — 다시 시도
+        self.assertEqual(state["continuous"]["fails"], 1)  # 시작 성공(mock) → 이전 실패 1번만 남음
+        self.assertNotIn("start_failed", state["continuous"])
+
     def test_busy_waits_and_keeps_request(self):
         """쓰는 중이면 시작하지 않고 미룸 — 수동 요청은 지우지 않고, 시각은 '했음'으로 적지 않음 (끝나면 3시간 안에 시작)."""
         api_fire, _, pop, state = self.run_main(settings("bot", direct_times="07:40", maint_times="07:40"), manual=True,

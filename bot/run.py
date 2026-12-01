@@ -36,6 +36,7 @@ CONTINUOUS_TIMEOUT_MIN = 90  # 연속 작성: 한 편이 이 시간 안에 안 �
 # 앞의 두 기록이 없어 60분 시간 초과(실패)로 셌음 → 3번이면 연속 작성이 스스로 멈춤 (11/5 22:13 실행 74번 뒤 47분 멈춤).
 # 그래서 글쓰기 작업은 실행마다 끝에 run_done 파일을 올린다 (daily-writer 실행 순서 6번).
 DONE_MARKS = ("직접 작성 글:", "대기 글 검수(직접):", "글쓰기 실행 끝(직접):")
+CONTINUOUS_RETRY_MIN = 10    # 연속 작성: 시작 자체가 실패하면(설정·키) 이만큼 뒤 다시 시도 — 3번 실패면 아래 자동 정지가 이유와 함께 멈춤
 CONTINUOUS_MAX_FAILS = 3     # 연속으로 이만큼 실패하면 연속 작성을 자동으로 멈춤 (사용량 한도·후보 소진 등)
 
 
@@ -225,9 +226,12 @@ def _slot_step(state: dict, settings: BotSettings, now: datetime, slot: int) -> 
         arrived = (bool(done) and done != seen and done[:16] >= c["fired_at"]) if (WRITERS > 1 or seen is not None) \
             else post_arrived_since(state, c["fired_at"], seen)
         started = datetime.strptime(c["fired_at"], "%Y-%m-%d %H:%M").replace(tzinfo=now.tzinfo)
-        if not arrived and now - started < timedelta(minutes=CONTINUOUS_TIMEOUT_MIN):
+        # 시작 자체가 실패한 칸(설정 꺼짐·키 없음 등)은 쓰는 중이 아님 → 90분이 아니라 CONTINUOUS_RETRY_MIN 뒤 다시 시도,
+        # 실패는 시작할 때 이미 셈 (12/1 11:34 'API 봇 사용 꺼짐' 실패 뒤 90분을 그냥 기다림)
+        limit = CONTINUOUS_RETRY_MIN if c.get("start_failed") else CONTINUOUS_TIMEOUT_MIN
+        if not arrived and now - started < timedelta(minutes=limit):
             return True  # 쓰는 중
-        fails, count = (0, count + 1) if arrived else (fails + 1, count)
+        fails, count = (0, count + 1) if arrived else (fails + (0 if c.get("start_failed") else 1), count)
     if fails >= CONTINUOUS_MAX_FAILS:
         set_continuous(False)
         state["continuous_was"] = False  # 다음 분에 '설정 화면에서 정지'로 또 남기지 않게
@@ -245,7 +249,7 @@ def _slot_step(state: dict, settings: BotSettings, now: datetime, slot: int) -> 
     text = f"slot-{slot}" if WRITERS > 1 and settings.write_mode != "bot" else ""
     ok = fire_routine(state, settings, label, text)
     state[key] = {"fired_at": stamp, "fails": fails if ok else fails + 1, "count": count, "seen": seen,
-                  "mode": settings.write_mode}
+                  "mode": settings.write_mode, **({} if ok else {"start_failed": True})}
     return True
 
 
