@@ -4734,6 +4734,8 @@ class LeadThresholdTest(unittest.TestCase):
         self.assertEqual([x.split("'")[1] for x in g.unknown_law_names(body, known)], ["재해보상보험법"])
         self.assertEqual(g.unknown_law_names(body.replace("어선원 재해", "어선원 및 어선 재해"), known), [])
         self.assertEqual(g.unknown_law_names(body, lambda n: None), [])  # 법제처를 못 열면 막지 않음
+        # 12/1 HRM전문가: 시험 과목 이름 '근로관계법'(노동법처럼 법 분야 이름)은 법령 이름이 아님
+        self.assertEqual(g.unknown_law_names("<p>HRM실무 30문제, 근로관계법 20문제예요. 근로관계법 범위에는</p>", known), [])
 
     def test_excerpt_principle(self):
         """11/9 #2383: 요약 '신고기한부터 9개월 안에 결정' ↔ 본문 '원칙적으로 … 9개월 안에, 부득이하면 더 걸림'."""
