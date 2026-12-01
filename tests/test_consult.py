@@ -111,6 +111,7 @@ class ConsultNotifyTest(unittest.TestCase):
             phone = re.sub(r"\D", "", spec["office"].get("phone", ""))
             self.assertTrue(phone == "" or re.fullmatch(r"0\d{8,10}", phone))
             self.assertTrue(spec["services"])
+            self.assertTrue(set(spec.get("no_price", [])) <= set(spec["services"]), "no_price 는 services 에 있는 이름만")
 
 
 class ChatIdScriptTest(unittest.TestCase):
