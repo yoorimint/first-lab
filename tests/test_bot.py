@@ -763,6 +763,10 @@ class MiscTest(unittest.TestCase):
         self.assertEqual(images.text_prone("a printed loan payment schedule on a desk"), "printed")
         self.assertEqual(images.text_prone("a toll gate with green overhead signs"), "signs")
         self.assertEqual(images.text_prone("a quiet street in Jeju with stone walls on a wooden table"), "")
+        # 12/1 #8148: 'office worker ... desk' 장면에 모니터가 나와 회사 로고가 두 번 그려짐 → 기기는 장면에서 뺌
+        self.assertEqual(images.text_prone("an office worker resting next to a large monitor"), "monitor")
+        self.assertEqual(images.text_prone("a person on a sofa looking at a laptop"), "laptop")
+        self.assertEqual(images.text_prone("a person by a window, no computer, no devices, without a phone"), "")
 
     def test_migrate_moves_body_photos_out(self):
         from bot import migrate_photos

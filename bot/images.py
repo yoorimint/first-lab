@@ -109,14 +109,18 @@ TEXT_PRONE = re.compile(
     r"\b(documents?|papers?|paperwork|receipts?|contracts?|forms?|schedules?|signs?|signage|calendars?|"
     r"labels?|certificates?|newspapers?|menus?|books?|envelopes?|bills?|statements?|invoices?|tickets?|"
     r"letters?|posters?|brochures?|leaflets?|websites?|charts?|printed|showing|displaying|interface|"
-    r"kiosks?|airports?|terminals?|stations?|storefronts?|government building)\b",  # 안내판·간판이 따라 나오는 곳
+    r"kiosks?|airports?|terminals?|stations?|storefronts?|government building|"  # 안내판·간판이 따라 나오는 곳
+    r"computers?|monitors?|laptops?|desktops?|screens?|tablets?|smartphones?|phones?)\b",  # 기기 로고 (12/1 #8148 모니터 로고 두 번)
     re.IGNORECASE)
+NEGATED = re.compile(r"\b(no|without)\s+(\w+\s+)?$", re.IGNORECASE)  # 'no screens'·'without a laptop' 은 그 물건을 빼라는 말
 
 
 def text_prone(prompt: str) -> str:
     """글자가 그려지기 쉬운 물건이 들어간 장면이면 그 단어, 아니면 빈 문자열."""
-    m = TEXT_PRONE.search(prompt)
-    return m.group(0) if m else ""
+    for m in TEXT_PRONE.finditer(prompt):
+        if not NEGATED.search(prompt[:m.start()]):
+            return m.group(0)
+    return ""
 
 
 DROPPABLE = re.compile(r"airports?|terminals?|stations?|storefronts?", re.IGNORECASE)  # 장소를 꾸미는 말 — 빼도 장면이 남음
