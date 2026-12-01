@@ -1,0 +1,10 @@
+{
+ "type": "image_check",
+ "post_id": 6311,
+ "replace": [],
+ "remove": [
+  "ai-e793f0e37f"
+ ],
+ "add": [],
+ "why": "간판에 엉터리 일본어·한자풍 글자"
+}
