@@ -1259,6 +1259,9 @@ class SourceCheckTest(unittest.TestCase):
         self.assertFalse(sc.has_number("3천만원", "3300"))
         self.assertEqual(sc.readable_url("https://www.law.go.kr/LSW/lsInfoP.do?lsiSeq=1"),
                          "https://www.law.go.kr/LSW/lsInfoR.do?lsiSeq=1")
+        # 12/1: news.daegu.go.kr 인증서 이름 불일치로 대구시 보도자료 근거를 '못 엶' → 같은 글을 주는 info 주소로
+        self.assertEqual(sc.readable_url("https://news.daegu.go.kr/newshome/mtnmain.php?aid=280037"),
+                         "https://info.daegu.go.kr/newshome/mtnmain.php?aid=280037")
 
     def test_number_missing_from_page(self):
         from bot import source_check as sc

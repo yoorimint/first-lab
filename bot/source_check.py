@@ -81,7 +81,9 @@ def unit_numbers(claim: str) -> set[str]:
 
 
 def readable_url(url: str) -> str:
-    """같은 내용을 본문째 주는 주소로: 법령 lsInfoP(껍데기) → lsInfoR(조문 본문)."""
+    """같은 내용을 본문째 주는 주소로: 법령 lsInfoP(껍데기) → lsInfoR(조문 본문).
+    대구시 뉴스룸 news.daegu.go.kr 은 인증서 이름이 info.daegu.go.kr 이라 못 엶 → 같은 글·첨부를 주는 info 주소로 (12/1 대구 노인일자리 보도자료)."""
+    url = url.replace("://news.daegu.go.kr/", "://info.daegu.go.kr/")
     return url.replace("/LSW/lsInfoP.do", "/LSW/lsInfoR.do")
 
 
