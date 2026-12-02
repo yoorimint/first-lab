@@ -125,7 +125,8 @@ def add_sample(day: dict, stamp: str, load: float, cores: int, mem: dict, saju: 
         day["high_minutes"] = day.get("high_minutes", 0) + 1
         day["high_at"] = (day.get("high_at", []) + [stamp[11:16]])[:MAX_HIGH_TIMES]
     day["mem_total"] = mem["total"]
-    day["mem_avail_min"] = min(day.get("mem_avail_min", mem["available"]), mem["available"])
+    if mem["available"] < day.get("mem_avail_min", mem["available"] + 1):   # 12/2: 언제 모자랐는지 몰라 API 봇 탓인지 못 가림
+        day["mem_avail_min"], day["mem_avail_min_at"] = mem["available"], stamp[11:16]
     day["swap_max"] = max(day.get("swap_max", 0), mem["swap_used"])
     if saju != "skip":
         day["saju_checks"] = day.get("saju_checks", 0) + 1
@@ -133,7 +134,8 @@ def add_sample(day: dict, stamp: str, load: float, cores: int, mem: dict, saju: 
             day["saju_fail"] = day.get("saju_fail", 0) + 1
             day["saju_fail_at"] = (day.get("saju_fail_at", []) + [stamp[11:16]])[:MAX_HIGH_TIMES]
         else:
-            day["saju_ms_max"] = max(day.get("saju_ms_max", 0), saju)
+            if saju > day.get("saju_ms_max", 0):   # 12/2 사주데이 10초 — 시각이 없어 원인(배포·API 봇·스왑)을 못 맞춰 봄
+                day["saju_ms_max"], day["saju_ms_max_at"] = saju, stamp[11:16]
     return day
 
 
@@ -142,9 +144,9 @@ def summary(date: str, day: dict) -> str:
     parts = [f"서버 상태({date}): 부하 평균 {day.get('load_sum', 0) / n:.2f}·최고 {day.get('load_max', 0):.2f}"
              f"({day.get('load_max_at', '')[11:16]}, 코어 {day.get('cores', '?')})",
              f"높은 부하 {day.get('high_minutes', 0)}분" + (f"({', '.join(day['high_at'][:8])})" if day.get("high_at") else ""),
-             f"메모리 여유 최저 {day.get('mem_avail_min', 0)}MB/{day.get('mem_total', 0)}MB",
+             f"메모리 여유 최저 {day.get('mem_avail_min', 0)}MB/{day.get('mem_total', 0)}MB" + (f"({day['mem_avail_min_at']})" if day.get("mem_avail_min_at") else ""),
              f"스왑 최대 {day.get('swap_max', 0)}MB",
-             f"사주데이 응답 최대 {day.get('saju_ms_max', 0)}ms·실패 {day.get('saju_fail', 0)}/{day.get('saju_checks', 0)}"
+             f"사주데이 응답 최대 {day.get('saju_ms_max', 0)}ms" + (f"({day['saju_ms_max_at']})" if day.get("saju_ms_max_at") else "") + f"·실패 {day.get('saju_fail', 0)}/{day.get('saju_checks', 0)}"
              + (f"({', '.join(day['saju_fail_at'][:8])})" if day.get("saju_fail_at") else "")]
     if day.get("high_units"):
         parts.append("높은 부하 때 CPU 가장 많이 쓴 곳 " + ", ".join(

@@ -5239,10 +5239,15 @@ class ServerStatsTest(unittest.TestCase):
         self.assertEqual((day["high_minutes"], day["high_at"]), (1, ["10:05"]))      # 코어당 1.5 넘음
         self.assertEqual((day["saju_checks"], day["saju_fail"], day["saju_fail_at"]), (1, 1, ["10:05"]))
         self.assertEqual(day["mem_avail_min"], 900)
+        self.assertEqual(day["mem_avail_min_at"], "10:05")   # 12/2: 언제 모자랐는지 남김
+        ss.record(state, datetime(2026, 11, 6, 10, 7), True, self.reader(0.5, 2400))
+        day = state["server_stats"]["2026-11-06"]
+        self.assertEqual((day["saju_ms_max"], day["saju_ms_max_at"]), (2400, "10:07"))
         report = ss.record(state, datetime(2026, 11, 7, 0, 1), True, self.reader(0.5))
+        self.assertIn("사주데이 응답 최대 2400ms(10:07)", report)
         self.assertIn("서버 상태(2026-11-06)", report)
         self.assertIn("높은 부하 1분(10:05)", report)
-        self.assertIn("실패 1/1(10:05)", report)
+        self.assertIn("실패 1/2(10:05)", report)
         self.assertIsNone(ss.record(state, datetime(2026, 11, 7, 0, 2), False, self.reader(0.5)))   # 하루 한 번만
 
     def test_keeps_two_weeks(self):

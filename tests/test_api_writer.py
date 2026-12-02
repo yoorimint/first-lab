@@ -163,6 +163,12 @@ class DispatchTest(_Base):
             os.unlink(f.name)
         self.assertEqual(_json.loads(out), {"continuous_was": True, "log": []})
 
+    def test_memory_high_leaves_room_for_sajuday(self):
+        """12/2: MemoryHigh 800M 일 때 서버 여유 메모리 최저 117MB·스왑 1.5GB·사주데이 10초 → 600M 이하로 (사주데이가 먼저, 11/6)."""
+        num = int(api_writer.MEMORY_HIGH.rstrip("M"))
+        self.assertLessEqual(num, 600)
+        self.assertLess(num, int(api_writer.MEMORY_MAX.rstrip("M")))
+
     def test_busy_waits_and_keeps_request(self):
         """쓰는 중이면 시작하지 않고 미룸 — 수동 요청은 지우지 않고, 시각은 '했음'으로 적지 않음 (끝나면 3시간 안에 시작)."""
         api_fire, _, pop, state = self.run_main(settings("bot", direct_times="07:40", maint_times="07:40"), manual=True,
