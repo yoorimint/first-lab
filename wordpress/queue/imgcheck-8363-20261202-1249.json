@@ -1,0 +1,14 @@
+{
+ "type": "image_check",
+ "post_id": 8363,
+ "replace": [
+  {
+   "old": "ai-d944cfabab",
+   "prompt": "adults in a bright vocational training workshop practicing with hand tools at a wooden workbench, seen from behind, soft daylight",
+   "alt": "밝은 직업훈련 실습실에서 공구로 실습하는 사람들",
+   "why": "로봇 장치에 엉터리 글자 라벨, 노트북 화면에 글자"
+  }
+ ],
+ "remove": [],
+ "add": []
+}
