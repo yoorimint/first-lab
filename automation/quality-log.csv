@@ -712,3 +712,7 @@ date,post,fixes,types
 2026-12-02,9612,0,
 2026-12-02,9614,3,missing_condition:1 wrong_fact:2
 2026-12-02,9586,2,missing_condition:2
+2026-12-02,9555,1,missing_condition:1
+2026-12-02,9577,2,missing_condition:1 wrong_fact:1
+2026-12-02,9581,7,missing_condition:1 wrong_fact:6
+2026-12-02,9584,2,missing_condition:1 wrong_fact:1
