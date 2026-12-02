@@ -1459,6 +1459,18 @@ class LawTextTest(unittest.TestCase):
         self.assertIn("[시행 예정 개정]", got)       # 미래 판은 따로 표시
         self.assertIn("반올림", got)
 
+    def test_upcoming_change_shows_changed_part_beyond_300_chars(self):
+        """12/2 #9616 아동복지법 제75조: ④항만 바뀌는데 앞 300자만 보여 줘 무엇이 바뀌는지 안 보였다 → 바뀐 항만 보여 줌."""
+        from bot import lawtext
+        head = "제75조(과태료) ① 다음 각 호의 어느 하나에 해당하는 자에게는 1천만원 이하의 과태료를 부과한다. " + "1. 가나다 위반한 자 " * 40
+        now = head + "④ 과태료는 교육부장관, 보건복지부장관이 부과ㆍ징수한다."
+        new = head + "④ 과태료는 보건복지부장관, 관계 중앙행정기관의 장이 부과ㆍ징수한다."
+        got = lawtext.changed_parts(now, new)
+        self.assertTrue(any(x.startswith("지금:") and "교육부장관" in x for x in got))
+        self.assertTrue(any(x.startswith("바뀜:") and "관계 중앙행정기관의 장" in x for x in got))
+        self.assertFalse(any("1천만원" in x for x in got))  # 같은 부분은 안 보임
+        self.assertEqual(lawtext.changed_parts(now, now), ["(문구 차이 없음 — 시행일·부칙만 바뀜)"])
+
 
 class SchemaPluginTest(unittest.TestCase):
     """AEO·GEO (11/5 운영자 승인): 글 화면에 Article 구조화 데이터와 업데이트 날짜. 빠지면 검색·AI 가 작성자·시점·근거를 못 읽는다."""

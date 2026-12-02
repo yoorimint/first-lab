@@ -47,8 +47,29 @@ def from_api(name: str, arts: list[str], today: dt.date) -> bool:
             for t in deleted_transitions(law_api.fetch("service", "law", MST=now["mst"]) or "", art):
                 print(f"  [부칙 경과조치] {t}")
         for ch in law_api.upcoming_changes(name, art, today, vers):
-            print(f"  [시행 예정 개정] {ch['date']:%Y-%m-%d}부터 바뀜 → {ch['text'][:300]}")
+            print(f"  [시행 예정 개정] {ch['date']:%Y-%m-%d}부터 바뀜")
+            for line in changed_parts(got["text"], str(ch.get("text", ""))):
+                print(f"    {line}")
     return True
+
+
+def _pieces(text: str) -> list[str]:
+    """항(①)·호(1. 1의2.)·문장 단위로 나눔 — 개정 전후를 맞대어 바뀐 곳만 보이게."""
+    parts = re.split(r"(?<=다\.)\s+|\s+(?=[①-⑳])|\s+(?=\d+(?:의\d+)?\.\s)", re.sub(r"\s+", " ", text or "").strip())
+    return [p for p in parts if p]
+
+
+def changed_parts(now: str, new: str) -> list[str]:
+    """현행 조문과 시행 예정 조문에서 바뀐 부분만 '지금:'/'바뀜:' 줄로. 앞 300자만 보여 주면 뒤쪽 항의 개정이 안 보였다
+    (12/2 #9616 아동복지법 제75조: ④항 부과 기관만 바뀌는데 앞 300자는 현행과 같아 무엇이 바뀌는지 못 봄)."""
+    import difflib
+    a, b = _pieces(now), _pieces(new)
+    out = []
+    for op, i1, i2, j1, j2 in difflib.SequenceMatcher(None, a, b, autojunk=False).get_opcodes():
+        if op == "equal":
+            continue
+        out += [f"지금: {x}" for x in a[i1:i2]] + [f"바뀜: {x}" for x in b[j1:j2]]
+    return out or ["(문구 차이 없음 — 시행일·부칙만 바뀜)"]
 
 
 def deleted_transitions(raw: str, art: str) -> list[str]:
