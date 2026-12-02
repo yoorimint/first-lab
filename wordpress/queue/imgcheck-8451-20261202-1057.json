@@ -1,0 +1,14 @@
+{
+ "type": "image_check",
+ "post_id": 8451,
+ "replace": [
+  {
+   "old": "ai-65484a3e1b",
+   "prompt": "a quiet city street at dawn with a single car driving slowly under golden ginkgo trees, seen from a distance, soft morning light",
+   "alt": "이른 아침 은행나무 길을 달리는 차 한 대",
+   "why": "택시 지붕 표시등에 TAXI 글자와 엉터리 숫자 표지판이 보임"
+  }
+ ],
+ "remove": [],
+ "add": []
+}
