@@ -1,0 +1,502 @@
+{
+ "title": "컴활 1급 2급 차이: 데이터베이스 과목과 실기 90분",
+ "excerpt": "컴활 1급은 데이터베이스까지 봐서 필기 60문항·60분, 실기 90분이에요. 2급은 필기 40문항, 실기 40분이고 응시료는 필기 20,500원·실기 25,000원으로 같아요.",
+ "content_html": "<p>컴활 1급 2급 차이는 데이터베이스 과목이 있느냐예요.<br>어느 급수부터 볼지 고민될 때 보세요.<br>✔ 1급 필기 60문항·60분<br>✔ 2급 필기 40문항·40분<br>✔ 실기 1급 90분, 2급 40분<br>✔ 응시료는 1·2급이 같아요</p>\n<p>컴활은 대한상공회의소가 시행하는 국가기술자격 '컴퓨터활용능력'의 줄임말이에요. 응시 자격에 제한이 없어서, 2급을 따지 않고 1급부터 볼 수도 있어요.</p>\n<h2>컴활 1급 2급 차이 비교표</h2>\n<p>2급은 엑셀 같은 스프레드시트만 봐요. 1급은 여기에 자료를 쌓고 찾는 프로그램인 데이터베이스가 더해져요.</p>\n<table>\n<thead><tr><th>구분</th><th>1급</th><th>2급</th></tr></thead>\n<tbody>\n<tr><td>필기 과목</td><td>컴퓨터 일반, 스프레드시트 일반, 데이터베이스 일반</td><td>컴퓨터 일반, 스프레드시트 일반</td></tr>\n<tr><td>필기 문항·시간</td><td>객관식 60문항, 60분</td><td>객관식 40문항, 40분</td></tr>\n<tr><td>실기 과목</td><td>스프레드시트 실무, 데이터베이스 실무</td><td>스프레드시트 실무</td></tr>\n<tr><td>실기 시간</td><td>90분 (과목별 45분)</td><td>40분</td></tr>\n<tr><td>실기 합격</td><td>두 과목 모두 70점 이상</td><td>70점 이상</td></tr>\n<tr><td>학점은행제</td><td>14학점</td><td>6학점</td></tr>\n</tbody>\n</table>\n<p>필기 합격 기준은 1·2급이 같아요. 과목마다 100점 만점에 40점 이상이면서, 평균 60점 이상이어야 해요.</p>\n<p>예를 들어 2급 필기에서 컴퓨터 일반 38점, 스프레드시트 일반 90점이면 평균은 64점이에요. 그래도 한 과목이 40점 미만이라 과락으로 불합격이에요.</p>\n<h2>1급에만 나오는 것: 액세스와 VBA</h2>\n<p>1급 데이터베이스 실무는 액세스(Access)로 테이블·쿼리·폼·보고서를 만드는 문제예요. 테이블은 자료를 담는 표, 쿼리는 조건에 맞는 자료를 뽑는 기능이에요.</p>\n<p>스프레드시트 실무도 범위가 달라요. 2급은 매크로를 만들고 실행하는 데까지 봐요.</p>\n<p>1급은 VBA 코딩으로 매크로를 고치고, 프로시저를 만드는 것까지 나와요. 매크로는 반복 작업을 기록해 한 번에 실행하는 기능이에요.</p>\n<p>시험장 실기 프로그램은 액세스가 들어 있는 MS오피스 LTSC Professional Plus 2021이에요. 2급은 액세스가 없는 MS오피스 LTSC Standard 2021로도 볼 수 있어요.</p>\n<p>그래서 2급만 준비한다면 Standard 2021로 연습해도 돼요. 1급은 액세스가 있어야 데이터베이스 실무를 연습할 수 있어요.</p>\n<h2>응시료와 필기 합격 유효기간</h2>\n<p>응시료는 필기 20,500원, 실기 25,000원이에요. 필기와 실기를 한 번씩 보면 45,500원이에요.</p>\n<p>필기에 붙으면 필기 합격발표일부터 만 2년 동안 필기 없이 실기를 볼 수 있어요. 예를 들어 합격발표일이 6월 10일이면, 2년 뒤 6월 9일까지예요.</p>\n<p>이 기간은 실기 시험일로 따져요. 시험일이 기간 안이면 합격 발표가 기간 뒤에 나와도 괜찮아요.</p>\n<p>다만 이 유효기간은 바꾸거나 늘릴 수 없어요. 2년이 지나면 필기부터 다시 봐야 해요.</p>\n<h3>1급 필기 합격자는 2급 실기도 볼 수 있어요</h3>\n<p>1급 필기에 붙으면, 유효기간 안에 1급 실기와 2급 실기를 모두 볼 수 있어요. 응시 횟수 제한 없이 볼 수 있고, 둘 다 붙으면 두 급수를 모두 따요.</p>\n<p>예를 들어 1급 필기 뒤 1·2급 실기를 한 번씩 보면 20,500원 + 25,000원 × 2 = 70,500원이에요. 1급 실기가 어렵게 느껴지면 2급 실기부터 붙어 두는 방법도 있어요.</p>\n<h2>어느 급수를 볼까요</h2>\n<p>자격증을 어디에 낼지로 고르면 쉬워요. 대한상공회의소 자격특전 안내에 나온 내용이에요.</p>\n<ul>\n<li>소방공무원 채용 가산점(소방사 공채·소방간부후보생): 지금은 1급 3%, 2급 1%예요. 다만 2027년 9월 1일 이후 공고하는 시험부터는 면허증만 가산해서, 컴활 가산점이 없어져요.</li>\n<li>해양경찰공무원 가산점: 1급과 2급 모두 1점이에요. 이 목적이면 2급으로도 같아요.</li>\n<li>학점은행제: 1급은 14학점, 2급은 6학점을 인정받아요.</li>\n<li>공공기관·공기업: 100여 개 기관이 채용·승진에서 우대해요. 급수별 기준은 기관마다 달라 지원할 곳 공고를 봐야 해요.</li>\n</ul>\n<p>일에 쓰려고 딴다면 업무로 고르면 돼요. 엑셀로 함수·차트·피벗 테이블을 다루는 정도면 2급 범위예요.</p>\n<p>액세스로 자료를 관리하거나 VBA로 자동화까지 한다면 1급이 맞아요. 정하기 어렵다면 1급 필기부터 보는 것도 방법이에요.</p>\n<p class=\"fl-basis\">근거: 소방공무원임용령 제42조</p>\n<h2>2027년부터 달라지는 점</h2>\n<p>2027년 1월 1일부터 2029년 12월 31일까지 새 출제기준이 적용돼요. 출제기준은 시험 범위를 정한 문서예요.</p>\n<p>1급과 2급 모두 필기 컴퓨터 일반에 '인공지능(AI) 기초 활용'이 들어가요. AI의 이해, 원리와 학습 개념, 데이터와 기계학습의 이해, 활용 사례, 한계와 활용 시 유의사항을 다뤄요.</p>\n<p>정보 보안 항목에는 인공지능(AI) 윤리가 더해져요. 실기는 MS Office 2021 그대로이고, 운영체제는 Windows 11이 적용될 예정이에요.</p>\n<p>2027년 상시시험 접수는 1월 4일(월)에 시작해요. 서울과 전국 상공회의소의 첫 시험일은 1월 8일(금)이고, 지역 상공회의소는 다를 수 있어요.</p>\n<h2>상시 시험 접수와 합격 발표</h2>\n<p>컴활 1·2급은 상시검정으로 볼 수 있어요. 상공회의소가 열어 둔 시험 날짜 중 원하는 날을 골라 보는 방식이에요.</p>\n<ul>\n<li>접수: 시험 개설일부터 시험일 4일 전까지예요. 시험이 열리는지는 시험장 상황에 따라 달라요.</li>\n<li>필기 발표: 시험일 다음 날 오전 10시예요.</li>\n<li>실기 발표: 수요일부터 다음 주 화요일까지 본 시험은, 그로부터 2주 뒤 화요일 오전 10시에 나와요.</li>\n<li>실기 시험 중에는 윈도우 계산기와 메모장을 쓸 수 없어요.</li>\n</ul>\n<p>시험 문제는 문제은행 방식이라 공개하지 않아요. 대신 자격평가사업단 누리집에 1·2급 예제 문제가 올라와 있어요.</p>\n<p><strong>이런 건 꼭 확인하세요</strong></p>\n<ul>\n<li>1급 실기는 스프레드시트와 데이터베이스 두 과목 모두 70점 이상이어야 붙어요.</li>\n<li>필기는 한 과목이라도 40점 미만이면 평균이 60점을 넘어도 불합격이에요.</li>\n<li>필기 합격 유효기간은 합격발표일부터 만 2년이고, 늘릴 수 없어요.</li>\n<li>가산점·우대 급수는 지원할 기관 공고로 마지막에 확인해요.</li>\n</ul>\n<p><strong>한 줄 정리:</strong> 컴활 1급 2급 차이는 데이터베이스 과목이고, 응시료는 같으니 쓸 곳과 업무 범위로 급수를 고르면 돼요.</p>\n<h2>자주 묻는 질문</h2>\n<h3>내 필기 합격 유효기간은 어디서 보나요?</h3>\n<p>대한상공회의소 자격평가사업단 누리집(license.korcham.net)에 회원가입한 뒤 마이페이지의 취득내역에서 볼 수 있어요. 모바일 앱은 MY 메뉴의 취득내역에서 봐요.</p>\n<h3>실기 발표 전에 또 응시해도 되나요?</h3>\n<p>상시 실기는 합격 발표 전에 다시 응시할 수 있어요. 처음 합격한 시험을 기준으로 자격을 따고, 그 뒤 시험은 결과와 상관없이 무효예요.</p>\n<p>다만 앞 시험에 붙으면, 아직 안 본 시험도 환불 규정에 맞지 않으면 환불·취소가 안 돼요.</p>\n<h3>실기에서 세벌식 자판을 써도 되나요?</h3>\n<p>공정성을 위해 세벌식 자판은 쓸 수 없어요. 윈도우 초기 설정을 바꾸는 것도 금지예요.</p>\n",
+ "tags": [
+  "컴활",
+  "컴퓨터활용능력",
+  "컴활 1급",
+  "컴활 2급",
+  "자격증"
+ ],
+ "category": "교육·자격증",
+ "images": [
+  {
+   "prompt": "a quiet study room with a wooden desk, a cup of coffee and a pencil by the window in soft morning light",
+   "alt": "창가 나무 책상 위 커피와 연필이 놓인 조용한 공부방"
+  }
+ ],
+ "keyword": "컴활1급2급차이",
+ "status": "auto",
+ "review": [
+  {
+   "claim": "1급 필기 과목은 컴퓨터 일반·스프레드시트 일반·데이터베이스 일반, 2급은 컴퓨터 일반·스프레드시트 일반",
+   "urls": [
+    "https://license.korcham.net/co/examguide.do?mm=21&cd=0103"
+   ],
+   "verdict": "맞음",
+   "action": "유지",
+   "round": 2
+  },
+  {
+   "claim": "1급 필기 객관식 60문항·60분 (제목 '필기 60문항')",
+   "urls": [
+    "https://license.korcham.net/co/examguide.do?mm=21&cd=0103"
+   ],
+   "verdict": "맞음",
+   "action": "유지",
+   "round": 2
+  },
+  {
+   "claim": "2급 필기 객관식 40문항·40분",
+   "urls": [
+    "https://license.korcham.net/co/examguide.do?mm=21&cd=0103"
+   ],
+   "verdict": "맞음",
+   "action": "유지",
+   "round": 2
+  },
+  {
+   "claim": "실기 과목: 1급 스프레드시트 실무·데이터베이스 실무, 2급 스프레드시트 실무",
+   "urls": [
+    "https://license.korcham.net/co/examguide.do?mm=21&cd=0103"
+   ],
+   "verdict": "맞음",
+   "action": "유지",
+   "round": 2
+  },
+  {
+   "claim": "실기 시간 1급 90분(과목별 45분), 2급 40분 (제목 '실기 90분')",
+   "urls": [
+    "https://license.korcham.net/co/examguide.do?mm=21&cd=0103"
+   ],
+   "verdict": "맞음",
+   "action": "유지",
+   "round": 2
+  },
+  {
+   "claim": "실기 합격 70점 이상, 1급은 두 과목 모두 70점 이상",
+   "urls": [
+    "https://license.korcham.net/co/examguide.do?mm=21&cd=0103",
+    "https://license.korcham.net/co/examguide05.do?mm=21&cd=0103"
+   ],
+   "verdict": "맞음",
+   "action": "유지",
+   "round": 2
+  },
+  {
+   "claim": "필기 합격 기준: 과목당 40점 이상이고 평균 60점 이상, 1·2급 같음",
+   "urls": [
+    "https://license.korcham.net/co/examguide.do?mm=21&cd=0103"
+   ],
+   "verdict": "맞음",
+   "action": "유지",
+   "round": 2
+  },
+  {
+   "claim": "한 과목이 40점 미만이면 평균 60점 이상이어도 과락으로 불합격 (예시 38점·90점, 평균 64점)",
+   "urls": [
+    "https://license.korcham.net/co/examguide05.do?mm=21&cd=0103"
+   ],
+   "verdict": "맞음",
+   "action": "유지",
+   "round": 2
+  },
+  {
+   "claim": "학점은행제 1급 14학점, 2급 6학점",
+   "urls": [
+    "https://license.korcham.net/co/examguide.do?mm=21&cd=0103"
+   ],
+   "verdict": "맞음",
+   "action": "유지",
+   "round": 2
+  },
+  {
+   "claim": "응시료 필기 20,500원, 실기 25,000원, 1·2급 같음",
+   "urls": [
+    "https://license.korcham.net/co/examguide.do?mm=21&cd=0103"
+   ],
+   "verdict": "맞음",
+   "action": "유지",
+   "round": 2
+  },
+  {
+   "claim": "필기와 실기 한 번씩 45,500원 (20,500원 + 25,000원)",
+   "urls": [
+    "https://license.korcham.net/co/examguide.do?mm=21&cd=0103"
+   ],
+   "verdict": "맞음",
+   "action": "유지",
+   "round": 2
+  },
+  {
+   "claim": "1급 필기 + 1·2급 실기 한 번씩 70,500원 (20,500원 + 25,000원 × 2)",
+   "urls": [
+    "https://license.korcham.net/co/examguide.do?mm=21&cd=0103"
+   ],
+   "verdict": "맞음",
+   "action": "유지",
+   "round": 2
+  },
+  {
+   "claim": "컴활은 대한상공회의소가 시행하는 국가기술자격 컴퓨터활용능력",
+   "urls": [
+    "https://license.korcham.net/co/examguide.do?mm=21&cd=0103"
+   ],
+   "verdict": "맞음",
+   "action": "유지",
+   "round": 2
+  },
+  {
+   "claim": "응시 자격 제한 없음, 2급 없이 1급부터 볼 수 있음",
+   "urls": [
+    "https://license.korcham.net/co/examguide.do?mm=21&cd=0103"
+   ],
+   "verdict": "맞음",
+   "action": "유지",
+   "round": 2
+  },
+  {
+   "claim": "실기 프로그램 MS오피스 LTSC Professional Plus 2021, 2급은 MS오피스 LTSC Standard 2021도 가능",
+   "urls": [
+    "https://license.korcham.net/co/examguide.do?mm=21&cd=0103",
+    "https://license.korcham.net/co/examguide05.do?cd=0103&mm=21&pg=2"
+   ],
+   "verdict": "맞음",
+   "action": "유지",
+   "round": 2
+  },
+  {
+   "claim": "Standard와 Professional Plus 차이는 Access 유무, 2급만 준비하면 Standard 2021로 연습해도 됨",
+   "urls": [
+    "https://license.korcham.net/co/examguide05.do?mm=21&cd=0103"
+   ],
+   "verdict": "맞음",
+   "action": "유지",
+   "round": 2
+  },
+  {
+   "claim": "1급 데이터베이스 실무는 액세스로 테이블·쿼리·폼·보고서 작성",
+   "urls": [
+    "https://license.korcham.net/co/examguide04Sub.do?cd=0103&mm=21&no=320236&pg=1"
+   ],
+   "verdict": "맞음",
+   "action": "유지",
+   "round": 2
+  },
+  {
+   "claim": "2급 스프레드시트 실무 매크로는 작성·실행까지",
+   "urls": [
+    "https://license.korcham.net/co/examguide04Sub.do?cd=0103&mm=21&no=320236&pg=1"
+   ],
+   "verdict": "맞음",
+   "action": "유지",
+   "round": 2
+  },
+  {
+   "claim": "1급은 VBA로 매크로 편집·프로시저 작성까지",
+   "urls": [
+    "https://license.korcham.net/co/examguide04Sub.do?cd=0103&mm=21&no=320236&pg=1"
+   ],
+   "verdict": "맞음",
+   "action": "유지",
+   "round": 2
+  },
+  {
+   "claim": "함수·차트·피벗 테이블은 2급 범위",
+   "urls": [
+    "https://license.korcham.net/co/examguide04Sub.do?cd=0103&mm=21&no=320236&pg=1"
+   ],
+   "verdict": "맞음",
+   "action": "유지",
+   "round": 2
+  },
+  {
+   "claim": "필기 합격발표일부터 만 2년 동안 필기 없이 실기 응시",
+   "urls": [
+    "https://license.korcham.net/co/examguide05.do?cd=0103&mm=21&pg=2"
+   ],
+   "verdict": "맞음",
+   "action": "유지",
+   "round": 2
+  },
+  {
+   "claim": "합격발표일 6월 10일이면 2년 뒤 6월 9일까지 (FAQ 예시 2011.12.30 → 2013.12.29 와 같은 방식)",
+   "urls": [
+    "https://license.korcham.net/co/examguide05.do?cd=0103&mm=21&pg=2"
+   ],
+   "verdict": "맞음",
+   "action": "유지",
+   "round": 2
+  },
+  {
+   "claim": "유효기간은 실기 시험일 기준, 합격 발표가 기간 뒤여도 괜찮음",
+   "urls": [
+    "https://license.korcham.net/co/examguide05.do?cd=0103&mm=21&pg=2"
+   ],
+   "verdict": "맞음",
+   "action": "유지",
+   "round": 2
+  },
+  {
+   "claim": "필기 합격 유효기간은 바꾸거나 늘릴 수 없음",
+   "urls": [
+    "https://license.korcham.net/co/examguide05.do?mm=21&cd=0103"
+   ],
+   "verdict": "맞음",
+   "action": "유지",
+   "round": 2
+  },
+  {
+   "claim": "1급 필기 합격자는 유효기간 안에 1·2급 실기를 응시 횟수 제한 없이 모두 볼 수 있고 둘 다 취득 가능",
+   "urls": [
+    "https://license.korcham.net/co/examguide05.do?cd=0103&mm=21&pg=2"
+   ],
+   "verdict": "맞음",
+   "action": "유지",
+   "round": 2
+  },
+  {
+   "claim": "해양경찰공무원 가산점 1·2급 모두 1점",
+   "urls": [
+    "https://license.korcham.net/co/examguide.do?mm=21&cd=0103"
+   ],
+   "verdict": "맞음",
+   "action": "유지",
+   "round": 2
+  },
+  {
+   "claim": "100여 개 공공기관·공기업 채용·승진 우대",
+   "urls": [
+    "https://license.korcham.net/co/examguide.do?mm=21&cd=0103"
+   ],
+   "verdict": "맞음",
+   "action": "유지",
+   "round": 2
+  },
+  {
+   "claim": "2027년 1월 1일부터 2029년 12월 31일까지 새 출제기준 적용",
+   "urls": [
+    "https://license.korcham.net/co/examguide04Sub.do?cd=0103&mm=21&no=320236&pg=1"
+   ],
+   "verdict": "맞음",
+   "action": "유지",
+   "round": 2
+  },
+  {
+   "claim": "정보 보안 항목에 인공지능(AI) 윤리 추가",
+   "urls": [
+    "https://license.korcham.net/co/examguide04Sub.do?cd=0103&mm=21&no=320236&pg=1"
+   ],
+   "verdict": "맞음",
+   "action": "유지",
+   "round": 2
+  },
+  {
+   "claim": "실기는 MS Office 2021 그대로, Windows 11 적용 예정",
+   "urls": [
+    "https://license.korcham.net/co/examguide04Sub.do?cd=0103&mm=21&no=320236&pg=1"
+   ],
+   "verdict": "맞음",
+   "action": "유지",
+   "round": 2
+  },
+  {
+   "claim": "2027년 상시시험 접수 시작 1월 4일(월)",
+   "urls": [
+    "https://license.korcham.net/customer/noticeview.do?num=267646&pg=1&word=&search="
+   ],
+   "verdict": "맞음",
+   "action": "유지",
+   "round": 2
+  },
+  {
+   "claim": "서울 및 전국 상공회의소 첫 시험일 1월 8일(금), 지역 상공회의소는 다를 수 있음",
+   "urls": [
+    "https://license.korcham.net/customer/noticeview.do?num=267646&pg=1&word=&search="
+   ],
+   "verdict": "맞음",
+   "action": "유지",
+   "round": 2
+  },
+  {
+   "claim": "상시검정은 개설된 시험 날짜 중 원하는 날을 골라 응시",
+   "urls": [
+    "https://license.korcham.net/co/examguide05.do?mm=21&cd=0103",
+    "https://license.korcham.net/co/examguide03.do?mm=21&cd=0103"
+   ],
+   "verdict": "맞음",
+   "action": "유지",
+   "round": 2
+  },
+  {
+   "claim": "접수는 시험 개설일부터 시험일 4일 전까지, 시험 개설 여부는 시험장 상황에 따라 다름",
+   "urls": [
+    "https://license.korcham.net/co/examguide03.do?mm=21&cd=0103"
+   ],
+   "verdict": "맞음",
+   "action": "유지",
+   "round": 2
+  },
+  {
+   "claim": "필기 발표는 시험일 다음 날 오전 10시",
+   "urls": [
+    "https://license.korcham.net/co/examguide03.do?mm=21&cd=0103"
+   ],
+   "verdict": "맞음",
+   "action": "유지",
+   "round": 2
+  },
+  {
+   "claim": "실기 발표는 수요일~다음 주 화요일 응시분을 2주 뒤 화요일 오전 10시",
+   "urls": [
+    "https://license.korcham.net/co/examguide03.do?mm=21&cd=0103"
+   ],
+   "verdict": "맞음",
+   "action": "유지",
+   "round": 2
+  },
+  {
+   "claim": "실기 중 윈도우 계산기·메모장 사용 불가",
+   "urls": [
+    "https://license.korcham.net/co/examguide.do?mm=21&cd=0103"
+   ],
+   "verdict": "맞음",
+   "action": "유지",
+   "round": 2
+  },
+  {
+   "claim": "시험 문제는 문제은행 방식이라 비공개, 1·2급 예제 문제 게시",
+   "urls": [
+    "https://license.korcham.net/co/examguide02.do?mm=21&cd=0103"
+   ],
+   "verdict": "맞음",
+   "action": "유지",
+   "round": 2
+  },
+  {
+   "claim": "상시 실기는 합격 발표 전 재응시 가능, 처음 합격한 시험 기준으로 취득하고 이후 시험은 무효",
+   "urls": [
+    "https://license.korcham.net/co/examguide05.do?mm=21&cd=0103"
+   ],
+   "verdict": "맞음",
+   "action": "유지",
+   "round": 2
+  },
+  {
+   "claim": "앞 시험에 합격하면 안 본 시험도 환불 규정에 맞지 않으면 환불·취소 불가",
+   "urls": [
+    "https://license.korcham.net/co/examguide05.do?mm=21&cd=0103"
+   ],
+   "verdict": "맞음",
+   "action": "유지",
+   "round": 2
+  },
+  {
+   "claim": "세벌식 자판 사용 금지, 윈도우 초기 설정 변경 금지",
+   "urls": [
+    "https://license.korcham.net/co/examguide05.do?mm=21&cd=0103"
+   ],
+   "verdict": "맞음",
+   "action": "유지",
+   "round": 2
+  },
+  {
+   "claim": "소방공무원 채용 가산점(소방사 공채·소방간부후보생): 지금은 컴활 1급 3%, 2급 1% — 2027년 9월 1일 이후 공고하는 시험부터는 면허증만 가산해 컴활 가산점 없어짐 (소방공무원임용령 제42조)",
+   "urls": [
+    "https://www.law.go.kr/법령/소방공무원임용령/제42조",
+    "https://www.law.go.kr/법령/소방공무원임용령시행규칙",
+    "https://license.korcham.net/co/examguide.do?mm=21&cd=0103"
+   ],
+   "verdict": "맞음",
+   "action": "수정",
+   "rechecked": true,
+   "round": 2
+  },
+  {
+   "claim": "1·2급 필기 컴퓨터 일반에 인공지능(AI) 기초 활용: AI의 이해, 원리와 학습 개념, 데이터와 기계학습의 이해, 활용 사례, 한계와 활용 시 유의사항",
+   "urls": [
+    "https://license.korcham.net/co/examguide04Sub.do?cd=0103&mm=21&no=320236&pg=1"
+   ],
+   "verdict": "맞음",
+   "action": "수정",
+   "rechecked": true,
+   "round": 2
+  },
+  {
+   "claim": "필기 합격 유효기간은 자격평가사업단 누리집 마이페이지 취득내역, 모바일 앱 MY 취득내역에서 확인",
+   "urls": [
+    "https://license.korcham.net/co/examguide05.do?cd=0103&mm=21&pg=2"
+   ],
+   "verdict": "맞음",
+   "action": "수정",
+   "rechecked": true,
+   "round": 2
+  },
+  {
+   "claim": "소방공무원임용령 제42조 ①각 호 해당 없음 — 이 글은 컴활(사무관리 분야 자격증, 제2호)만 다루고 소방업무 자격증·한국어·외국어 능력시험(제1·3·4호)은 컴활과 관계없음 (소방공무원임용령 제42조)",
+   "urls": [
+    "https://www.law.go.kr/법령/소방공무원임용령/제42조"
+   ],
+   "verdict": "맞음",
+   "action": "유지",
+   "round": 2
+  },
+  {
+   "claim": "소방공무원임용령 제42조 ② 해당 없음 — 5퍼센트 이내 합산·같은 분야 하나만 가산은 여러 자격증 합산 규칙이고, 글은 컴활 급수별 비율(1급 3%·2급 1%)만 안내함 (소방공무원임용령 제42조)",
+   "urls": [
+    "https://www.law.go.kr/법령/소방공무원임용령/제42조"
+   ],
+   "verdict": "맞음",
+   "action": "유지",
+   "round": 2
+  },
+  {
+   "claim": "소방공무원임용령 제42조 위임(행정안전부령 가점비율) 확인 — 소방공무원 임용령 시행규칙 별표 6 현행: 사무관리 분야 컴퓨터활용능력 1급 3퍼센트·2급 1퍼센트, 2027.9.1 시행 별표 6: 제1종 대형 운전면허만 1퍼센트 (소방공무원임용령 제42조)",
+   "urls": [
+    "https://www.law.go.kr/법령/소방공무원임용령시행규칙",
+    "https://www.law.go.kr/법령/소방공무원임용령/제42조"
+   ],
+   "verdict": "맞음",
+   "action": "유지",
+   "rechecked": true,
+   "round": 2
+  }
+ ],
+ "sources": [
+  {
+   "name": "대한상공회의소 자격평가사업단 컴퓨터활용능력 종목소개",
+   "url": "https://license.korcham.net/co/examguide.do?mm=21&cd=0103"
+  },
+  {
+   "name": "대한상공회의소 자격평가사업단 컴퓨터활용능력 FAQ",
+   "url": "https://license.korcham.net/co/examguide05.do?mm=21&cd=0103"
+  },
+  {
+   "name": "대한상공회의소 자격평가사업단 2027-2029년 컴퓨터활용능력 출제기준",
+   "url": "https://license.korcham.net/co/examguide04Sub.do?cd=0103&mm=21&no=320236&pg=1"
+  }
+ ],
+ "serp": {
+  "urls": [
+   "https://blog.naver.com/fun-coding/224488885996",
+   "https://blog.naver.com/fightest21/224497342503",
+   "https://blog.naver.com/slstrv23/224492254422",
+   "https://blog.naver.com/kwan6685/224498331524",
+   "https://community.linkareer.com/mentor-qna/2285026",
+   "http://nbntv.co.kr/news/view/676559"
+  ],
+  "questions": [
+   "컴활 1급 2급 차이는 과목과 시험 시간",
+   "2급부터 볼까 1급부터 볼까",
+   "필기 합격하고 얼마 안에 실기를 봐야 하나",
+   "2027년 출제기준 개정으로 달라지는 점",
+   "합격 기준과 과락",
+   "기출문제는 공개되나"
+  ],
+  "added": [
+   {
+    "type": "@계산예시",
+    "text": "1급 필기 뒤 1·2급 실기를 한 번씩 보면 70,500원, 과락 예시 평균 64점 불합격"
+   },
+   {
+    "type": "@최신개정",
+    "text": "소방공무원 가산점은 2027년 9월 1일 이후 공고하는 시험부터 면허증만 가산해 컴활 가산점이 없어짐"
+   },
+   {
+    "type": "@상황판단",
+    "text": "소방·해양경찰 가산점, 학점은행제 학점, 업무 범위별로 어느 급수를 볼지"
+   }
+  ]
+ }
+}
