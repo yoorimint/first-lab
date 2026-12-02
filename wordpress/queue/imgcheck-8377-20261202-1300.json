@@ -1,0 +1,14 @@
+{
+ "type": "image_check",
+ "post_id": 8377,
+ "replace": [
+  {
+   "old": "ai-88422a6a5f",
+   "prompt": "A warm small neighborhood cafe counter in morning sunlight with an espresso machine, ceramic cups and potted plants, no signs or menus.",
+   "alt": "아침 햇살이 드는 동네 카페 계산대와 커피 머신",
+   "why": "벽에 엉터리 글자가 쓰인 메뉴판이 보임"
+  }
+ ],
+ "remove": [],
+ "add": []
+}
