@@ -1,0 +1,14 @@
+{
+ "type": "image_check",
+ "post_id": 8433,
+ "replace": [
+  {
+   "old": "ai-54a48aca3c",
+   "prompt": "a cozy neighborhood bakery interior with fresh bread loaves on wooden shelves and a glass display case in warm morning light",
+   "alt": "아침 햇살이 드는 동네 빵집 매장 안",
+   "why": "벽 칠판에 엉터리 글자가 보임"
+  }
+ ],
+ "remove": [],
+ "add": []
+}
