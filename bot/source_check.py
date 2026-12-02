@@ -371,10 +371,17 @@ def _man_forms(number: str) -> list[str]:
     return [rf"(?<![\d.]){man}\s*만\s*{rest}(?!\d)" if rest else rf"(?<![\d.]){man}\s*만\s*원"]
 
 
+def _cheon_won_forms(number: str) -> list[str]:
+    """96000 → '96천원' / '96 천 원' (지자체 안내가 천 원 단위로 씀 — 12/2 익산 농기계 '1건당 최대 96천원' 페이지에 없음 오탐)."""
+    if not number.isdigit() or int(number) < 1000 or int(number) % 1000:
+        return []
+    return [rf"(?<![\d.]){int(number) // 1000}\s*천\s*원"]
+
+
 def has_number(text: str, number: str) -> bool:
     # 시각(10:30)의 시·분은 그 숫자가 아님 (11/6 #1060: 확인된 '외국인 10명'의 10 이 버스 시각 10:30 에 맞아 지움으로 잘못 셈)
     # 소수점 뒤(3.5 의 5)는 아님, 주소 속 숫자(www.15990903.or.kr)는 그 숫자 (11/7 #1462 '페이지에 없음' 오탐)
-    patterns = [rf"(?<![\d:])(?<!\d\.){re.escape(number)}(?!\d|:\d)"] + _fraction_forms(number) + _korean_forms(number) + _man_forms(number)
+    patterns = [rf"(?<![\d:])(?<!\d\.){re.escape(number)}(?!\d|:\d)"] + _fraction_forms(number) + _korean_forms(number) + _man_forms(number) + _cheon_won_forms(number)
     return any(re.search(p, text) for p in patterns)
 
 

@@ -377,9 +377,11 @@ class QualityTest(unittest.TestCase):
         self.assertEqual(len(dropped), 2)
         self.assertEqual(sources.section([{"name": "x", "url": "http://a.go.kr"}], check=lambda u: True)[0], "")  # https 만
         for url in ("https://www.korea.kr/news/x", "https://www.airport.kr/ap_ko/906/subview.do",
-                    "https://www.durunubi.kr/4-2-1-1-walk-mobility-list.do"):  # 11/27 #8712 한국관광공사 두루누비
+                    "https://www.durunubi.kr/4-2-1-1-walk-mobility-list.do",  # 11/27 #8712 한국관광공사 두루누비
+                    "https://iksan.amlend.kr/aml/sub03.jsp"):  # 12/2 익산시 농업기계 임대료표
             self.assertTrue(sources.is_official(url), url)  # 주소 끝이 .go.kr 이 아닌 공식 기관
         self.assertFalse(sources.is_official("https://notkorea.kr/a"))
+        self.assertFalse(sources.is_official("https://other.amlend.kr/aml/sub03.jsp"))  # 확인한 익산 누리집만
 
     def test_low_ctr_post_gets_retitle(self):
         conn = memory_db([])
@@ -1253,6 +1255,8 @@ class SourceCheckTest(unittest.TestCase):
         self.assertFalse(sc.has_number("1천분의 50", "0.5"))
         self.assertTrue(sc.has_number("총급여액 7천만원 이하", "7000"))  # 7,000만 원
         self.assertTrue(sc.has_number("총급여액이 3천300만원 이하인 경우", "3300"))  # 11/5 #553
+        self.assertTrue(sc.has_number("1건당 최대 96천원 지급", "96000"))  # 12/2 익산 농기계 배달수수료 (천 원 단위)
+        self.assertFalse(sc.has_number("1건당 최대 96천원 지급", "96500"))
         self.assertTrue(sc.has_number("인터넷 www.15990903.or.kr 예약", "15990903"))   # 11/7 #1462 주소 속 숫자
         self.assertFalse(sc.has_number("요율 3.5%", "5"))                                 # 소수점 뒤는 아님
         self.assertTrue(sc.has_number("1억5천만원 이하", "15000"))
