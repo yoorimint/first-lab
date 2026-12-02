@@ -179,7 +179,8 @@ def doc_text(raw: bytes) -> str:
 def attachment_text(page_html: str, page_url: str, raw_of=None) -> str:
     """공공기관(.go.kr·.or.kr) 게시글의 첨부 링크를 MAX_ATTACH 개까지 받아 글자를 붙임."""
     host = urllib.parse.urlparse(page_url).netloc
-    if not re.search(r"\.(go|or)\.kr$", host):
+    # korea.kr(정책브리핑): 보도자료 본문이 첨부 PDF·hwpx 에만 있음 (12/2 소상공인 AI 도우미: 100명·200명·담당 번호가 '페이지에 없음')
+    if not re.search(r"\.(go|or)\.kr$|(^|\.)korea\.kr$", host):
         return ""
     raw_of = raw_of or _raw
     texts = []

@@ -4879,6 +4879,9 @@ class AttachmentTextTest(unittest.TestCase):
         self.assertIn("336840", sc.attachment_text(page, "https://www.moel.go.kr/news/view.do?x=1", raw_of))
         self.assertEqual(seen, ["https://www.moel.go.kr/common/fileDown.do?id=1"])
         self.assertEqual(sc.attachment_text(page, "https://blog.example.com/a", raw_of), "")   # 공공기관만
+        # 정책브리핑 보도자료는 본문이 첨부에만 있음 (12/2 소상공인 AI 도우미)
+        self.assertIn("336840", sc.attachment_text(page, "https://www.korea.kr/briefing/pressReleaseView.do?newsId=1", raw_of))
+        self.assertEqual(sc.attachment_text(page, "https://fakekorea.kr/a", raw_of), "")
         self.assertEqual(sc.doc_text(b"not a doc"), "")
 
     def test_percent_claims_are_checked(self):
