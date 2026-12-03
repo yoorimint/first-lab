@@ -1,0 +1,14 @@
+{
+ "type": "image_check",
+ "post_id": 8610,
+ "replace": [
+  {
+   "old": "ai-d955917a71",
+   "prompt": "a middle-aged person talking with a counselor across a bright consultation desk in a public financial support center, seen from the side at a distance, calm and friendly mood",
+   "alt": "상담 창구에서 생계자금 상담을 받는 모습",
+   "why": "상담이 아니라 손을 맞잡은 연인 장면으로 보여 글 주제와 맞지 않고 손 모양이 어색함"
+  }
+ ],
+ "remove": [],
+ "add": []
+}

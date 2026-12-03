@@ -1,0 +1,14 @@
+{
+ "type": "image_check",
+ "post_id": 8598,
+ "replace": [
+  {
+   "old": "ai-fc50f3df8c",
+   "prompt": "a technician in work gloves tightening a copper refrigerant pipe joint on a rooftop air conditioning condenser unit, plain unmarked tools, soft daylight",
+   "alt": "옥상 냉방 실외기의 동관 이음부를 조이는 기술자 손",
+   "why": "스패너에 엉터리 영문 글자가 새겨져 있음"
+  }
+ ],
+ "remove": [],
+ "add": []
+}
