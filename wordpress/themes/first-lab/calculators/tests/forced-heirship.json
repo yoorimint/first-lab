@@ -1,0 +1,330 @@
+[
+ {
+  "why": "본문 예시 1: 배우자+자녀 2명, 장남 생전 증여 8억, 남은 재산·빚 없음, 차남 — 민법 제1009조 배우자 5할 가산 → 자녀 2/7, 제1112조 1/2 → 1/7 — Python Fraction 별도 계산: 법정상속분 2/7, 유류분 비율 1/7, 기초재산 800,000,000, 유류분액 114,285,714, 부족액 114,285,714",
+  "input": {
+   "spouse": "yes",
+   "group": "children",
+   "count": "2",
+   "me": "child",
+   "estate": "0",
+   "gifts": "800000000",
+   "debt": "0",
+   "mine": "0",
+   "net": "0"
+  },
+  "expect": {
+   "share_num": 2,
+   "share_den": 7,
+   "rate_num": 1,
+   "rate_den": 7,
+   "base": 800000000,
+   "reserve": 114285714,
+   "shortfall": 114285714,
+   "claim": 114285714
+  },
+  "notes_exclude": [
+   "청구할 금액이 없어요",
+   "부모는 자녀"
+  ]
+ },
+ {
+  "why": "본문 예시 1의 배우자: 법정상속분 3/7, 유류분 3/14, 8억 × 3/14 = 171,428,571.4 → 원 미만 버림 — Python Fraction 별도 계산: 법정상속분 3/7, 유류분 비율 3/14, 기초재산 800,000,000, 유류분액 171,428,571, 부족액 171,428,571",
+  "input": {
+   "spouse": "yes",
+   "group": "children",
+   "count": "2",
+   "me": "spouse",
+   "estate": "0",
+   "gifts": "800000000",
+   "debt": "0",
+   "mine": "0",
+   "net": "0"
+  },
+  "expect": {
+   "share_num": 3,
+   "share_den": 7,
+   "rate_num": 3,
+   "rate_den": 14,
+   "base": 800000000,
+   "reserve": 171428571,
+   "shortfall": 171428571,
+   "claim": 171428571
+  }
+ },
+ {
+  "why": "본문 예시 2: 자녀 2명, 남은 예금 1억 + 오빠 증여 6억 − 빚 2,000만 = 6억 8,000만, 비율 1/4 → 1억 7,000만, 순상속분 1억 − 빚 절반 1,000만 = 9,000만 → 부족액 8,000만 (대법원 2017다265884) — Python Fraction 별도 계산: 법정상속분 1/2, 유류분 비율 1/4, 기초재산 680,000,000, 유류분액 170,000,000, 부족액 80,000,000",
+  "input": {
+   "spouse": "no",
+   "group": "children",
+   "count": "2",
+   "me": "child",
+   "estate": "100000000",
+   "gifts": "600000000",
+   "debt": "20000000",
+   "mine": "0",
+   "net": "90000000"
+  },
+  "expect": {
+   "share_num": 1,
+   "share_den": 2,
+   "rate_num": 1,
+   "rate_den": 4,
+   "base": 680000000,
+   "reserve": 170000000,
+   "shortfall": 80000000,
+   "claim": 80000000
+  },
+  "notes_exclude": [
+   "청구할 금액이 없어요",
+   "마이너스예요"
+  ]
+ },
+ {
+  "why": "경계: 순상속분이 유류분액과 같은 1억 7,000만이면 부족액 0원 — 청구 금액 없음 안내 — Python Fraction 별도 계산: 법정상속분 1/2, 유류분 비율 1/4, 기초재산 680,000,000, 유류분액 170,000,000, 부족액 0",
+  "input": {
+   "spouse": "no",
+   "group": "children",
+   "count": "2",
+   "me": "child",
+   "estate": "100000000",
+   "gifts": "600000000",
+   "debt": "20000000",
+   "mine": "0",
+   "net": "170000000"
+  },
+  "expect": {
+   "share_num": 1,
+   "share_den": 2,
+   "rate_num": 1,
+   "rate_den": 4,
+   "base": 680000000,
+   "reserve": 170000000,
+   "shortfall": 0,
+   "claim": 0
+  },
+  "boundary": true,
+  "notes_include": [
+   "청구할 금액이 없어요"
+  ]
+ },
+ {
+  "why": "경계: 순상속분이 1원 모자란 169,999,999원이면 부족액 1원 — Python Fraction 별도 계산: 법정상속분 1/2, 유류분 비율 1/4, 기초재산 680,000,000, 유류분액 170,000,000, 부족액 1",
+  "input": {
+   "spouse": "no",
+   "group": "children",
+   "count": "2",
+   "me": "child",
+   "estate": "100000000",
+   "gifts": "600000000",
+   "debt": "20000000",
+   "mine": "0",
+   "net": "169999999"
+  },
+  "expect": {
+   "share_num": 1,
+   "share_den": 2,
+   "rate_num": 1,
+   "rate_den": 4,
+   "base": 680000000,
+   "reserve": 170000000,
+   "shortfall": 1,
+   "claim": 1
+  },
+  "boundary": true,
+  "notes_exclude": [
+   "청구할 금액이 없어요"
+  ]
+ },
+ {
+  "why": "순상속분 마이너스(떠안는 빚이 더 많음) −1,000만이면 초과분만큼 부족액 증가 (대법원 2017다265884) — Python Fraction 별도 계산: 법정상속분 1/2, 유류분 비율 1/4, 기초재산 680,000,000, 유류분액 170,000,000, 부족액 180,000,000",
+  "input": {
+   "spouse": "no",
+   "group": "children",
+   "count": "2",
+   "me": "child",
+   "estate": "100000000",
+   "gifts": "600000000",
+   "debt": "20000000",
+   "mine": "0",
+   "net": "-10000000"
+  },
+  "expect": {
+   "share_num": 1,
+   "share_den": 2,
+   "rate_num": 1,
+   "rate_den": 4,
+   "base": 680000000,
+   "reserve": 170000000,
+   "shortfall": 180000000,
+   "claim": 180000000
+  },
+  "notes_include": [
+   "마이너스예요",
+   "한정승인을 했다면"
+  ]
+ },
+ {
+  "why": "부모 2명+배우자: 부모 법정상속분 2/7, 직계존속 1/3 → 2/21, 7억 × 2/21 = 66,666,666.6 → 66,666,666원 — Python Fraction 별도 계산: 법정상속분 2/7, 유류분 비율 2/21, 기초재산 700,000,000, 유류분액 66,666,666, 부족액 66,666,666",
+  "input": {
+   "spouse": "yes",
+   "group": "parents",
+   "count": "2",
+   "me": "parent",
+   "estate": "0",
+   "gifts": "700000000",
+   "debt": "0",
+   "mine": "0",
+   "net": "0"
+  },
+  "expect": {
+   "share_num": 2,
+   "share_den": 7,
+   "rate_num": 2,
+   "rate_den": 21,
+   "base": 700000000,
+   "reserve": 66666666,
+   "shortfall": 66666666,
+   "claim": 66666666
+  },
+  "notes_include": [
+   "부모는 자녀·손자녀가"
+  ]
+ },
+ {
+  "why": "경계: 빚이 재산+증여와 같으면(기초재산 0원) 금액을 내지 않고 상담 안내 — 계산 근거 없음",
+  "input": {
+   "spouse": "no",
+   "group": "children",
+   "count": "1",
+   "me": "child",
+   "estate": "100000000",
+   "gifts": "0",
+   "debt": "100000000",
+   "mine": "0",
+   "net": "0"
+  },
+  "expect_error": true
+ },
+ {
+  "why": "내가 받은 증여 5,000만 공제: 예시 2에서 특별수익 5,000만, 순상속분 9,000만 → 부족액 3,000만 — Python Fraction 별도 계산: 법정상속분 1/2, 유류분 비율 1/4, 기초재산 680,000,000, 유류분액 170,000,000, 부족액 30,000,000",
+  "input": {
+   "spouse": "no",
+   "group": "children",
+   "count": "2",
+   "me": "child",
+   "estate": "100000000",
+   "gifts": "600000000",
+   "debt": "20000000",
+   "mine": "50000000",
+   "net": "90000000"
+  },
+  "expect": {
+   "share_num": 1,
+   "share_den": 2,
+   "rate_num": 1,
+   "rate_den": 4,
+   "base": 680000000,
+   "reserve": 170000000,
+   "shortfall": 30000000,
+   "claim": 30000000
+  }
+ },
+ {
+  "why": "잘못된 입력: 나는 자녀인데 상속인을 부모로 고름",
+  "input": {
+   "spouse": "no",
+   "group": "parents",
+   "count": "2",
+   "me": "child",
+   "estate": "100000000",
+   "gifts": "600000000",
+   "debt": "20000000",
+   "mine": "0",
+   "net": "0"
+  },
+  "expect_error": true
+ },
+ {
+  "why": "잘못된 입력: 배우자 없음 + 자녀·부모 없음 (형제자매는 유류분 없음)",
+  "input": {
+   "spouse": "no",
+   "group": "none",
+   "count": "",
+   "me": "spouse",
+   "estate": "100",
+   "gifts": "0",
+   "debt": "0",
+   "mine": "0",
+   "net": "0"
+  },
+  "expect_error": true
+ },
+ {
+  "why": "경계: 직계존속 4명(조부모 4명)+배우자 없음, 나는 그중 1명 — 법정상속분 1/4, 1/3 → 1/12, 6억 × 1/12 = 5,000만 원 (Python Fraction 별도 계산)",
+  "boundary": true,
+  "input": {
+   "spouse": "no",
+   "group": "parents",
+   "count": "4",
+   "me": "parent",
+   "estate": "600000000",
+   "gifts": "0",
+   "debt": "0",
+   "mine": "0",
+   "net": "0"
+  },
+  "expect": {
+   "share_num": 1,
+   "share_den": 4,
+   "rate_num": 1,
+   "rate_den": 12,
+   "base": 600000000,
+   "reserve": 50000000,
+   "shortfall": 50000000,
+   "claim": 50000000
+  }
+ },
+ {
+  "why": "잘못된 입력: 직계존속 5명은 상한(4명) 초과",
+  "input": {
+   "spouse": "no",
+   "group": "parents",
+   "count": "5",
+   "me": "parent",
+   "estate": "600000000",
+   "gifts": "0",
+   "debt": "0",
+   "mine": "0",
+   "net": "0"
+  },
+  "expect_error": true
+ },
+ {
+  "why": "경계: 기초재산 1원(재산 100,000,001 − 빚 100,000,000), 자녀 1명 1/2 → 0.5원 버림 → 유류분액 0원, 부족액 0원 (Python Fraction 별도 계산)",
+  "boundary": true,
+  "input": {
+   "spouse": "no",
+   "group": "children",
+   "count": "1",
+   "me": "child",
+   "estate": "100000001",
+   "gifts": "0",
+   "debt": "100000000",
+   "mine": "0",
+   "net": "0"
+  },
+  "expect": {
+   "share_num": 1,
+   "share_den": 1,
+   "rate_num": 1,
+   "rate_den": 2,
+   "base": 1,
+   "reserve": 0,
+   "shortfall": 0,
+   "claim": 0
+  },
+  "notes_include": [
+   "청구할 금액이 없어요"
+  ]
+ }
+]

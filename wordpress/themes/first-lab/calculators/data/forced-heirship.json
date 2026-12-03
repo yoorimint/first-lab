@@ -1,0 +1,29 @@
+{
+ "basis_date": "2026-12-03",
+ "yearly": false,
+ "sources": [
+  {
+   "name": "국가법령정보센터 민법 (제1009조 법정상속분, 제1112조 유류분 비율, 제1113조 기초재산, 제1114조 산입될 증여, 제1008조 단서·제1118조 준용, 2026. 3. 17. 시행)",
+   "url": "https://www.law.go.kr/법령/민법"
+  },
+  {
+   "name": "대법원 2022. 1. 27. 선고 2017다265884 판결 요지 (부족액 = 유류분액 − 특별수익액 − 순상속분액, 상속채무 초과분 가산)",
+   "url": "https://www.scourt.go.kr/sjudge/1644827197822_172637.pdf"
+  },
+  {
+   "name": "대법원 2022. 8. 11. 선고 2020다247428 판결 (한정승인한 유류분권리자는 순상속분액을 0으로 보고 부족액 산정)",
+   "url": "https://www.scourt.go.kr/sjudge/1660787608822_105328.pdf"
+  }
+ ],
+ "weight": {
+  "spouse": 3,
+  "other": 2
+ },
+ "divisor": {
+  "descendant_spouse": 2,
+  "ascendant": 3
+ },
+ "max_children": 20,
+ "max_parents": 4,
+ "max_amount": 1000000000000
+}
