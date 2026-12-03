@@ -724,3 +724,4 @@ date,post,fixes,types
 2026-12-02,9632,1,missing_condition:1
 2026-12-02,2917,5,outdated:2 unverified:3
 2026-12-03,2917,2,missing_condition:1 wrong_fact:1
+2026-12-03,9634,13,missing_condition:2 unverified:11
