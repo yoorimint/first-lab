@@ -726,3 +726,11 @@ date,post,fixes,types
 2026-12-03,2917,2,missing_condition:1 wrong_fact:1
 2026-12-03,9634,13,missing_condition:2 unverified:11
 2026-12-03,9636,2,no_source:1 unverified:1
+2026-12-03,9742,6,missing_condition:5 wrong_fact:1
+2026-12-03,9793,0,
+2026-12-03,9795,0,
+2026-12-03,9797,0,
+2026-12-03,9799,1,missing_condition:1
+2026-12-03,9802,5,missing_condition:1 wrong_fact:4
+2026-12-03,9816,1,missing_condition:1
+2026-12-03,9818,0,
