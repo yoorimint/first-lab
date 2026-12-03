@@ -1,0 +1,10 @@
+{
+ "type": "skip",
+ "keywords": [
+  {"keyword": "주차수당", "why": "회사·기관마다 다른 사내 수당, 공식 기준 없음"},
+  {"keyword": "중앙대학교논술일정", "why": "특정 대학 일정, 올해 논술 끝났고 다음 해 일정 미발표"}
+ ],
+ "law_changes": [],
+ "new_benefits": [],
+ "slot": 2
+}
