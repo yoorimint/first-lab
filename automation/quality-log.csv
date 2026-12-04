@@ -736,3 +736,5 @@ date,post,fixes,types
 2026-12-03,9818,0,
 2026-12-03,9709,4,missing_condition:4
 2026-12-03,9740,1,missing_condition:1
+2026-12-04,9887,2,missing_condition:2
+2026-12-04,9909,3,missing_condition:2 wrong_fact:1
