@@ -1,0 +1,14 @@
+{
+ "type": "image_check",
+ "post_id": 8596,
+ "replace": [
+  {
+   "old": "ai-0a9c7ad3dd",
+   "prompt": "A small cozy neighborhood restaurant interior at dusk with warm pendant lights over empty wooden tables, plain bare painted walls with nothing hanging on them, a potted plant by the window, soft evening light, no posters, no signs, no text, no people.",
+   "alt": "해 질 녘 따뜻한 조명이 켜진 작은 동네 식당 안",
+   "why": "벽에 붙은 안내문·포스터에 엉터리 글자가 보임"
+  }
+ ],
+ "remove": [],
+ "add": []
+}
