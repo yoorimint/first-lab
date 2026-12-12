@@ -58,13 +58,19 @@ def run(today: dt.date | None = None, bulk=None, wp=None, fetcher=None) -> str:
     state = load_state()
     todo = batch(published, state.get(CURSOR, ""))
     marked = []
+    skipped = 0
     for pid in todo:
-        found = check_one(pid, posts[pid], today, wp, fetcher)
+        try:
+            found = check_one(pid, posts[pid], today, wp, fetcher)
+        except Exception:  # noqa: BLE001 - 한 편이 실패해도 나머지는 봄, 판단 못 한 글은 표시하지 않음 (12/11 IncompleteRead 로 전체 실패)
+            skipped += 1
+            continue
         if found:
             marked += changed.flag([pid], f"{today:%Y-%m-%d} 근거 다시 보기: {'; '.join(found)[:150]}", wp)
     if todo:
         state[CURSOR] = todo[-1]
-    msg = f"공개 글 근거 다시 보기: {len(todo)}편 (공개 {len(published)}편 차례로) → 근거 바뀜 표시 {len(marked)}편"
+    msg = (f"공개 글 근거 다시 보기: {len(todo)}편 (공개 {len(published)}편 차례로) → 근거 바뀜 표시 {len(marked)}편"
+           + (f" · 확인 못 함 {skipped}편" if skipped else ""))
     add_log(state, True, msg)
     save_state(state)
     return msg

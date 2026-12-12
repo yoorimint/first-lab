@@ -3864,6 +3864,33 @@ class SourceRecheckTest(unittest.TestCase):
         self.assertIn("표시 1편", msg)
         self.assertEqual(state[recheck.CURSOR], "7")
 
+    def test_recheck_survives_cut_off_page(self):
+        """12/11·12/12: 큰 페이지를 받다 끊겨(IncompleteRead) '근거 다시 보기' 전체가 실패 → 못 연 것으로 보고 다른 글은 계속."""
+        import datetime as dt
+        import http.client
+        from bot import recheck, source_check
+
+        class Cut:
+            status, headers = 200, mock.Mock(**{"get.return_value": "text/html", "get_content_charset.return_value": "utf-8"})
+            def __enter__(self): return self
+            def __exit__(self, *a): return False
+            def read(self, n=None): raise http.client.IncompleteRead(b"partial", 100)
+        with mock.patch.object(source_check, "_urlopen", return_value=Cut()):
+            self.assertIsNone(source_check._fetch("https://example.go.kr/big"))   # 못 연 것 = 판단 안 함
+        bulk = {"7": {"status": "publish", "name": "x"}, "9": {"status": "publish", "name": "y"}}
+        calls = []
+        def boom(pid, post, today, wp, fetcher):
+            calls.append(pid)
+            if pid == "7":
+                raise http.client.IncompleteRead(b"", 1)
+            return []
+        state = {"log": []}
+        with mock.patch.object(recheck, "check_one", side_effect=boom), \
+                mock.patch("bot.state.load_state", return_value=state), mock.patch("bot.state.save_state"):
+            msg = recheck.run(dt.date(2026, 12, 12), bulk, lambda *a: "", lambda url: None)
+        self.assertEqual(calls, ["7", "9"])          # 한 편이 실패해도 다음 글을 봄
+        self.assertIn("확인 못 함 1편", msg)
+
 
 class ListedCasesTest(unittest.TestCase):
     """조문이 나열한 경우(각 호)를 글쓰기 세션에 보여 줌 — 일부만 쓰는 조건 누락 (11/5 #651 유산·사산휴가, #687 대체공휴일 3호)."""

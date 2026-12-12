@@ -20,6 +20,7 @@ import re
 import ssl
 import sys
 import urllib.error
+import http.client
 import urllib.parse
 import urllib.request
 from concurrent.futures import ThreadPoolExecutor
@@ -237,7 +238,8 @@ def _raw(url: str) -> tuple[bytes, str | None, str] | None:
             if resp.status >= 400:
                 return None
             return resp.read(MAX_BYTES), resp.headers.get_content_charset(), resp.headers.get("Content-Type", "")
-    except (urllib.error.URLError, TimeoutError, ValueError, ConnectionError, OSError):
+    except (urllib.error.URLError, TimeoutError, ValueError, ConnectionError, OSError, http.client.HTTPException):
+        # HTTPException: 큰 페이지를 받다 끊김(IncompleteRead) — 못 연 것으로 (12/11·12/12 '근거 다시 보기' 전체가 실패)
         return None
 
 
@@ -319,7 +321,8 @@ def _fetch(url: str) -> str | None:
                 return None
             text += " " + attachment_text(raw.decode(resp.headers.get_content_charset() or "utf-8", "ignore"), url)
             return text if len(re.findall(r"[가-힣]", text)) >= MIN_KOREAN else None
-    except (urllib.error.URLError, TimeoutError, ValueError, ConnectionError, OSError):
+    except (urllib.error.URLError, TimeoutError, ValueError, ConnectionError, OSError, http.client.HTTPException):
+        # HTTPException: 큰 페이지를 받다 끊김(IncompleteRead) — 못 연 것으로 (12/11·12/12 '근거 다시 보기' 전체가 실패)
         return None
 
 
