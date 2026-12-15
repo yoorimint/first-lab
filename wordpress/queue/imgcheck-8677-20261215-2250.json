@@ -1,0 +1,14 @@
+{
+ "type": "image_check",
+ "post_id": 8677,
+ "replace": [
+  {
+   "old": "ai-c4695bfe39",
+   "prompt": "A small yellow forklift lifting an empty wooden pallet in a bright warehouse aisle, plain unmarked machine, no text or logos anywhere",
+   "alt": "창고 통로에서 빈 나무 팔레트를 들어 올리는 소형 지게차",
+   "why": "지게차 기둥에 엉터리 영문 글자(AlCronel)가 보임"
+  }
+ ],
+ "remove": [],
+ "add": []
+}
