@@ -46,6 +46,24 @@ function firstlab_coupang_widget( array $spec, int $id ): string {
 }
 
 /**
+ * 본문 첫 문단(</p>)이 끝나는 자리. 앞에 붙는 작성일 줄(firstlab-updated)·주제 모음 줄(fl-*)은 문단으로 치지 않음
+ * (12/15: 작성일 줄 바로 아래에 붙어 '한눈에 보기' 요약 상자 위로 올라감). 없으면 null.
+ */
+function firstlab_coupang_first_para_end( string $html ): ?int {
+	if ( ! preg_match_all( '/<p\b([^>]*)>/i', $html, $m, PREG_OFFSET_CAPTURE ) ) {
+		return null;
+	}
+	foreach ( $m[0] as $i => $open ) {
+		if ( preg_match( '/class="[^"]*(?:firstlab-updated|\bfl-)/', $m[1][ $i ][0] ) ) {
+			continue;
+		}
+		$close = stripos( $html, '</p>', $open[1] );
+		return false === $close ? null : $close + 4;
+	}
+	return null;
+}
+
+/**
  * 본문에 위젯 3개 자리 잡기: [0] 첫 문단(</p>) 아래, [1] 본문 가운데 소제목(h2) 앞 — 소제목이 2개 미만이면 가운데 문단 뒤, [2] 본문 끝.
  * 위젯이 3개보다 적으면 있는 만큼만 (위 순서대로).
  */
@@ -70,8 +88,8 @@ function firstlab_coupang_place( string $html, array $boxes ): string {
 		}
 	}
 	if ( '' !== $top ) {
-		$first = stripos( $html, '</p>' );
-		$html  = false === $first ? $top . $html : substr( $html, 0, $first + 4 ) . "\n" . $top . substr( $html, $first + 4 );
+		$first = firstlab_coupang_first_para_end( $html );
+		$html  = null === $first ? $top . $html : substr( $html, 0, $first ) . "\n" . $top . substr( $html, $first );
 	}
 	return $html . $end;
 }
