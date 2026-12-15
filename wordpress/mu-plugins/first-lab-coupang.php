@@ -1,7 +1,7 @@
 <?php
 /**
  * Plugin Name: First Lab - 쿠팡 파트너스 위젯
- * Description: 정해 둔 글에 쿠팡 파트너스 위젯 3개를 넣는다 — 첫 문단 아래·본문 중간·본문 끝. 저장된 글은 그대로, 화면에서만.
+ * Description: 정해 둔 글에 쿠팡 파트너스 위젯 3개를 넣는다 — 목차 위·본문 중간·본문 끝. 저장된 글은 그대로, 화면에서만.
  *
  * 12/15 운영자 '애드센스 때려치우고 쿠파스 링크나 넣자 … 글 상단 첫문단 아래 하나 중단에 하나 하단에 하나'.
  * - 설정: 테마 coupang.json (켜기·글 번호 목록 또는 "all"·위젯 번호 3개·추적 코드). 글을 늘리려면 posts 만 고친다.
@@ -64,7 +64,7 @@ function firstlab_coupang_first_para_end( string $html ): ?int {
 }
 
 /**
- * 본문에 위젯 3개 자리 잡기: [0] 첫 문단(</p>) 아래, [1] 본문 가운데 소제목(h2) 앞 — 소제목이 2개 미만이면 가운데 문단 뒤, [2] 본문 끝.
+ * 본문에 위젯 3개 자리 잡기: [0] 목차 바로 위(없으면 첫 소제목 위, 그것도 없으면 첫 문단 아래), [1] 본문 가운데 소제목(h2) 앞 — 소제목이 2개 미만이면 가운데 문단 뒤, [2] 본문 끝.
  * 위젯이 3개보다 적으면 있는 만큼만 (위 순서대로).
  */
 function firstlab_coupang_place( string $html, array $boxes ): string {
@@ -88,8 +88,17 @@ function firstlab_coupang_place( string $html, array $boxes ): string {
 		}
 	}
 	if ( '' !== $top ) {
-		$first = firstlab_coupang_first_para_end( $html );
-		$html  = null === $first ? $top . $html : substr( $html, 0, $first ) . "\n" . $top . substr( $html, $first );
+		// 맨 위: 목차 바로 위 (12/15 운영자 '상단을 목차 위에 두는 게 자연스럽지 않나') → 목차가 없으면 첫 소제목 위 → 소제목도 없으면 첫 문단 아래
+		$at = stripos( $html, '<nav class="firstlab-toc"' );
+		if ( false === $at ) {
+			$at = stripos( $html, '<h2' );
+		}
+		if ( false !== $at ) {
+			$html = substr( $html, 0, $at ) . $top . "\n" . substr( $html, $at );
+		} else {
+			$first = firstlab_coupang_first_para_end( $html );
+			$html  = null === $first ? $top . $html : substr( $html, 0, $first ) . "\n" . $top . substr( $html, $first );
+		}
 	}
 	return $html . $end;
 }
