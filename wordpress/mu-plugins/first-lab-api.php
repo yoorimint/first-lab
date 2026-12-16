@@ -44,11 +44,18 @@ add_action(
 								'url'    => 'publish' === $p->post_status ? urldecode( get_permalink( $p ) ) : '', // 내부 링크용 (발행 글만)
 							);
 					}
+					// 무거운 일(daily-writer.md 실행 순서 3) — 날마다 돌아가며 하나만 내놓음 (firstlab_api_heavy_turn)
+					$heavy = $side ? array(
+						'held'   => firstlab_api_held_drafts(),
+						'plus'   => firstlab_api_plus_target( (array) ( $state['index']['posts'] ?? array() ) ),
+						'review' => $state['review_target'] ?? null,
+						'calc'   => (array) ( $state['calc_yearly'] ?? array() ),
+					) : array();
+					$turn  = firstlab_api_heavy_turn( $heavy, (int) wp_date( 'z' ) );
 					return array(
 						'write_mode'    => (string) ( $settings['write_mode'] ?? 'direct' ),
 						'refresh_target' => $side ? firstlab_api_refresh_target( $state ) : null,
-						// 보류 초안 고치기가 매일 먼저 뽑혀 공개 직전 재검수가 굶음(12/9~16 0번) → 재검수가 있으면 하루씩 번갈아
-						'held_drafts'    => $side && firstlab_api_held_turn( $state['review_target'] ?? null, (int) wp_date( 'z' ) ) ? firstlab_api_held_drafts() : array(),
+						'held_drafts'    => 'held' === $turn ? $heavy['held'] : array(),
 						'image_checks'   => $side ? firstlab_api_image_checks() : array(), // 사진 검사할 글 (daily-writer.md 5-2)
 						'candidates'    => array_slice( $pool, ( $page - 1 ) * 40, 40 ), // bot/run.CANDIDATES (11/6 20→40)
 						'candidates_page' => $page,
@@ -68,11 +75,11 @@ add_action(
 						// 최신 금리 (한국은행 ECOS, bot/bok_api.py) — 대출·이자 글의 금리 예시는 이 값 기준 (daily-writer.md)
 						'rates'         => $state['rates'] ?? null,
 						// 다음 해 요율·금액 확인이 안 된 계산기 (bot/calc_watch.py, 11/15~) — daily-writer.md 4-2
-						'calc_yearly'   => $side ? (array) ( $state['calc_yearly'] ?? array() ) : array(),
+						'calc_yearly'   => 'calc' === $turn ? $heavy['calc'] : array(),
 						// 공개 대기 글이 많으면 새 글 대신 외부 검수할 대기 글 (bot/review_queue.py, daily-writer.md 0단계)
-						'review_target' => $side ? ( $state['review_target'] ?? null ) : null,
+						'review_target' => 'review' === $turn ? $heavy['review'] : null,
 						// 구글이 읽고도 색인 안 한 공개 글 — 새 글보다 먼저 +@ (11/15 운영자 '글 계속 올리는 것보다 색인이 더 중요', daily-writer.md 6-1)
-						'plus_target'   => $side ? firstlab_api_plus_target( (array) ( $state['index']['posts'] ?? array() ) ) : null,
+						'plus_target'   => 'plus' === $turn ? $heavy['plus'] : null,
 						// 배포가 막힘(대개 검사 실패) — 글쓰기 작업이 먼저 고침 (bot/deploy_watch.py)
 						'deploy_alert'  => $side ? ( $state['deploy_alert'] ?? null ) : null,
 						// 고친 내용이 서버 글에 안 들어간 패치 (bot/patch_check.py) — 글쓰기 작업이 갱신 파일로 고침
@@ -197,12 +204,14 @@ function firstlab_api_slot_of( string $keyword ): int {
 }
 
 /**
- * 오늘 글쓰기 작업의 무거운 일 ①(보류 초안 고치기)을 내놓을지 (daily-writer.md 실행 순서).
- * 보류 초안은 대기 글이 날짜가 지나며 거의 매일 새로 생겨, 늘 ①이 먼저 뽑히면 ③ 공개 직전 재검수(bot/review_queue.py)가
- * 영영 안 돈다 (12/9~12/16 재검수 0번, 공개는 코드 확인만으로). 검수 대상이 있으면 짝수 날은 보류 수정, 홀수 날은 검수.
+ * 오늘 글쓰기 작업에 내놓을 무거운 일 하나 (daily-writer.md 실행 순서 3: 보류 수정 → +@ → 대기 글 검수 → 계산기 연초 값).
+ * 늘 앞 순서부터 주면 보류 초안(대기 글이 날짜가 지나며 거의 매일 새로 생김)만 뽑혀 나머지가 영영 안 돈다
+ * — 12/9~16 공개 직전 재검수 0번, 계산기 연초 값 확인은 12/2 뒤 0번. 일이 있는 것끼리 날짜(연중 일수)로 돌아가며 준다.
+ * 일이 하나도 없으면 '' (새 글).
  */
-function firstlab_api_held_turn( $review_target, int $day_of_year ): bool {
-	return empty( $review_target['post_id'] ) || 0 === $day_of_year % 2;
+function firstlab_api_heavy_turn( array $heavy, int $day_of_year ): string {
+	$has = array_keys( array_filter( $heavy ) );
+	return $has ? $has[ $day_of_year % count( $has ) ] : '';
 }
 
 function firstlab_api_held_drafts(): array {

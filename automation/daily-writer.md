@@ -12,7 +12,7 @@ Claude 예약 작업으로 시작되는 세션이 이 문서대로 **새 글 1�
 1. 준비(0단계)와 `/next` 받기(1단계 첫 줄). 실행 메시지가 `maintenance-check` 면 `automation/maintenance.md` 대로 하고 끝.
    실행 메시지가 `slot-N`(동시 실행 칸 번호)이면 `/next` 주소에 `?slot=N` 을 붙여 받고(후보를 칸마다 나눠 줌, 2번 칸은 곁일 없이 새 글만), 끝 표시 done 파일에 `"slot": N` 을 넣는다.
 2. 급한 일: `deploy_alert` → `patch_problems` (1단계 설명). 있으면 그것을 하고 3번으로.
-3. 무거운 일 — 위에서부터 **처음 해당하는 1개만**:
+3. 무거운 일 — 위에서부터 **처음 해당하는 1개만** (서버가 날마다 돌아가며 하나만 내놓음, first-lab-api.php `firstlab_api_heavy_turn`):
    ① `held_drafts` 첫 글 고치기(5-1) ② `plus_target` 색인 안 된 공개 글 +@(6-1) ③ `review_target` 대기 글 검수(1단계) ④ `calc_yearly` 3건까지(4-2) ⑤ 새 글 1편(1~5단계)
 4. 가벼운 일(사용량이 남으면): `image_checks`(5-2), `refresh_target`(6).
 5. 건너뛴 후보 skip 파일은 새 글을 안 써도 올린다.
