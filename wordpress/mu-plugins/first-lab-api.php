@@ -47,7 +47,8 @@ add_action(
 					return array(
 						'write_mode'    => (string) ( $settings['write_mode'] ?? 'direct' ),
 						'refresh_target' => $side ? firstlab_api_refresh_target( $state ) : null,
-						'held_drafts'    => $side ? firstlab_api_held_drafts() : array(),
+						// 보류 초안 고치기가 매일 먼저 뽑혀 공개 직전 재검수가 굶음(12/9~16 0번) → 재검수가 있으면 하루씩 번갈아
+						'held_drafts'    => $side && firstlab_api_held_turn( $state['review_target'] ?? null, (int) wp_date( 'z' ) ) ? firstlab_api_held_drafts() : array(),
 						'image_checks'   => $side ? firstlab_api_image_checks() : array(), // 사진 검사할 글 (daily-writer.md 5-2)
 						'candidates'    => array_slice( $pool, ( $page - 1 ) * 40, 40 ), // bot/run.CANDIDATES (11/6 20→40)
 						'candidates_page' => $page,
@@ -193,6 +194,15 @@ function firstlab_api_hold_resting( int $post_id ): bool {
  */
 function firstlab_api_slot_of( string $keyword ): int {
 	return ( crc32( (string) preg_replace( '/\s+/u', '', $keyword ) ) % 2 ) + 1;
+}
+
+/**
+ * 오늘 글쓰기 작업의 무거운 일 ①(보류 초안 고치기)을 내놓을지 (daily-writer.md 실행 순서).
+ * 보류 초안은 대기 글이 날짜가 지나며 거의 매일 새로 생겨, 늘 ①이 먼저 뽑히면 ③ 공개 직전 재검수(bot/review_queue.py)가
+ * 영영 안 돈다 (12/9~12/16 재검수 0번, 공개는 코드 확인만으로). 검수 대상이 있으면 짝수 날은 보류 수정, 홀수 날은 검수.
+ */
+function firstlab_api_held_turn( $review_target, int $day_of_year ): bool {
+	return empty( $review_target['post_id'] ) || 0 === $day_of_year % 2;
 }
 
 function firstlab_api_held_drafts(): array {

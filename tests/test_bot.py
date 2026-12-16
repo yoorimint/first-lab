@@ -3380,6 +3380,22 @@ class LawApiTest(unittest.TestCase):
         with mock.patch.object(law_api, "_server_oc", return_value="oc1"), mock.patch.object(law_api, "_get", return_value=err):
             self.assertIsNone(law_api.fetch("search", "law", query="x"))  # 200 으로 온 오류 응답도 None
 
+    def test_held_drafts_take_turns_with_review(self):
+        """12/9~16 보류 초안 고치기가 매일 먼저 뽑혀 공개 직전 재검수가 0번 — 검수 대상이 있으면 하루씩 번갈아."""
+        import shutil
+        import subprocess
+        if not shutil.which("php"):
+            self.skipTest("php 없음")
+        code = ("define('ABSPATH',1); function add_action(){} require '" + str(ROOT / "wordpress/mu-plugins/first-lab-api.php") + "';"
+                "$t=['post_id'=>9457,'kind'=>'prepublish'];"
+                "echo json_encode([firstlab_api_held_turn(null,349),firstlab_api_held_turn($t,348),firstlab_api_held_turn($t,349),"
+                "firstlab_api_held_turn(['post_id'=>5],349)]);")
+        no_target, even, odd, plain = json.loads(subprocess.run(["php", "-r", code], capture_output=True, text=True, check=True).stdout)
+        self.assertTrue(no_target)   # 검수할 글 없으면 늘 보류 수정
+        self.assertTrue(even)        # 짝수 날 보류 수정
+        self.assertFalse(odd)        # 홀수 날은 보류 초안을 안 내놓아 검수가 차례를 받음
+        self.assertFalse(plain)
+
     def test_site_route_whitelist(self):
         import shutil
         import subprocess
