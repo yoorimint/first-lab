@@ -3380,6 +3380,29 @@ class LawApiTest(unittest.TestCase):
         with mock.patch.object(law_api, "_server_oc", return_value="oc1"), mock.patch.object(law_api, "_get", return_value=err):
             self.assertIsNone(law_api.fetch("search", "law", query="x"))  # 200 으로 온 오류 응답도 None
 
+    def test_promulgated_proposal_marks_post(self):
+        """12/16 #928: 시행령 '입법예고안 기준·확정 전'으로 쓴 글 — 그 시행령이 12/8 공포됐는데 표시가 없었음."""
+        import datetime as dt
+        from bot import law_watch
+        html = ("<p>입법예고안 기준(확정 전)으로는 서류 셋을 낼 예정이에요.</p>"
+                "<li><a href=\"x\">국민참여입법센터 특정건축물 정리에 관한 특별조치법 시행령 제정안 입법예고</a></li>"
+                "<p>건축법 제80조에 따라 이행강제금을 내요.</p>")
+        self.assertIn("특정건축물 정리에 관한 특별조치법 시행령", law_watch.proposal_laws(html))
+        self.assertNotIn("건축법", law_watch.proposal_laws(html))  # 입법예고와 상관없는 문단의 법령은 안 봄
+        posts = {"928": {"status": "publish", "title": "불법건축물 양성화", "content": html},
+                 "5": {"status": "publish", "title": "다른 글", "content": "<p>건축법 제80조</p>"}}
+        name = "특정건축물 정리에 관한 특별조치법 시행령"
+        old = lambda n: [{"mst": "100", "date": dt.date(2014, 1, 17), "status": "현행"}] if n == name else []
+        new = lambda n: old(n) + ([{"mst": "300", "date": dt.date(2026, 12, 17), "status": "시행예정"}] if n == name else [])
+        today = dt.date(2026, 12, 16)
+        hits, seen = law_watch.promulgated_proposals(posts, {}, today, versions=old)
+        self.assertEqual(hits, {})                     # 처음 본 날은 기록만
+        hits, seen = law_watch.promulgated_proposals(posts, seen, today, versions=old)
+        self.assertEqual(hits, {})                     # 그대로면 표시 없음
+        hits, seen = law_watch.promulgated_proposals(posts, seen, today, versions=new)
+        self.assertEqual(hits, {"928": [name]})        # 새 판(공포)이 생기면 그 글에 표시
+        self.assertEqual(seen[name], 300)
+
     def test_heavy_jobs_take_turns(self):
         """12/9~16 보류 초안 고치기만 매일 뽑혀 공개 직전 재검수·계산기 연초 값 확인이 0번 — 일이 있는 것끼리 날마다 돌아가며."""
         import shutil

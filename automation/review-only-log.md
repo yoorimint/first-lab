@@ -1392,3 +1392,11 @@
 - #9909 [missing_condition] 예외·조건 누락은 글마다 문장이 달라 코드로 못 가림 — 외부 검수(원문 대조)로만 잡음 — 법 제8조②: 부양의무자가 있어도 '부양을 받을 수 없는 경우'(부양 거부·기피, 행방불명 등)는 수급 가능
 - #8319 [missing_condition] 대상 기관이 두 법(노인복지법·노인장기요양보험법)에 나뉘어 있어 한 조문만 근거로 단 표의 빠진 대상은 코드가 알 수 없음 — 노인장기요양보험법 제35조의3①: 장기요양기관 중 대통령령으로 정하는 기관의 운영자·종사자도 인권교육 대상 (본문 KOHI 공지 문단과도 맞춤)
 - #9457 [missing_condition] 공고 FAQ에만 있는 예외라 본문 문구 검사로 미리 알 수 없음 — 보건복지부 공고 FAQ: 해당 학년 성적이 안 나왔으면 그 전 학기 성적을 제출 (mohw.go.kr list_no=1492738)
+- #928 [outdated] 시행령 공포 시점은 글마다 달라 글 검사로 못 막음 — 이제 law_watch.promulgated_proposals 가 입법예고안 법령이 공포되면 글에 재확인 표시 (tests test_promulgated_proposal_marks_post) — 특정건축물 정리에 관한 특별조치법 시행령(2026.12.17 시행) 제4조·제6조·제7조 확정 — 법제처 API 시행 예정 판
+- #928 [outdated] 시행령 공포 시점은 글마다 달라 글 검사로 못 막음 — 이제 law_watch.promulgated_proposals 가 입법예고안 법령이 공포되면 글에 재확인 표시 (tests test_promulgated_proposal_marks_post) — 특정건축물 정리에 관한 특별조치법 시행령(2026.12.17 시행) 제4조·제6조·제7조 확정 — 법제처 API 시행 예정 판
+- #928 [outdated] 시행령 공포 시점은 글마다 달라 글 검사로 못 막음 — 이제 law_watch.promulgated_proposals 가 입법예고안 법령이 공포되면 글에 재확인 표시 (tests test_promulgated_proposal_marks_post) — 특정건축물 정리에 관한 특별조치법 시행령(2026.12.17 시행) 제4조·제6조·제7조 확정 — 법제처 API 시행 예정 판
+- #928 [outdated] 시행령 공포 시점은 글마다 달라 글 검사로 못 막음 — 이제 law_watch.promulgated_proposals 가 입법예고안 법령이 공포되면 글에 재확인 표시 (tests test_promulgated_proposal_marks_post) — 특정건축물 정리에 관한 특별조치법 시행령(2026.12.17 시행) 제4조·제6조·제7조 확정 — 법제처 API 시행 예정 판
+- #928 [outdated] 시행령 공포 시점은 글마다 달라 글 검사로 못 막음 — 이제 law_watch.promulgated_proposals 가 입법예고안 법령이 공포되면 글에 재확인 표시 (tests test_promulgated_proposal_marks_post) — 특정건축물 정리에 관한 특별조치법 시행령(2026.12.17 시행) 제4조·제6조·제7조 확정 — 법제처 API 시행 예정 판
+- #928 [outdated] 시행령 공포 시점은 글마다 달라 글 검사로 못 막음 — 이제 law_watch.promulgated_proposals 가 입법예고안 법령이 공포되면 글에 재확인 표시 (tests test_promulgated_proposal_marks_post) — 특정건축물 정리에 관한 특별조치법 시행령(2026.12.17 시행) 제4조·제6조·제7조 확정 — 법제처 API 시행 예정 판
+- #928 [outdated] 시행령 공포 시점은 글마다 달라 글 검사로 못 막음 — 이제 law_watch.promulgated_proposals 가 입법예고안 법령이 공포되면 글에 재확인 표시 (tests test_promulgated_proposal_marks_post) — 특정건축물 정리에 관한 특별조치법 시행령(2026.12.17 시행) 제4조·제6조·제7조 확정 — 법제처 API 시행 예정 판
+- #928 [outdated] 시행령 공포 시점은 글마다 달라 글 검사로 못 막음 — 이제 law_watch.promulgated_proposals 가 입법예고안 법령이 공포되면 글에 재확인 표시 (tests test_promulgated_proposal_marks_post) — 특정건축물 정리에 관한 특별조치법 시행령(2026.12.17 시행) 제4조·제6조·제7조 확정 — 법제처 API 시행 예정 판

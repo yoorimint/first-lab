@@ -16199,5 +16199,77 @@
     "replace_paragraph": "재학증명서와 직전 학기 성적증명서를 학교나 정부24에서 떼요. 직전 학기 성적이 아직 안 나왔으면 그 전 학기 성적증명서를 내면 돼요.",
     "tag": "li",
     "prevention": "review_only:공고 FAQ에만 있는 예외라 본문 문구 검사로 미리 알 수 없음"
+  },
+  {
+    "post": 928,
+    "find": "(신고 기간은 시행령으로 정해요)",
+    "replace_paragraph": "<strong>불법건축물 양성화</strong>가 2026년 12월 17일부터 18개월 동안 다시 열려요.<br>기준에 맞는 집은 신고해서 사용승인을 받을 수 있어요.<br>✔ 2023년 말 사실상 완공<br>✔ 주거용, 면적 기준 이하<br>✔ 과태료: 원칙적으로 이행강제금 5회분<br>(신고 기간: 2028년 6월 16일까지)",
+    "tag": "p",
+    "type": "outdated",
+    "why": "특정건축물 정리에 관한 특별조치법 시행령(2026.12.17 시행) 제4조·제6조·제7조 확정 — 법제처 API 시행 예정 판",
+    "prevention": "review_only:시행령 공포 시점은 글마다 달라 글 검사로 못 막음 — 이제 law_watch.promulgated_proposals 가 입법예고안 법령이 공포되면 글에 재확인 표시 (tests test_promulgated_proposal_marks_post)"
+  },
+  {
+    "post": 928,
+    "find": "<td>대통령령(시행령)으로 정하는 기간</td>",
+    "replace_paragraph": "<td>신고 기간</td><td>2026년 12월 17일 ~ 2028년 6월 16일 (시행령 제4조)</td>",
+    "tag": "tr",
+    "type": "outdated",
+    "why": "특정건축물 정리에 관한 특별조치법 시행령(2026.12.17 시행) 제4조·제6조·제7조 확정 — 법제처 API 시행 예정 판",
+    "prevention": "review_only:시행령 공포 시점은 글마다 달라 글 검사로 못 막음 — 이제 law_watch.promulgated_proposals 가 입법예고안 법령이 공포되면 글에 재확인 표시 (tests test_promulgated_proposal_marks_post)"
+  },
+  {
+    "post": 928,
+    "find": "시행 직후 시·군·구 공고로 마감일부터 먼저 확인하는 게 안전해요.",
+    "replace_paragraph": "신고 기간은 시행령에서 2026년 12월 17일부터 2028년 6월 16일까지로 정했어요. 접수 창구와 담당 부서는 관할 시·군·구에 확인하세요.",
+    "tag": "p",
+    "type": "outdated",
+    "why": "특정건축물 정리에 관한 특별조치법 시행령(2026.12.17 시행) 제4조·제6조·제7조 확정 — 법제처 API 시행 예정 판",
+    "prevention": "review_only:시행령 공포 시점은 글마다 달라 글 검사로 못 막음 — 이제 law_watch.promulgated_proposals 가 입법예고안 법령이 공포되면 글에 재확인 표시 (tests test_promulgated_proposal_marks_post)"
+  },
+  {
+    "post": 928,
+    "find": "2026년 9월 30일 시행령 입법예고안 기준·확정 전",
+    "replace_paragraph": "법은 시행일부터 18개월만 효력이 있어서 2028년 6월 16일에 끝나요. 신고 기간도 2026년 12월 17일부터 2028년 6월 16일까지로 시행령에 정해졌어요.",
+    "tag": "p",
+    "type": "outdated",
+    "why": "특정건축물 정리에 관한 특별조치법 시행령(2026.12.17 시행) 제4조·제6조·제7조 확정 — 법제처 API 시행 예정 판",
+    "prevention": "review_only:시행령 공포 시점은 글마다 달라 글 검사로 못 막음 — 이제 law_watch.promulgated_proposals 가 입법예고안 법령이 공포되면 글에 재확인 표시 (tests test_promulgated_proposal_marks_post)"
+  },
+  {
+    "post": 928,
+    "find": "입법예고안은 아직 확정 전인 안이라",
+    "replace_paragraph": "시행령은 2026년 12월 8일 공포됐어요. 원문은 국가법령정보센터(law.go.kr)에서 찾아볼 수 있어요.",
+    "tag": "p",
+    "type": "outdated",
+    "why": "특정건축물 정리에 관한 특별조치법 시행령(2026.12.17 시행) 제4조·제6조·제7조 확정 — 법제처 API 시행 예정 판",
+    "prevention": "review_only:시행령 공포 시점은 글마다 달라 글 검사로 못 막음 — 이제 law_watch.promulgated_proposals 가 입법예고안 법령이 공포되면 글에 재확인 표시 (tests test_promulgated_proposal_marks_post)"
+  },
+  {
+    "post": 928,
+    "find": "시·군·구가 소방서와 협의해, 아래 중 하나면 인정할 수 있게 할 예정이에요.",
+    "replace_paragraph": "집 앞 길이 좁을 때 2번의 '소방에 지장이 없다'고 볼 기준은 시행령에서 정했어요. 시·군·구가 관할 소방본부장이나 소방서장과 협의해, 아래 중 하나면 인정할 수 있어요.",
+    "tag": "p",
+    "type": "outdated",
+    "why": "특정건축물 정리에 관한 특별조치법 시행령(2026.12.17 시행) 제4조·제6조·제7조 확정 — 법제처 API 시행 예정 판",
+    "prevention": "review_only:시행령 공포 시점은 글마다 달라 글 검사로 못 막음 — 이제 law_watch.promulgated_proposals 가 입법예고안 법령이 공포되면 글에 재확인 표시 (tests test_promulgated_proposal_marks_post)"
+  },
+  {
+    "post": 928,
+    "find": "특정건축물신고서에 아래 서류 셋을 붙여 낼 예정이에요.",
+    "replace_paragraph": "시행령에 따라 특정건축물 신고서에 아래 서류 셋을 붙여 내요. 세움터(www.eais.go.kr)로도 낼 수 있어요.",
+    "tag": "p",
+    "type": "outdated",
+    "why": "특정건축물 정리에 관한 특별조치법 시행령(2026.12.17 시행) 제4조·제6조·제7조 확정 — 법제처 API 시행 예정 판",
+    "prevention": "review_only:시행령 공포 시점은 글마다 달라 글 검사로 못 막음 — 이제 law_watch.promulgated_proposals 가 입법예고안 법령이 공포되면 글에 재확인 표시 (tests test_promulgated_proposal_marks_post)"
+  },
+  {
+    "post": 928,
+    "find": "신고 기간은 시행령으로 따로 정해요. 시·군·구 공고로 마감일을 먼저 보세요.",
+    "replace_paragraph": "신고 기간은 2026년 12월 17일부터 2028년 6월 16일까지예요(시행령). 기간이 지나기 전에 신고하세요.",
+    "tag": "li",
+    "type": "outdated",
+    "why": "특정건축물 정리에 관한 특별조치법 시행령(2026.12.17 시행) 제4조·제6조·제7조 확정 — 법제처 API 시행 예정 판",
+    "prevention": "review_only:시행령 공포 시점은 글마다 달라 글 검사로 못 막음 — 이제 law_watch.promulgated_proposals 가 입법예고안 법령이 공포되면 글에 재확인 표시 (tests test_promulgated_proposal_marks_post)"
   }
 ]

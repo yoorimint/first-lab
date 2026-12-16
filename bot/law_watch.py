@@ -402,6 +402,65 @@ def keep_upcoming(upcoming: list[dict], done: list[str]) -> list[dict]:
     return sorted(upcoming, key=lambda u: u.get("key") in gone)[:UPCOMING_MAX]
 
 
+# ── 입법예고안으로 쓴 글 (12/16 #928: 시행령 '입법예고안 기준·확정 전'으로 썼는데 12/8 공포됨 — 근거 기록에 law.go.kr 주소가
+# 없어 위 감시가 못 봄) — 글 본문에서 입법예고·개정안 문장의 법령 이름을 뽑아, 그 법령에 새 판(공포)이 생기면 재확인 표시.
+PROPOSAL_TEXT = re.compile(r"입법예고|(?:제정|개정)(?:령|규칙|법률)?안")
+PROPOSAL_MAX_NAMES = 120   # 하루에 여는 이름 수 (공개 글 먼저)
+
+
+def proposal_laws(text: str) -> set[str]:
+    """본문 중 입법예고·개정안을 말하는 문단(p·li·tr·a)에서 법령 이름 후보 (bot/calc_watch.laws_in)."""
+    from .calc_watch import laws_in
+    out: set[str] = set()
+    for seg in re.split(r"</(?:p|li|tr|a|h\d)>", text):
+        if PROPOSAL_TEXT.search(seg):
+            out |= laws_in(re.sub(r"<[^>]+>", " ", seg))
+    return out
+
+
+def promulgated_proposals(posts: dict[str, dict], seen: dict[str, int], today: dt.date,
+                          versions=law_api.versions) -> tuple[dict[str, list[str]], dict[str, int]]:
+    """입법예고안 문장의 법령에 처음 본 뒤 새 판이 생긴 글 → {글 번호: [법령]}, 새 기록(이름 → 가장 큰 법령일련번호).
+    처음 보는 이름은 기록만 (언제 공포됐는지 몰라 표시하지 않음 — 지금 글은 외부 검수가 봄)."""
+    from .changed import LIVE
+    names_of: dict[str, set[str]] = {}
+    order = sorted(posts.items(), key=lambda kv: kv[1].get("status") != "publish")  # 공개 글 먼저
+    for pid, post in order:
+        if post.get("status") in LIVE:
+            names = proposal_laws(f"{post.get('title', '')}\n{post.get('content', '')}")
+            if names:
+                names_of[pid] = names
+    names = []
+    for pid, _ in order:
+        for name in sorted(names_of.get(pid, ())):
+            if name not in names:
+                names.append(name)
+    newest, record = {}, dict(seen)
+    for name in names[:PROPOSAL_MAX_NAMES]:
+        try:
+            newest[name] = max((int(v["mst"] or 0) for v in versions(name)), default=0)
+        except Exception:  # noqa: BLE001 - 못 열면 다음 날
+            continue
+        record[name] = newest[name]
+    changed_names = {n for n, m in newest.items() if n in seen and m > int(seen[n] or 0)}
+    hits = {pid: sorted(ns & changed_names) for pid, ns in names_of.items() if ns & changed_names}
+    return hits, record
+
+
+def mark_promulgated(today: dt.date, bulk=None, wp=None) -> str:
+    from . import wpbulk
+    state = load_state()
+    posts = bulk if bulk is not None else wpbulk.posts()
+    hits, record = promulgated_proposals(posts, state.get("proposal_versions") or {}, today)
+    marked = []
+    for pid, names in hits.items():
+        marked += flag([pid], f"{today:%Y-%m-%d} 입법예고안 법령 공포: {', '.join(names)[:120]}", wp)
+    state = load_state()
+    state["proposal_versions"] = record
+    save_state(state)
+    return f"입법예고안 법령 {len(record)}개 · 새로 공포 → 재확인 표시 {len(marked)}편"
+
+
 def run(today: dt.date | None = None) -> str:
     today = today or dt.date.today()
     laws = watched_laws()
@@ -437,6 +496,12 @@ def run(today: dt.date | None = None) -> str:
         rule_seen = None
     pre = proposals(names)
     marked = mark_posts([j for j in just if j["posts"]])
+    if law_api.available():
+        try:
+            api_note += ", " + mark_promulgated(today)
+        except Exception as e:  # noqa: BLE001
+            api_note += f", 입법예고안 법령 확인 실패({type(e).__name__})"
+
     state = load_state()  # 저장 때 다른 실행 기록과 합쳐짐 (bot/state.save_state)
     # 이미 글을 쓴(또는 건너뛴) 항목은 뒤로 — 60칸이 쓴 항목으로 차서 새 글감이 잘리던 일 (11/7: 60건 모두 쓴 것, 새 글감 0)
     upcoming = keep_upcoming(upcoming, state.get("law_changes_done") or [])
