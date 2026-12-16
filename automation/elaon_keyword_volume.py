@@ -1,4 +1,4 @@
-"""일회성: eloan.kr 주소모음 페이지 제목용 네이버 연관 검색어·월 검색량 조회 (elaon 세션 요청, 운영자 승인 12/16).
+"""일회성: eloan.kr 주소모음 페이지 제목용 네이버 검색량 조회 (2차: 이름+검색 의도 조합별) (elaon 세션 요청, 운영자 승인 12/16).
 
 GitHub 작업 → SSH(배포와 같은 계정) → 서버의 기존 코드(bot.naver_ads.ads_client)와 secrets.env 키로 조회만 한다.
 - 서버 파일·설정은 바꾸지 않는다 (조회 코드는 표준입력으로만 보냄).
@@ -18,42 +18,50 @@ from automation.api_sync import remote_from_env  # noqa: E402 - 배포와 같은
 
 SERVER_PY = "cd /opt/first-lab && /opt/first-lab-venv/bin/python -"
 
-# 서버에서 도는 조회 코드 (HINTS 는 아래에서 채움)
+# 서버에서 도는 조회 코드 (PAGES 는 아래에서 채움)
 REMOTE_CODE = r'''
 import json, re, sys, time
 sys.path.insert(0, "/opt/first-lab")
 from bot.naver_ads import ads_client, redact
-HINTS = __HINTS__
-norm = lambda s: re.sub(r"\s", "", s).lower()
+PAGES = __PAGES__  # [[page, base, type, [query...]], ...]
+norm = lambda s: re.sub(r"[^0-9a-z가-힣]", "", s.lower())
 client = ads_client()
-out, fails_in_row = {}, 0
-for hint in HINTS:
-    tries = [hint.replace(" ", "")]
-    plain = re.sub(r"[^0-9A-Za-z가-힣]", "", tries[0])
-    if plain and plain != tries[0]:
-        tries.append(plain)
-    row = {"ok": False, "error": ""}
-    for q in tries:
-        try:
-            stats = client.keyword_stats([q])
-        except Exception as e:  # 오류 문구에 키가 들어 있을 수 있음 → redact
-            row["error"] = redact(str(e))[:160]
-            time.sleep(0.6)
-            continue
-        key = norm(q)
-        exact = next((s for s in stats if norm(s.keyword) == key), None)
-        related = sorted((s for s in stats if key in norm(s.keyword)), key=lambda s: -s.total)[:15]
-        others = sorted((s for s in stats if key not in norm(s.keyword)), key=lambda s: -s.total)[:5]
-        row = {"ok": True, "query": q, "exact": exact.total if exact else None,
-               "related": [[s.keyword, s.total] for s in related],
-               "others": [[s.keyword, s.total] for s in others]}
-        break
-    out[hint] = row
-    fails_in_row = 0 if row["ok"] else fails_in_row + 1
-    if fails_in_row >= 8:
-        break
+seen, errors, fails_in_row = {}, 0, 0   # seen: 정규화 검색어 → 월 합계
+
+def ask(batch):
+    global errors, fails_in_row
+    try:
+        stats = client.keyword_stats(batch)
+    except Exception as e:  # 오류 문구에 키가 들어 있을 수 있음 → redact, 개수만 셈
+        errors += 1
+        fails_in_row += 1
+        time.sleep(0.8)
+        return False
+    fails_in_row = 0
+    for st in stats:
+        seen[norm(st.keyword)] = st.total
     time.sleep(0.4)
-print(json.dumps(out, ensure_ascii=False))
+    return True
+
+queries = []
+for _, _, _, qs in PAGES:
+    queries += [q for q in qs if q not in queries]
+for i in range(0, len(queries), 5):
+    if fails_in_row >= 10:
+        break
+    batch = [re.sub(r"[^0-9A-Za-z가-힣]", "", q) for q in queries[i:i + 5]]
+    if not ask(batch):
+        for q in batch:  # 묶음이 실패하면 하나씩
+            ask([q])
+
+out = {}
+for page, base, typ, qs in PAGES:
+    b = norm(base)
+    related = sorted(((k, v) for k, v in seen.items() if b and b in k), key=lambda kv: -kv[1])[:20]
+    out[page] = {"base": base, "type": typ,
+                 "combos": {q: seen.get(norm(q)) for q in qs},
+                 "related": [list(kv) for kv in related]}
+print(json.dumps({"pages": out, "errors": errors, "stopped": fails_in_row >= 10}, ensure_ascii=False))
 '''
 
 
@@ -63,11 +71,15 @@ def main() -> int:
     ap.add_argument("--out", required=True)
     args = ap.parse_args()
 
-    hints = [h.strip() for h in Path(args.hints).read_text(encoding="utf-8").splitlines() if h.strip()]
-    code = REMOTE_CODE.replace("__HINTS__", json.dumps(hints, ensure_ascii=False))
+    pages = []
+    for line in Path(args.hints).read_text(encoding="utf-8").splitlines():
+        if line.strip():
+            page, base, typ, qs = line.split("\t")
+            pages.append([page, base, typ, qs.split(",")])
+    code = REMOTE_CODE.replace("__PAGES__", json.dumps(pages, ensure_ascii=False))
 
     remote = remote_from_env()
-    stdin, stdout, stderr = remote.client.exec_command(SERVER_PY, timeout=1200)
+    stdin, stdout, stderr = remote.client.exec_command(SERVER_PY, timeout=2700)
     stdin.write(code)
     stdin.channel.shutdown_write()
     text = stdout.read().decode("utf-8", "replace")
@@ -78,13 +90,16 @@ def main() -> int:
         print(f"서버 조회 실패 (종료 코드 {code_}): {tail[0][:200]}")
         return 1
 
-    data = json.loads((text.strip().splitlines() or ["{}"])[-1])
+    result = json.loads((text.strip().splitlines() or ["{}"])[-1])
+    data = result.get("pages", {})
     out = Path(args.out)
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(json.dumps(data, ensure_ascii=False, indent=1), encoding="utf-8")
-    ok = sum(1 for v in data.values() if v.get("ok"))
-    print(f"조회 {len(data)}/{len(hints)}개, 성공 {ok}개, 실패 {len(data) - ok}개 (결과는 artifact keyword-volume)")
-    return 0 if ok else 1
+    found = sum(1 for v in data.values() for t in v["combos"].values() if t is not None)
+    total = sum(len(v["combos"]) for v in data.values())
+    print(f"페이지 {len(data)}개, 조합 {total}개 중 검색량 있음 {found}개, 요청 오류 {result.get('errors')}번,"
+          f" 중간 멈춤 {result.get('stopped')} (결과는 artifact keyword-volume)")
+    return 0 if found and not result.get("stopped") else 1
 
 
 if __name__ == "__main__":
