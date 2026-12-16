@@ -55,8 +55,8 @@
  "other_income_premium_max": 4591740,
  "interest_exclude_max": 10000000,
  "half_rate_income": 0.5,
- "yearly_recheck": "2026-12-15",
- "yearly_pending": "2027년 보험료 상한·하한 고시(12월)·장기요양 0.9994% 시행령 공포 확인",
+ "yearly_recheck": "2026-12-29",
+ "yearly_pending": "2027년 보험료 상한·하한 고시(12월 말, 시행령 제32조 상한 40배·하한 최저임금 연동 개편안 공포 여부 포함)·장기요양 0.9994% 시행령 제4조 공포 확인 (12/17 기준 둘 다 공포 전)",
  "scheduled": [
   {
    "from": "2027-01-01",
