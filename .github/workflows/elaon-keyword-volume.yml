@@ -26,7 +26,7 @@ jobs:
           SERVER_USER: ${{ secrets.SERVER_USER }}
           SERVER_PASSWORD: ${{ secrets.SERVER_PASSWORD }}
           SERVER_SSH_KEY: ${{ secrets.SERVER_SSH_KEY }}
-        run: python automation/elaon_niche.py --out "$RUNNER_TEMP/kv/keyword-volume.json"
+        run: python automation/elaon_keyword_volume.py --hints automation/elaon_hints5.txt --out "$RUNNER_TEMP/kv/keyword-volume.json"
       - uses: actions/upload-artifact@v4
         with:
           name: keyword-volume
