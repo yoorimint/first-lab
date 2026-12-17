@@ -109,6 +109,44 @@ def save_body(post_id: int, rates: dict | None = None) -> Path:
     return path
 
 
+QUALITY_LOG = ROOT / "automation" / "quality-log.csv"   # apply_review 가 검수마다 남김 (공개 직전 재검수 포함)
+RECENT_DAYS = 3    # 최근 이 안에 공개된 글
+FRESH_DAYS = 3     # 공개 전 이 안에 검수 기록이 있으면 재검수된 것 (bot/review_queue.PREPUBLISH_FRESH_DAYS)
+
+
+def unrechecked(published: list[dict], log_rows: list[dict]) -> list[int]:
+    """최근 공개 글 중 공개 무렵(공개일 - FRESH_DAYS 이후) 검수 기록이 없는 글 번호.
+    12/16: 글쓰기 작업의 공개 직전 재검수는 사흘에 한 번(무거운 일 순번)이라 하루 2편 공개 중 대부분이 재검수 없이 나감
+    → 매일 점검이 이 글들을 검수한다 (쓸 때 검수 뒤 바뀐 공지·법령을 공개 무렵에 다시 봄)."""
+    import datetime as dt
+    seen: dict[int, str] = {}
+    for r in log_rows:
+        try:
+            pid, day = int(r.get("post") or 0), str(r.get("date", ""))[:10]
+        except ValueError:
+            continue
+        seen[pid] = max(seen.get(pid, ""), day)
+    out = []
+    for post in published:
+        day = dt.date.fromisoformat(str(post["date"])[:10])
+        if seen.get(int(post["id"]), "") < (day - dt.timedelta(days=FRESH_DAYS)).isoformat():
+            out.append(int(post["id"]))
+    return out
+
+
+def recent_published() -> list[dict]:
+    import csv
+    import datetime as dt
+    after = (dt.date.today() - dt.timedelta(days=RECENT_DAYS)).isoformat()
+    url = f"https://first-lab.kr/wp-json/wp/v2/posts?after={after}T00:00:00&per_page=50&_fields=id,date,title"
+    with urllib.request.urlopen(url, timeout=60) as resp:
+        posts = json.loads(resp.read().decode("utf-8"))
+    with QUALITY_LOG.open(encoding="utf-8") as f:
+        rows = list(csv.DictReader(f))
+    todo = set(unrechecked(posts, rows))
+    return [{"post_id": int(p["id"]), "title": p["title"]["rendered"]} for p in posts if int(p["id"]) in todo]
+
+
 def main() -> None:
     state = _get("/maintenance")
     if len(sys.argv) > 1:
@@ -118,6 +156,13 @@ def main() -> None:
         posts = state.get("ready_posts", []) + state.get("held_drafts", [])
         todo = [p for p in posts if int(p["post_id"]) not in done]
         print(f"# 검수 필요 {len(todo)}편 / 대기·보류 {len(posts)}편")
+        try:
+            recent = [p for p in recent_published() if int(p["post_id"]) not in {int(t["post_id"]) for t in todo}]
+        except Exception as e:  # noqa: BLE001 - 공개 글 목록을 못 받아도 대기 글 검수는 계속
+            recent = []
+            print(f"# 최근 공개 글 확인 실패: {type(e).__name__}")
+        print(f"# 공개됐지만 공개 무렵 재검수 안 된 글 {len(recent)}편 (최근 {RECENT_DAYS}일) — 같이 검수")
+        todo += recent
     for p in todo:
         path = save_body(int(p["post_id"]), state.get("rates"))
         raw = path.read_text(encoding="utf-8")

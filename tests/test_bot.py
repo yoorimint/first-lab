@@ -1105,6 +1105,14 @@ class UnreviewedTest(unittest.TestCase):
         import unreviewed
         self.u = unreviewed
 
+    def test_published_without_recheck_listed(self):
+        """12/16: 공개 직전 재검수가 사흘에 한 번이라 대부분 재검수 없이 공개 — 매일 점검이 그런 글을 검수한다."""
+        published = [{"id": 823, "date": "2026-12-16T17:43:00"}, {"id": 9457, "date": "2026-12-09T09:33:21"},
+                     {"id": 9485, "date": "2026-12-16T07:50:38"}]
+        log = [{"date": "2026-12-08", "post": "9457"}, {"date": "2026-11-20", "post": "823"},
+               {"date": "2026-12-16", "post": "9485"}]
+        self.assertEqual(self.u.unrechecked(published, log), [823])  # 쓸 때 검수(11/20)만 있는 글
+
     def test_finds_calc_in_saved_json(self):
         raw = json.dumps({"content_html": '<p>x</p>[firstlab_calc id="property-holding-tax"]'})
         self.assertEqual(self.u.embedded_calcs(raw), ["property-holding-tax"])
