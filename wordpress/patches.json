@@ -16378,5 +16378,218 @@
     "tag": "li",
     "find": "12월 말에는 신청이 2~3일 멈추니 일찍 신청하는 게 안전해요.",
     "replace_paragraph": "마감(12월 31일) 직전보다 일찍 신청하는 게 안전해요."
+  },
+  {
+    "post": 407,
+    "type": "outdated",
+    "why": "외교부 해외안전여행 중국(0404.go.kr/ntnSafetyInfo/189): '한시적(2024.11.8.~2028.12.31.) 무사증 입국', '(2027.1.1.~2028.12.31.) … 30일 이내 무사증 체류 가능'",
+    "set_excerpt": "상하이 여행 준비물 정리. 2028년 12월 31일까지 무비자 30일, 온라인 입국카드, 알리페이·위챗페이 해외 카드 연결, 보조배터리 2개, 중국 세관 20,000위안 신고 기준까지.",
+    "prevention": "review_only:쓴 뒤 기관 발표·고시로 기한이 바뀐 것 — 글 문구로 못 가림, 이제 매일 점검이 최근 공개 글을 재검수(automation/unreviewed.py unrechecked, tests test_published_without_recheck_listed)",
+    "from_excerpt": "상하이 여행 준비물 정리. 2026년 12월 31일까지 무비자 30일, 온라인 입국카드, 알리페이·위챗페이 해외 카드 연결, 보조배터리 2개, 중국 세관 20,000위안 신고 기준까지."
+  },
+  {
+    "post": 407,
+    "type": "outdated",
+    "why": "외교부 해외안전여행 중국(0404.go.kr/ntnSafetyInfo/189): '한시적(2024.11.8.~2028.12.31.) 무사증 입국', '(2027.1.1.~2028.12.31.) … 30일 이내 무사증 체류 가능'",
+    "tag": "p",
+    "find": "✔ 무비자는 2026년 12월 31일까지",
+    "replace_paragraph": "상하이 여행 준비물은 여권, 무비자 조건, 입국카드, 결제 앱, 보조배터리예요.<br>처음 상하이에 가는 분이 출발 전에 보면 좋아요.<br>✔ 관광 등 목적은 무비자 30일 이내<br>✔ 무비자는 2028년 12월 31일까지<br>✔ 알리페이·위챗페이에 해외 카드<br>✔ 160Wh 이하 보조배터리 1인 2개<br>(기내 가방에만 넣어요)",
+    "prevention": "review_only:쓴 뒤 기관 발표·고시로 기한이 바뀐 것 — 글 문구로 못 가림, 이제 매일 점검이 최근 공개 글을 재검수(automation/unreviewed.py unrechecked, tests test_published_without_recheck_listed)"
+  },
+  {
+    "post": 407,
+    "type": "outdated",
+    "why": "외교부 해외안전여행 중국(0404.go.kr/ntnSafetyInfo/189): '한시적(2024.11.8.~2028.12.31.) 무사증 입국', '(2027.1.1.~2028.12.31.) … 30일 이내 무사증 체류 가능'",
+    "tag": "tr",
+    "find": "<td>30일 이내, 2026년 12월 31일까지</td>",
+    "replace_paragraph": "<td>무비자 입국</td><td>30일 이내, 2028년 12월 31일까지</td><td>목적이 관광·비즈니스·친지 방문·교류·경유인지 확인</td>",
+    "prevention": "review_only:쓴 뒤 기관 발표·고시로 기한이 바뀐 것 — 글 문구로 못 가림, 이제 매일 점검이 최근 공개 글을 재검수(automation/unreviewed.py unrechecked, tests test_published_without_recheck_listed)"
+  },
+  {
+    "post": 407,
+    "type": "outdated",
+    "why": "외교부 해외안전여행 중국(0404.go.kr/ntnSafetyInfo/189): '한시적(2024.11.8.~2028.12.31.) 무사증 입국', '(2027.1.1.~2028.12.31.) … 30일 이내 무사증 체류 가능'",
+    "tag": "p",
+    "find": "이 조치는 2026년 12월 31일까지로 연장돼 있어요.",
+    "replace_paragraph": "이 조치는 2028년 12월 31일까지로 연장돼 있어요.",
+    "prevention": "review_only:쓴 뒤 기관 발표·고시로 기한이 바뀐 것 — 글 문구로 못 가림, 이제 매일 점검이 최근 공개 글을 재검수(automation/unreviewed.py unrechecked, tests test_published_without_recheck_listed)"
+  },
+  {
+    "post": 407,
+    "type": "outdated",
+    "why": "외교부 해외안전여행 중국(0404.go.kr/ntnSafetyInfo/189): '한시적(2024.11.8.~2028.12.31.) 무사증 입국', '(2027.1.1.~2028.12.31.) … 30일 이내 무사증 체류 가능'",
+    "tag": "p",
+    "find": "2027년 1월 이후에 들어가는 일정이라면 조건이 달라질 수 있어요.",
+    "replace_paragraph": "2027년 1월 1일부터 2028년 12월 31일까지도 같은 목적이면 30일까지 무비자예요. 외교부 해외안전여행 중국 안내 기준이에요.",
+    "prevention": "review_only:쓴 뒤 기관 발표·고시로 기한이 바뀐 것 — 글 문구로 못 가림, 이제 매일 점검이 최근 공개 글을 재검수(automation/unreviewed.py unrechecked, tests test_published_without_recheck_listed)"
+  },
+  {
+    "post": 407,
+    "type": "outdated",
+    "why": "외교부 해외안전여행 중국(0404.go.kr/ntnSafetyInfo/189): '한시적(2024.11.8.~2028.12.31.) 무사증 입국', '(2027.1.1.~2028.12.31.) … 30일 이내 무사증 체류 가능'",
+    "tag": "li",
+    "find": "2027년 1월 이후 일정이면 추가 연장 발표를 확인하세요.",
+    "replace_paragraph": "무비자는 관광·비즈니스·친지 방문·교류·경유 목적일 때만이에요. 2028년 12월 31일까지 적용돼요.",
+    "prevention": "review_only:쓴 뒤 기관 발표·고시로 기한이 바뀐 것 — 글 문구로 못 가림, 이제 매일 점검이 최근 공개 글을 재검수(automation/unreviewed.py unrechecked, tests test_published_without_recheck_listed)"
+  },
+  {
+    "post": 407,
+    "type": "wrong_fact",
+    "why": "상하이시 외국인 숙박등록 규정 제4조: 24시간, 72시간은 홍콩·마카오·대만 주민 농촌 지역만 / 0404: 거주지 관할 공안기관",
+    "tag": "li",
+    "find": "도착 후 24시간 안에 숙박 등록을 해야 해요. 농촌 지역은 72시간이에요.",
+    "replace_paragraph": "호텔이 아닌 곳에 묵으면 숙소에 들어간 뒤 24시간 안에 숙박 등록을 해야 해요.",
+    "prevention": "review_only:쓴 뒤 기관 발표·고시로 기한이 바뀐 것 — 글 문구로 못 가림, 이제 매일 점검이 최근 공개 글을 재검수(automation/unreviewed.py unrechecked, tests test_published_without_recheck_listed)"
+  },
+  {
+    "post": 407,
+    "type": "wrong_fact",
+    "why": "상하이시 외국인 숙박등록 규정 제4조: 24시간, 72시간은 홍콩·마카오·대만 주민 농촌 지역만 / 0404: 거주지 관할 공안기관",
+    "tag": "p",
+    "find": "농촌 지역은 72시간 안이에요.",
+    "replace_paragraph": "지인 집처럼 호텔이 아닌 곳에 묵으면 숙박 등록을 해야 해요. 숙소에 들어간 뒤 24시간 안에 본인이나 집주인이 해요.",
+    "prevention": "review_only:쓴 뒤 기관 발표·고시로 기한이 바뀐 것 — 글 문구로 못 가림, 이제 매일 점검이 최근 공개 글을 재검수(automation/unreviewed.py unrechecked, tests test_published_without_recheck_listed)"
+  },
+  {
+    "post": 407,
+    "type": "wrong_fact",
+    "why": "상하이시 외국인 숙박등록 규정 제4조: 24시간, 72시간은 홍콩·마카오·대만 주민 농촌 지역만 / 0404: 거주지 관할 공안기관",
+    "tag": "p",
+    "find": "가까운 파출소에 가서 해도 되고",
+    "replace_paragraph": "숙소 관할 파출소 창구에서 해도 되고, 상하이시 온라인 자가신고 시스템으로도 할 수 있어요. 여권과 집주인 신분증을 챙겨 두면 수월해요.",
+    "prevention": "review_only:쓴 뒤 기관 발표·고시로 기한이 바뀐 것 — 글 문구로 못 가림, 이제 매일 점검이 최근 공개 글을 재검수(automation/unreviewed.py unrechecked, tests test_published_without_recheck_listed)"
+  },
+  {
+    "post": 407,
+    "type": "missing_condition",
+    "why": "인천공항 제한물품: '160Wh 이하 : 1인당 최대 2개까지 (100Wh 초과 ~ 160Wh 이하는 항공사 승인 필요)'",
+    "tag": "tr",
+    "find": "<td>기내 가방만, 1인 2개, 160Wh 이하 (부치는 짐 불가)</td>",
+    "replace_paragraph": "<td>보조배터리</td><td>기내 가방만, 1인 2개, 160Wh 이하 (100Wh 초과는 항공사 승인 필요, 부치는 짐 불가)</td>",
+    "prevention": "review_only:쓴 뒤 기관 발표·고시로 기한이 바뀐 것 — 글 문구로 못 가림, 이제 매일 점검이 최근 공개 글을 재검수(automation/unreviewed.py unrechecked, tests test_published_without_recheck_listed)"
+  },
+  {
+    "post": 823,
+    "set_title": "GMO 완전표시제: 2026년 12월 31일부터 간장·당류·식용유지류 표시",
+    "type": "outdated",
+    "why": "유전자변형식품등의 표시기준 현행(식약처고시 제2026-79호, 2026.12.4): 부칙 <제2026-49호> '이 고시는 2026년 12월 31일부터 시행한다' — 당류·식용유지류 2027.12.31 단서 삭제",
+    "prevention": "review_only:쓴 뒤 고시 개정으로 시행일이 바뀐 것 — 글 문구로 못 가림, 이제 매일 점검이 최근 공개 글을 재검수(automation/unreviewed.py unrechecked)",
+    "from_title": "GMO 완전표시제: 2026년 12월 31일부터 간장류, DNA 없어도 표시"
+  },
+  {
+    "post": 823,
+    "set_excerpt": "GMO 완전표시제로 2026년 12월 31일부터 간장류·당류·식용유지류는 DNA가 남지 않아도 유전자변형 원료를 쓰면 표시해요. 당류·식용유지류는 12월 4일 고시 개정으로 1년 앞당겨졌어요.",
+    "type": "outdated",
+    "why": "유전자변형식품등의 표시기준 현행(식약처고시 제2026-79호, 2026.12.4): 부칙 <제2026-49호> '이 고시는 2026년 12월 31일부터 시행한다' — 당류·식용유지류 2027.12.31 단서 삭제",
+    "prevention": "review_only:쓴 뒤 고시 개정으로 시행일이 바뀐 것 — 글 문구로 못 가림, 이제 매일 점검이 최근 공개 글을 재검수(automation/unreviewed.py unrechecked)",
+    "from_excerpt": "GMO 완전표시제로 2026년 12월 31일부터 간장류는 DNA가 남지 않아도 유전자변형 원료를 쓰면 표시해요. 당류·식용유지류는 현행 고시로 2027년 12월 31일부터예요."
+  },
+  {
+    "post": 823,
+    "tag": "p",
+    "find": "✔ 간장류는 2026년 12월 31일부터",
+    "replace_paragraph": "GMO 완전표시제는 DNA가 안 남아도, 정해진 품목은 GMO 원료를 썼다고 표시하는 제도예요.<br>장 볼 때 포장에서 확인하는 법도 정리했어요.<br>✔ 간장·당류·식용유지류 12/31부터<br>✔ DNA·단백질 남으면 지금도 표시<br>✔ 표시 없이 팔면 처벌 대상",
+    "type": "outdated",
+    "why": "유전자변형식품등의 표시기준 현행(식약처고시 제2026-79호, 2026.12.4): 부칙 <제2026-49호> '이 고시는 2026년 12월 31일부터 시행한다' — 당류·식용유지류 2027.12.31 단서 삭제",
+    "prevention": "review_only:쓴 뒤 고시 개정으로 시행일이 바뀐 것 — 글 문구로 못 가림, 이제 매일 점검이 최근 공개 글을 재검수(automation/unreviewed.py unrechecked)"
+  },
+  {
+    "post": 823,
+    "tag": "p",
+    "find": "당류와 식용유지류는 지금 고시로는",
+    "replace_paragraph": "당류와 식용유지류도 <strong>2026년 12월 31일</strong>부터예요. 당류는 물엿·올리고당 등이고, 식용유지류는 대두유·카놀라유 등이에요.",
+    "type": "outdated",
+    "why": "유전자변형식품등의 표시기준 현행(식약처고시 제2026-79호, 2026.12.4): 부칙 <제2026-49호> '이 고시는 2026년 12월 31일부터 시행한다' — 당류·식용유지류 2027.12.31 단서 삭제",
+    "prevention": "review_only:쓴 뒤 고시 개정으로 시행일이 바뀐 것 — 글 문구로 못 가림, 이제 매일 점검이 최근 공개 글을 재검수(automation/unreviewed.py unrechecked)"
+  },
+  {
+    "post": 823,
+    "tag": "p",
+    "find": "첫 대상은 <strong>간장류</strong>예요.",
+    "replace_paragraph": "개정 식품위생법이 <strong>2026년 12월 31일</strong>부터 시행되고, 대상은 <strong>간장류·당류·식용유지류</strong>예요. 아래 표에서 '지금'은 2026년 12월 30일까지예요.",
+    "type": "outdated",
+    "why": "유전자변형식품등의 표시기준 현행(식약처고시 제2026-79호, 2026.12.4): 부칙 <제2026-49호> '이 고시는 2026년 12월 31일부터 시행한다' — 당류·식용유지류 2027.12.31 단서 삭제",
+    "prevention": "review_only:쓴 뒤 고시 개정으로 시행일이 바뀐 것 — 글 문구로 못 가림, 이제 매일 점검이 최근 공개 글을 재검수(automation/unreviewed.py unrechecked)"
+  },
+  {
+    "post": 823,
+    "tag": "tr",
+    "find": "<td>간장류는 남지 않아도 표시</td>",
+    "replace_paragraph": "<td>표시 기준</td><td>DNA·단백질이 남은 제품만</td><td>간장류·당류·식용유지류는 남지 않아도 표시</td>",
+    "type": "outdated",
+    "why": "유전자변형식품등의 표시기준 현행(식약처고시 제2026-79호, 2026.12.4): 부칙 <제2026-49호> '이 고시는 2026년 12월 31일부터 시행한다' — 당류·식용유지류 2027.12.31 단서 삭제",
+    "prevention": "review_only:쓴 뒤 고시 개정으로 시행일이 바뀐 것 — 글 문구로 못 가림, 이제 매일 점검이 최근 공개 글을 재검수(automation/unreviewed.py unrechecked)"
+  },
+  {
+    "post": 823,
+    "tag": "tr",
+    "find": "<td>식품의 기준 및 규격상 당류</td><td>2027년 12월 31일</td>",
+    "replace_paragraph": "<td>당류</td><td>식품의 기준 및 규격상 당류</td><td>2026년 12월 31일</td>",
+    "type": "outdated",
+    "why": "유전자변형식품등의 표시기준 현행(식약처고시 제2026-79호, 2026.12.4): 부칙 <제2026-49호> '이 고시는 2026년 12월 31일부터 시행한다' — 당류·식용유지류 2027.12.31 단서 삭제",
+    "prevention": "review_only:쓴 뒤 고시 개정으로 시행일이 바뀐 것 — 글 문구로 못 가림, 이제 매일 점검이 최근 공개 글을 재검수(automation/unreviewed.py unrechecked)"
+  },
+  {
+    "post": 823,
+    "tag": "tr",
+    "find": "<td>식품의 기준 및 규격상 식용유지류</td><td>2027년 12월 31일</td>",
+    "replace_paragraph": "<td>식용유지류</td><td>식품의 기준 및 규격상 식용유지류</td><td>2026년 12월 31일</td>",
+    "type": "outdated",
+    "why": "유전자변형식품등의 표시기준 현행(식약처고시 제2026-79호, 2026.12.4): 부칙 <제2026-49호> '이 고시는 2026년 12월 31일부터 시행한다' — 당류·식용유지류 2027.12.31 단서 삭제",
+    "prevention": "review_only:쓴 뒤 고시 개정으로 시행일이 바뀐 것 — 글 문구로 못 가림, 이제 매일 점검이 최근 공개 글을 재검수(automation/unreviewed.py unrechecked)"
+  },
+  {
+    "post": 823,
+    "tag": "p",
+    "find": "당류·식용유지류도 2026년 12월 31일로 앞당기는 개정안이 나와 있어요.",
+    "replace_paragraph": "당류·식용유지류는 처음에 2027년 12월 31일부터였어요. 식약처가 12월 4일 고시(제2026-79호)를 고쳐 2026년 12월 31일로 앞당겼어요.",
+    "type": "outdated",
+    "why": "유전자변형식품등의 표시기준 현행(식약처고시 제2026-79호, 2026.12.4): 부칙 <제2026-49호> '이 고시는 2026년 12월 31일부터 시행한다' — 당류·식용유지류 2027.12.31 단서 삭제",
+    "prevention": "review_only:쓴 뒤 고시 개정으로 시행일이 바뀐 것 — 글 문구로 못 가림, 이제 매일 점검이 최근 공개 글을 재검수(automation/unreviewed.py unrechecked)"
+  },
+  {
+    "post": 823,
+    "tag": "p",
+    "find": "맨 아래 부칙이 제2026-49호(2026년 7월 8일)이면 아직 앞당기는 개정 전이에요.",
+    "replace_paragraph": "국가법령정보센터에서 '유전자변형식품등의 표시기준'을 열면 확인할 수 있어요. 맨 아래 부칙이 제2026-79호(2026년 12월 4일)예요.",
+    "type": "outdated",
+    "why": "유전자변형식품등의 표시기준 현행(식약처고시 제2026-79호, 2026.12.4): 부칙 <제2026-49호> '이 고시는 2026년 12월 31일부터 시행한다' — 당류·식용유지류 2027.12.31 단서 삭제",
+    "prevention": "review_only:쓴 뒤 고시 개정으로 시행일이 바뀐 것 — 글 문구로 못 가림, 이제 매일 점검이 최근 공개 글을 재검수(automation/unreviewed.py unrechecked)"
+  },
+  {
+    "post": 823,
+    "tag": "p",
+    "find": "이 개정안은 식품의약품안전처가 2026년 8월 5일 행정예고했어요.",
+    "replace_paragraph": "이 개정은 식약처가 2026년 8월 5일 행정예고한 뒤 12월 4일 확정했어요. 궁금한 점은 식품표시광고정책과(043-719-2192)에 물어볼 수 있어요.",
+    "type": "outdated",
+    "why": "유전자변형식품등의 표시기준 현행(식약처고시 제2026-79호, 2026.12.4): 부칙 <제2026-49호> '이 고시는 2026년 12월 31일부터 시행한다' — 당류·식용유지류 2027.12.31 단서 삭제",
+    "prevention": "review_only:쓴 뒤 고시 개정으로 시행일이 바뀐 것 — 글 문구로 못 가림, 이제 매일 점검이 최근 공개 글을 재검수(automation/unreviewed.py unrechecked)"
+  },
+  {
+    "post": 823,
+    "tag": "li",
+    "find": "당류·식용유지류 시행일은 개정안이 나와 있어, 최종 고시로 확인하세요.",
+    "replace_paragraph": "당류·식용유지류도 2026년 12월 31일부터예요. 12월 4일 고시 개정으로 1년 앞당겨졌어요.",
+    "type": "outdated",
+    "why": "유전자변형식품등의 표시기준 현행(식약처고시 제2026-79호, 2026.12.4): 부칙 <제2026-49호> '이 고시는 2026년 12월 31일부터 시행한다' — 당류·식용유지류 2027.12.31 단서 삭제",
+    "prevention": "review_only:쓴 뒤 고시 개정으로 시행일이 바뀐 것 — 글 문구로 못 가림, 이제 매일 점검이 최근 공개 글을 재검수(automation/unreviewed.py unrechecked)"
+  },
+  {
+    "post": 823,
+    "tag": "p",
+    "find": "GMO 완전표시제로 2026년 12월 31일부터 간장류는 DNA가 남지 않아도",
+    "replace_paragraph": "<strong>한 줄 정리:</strong> 2026년 12월 31일부터 간장·당류·식용유지류는 표시 대상이에요. DNA가 안 남아도 GMO 원료를 쓰면 표시해요.",
+    "type": "outdated",
+    "why": "유전자변형식품등의 표시기준 현행(식약처고시 제2026-79호, 2026.12.4): 부칙 <제2026-49호> '이 고시는 2026년 12월 31일부터 시행한다' — 당류·식용유지류 2027.12.31 단서 삭제",
+    "prevention": "review_only:쓴 뒤 고시 개정으로 시행일이 바뀐 것 — 글 문구로 못 가림, 이제 매일 점검이 최근 공개 글을 재검수(automation/unreviewed.py unrechecked)"
+  },
+  {
+    "post": 823,
+    "tag": "li",
+    "find": "(식약처 고시 제2026-49호)",
+    "replace_paragraph": "<a href=\"https://www.law.go.kr/행정규칙/유전자변형식품등의표시기준\" target=\"_blank\" rel=\"noopener\">국가법령정보센터 유전자변형식품등의 표시기준 (식약처 고시 제2026-79호)</a>",
+    "type": "outdated",
+    "why": "유전자변형식품등의 표시기준 현행(식약처고시 제2026-79호, 2026.12.4): 부칙 <제2026-49호> '이 고시는 2026년 12월 31일부터 시행한다' — 당류·식용유지류 2027.12.31 단서 삭제",
+    "prevention": "review_only:쓴 뒤 고시 개정으로 시행일이 바뀐 것 — 글 문구로 못 가림, 이제 매일 점검이 최근 공개 글을 재검수(automation/unreviewed.py unrechecked)"
   }
 ]

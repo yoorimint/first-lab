@@ -3388,6 +3388,27 @@ class LawApiTest(unittest.TestCase):
         with mock.patch.object(law_api, "_server_oc", return_value="oc1"), mock.patch.object(law_api, "_get", return_value=err):
             self.assertIsNone(law_api.fetch("search", "law", query="x"))  # 200 으로 온 오류 응답도 None
 
+    def test_law_change_marks_drafts_too(self):
+        """12/17 #823: 고시 개정(12/4) 때 초안이던 GMO 글에 표시가 안 붙어 옛 시행일로 12/16 공개 — 초안·예약 글도 표시."""
+        from bot import law_watch
+        status = {"823": "draft", "5": "publish", "6": "trash"}
+        meta, calls = {}, []
+
+        def wp(*args):
+            calls.append(args)
+            if args[:2] == ("post", "get"):
+                return status[args[2]]
+            if args[:3] == ("post", "meta", "get"):
+                return meta.get(args[3], "")
+            if args[:3] == ("post", "meta", "update"):
+                meta[args[3]] = args[5]
+            return ""
+        just = [{"date": "2026-12-04", "law": "유전자변형식품등의 표시기준", "posts": ["gmo", "other", "old"]}]
+        ids = {"gmo": "823", "other": "5", "old": "6"}
+        with mock.patch("bot.settings.wp_meta", side_effect=lambda pid, key, w: meta.get(str(pid), "")):
+            marked = law_watch.mark_posts(just, post_id_of=ids.get, wp=wp)
+        self.assertEqual(sorted(marked), ["5", "823"])   # 초안도 표시, 휴지통 글은 빼고
+
     def test_promulgated_proposal_marks_post(self):
         """12/16 #928: 시행령 '입법예고안 기준·확정 전'으로 쓴 글 — 그 시행령이 12/8 공포됐는데 표시가 없었음."""
         import datetime as dt

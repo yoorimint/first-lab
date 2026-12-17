@@ -253,15 +253,19 @@ def merge(old: list[dict], new: list[dict]) -> list[dict]:
     return sorted(by_key.values(), key=lambda x: x["date"])
 
 
-def mark_posts(just: list[dict]) -> list[str]:
-    """막 시행된 개정의 근거 글(공개된 것)에 재검증 표시."""
+def mark_posts(just: list[dict], post_id_of=None, wp=None) -> list[str]:
+    """막 시행된 개정의 근거 글에 재검증 표시 — 공개 글은 갱신(bot/refresh)이, 공개 대기 초안은 공개 직전 확인(bot/freshness)이 처리.
+    12/17 #823: 공개 글에만 표시해서, 12/4 고시 개정(당류·식용유지류 시행일 1년 앞당김) 때 초안이던 GMO 글이 표시 없이
+    12/16 옛 날짜 그대로 공개됨 ('막 시행' 항목은 한 번만 나오므로 그 뒤 공개돼도 다시 안 걸림)."""
+    from .changed import LIVE
+    post_id_of, wp = post_id_of or existing_post_id, wp or wp_cli
     marked = []
     for item in just:
         for keyword in item["posts"]:
-            post_id = existing_post_id(keyword) if keyword else ""
-            if not post_id or wp_cli("post", "get", post_id, "--field=post_status").strip() != "publish":
+            post_id = post_id_of(keyword) if keyword else ""
+            if not post_id or wp("post", "get", post_id, "--field=post_status").strip() not in LIVE:
                 continue
-            marked += flag([post_id], f"{item['date']} {item['law']}", wp_cli)
+            marked += flag([post_id], f"{item['date']} {item['law']}", wp)
     return marked
 
 
