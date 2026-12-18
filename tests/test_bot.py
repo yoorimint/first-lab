@@ -1097,6 +1097,41 @@ class ImageCheckTest(unittest.TestCase):
 
 
 
+class CrawlerVisitsTest(unittest.TestCase):
+    """12/18 운영자 '네이버 수기 등록한 것 말고는 왜 안 나오냐' — 네이버 로봇이 실제로 오는지 매일 숫자로."""
+
+    def test_counts_bots_per_day(self):
+        import datetime as dt
+        from bot import crawler_visits as cv
+        lines = [
+            '1.2.3.4 - - [17/Dec/2026:03:10:00 +0900] "GET /jadongchase-napbu-johoe/ HTTP/1.1" 200 5 "-" "Mozilla/5.0 (compatible; Yeti/1.1; +https://naver.me/spd)"',
+            '1.2.3.4 - - [17/Dec/2026:05:00:00 +0900] "GET /sitemap.xml HTTP/1.1" 200 5 "-" "Mozilla/5.0 (compatible; Yeti/1.1)"',
+            '1.2.3.4 - - [17/Dec/2026:06:00:00 +0900] "GET /old/ HTTP/1.1" 404 5 "-" "Mozilla/5.0 (compatible; Yeti/1.1)"',
+            '5.6.7.8 - - [17/Dec/2026:07:00:00 +0900] "GET /a/ HTTP/1.1" 200 5 "-" "Mozilla/5.0 (compatible; Googlebot/2.1)"',
+            '5.6.7.8 - - [16/Dec/2026:07:00:00 +0900] "GET /b/ HTTP/1.1" 200 5 "-" "Mozilla/5.0 (compatible; Googlebot/2.1)"',
+            '9.9.9.9 - - [17/Dec/2026:08:00:00 +0900] "GET /a/ HTTP/1.1" 200 5 "-" "Mozilla/5.0 (iPhone)"',
+        ]
+        c = cv.count(lines, dt.date(2026, 12, 17))
+        self.assertEqual(c["네이버"], {"hits": 3, "posts": 2, "errors": 1, "last": "06:00"})  # 사이트맵은 글이 아님
+        self.assertEqual(c["구글"]["hits"], 1)   # 다른 날은 안 셈
+        self.assertNotIn("빙", c)
+        line = cv.summary(dt.date(2026, 12, 17), c)
+        self.assertIn("네이버 3회(글 2개, 오류 1", line)
+        self.assertIn("빙 0회", line)
+
+    def test_record_once_per_day(self):
+        import datetime as dt
+        import tempfile
+        from bot import crawler_visits as cv
+        with tempfile.TemporaryDirectory() as d:
+            log = Path(d) / "access.log"
+            log.write_text('1.2.3.4 - - [17/Dec/2026:03:10:00 +0900] "GET /x/ HTTP/1.1" 200 5 "-" "Yeti/1.1"\n', encoding="utf-8")
+            state = {}
+            self.assertIn("네이버 1회", cv.record(state, dt.date(2026, 12, 18), logs=(log,)))
+            self.assertIsNone(cv.record(state, dt.date(2026, 12, 18), logs=(log,)))   # 같은 날 두 번 안 씀
+            self.assertIn("실패", cv.record({}, dt.date(2026, 12, 18), logs=(Path(d) / "none",)))
+
+
 class UnreviewedTest(unittest.TestCase):
     """감시 세션 검수 목록: 글 속 계산기를 찾고, 검수 기록에 없는 계산기를 알려 준다."""
 
