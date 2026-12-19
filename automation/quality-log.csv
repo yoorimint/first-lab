@@ -761,3 +761,4 @@ date,post,fixes,types
 2026-12-18,1093,1,unverified:1
 2026-12-18,9110,0,
 2026-12-18,840,3,missing_condition:1 unverified:2
+2026-12-19,651,3,missing_condition:2 wrong_fact:1
