@@ -1110,13 +1110,17 @@ class CrawlerVisitsTest(unittest.TestCase):
             '5.6.7.8 - - [17/Dec/2026:07:00:00 +0900] "GET /a/ HTTP/1.1" 200 5 "-" "Mozilla/5.0 (compatible; Googlebot/2.1)"',
             '5.6.7.8 - - [16/Dec/2026:07:00:00 +0900] "GET /b/ HTTP/1.1" 200 5 "-" "Mozilla/5.0 (compatible; Googlebot/2.1)"',
             '9.9.9.9 - - [17/Dec/2026:08:00:00 +0900] "GET /a/ HTTP/1.1" 200 5 "-" "Mozilla/5.0 (iPhone)"',
+            '1.2.3.4 - - [17/Dec/2026:06:30:00 +0900] "GET /%EA%B8%80/ HTTP/1.1" 200 5 "-" "Mozilla/5.0 (compatible; Yeti/1.1)"',
+            '1.2.3.4 - - [17/Dec/2026:06:40:00 +0900] "GET /글/ HTTP/1.1" 200 5 "-" "Mozilla/5.0 (compatible; Yeti/1.1)"',
         ]
         c = cv.count(lines, dt.date(2026, 12, 17))
-        self.assertEqual(c["네이버"], {"hits": 3, "posts": 2, "errors": 1, "last": "06:00"})  # 사이트맵은 글이 아님
+        # 사이트맵은 안 셈, 인코딩만 다른 같은 한글 주소는 한 번 (12/19), 오류는 상태·주소로 남김
+        self.assertEqual(c["네이버"], {"hits": 5, "posts": 3, "errors": 1, "last": "06:40", "top_errors": ["404 /old/ ×1"]})
         self.assertEqual(c["구글"]["hits"], 1)   # 다른 날은 안 셈
         self.assertNotIn("빙", c)
         line = cv.summary(dt.date(2026, 12, 17), c)
-        self.assertIn("네이버 3회(글 2개, 오류 1", line)
+        self.assertIn("네이버 5회(주소 3개, 오류 1", line)
+        self.assertIn("오류 많은 주소: 네이버 404 /old/ ×1", line)
         self.assertIn("빙 0회", line)
 
     def test_record_once_per_day(self):
