@@ -440,6 +440,14 @@ def main() -> None:
     except Exception as e:  # noqa: BLE001
         add_log(state, False, f"구글 접근 점검 실패: {str(e)[:150]}")
 
+    try:
+        from . import ga4
+        sources = ga4.record_sources(state)
+        if sources:
+            add_log(state, *sources)
+    except Exception as e:  # noqa: BLE001
+        add_log(state, False, f"유입 경로 기록 실패: {str(e)[:150]}")
+
     laps.lap("검색 로봇")
 
     # 한도 소진으로 못 만든 대표 사진 채우기 (5분마다, 한도 초기화 후 공개 대기열 글부터)

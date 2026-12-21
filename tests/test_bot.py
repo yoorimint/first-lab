@@ -1138,6 +1138,28 @@ class CrawlerVisitsTest(unittest.TestCase):
             self.assertEqual(broken[cv.KEY], {})             # 못 읽은 날을 0회로 적지 않음
 
 
+class VisitSourcesTest(unittest.TestCase):
+    """12/22 운영자 '등기부 글이 색인됐었으니 그렇게 나왔지' — 방문이 어디서 왔는지 글별로 남긴다."""
+
+    def test_sources_per_page_once_a_day(self):
+        from bot import ga4
+        rows = [{"sessionSourceMedium": "naver / organic", "landingPage": "/%EA%B8%80", "sessions": 30.0},
+                {"sessionSourceMedium": "(direct) / (none)", "landingPage": "/%EA%B8%80", "sessions": 5.0},
+                {"sessionSourceMedium": "naver / organic", "landingPage": "/b", "sessions": 2.0}]
+        with mock.patch.object(ga4, "available", return_value=True), mock.patch.object(ga4, "fetch_sources", return_value=rows):
+            state = {}
+            ok, line = ga4.record_sources(state, "2026-12-22")
+            self.assertTrue(ok)
+            self.assertIn("naver / organic 32, (direct) / (none) 5", line)
+            self.assertIn("/글 [naver / organic 30, (direct) / (none) 5]", line)
+            self.assertIsNone(ga4.record_sources(state, "2026-12-22"))
+        with mock.patch.object(ga4, "available", return_value=True), \
+             mock.patch.object(ga4, "fetch_sources", side_effect=RuntimeError("403")):
+            self.assertFalse(ga4.record_sources(state, "2026-12-23")[0])
+            self.assertEqual(state[ga4.SOURCES_KEY]["total"][0], ["naver / organic", 32])  # 앞 기록은 남김
+            self.assertIsNone(ga4.record_sources(state, "2026-12-23"))
+
+
 class GoogleAccessTest(unittest.TestCase):
     """12/22 운영자 '진짜 문제 없는 거 맞나' — 구글이 '못 들어옴'인지 '안 들어옴'인지 매일 구분."""
 
