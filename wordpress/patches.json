@@ -16672,5 +16672,50 @@
     "find": "(2026년 11월 국토교통부 안내 기준)",
     "tag": "p",
     "replace_paragraph": "아파트 공시가격 조회는 <strong>부동산공시가격알리미</strong>에서 동·호수로 해요.<br>내 집 재산세·종부세의 출발점이 되는 값이에요.<br>✔ 2026년분은 4월 30일 공시<br>✔ 1월 1일 기준 가격<br>✔ 확인서는 정부24 온라인 무료<br>(2026년 국토교통부 공시·부동산공시가격알리미 안내 기준)"
+  },
+  {
+    "post": 837,
+    "type": "wrong_fact",
+    "prevention": "review_only:근거 조문 번호가 그 절 내용과 맞는지는 조문을 읽어야 알 수 있어 코드로 못 가림 — 외부 검수로만 잡음",
+    "why": "법제처 API 2027.1.1 시행판 제100조의5(청년에 대한 생애 최초 연금보험료의 지원 등) 직접 확인, 제74조는 유족연금액",
+    "find": "근거: 국민연금법 제74조",
+    "tag": "p",
+    "replace_paragraph": "근거: 국민연금법 제100조의5(2027년 1월 1일 시행)"
+  },
+  {
+    "post": 837,
+    "why": "2027.1.1 시행 제100조의5① 원문 \"가입대상 중 18세 이상 27세 미만인 국민\" 직접 확인",
+    "find": "국민연금 가입 대상 중 2027년 1월 1일 이후 18세가 되는 사람이에요.",
+    "tag": "li",
+    "replace_paragraph": "<strong>대상</strong>: 국민연금 가입 대상인 국민 중 2027년 1월 1일 이후 18세가 되는 사람이에요. 2009년생부터예요.",
+    "prevention": "review_only:예외·조건 누락은 글마다 문장이 달라 코드로 못 가림 — 외부 검수(원문 대조)로만 잡음",
+    "type": "missing_condition"
+  },
+  {
+    "post": 9555,
+    "prevention": "check:known_wrong",
+    "why": "정부24 중앙부처복지서비스 WLF00001155 신청 제외자 원문 직접 확인 (bot.opendata welfare_nat_detail): 생계급여 수급자(취업지원(취업알선형) 제외)",
+    "find": "국민기초생활보장 생계급여 수급자",
+    "tag": "li",
+    "replace_paragraph": "국민기초생활보장법의 생계급여 수급자 (취업알선형은 예외)",
+    "type": "missing_condition"
+  },
+  {
+    "post": 9555,
+    "prevention": "check:known_wrong",
+    "why": "정부24 중앙부처복지서비스 WLF00001155 신청 제외자 원문 직접 확인 (bot.opendata welfare_nat_detail): 직장가입자(취업알선형 제외) ※ 사업단은 해당 사업단의 직장가입자면 해당 없음",
+    "find": "국민건강보험 직장가입자. 다만 취업알선형은 예외예요.",
+    "tag": "li",
+    "replace_paragraph": "국민건강보험 직장가입자 (취업알선형, 참여하는 사업단에서 가입한 경우는 예외)",
+    "type": "missing_condition"
+  },
+  {
+    "post": 9555,
+    "prevention": "check:known_wrong",
+    "why": "정부24 중앙부처복지서비스 WLF00001155 신청 제외자 원문 직접 확인 (bot.opendata welfare_nat_detail): 인지지원등급(취업알선형 제외) ※ 전문의 활동 가능 진단서 첨부 시 신청 가능",
+    "find": "장기요양보험 1~5등급이나 인지지원등급 판정을 받은 사람",
+    "tag": "li",
+    "replace_paragraph": "장기요양보험 1~5등급 판정을 받은 사람 (취업알선형은 예외). 인지지원등급은 전문의 활동 가능 진단서를 내면 신청할 수 있어요.",
+    "type": "missing_condition"
   }
 ]

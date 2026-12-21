@@ -7323,6 +7323,26 @@ firstlab_stats_render_page();
         self.assertEqual(cg.calc_input_guide("<p>계산기 없음</p>"), [])
         self.assertIn("calc_input_guide", (ROOT / "bot" / "review_gate.py").read_text(encoding="utf-8"))
 
+    def test_senior_job_exclusion_exceptions_known_wrong(self):
+        # 12/21 #9555 (#9489 에 이어 두 번째): 노인일자리 신청 제외자 목록에서 취업알선형·사업단·진단서 예외가 빠짐 (정부24 WLF00001155)
+        from bot.condition_gate import known_wrong
+        bad = ("<p>대구 시니어 일자리 안내</p><ul><li>국민기초생활보장 생계급여 수급자</li>"
+               "<li>국민건강보험 직장가입자. 다만 취업알선형은 예외예요.</li>"
+               "<li>장기요양보험 1~5등급이나 인지지원등급 판정을 받은 사람</li></ul>")
+        self.assertEqual(len(known_wrong(bad)), 3)
+        good = ("<p>대구 시니어 일자리 안내</p><ul><li>국민기초생활보장 생계급여 수급자(취업알선형은 예외)</li>"
+                "<li>국민건강보험 직장가입자(취업알선형, 그 사업단에 가입된 사회서비스형·시장형은 예외)</li>"
+                "<li>장기요양보험 1~5등급 판정을 받은 사람(취업알선형은 예외). 인지지원등급은 전문의 활동 가능 진단서를 내야 신청할 수 있어요.</li>"
+                "<li>국민건강보험 직장가입자(취업알선형, 역량활용·공동체사업단에서 그 사업으로 가입한 경우는 예외)</li>"
+                "<li>생계급여 수급자와 직장가입자는 원칙적으로 참여할 수 없어요.</li></ul>")
+        self.assertEqual(known_wrong(good), [])
+        self.assertEqual(known_wrong("<p>기초연금과 생계급여 수급자 안내. 직장가입자 보험료</p>"), [])  # 노인일자리 글이 아니면 안 봄
+        jinju = ("<p>진주 노인일자리</p><ul><li>장기요양보험 1~5등급·인지지원등급 판정자 (취업알선형은 예외)</li></ul>"
+                 "<p>인지지원등급이라도 전문의의 활동가능 진단서를 붙이면 신청할 수 있어요.</p>"
+                 "<p>참여하다가 직장가입자가 되거나 기초연금이 멈추면 바로 참여가 중단돼요.</p>"
+                 "<p>생계급여 수급자, 건강보험 직장가입자는 사업에 따라 참여가 제한될 수 있어요.</p>")
+        self.assertEqual(known_wrong(jinju), [])  # 진단서는 다음 문단, 참여 중 바뀌는 경우·'사업에 따라' 는 통과 (#9489·#8233)
+
     def test_nhis_old_menu_known_wrong(self):
         # 11/27 #9108: 공단 누리집에 없는 옛 메뉴 '민원여기요 → 개인민원' 경로
         from bot.condition_gate import known_wrong
