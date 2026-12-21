@@ -424,6 +424,24 @@ def main() -> None:
 
     laps.lap("서버 상태")
 
+    # 검색 로봇이 실제로 오는지·구글이 사이트에 들어올 수 있는지 (하루 한 번씩, 이미 했으면 바로 끝)
+    try:
+        from . import crawler_visits
+        visits = crawler_visits.record(state)
+        if visits:
+            add_log(state, "실패" not in visits, visits)
+    except Exception as e:  # noqa: BLE001 - 기록 실패가 봇을 멈추지 않게
+        add_log(state, False, f"검색 로봇 방문 기록 실패: {str(e)[:150]}")
+    try:
+        from . import google_access
+        access = google_access.record(state)
+        if access:
+            add_log(state, *access)
+    except Exception as e:  # noqa: BLE001
+        add_log(state, False, f"구글 접근 점검 실패: {str(e)[:150]}")
+
+    laps.lap("검색 로봇")
+
     # 한도 소진으로 못 만든 대표 사진 채우기 (5분마다, 한도 초기화 후 공개 대기열 글부터)
     if now.minute % 5 == 0:
         try:

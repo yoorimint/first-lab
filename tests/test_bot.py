@@ -1098,42 +1098,78 @@ class ImageCheckTest(unittest.TestCase):
 
 
 class CrawlerVisitsTest(unittest.TestCase):
-    """12/18 운영자 '네이버 수기 등록한 것 말고는 왜 안 나오냐' — 네이버 로봇이 실제로 오는지 매일 숫자로."""
+    """12/18 운영자 '네이버에 왜 안 나오냐' — 로봇이 우리 글을 실제로 읽는지 매일 숫자로."""
 
-    def test_counts_bots_per_day(self):
-        import datetime as dt
+    OWN = {"/a", "/글"}
+
+    @staticmethod
+    def hit(day, path, ua, status=200, ip="66.249.1.2"):
+        return f'{ip} - - [{day}/Dec/2026:03:10:00 +0900] "GET {path} HTTP/1.1" {status} 5 "-" "Mozilla/5.0 (compatible; {ua})"\n'
+
+    def test_only_our_posts_are_counted(self):
+        # 12/22: 접속 기록을 같은 서버의 사주데이와 함께 써서 /stock/·/r/·/api/members 까지 우리 방문으로 셌음
         from bot import crawler_visits as cv
-        lines = [
-            '1.2.3.4 - - [17/Dec/2026:03:10:00 +0900] "GET /jadongchase-napbu-johoe/ HTTP/1.1" 200 5 "-" "Mozilla/5.0 (compatible; Yeti/1.1; +https://naver.me/spd)"',
-            '1.2.3.4 - - [17/Dec/2026:05:00:00 +0900] "GET /sitemap.xml HTTP/1.1" 200 5 "-" "Mozilla/5.0 (compatible; Yeti/1.1)"',
-            '1.2.3.4 - - [17/Dec/2026:06:00:00 +0900] "GET /old/ HTTP/1.1" 404 5 "-" "Mozilla/5.0 (compatible; Yeti/1.1)"',
-            '5.6.7.8 - - [17/Dec/2026:07:00:00 +0900] "GET /a/ HTTP/1.1" 200 5 "-" "Mozilla/5.0 (compatible; Googlebot/2.1)"',
-            '5.6.7.8 - - [16/Dec/2026:07:00:00 +0900] "GET /b/ HTTP/1.1" 200 5 "-" "Mozilla/5.0 (compatible; Googlebot/2.1)"',
-            '9.9.9.9 - - [17/Dec/2026:08:00:00 +0900] "GET /a/ HTTP/1.1" 200 5 "-" "Mozilla/5.0 (iPhone)"',
-            '1.2.3.4 - - [17/Dec/2026:06:30:00 +0900] "GET /%EA%B8%80/ HTTP/1.1" 200 5 "-" "Mozilla/5.0 (compatible; Yeti/1.1)"',
-            '1.2.3.4 - - [17/Dec/2026:06:40:00 +0900] "GET /글/ HTTP/1.1" 200 5 "-" "Mozilla/5.0 (compatible; Yeti/1.1)"',
-        ]
-        c = cv.count(lines, dt.date(2026, 12, 17))
-        # 사이트맵은 안 셈, 인코딩만 다른 같은 한글 주소는 한 번 (12/19), 오류는 상태·주소로 남김
-        self.assertEqual(c["네이버"], {"hits": 5, "posts": 3, "errors": 1, "last": "06:40", "top_errors": ["404 /old/ ×1"]})
-        self.assertEqual(c["구글"]["hits"], 1)   # 다른 날은 안 셈
+        lines = [self.hit(17, p, "Yeti/1.1") for p in ("/%EA%B8%80/", "/글/", "/stock/MCD", "/r/c7ipmfme", "/api/members", "/", "/sitemap.xml")]
+        lines += [self.hit(17, "/a/", "Googlebot/2.1"), self.hit(17, "/a/", "Googlebot/2.1", 503, ip="9.9.9.9"),
+                  self.hit(17, "/a/", "iPhone")]
+        c = cv.count(lines, self.OWN)["2026-12-17"]
+        self.assertEqual((c["네이버"]["hits"], c["네이버"]["posts"]), (2, 1))   # 인코딩만 다른 같은 글은 한 편
+        self.assertEqual((c["구글"]["hits"], c["구글"]["verified"], c["구글"]["errors"]), (2, 1, 1))  # 이름만 흉내 낸 요청 구분
         self.assertNotIn("빙", c)
-        line = cv.summary(dt.date(2026, 12, 17), c)
-        self.assertIn("네이버 5회(주소 3개, 오류 1", line)
-        self.assertIn("오류 많은 주소: 네이버 404 /old/ ×1", line)
-        self.assertIn("빙 0회", line)
 
-    def test_record_once_per_day(self):
+    def test_record_fills_history_once_per_day(self):
         import datetime as dt
+        import gzip
         import tempfile
         from bot import crawler_visits as cv
         with tempfile.TemporaryDirectory() as d:
-            log = Path(d) / "access.log"
-            log.write_text('1.2.3.4 - - [17/Dec/2026:03:10:00 +0900] "GET /x/ HTTP/1.1" 200 5 "-" "Yeti/1.1"\n', encoding="utf-8")
-            state = {}
-            self.assertIn("네이버 1회", cv.record(state, dt.date(2026, 12, 18), logs=(log,)))
-            self.assertIsNone(cv.record(state, dt.date(2026, 12, 18), logs=(log,)))   # 같은 날 두 번 안 씀
-            self.assertIn("실패", cv.record({}, dt.date(2026, 12, 18), logs=(Path(d) / "none",)))
+            with gzip.open(Path(d) / "access.log.2.gz", "wt", encoding="utf-8") as f:
+                f.write(self.hit(15, "/a/", "Googlebot/2.1"))
+            (Path(d) / "access.log").write_text(self.hit(16, "/stock/X", "Yeti/1.1") + self.hit(17, "/a/", "Yeti/1.1"), encoding="utf-8")
+            state, day = {"crawlers": {"2026-12-16": {}}}, dt.date(2026, 12, 18)
+            line = cv.record(state, day, Path(d), self.OWN)
+            self.assertIn("네이버 1회(글 1편)", line)
+            self.assertIn("12-15=1 12-16=0 12-17=0", line)   # 지난 기록까지, 로봇이 안 온 날은 0
+            self.assertNotIn("crawlers", state)              # 섞인 옛 기록은 버림
+            self.assertIsNone(cv.record(state, day, Path(d), self.OWN))
+            broken = {}
+            self.assertIn("실패", cv.record(broken, day, Path(d) / "none", self.OWN))
+            self.assertIsNone(cv.record(broken, day, Path(d) / "none", self.OWN))  # 실패도 매분 되풀이하지 않음
+            self.assertEqual(broken[cv.KEY], {})             # 못 읽은 날을 0회로 적지 않음
+
+
+class GoogleAccessTest(unittest.TestCase):
+    """12/22 운영자 '진짜 문제 없는 거 맞나' — 구글이 '못 들어옴'인지 '안 들어옴'인지 매일 구분."""
+
+    MAP = {"path": "https://first-lab.kr/sitemap.xml", "lastSubmitted": "2026-11-03T00:00:00Z",
+           "lastDownloaded": "2026-12-20T00:00:00Z", "errors": "0", "contents": [{"type": "web", "submitted": "82"}]}
+    HOME = {"coverageState": "Submitted and indexed", "robotsTxtState": "ALLOWED", "pageFetchState": "SUCCESSFUL",
+            "lastCrawlTime": "2026-12-20T00:00:00Z"}
+
+    def test_ok_and_blocked(self):
+        import datetime as dt
+        from bot import google_access as ga
+        day, state = dt.date(2026, 12, 22), {}
+        ok, line = ga.record(state, day, lambda: ([self.MAP], self.HOME))
+        self.assertTrue(ok)
+        self.assertIn("주소 82개, 구글이 읽음 2026-12-20 09:00", line)
+        self.assertIsNone(ga.record(state, day, lambda: ([self.MAP], self.HOME)))   # 하루 한 번
+        never = {k: v for k, v in self.MAP.items() if k != "lastDownloaded"}
+        for maps, home in (([], self.HOME), ([never], self.HOME), ([self.MAP | {"errors": "2"}], self.HOME),
+                           ([self.MAP], self.HOME | {"robotsTxtState": "DISALLOWED"}),
+                           ([self.MAP], self.HOME | {"pageFetchState": "SERVER_ERROR"})):
+            self.assertFalse(ga.record({}, day, lambda m=maps, h=home: (m, h))[0])
+
+    def test_failure_keeps_last_result_and_waits_a_day(self):
+        import datetime as dt
+        from bot import google_access as ga
+
+        def boom():
+            raise RuntimeError("403")
+        state = {ga.KEY: {"date": "2026-12-21", "home": {"robots": "ALLOWED"}}}
+        self.assertFalse(ga.record(state, dt.date(2026, 12, 22), boom)[0])
+        self.assertEqual(state[ga.KEY]["home"], {"robots": "ALLOWED"})
+        self.assertIsNone(ga.record(state, dt.date(2026, 12, 22), boom))
 
 
 class UnreviewedTest(unittest.TestCase):

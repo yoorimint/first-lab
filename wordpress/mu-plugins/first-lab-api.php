@@ -366,6 +366,8 @@ function firstlab_api_maintenance(): array {
 		'search'      => $state['search'] ?? null, // 구글 검색 성과 28일 요약 (bot/search_console.record, 하루 한 번)
 		'ga4'         => $state['ga4'] ?? null, // GA4 방문 28일 요약 (bot/ga4.record, 하루 한 번)
 		'index'       => $state['index'] ?? null, // 공개 글 구글 색인 요약 (bot/index_check.record, 하루 한 번)
+		'post_crawls' => $state['post_crawls'] ?? null, // 날짜별 검색 로봇이 우리 글을 읽은 수 (bot/crawler_visits.record)
+		'google_access' => $state['google_access'] ?? null, // 구글이 사이트맵·첫 화면을 읽은 때 (bot/google_access.record)
 		'naver'       => $state['naver'] ?? null, // 공개 글 네이버 검색 노출 (bot/naver_presence.record, 11/16)
 		'run_timing'  => $state['run_timing'] ?? null, // 매분 봇 실행 단계별 걸린 시간 (bot/run_timing.record, 11/15)
 		'links_timing' => $state['links_timing'] ?? null, // 링크·관련 글 정리 단계별 CPU 초 (bot/links_job.record, 11/16 '왜 부하 생기냐')
