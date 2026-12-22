@@ -220,6 +220,7 @@ def check_post(post_id: int, today: dt.date | None = None) -> list[str]:
     except Exception:  # noqa: BLE001 — 못 읽으면 이 확인만 건너뜀
         title = excerpt = content = ""
     out += expiry.passed_rounds([title, excerpt] + expiry.blocks(content), since, today)
+    out += expiry.closed_rounds(content, since, today)
     out += expiry.round_headline(title, excerpt, " ".join(expiry.blocks(content)))
     from .condition_gate import known_wrong  # 법 원문으로 틀렸다고 확인한 문구가 대기 초안에 남아 있으면 공개 전 보류 (11/10 #588·#1841)
     out += known_wrong(content) if content else []

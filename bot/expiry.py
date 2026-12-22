@@ -134,6 +134,34 @@ def passed_rounds(texts: list[str], written: dt.date, today: dt.date) -> list[st
     return list(dict.fromkeys(out))[:3]
 
 
+# 접수기간 표가 거의 다 지난 글 (12/21 #9555 대구 시니어 일자리: 9개 구·군 중 8곳 접수가 끝난 뒤, '끝났어요'로만 고쳐 공개됨 —
+# passed_rounds 는 문장만 봐서 지난 일로 고쳐 쓰면 통과. 신청하러 온 사람에게는 쓸모가 없음)
+_ROUND_COL = re.compile(r"(?:접수|신청|모집|원서).{0,6}(?:기간|기한|마감|일정)|^(?:접수|신청|모집) ?일$|^마감일?$")
+_SHORT_MD = re.compile(r"(?<![\d.])(\d{1,2})\s*[.월/]\s*(\d{1,2})(?![\d%])")
+CLOSED_MIN_ROWS = 3
+CLOSED_RATIO = 0.5
+
+
+def closed_rounds(content: str, written: dt.date, today: dt.date) -> list[str]:
+    """표의 접수기간 칸에서 절반 넘게 끝날이 지났으면 이유 한 줄. 날짜가 없는 칸은 세지 않는다."""
+    for table in re.findall(r"<table\b.*?</table>", content or "", re.S | re.I):
+        rows = [[re.sub(r"\s+", " ", re.sub(r"<[^>]+>", " ", c)).strip() for c in re.findall(r"<t[hd]\b[^>]*>(.*?)</t[hd]>", r, re.S | re.I)]
+                for r in re.findall(r"<tr\b.*?</tr>", table, re.S | re.I)]
+        for col in [i for i, head in enumerate(rows[0] if rows else []) if _ROUND_COL.search(head)]:
+            ends = []
+            for row in rows[1:]:
+                cell = row[col] if col < len(row) else ""
+                days = [dt.date(int(y), int(m), int(d)) for y, m, d in _YMD.findall(cell) if d and _date(y, m, d)]
+                days += [day for m, d in _SHORT_MD.findall(_YMD.sub(" ", cell)) for day in [_infer(m, d, written)] if day]
+                if days:
+                    ends.append(max(days))
+            closed = sum(day < today for day in ends)
+            if len(ends) >= CLOSED_MIN_ROWS and closed > len(ends) * CLOSED_RATIO:
+                return [f"접수가 거의 끝난 글: 표의 '{rows[0][col]}' {len(ends)}곳 중 {closed}곳이 지남 — 지난 일로 고쳐 쓰지 말고 "
+                        "다음 접수 일정이 나온 뒤 새 일정으로 고치기 (일정이 아직이면 그대로 두면 됨)"]
+    return []
+
+
 # 되풀이되는 일정 글의 제목·요약에 이번 회차 날짜 (11/7 운영자 '시험일정이 아니라 계속 유효한 걸로 적어야 되는 거 아냐?')
 _ROUND_HEAD = re.compile(r"(?<!\d)\d{1,2}\s*월\s*(?:\d{1,2}\s*일[^,.·:|]{0,12}?)?(?:접수|신청|원서|모집|추첨|예매|선착순|시험|회차)")
 # 해마다 같은 날(매년·정기)은 뺌 — 그건 'O년 기준' 새해 다시 확인(due_date)이 맡음

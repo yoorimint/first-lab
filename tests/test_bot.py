@@ -2168,6 +2168,21 @@ class ExpiryTest(unittest.TestCase):
         for text in ("2차 신청은 11월 10일 마감됐어요", "매년 11월 30일까지 신청해요", "11월 12일 이후 건축허가 신청분부터 적용"):
             self.assertEqual(passed_rounds([text], written, self.dt.date(2026, 12, 1)), [], text)
 
+    def test_mostly_closed_round_table_is_held(self):
+        """12/21 #9555: 9개 구·군 중 8곳 접수가 끝난 글이 '끝났어요'로만 고쳐져 공개됨 → 접수기간 표가 절반 넘게 지나면 보류."""
+        from bot.expiry import closed_rounds
+
+        def table(head, cells):
+            return "<table><tr><th>구·군</th><th>" + head + "</th></tr>" + "".join(f"<tr><td>가</td><td>{c}</td></tr>" for c in cells) + "</table>"
+        daegu = table("접수기간", ["11.30~12.4", "12.2~12.9", "12.3~12.11", "11.27~12.11, 기관마다 다름", "12.14~12.24"])
+        written, day = self.dt.date(2026, 12, 1), self.dt.date
+        self.assertIn("5곳 중 4곳", closed_rounds(daegu, written, day(2026, 12, 20))[0])
+        self.assertEqual(closed_rounds(daegu, written, day(2026, 12, 8)), [])      # 아직 절반 넘게 열려 있음
+        self.assertEqual(closed_rounds(table("금액", ["12.4", "12.9", "12.8"]), written, day(2026, 12, 20)), [])  # 접수 칸이 아님
+        self.assertEqual(closed_rounds(table("신청 기한", ["매년 5월", "수시", "없음"]), written, day(2026, 12, 20)), [])
+        self.assertTrue(closed_rounds(table("신청 마감", ["2026년 12월 4일", "2026.12.9.", "12월 10일"]), written, day(2026, 12, 20)))
+        self.assertIn("expiry.closed_rounds", (ROOT / "bot" / "freshness.py").read_text(encoding="utf-8"))
+
     def test_round_headline_for_repeating_schedule(self):
         """11/7 운영자 '시험일정이 아니라 계속 유효한 걸로 적어야': 되풀이 일정인데 제목·요약이 이번 회차에 묶이면 관문에서 막음."""
         from bot import review_gate
