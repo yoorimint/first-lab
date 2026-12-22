@@ -7416,6 +7416,14 @@ firstlab_stats_render_page();
                  "<p>생계급여 수급자, 건강보험 직장가입자는 사업에 따라 참여가 제한될 수 있어요.</p>")
         self.assertEqual(known_wrong(jinju), [])  # 진단서는 다음 문단, 참여 중 바뀌는 경우·'사업에 따라' 는 통과 (#9489·#8233)
 
+    def test_age65_same_workplace_known_wrong(self):
+        # 12/22 #828: 65세 예외를 '같은 곳에서 계속 일하는 경우'로 좁혀, 회사를 옮긴 사람이 실업급여를 포기할 수 있었음
+        from bot.condition_gate import known_wrong
+        head = "<p>고용보험 안내</p>"
+        self.assertTrue(known_wrong(head + "<p>65세 전부터 가입하던 사람이 같은 곳에서 계속 일하는 경우는 예외예요.</p>"))
+        self.assertEqual(known_wrong(head + "<p>65세 전부터 가입 자격을 유지하다 계속 고용된 사람은 예외예요.</p>"), [])
+        self.assertEqual(known_wrong(head + "<p>같은 곳에서 계속 일하면 합산돼요.</p>"), [])
+
     def test_nhis_old_menu_known_wrong(self):
         # 11/27 #9108: 공단 누리집에 없는 옛 메뉴 '민원여기요 → 개인민원' 경로
         from bot.condition_gate import known_wrong
