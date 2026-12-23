@@ -3542,7 +3542,44 @@ class LawApiTest(unittest.TestCase):
         self.assertEqual(hits, {})                     # 그대로면 표시 없음
         hits, seen = law_watch.promulgated_proposals(posts, seen, today, versions=new)
         self.assertEqual(hits, {"928": [name]})        # 새 판(공포)이 생기면 그 글에 표시
-        self.assertEqual(seen[name], 300)
+        self.assertEqual(seen["928|" + name], 300)
+        hits, _ = law_watch.promulgated_proposals(posts, seen, today, versions=new)
+        self.assertEqual(hits, {})                     # 한 번 표시한 판은 다시 표시하지 않음 (무한 반복 금지)
+
+    def test_already_promulgated_proposal_marks_new_post(self):
+        """12/23 #2857: 12/15 공포된 시행령을 '10/1 입법예고, 아직 확정 전'으로 쓴 글이 공개됨. 처음 본 날은 기록만 해서 놓쳤고,
+        '…에 관한 법률'로 끝나는 이름은 읽지도 못했음. #3465·#4244·#5479 도 같은 상태로 공개돼 있었음."""
+        import datetime as dt
+        from bot import law_watch
+        name = "국가유공자 등 예우 및 지원에 관한 법률 시행령"
+        html = ("<p>국가보훈부가 2026년 10월 1일 시행령 개정안을 입법예고했고, 아직 확정 전이에요.</p>"
+                f"<p>근거: {name} 일부개정령안 제24조의4</p>")
+        posts = {"2857": {"status": "publish", "title": "보상금", "content": html}}
+        today = dt.date(2026, 12, 23)
+
+        def vers(promulgated, kind="일부개정"):
+            return lambda n: [{"mst": "9", "date": dt.date(2027, 1, 1), "status": "시행예정", "promulgated": promulgated, "kind": kind}] if n == name else []
+        self.assertEqual(law_watch.promulgated_proposals(posts, {}, today, versions=vers(dt.date(2026, 12, 15)))[0], {"2857": [name]})
+        self.assertEqual(law_watch.promulgated_proposals(posts, {}, today, versions=vers(dt.date(2026, 8, 25)))[0], {})  # 입법예고 전 판
+        self.assertEqual(law_watch.promulgated_proposals(posts, {}, today, versions=vers(dt.date(2026, 12, 15), "타법개정"))[0], {})
+        both = "<p>근거: 의료법 제34조의2, 의료법 시행규칙 일부개정령안</p>"
+        self.assertIn("의료법 시행규칙", law_watch.proposal_laws(both))
+        self.assertNotIn("의료법", law_watch.proposal_laws(both))
+
+    def test_lawtext_shows_new_article_not_yet_in_force(self):
+        """12/23 #2857: 새로 생기는 조문이 '찾지 못함'으로만 나와 이미 공포된 걸 모르고 씀."""
+        import datetime as dt
+        import io
+        from contextlib import redirect_stdout
+        from bot import lawtext
+        now = {"mst": "1", "date": dt.date(2026, 8, 25)}
+        later = {"mst": "2", "date": dt.date(2027, 1, 1), "promulgated": dt.date(2026, 12, 15)}
+        out = io.StringIO()
+        with mock.patch.object(lawtext.law_api, "versions", return_value=[now, later]), \
+                mock.patch.object(lawtext.law_api, "article", side_effect=lambda n, a, v: {"text": "새 조문"} if v["mst"] == "2" else None), \
+                redirect_stdout(out):
+            self.assertTrue(lawtext.from_api("가법", ["제24조의4"], dt.date(2026, 12, 23)))
+        self.assertIn("2027-01-01부터 시행 (2026-12-15 공포)", out.getvalue())
 
     def test_heavy_jobs_take_turns(self):
         """12/9~16 보류 초안 고치기만 매일 뽑혀 공개 직전 재검수·계산기 연초 값 확인이 0번 — 일이 있는 것끼리 날마다 돌아가며."""
@@ -7415,6 +7452,16 @@ firstlab_stats_render_page();
                  "<p>참여하다가 직장가입자가 되거나 기초연금이 멈추면 바로 참여가 중단돼요.</p>"
                  "<p>생계급여 수급자, 건강보험 직장가입자는 사업에 따라 참여가 제한될 수 있어요.</p>")
         self.assertEqual(known_wrong(jinju), [])  # 진단서는 다음 문단, 참여 중 바뀌는 경우·'사업에 따라' 는 통과 (#9489·#8233)
+
+    def test_fire_manager_career_and_veteran_order_known_wrong(self):
+        """12/23 #3580: 응시할 수 있는 소방안전관리자 경력자를 못 한다고 읽게 씀 / #2857: 확정된 시행령을 '확정 전'으로 씀."""
+        from bot.condition_gate import known_wrong
+        fire, vet = "<p>소방시설관리사 응시자격</p>", "<p>국가유공자 보상금</p>"
+        self.assertTrue(known_wrong(fire + "<tr><td>소방안전관리자 경력</td><td>별도 항목 없음</td></tr>"))
+        self.assertTrue(known_wrong(fire + "<li>소방안전관리자 경력만 있는 사람은 2027년 시험 공고의 인정 범위를 먼저 봐요.</li>"))
+        self.assertEqual(known_wrong(fire + "<p>소방안전관리자로 선임된 경력이 3년이면 응시할 수 있어요.</p>"), [])
+        self.assertTrue(known_wrong(vet + "<p>시행령 개정안을 입법예고했고, 아직 확정 전이에요.</p>"))
+        self.assertEqual(known_wrong(vet + "<p>시행령이 정한 순서는 아래와 같아요.</p>"), [])
 
     def test_age65_same_workplace_known_wrong(self):
         # 12/22 #828: 65세 예외를 '같은 곳에서 계속 일하는 경우'로 좁혀, 회사를 옮긴 사람이 실업급여를 포기할 수 있었음

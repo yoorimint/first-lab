@@ -39,7 +39,12 @@ def from_api(name: str, arts: list[str], today: dt.date) -> bool:
     for art in arts:
         got = law_api.article(name, art, now)
         print(f"\n== {name} {art} ==\n{got['text'] if got else '조문을 찾지 못함'}")
-        if not got:
+        if not got:  # 지금은 없고 공포만 된 새 조문 (12/23 #2857: '조문을 찾지 못함'만 보고 확정된 시행령을 '아직 확정 전'으로 씀)
+            for v in (v for v in vers if v["date"] > today):
+                new = law_api.article(name, art, v)
+                if new:
+                    print(f"  [공포됨·시행 예정 새 조문] {v['date']:%Y-%m-%d}부터 시행 ({v.get('promulgated') or '날짜 모름'} 공포) — '확정 전'이 아님\n{new['text']}")
+                    break
             continue
         for x in exceptions_in(got["text"]):
             print(f"  [예외·단서] {x}")

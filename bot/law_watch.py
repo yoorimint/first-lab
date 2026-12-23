@@ -409,45 +409,70 @@ def keep_upcoming(upcoming: list[dict], done: list[str]) -> list[dict]:
 # ── 입법예고안으로 쓴 글 (12/16 #928: 시행령 '입법예고안 기준·확정 전'으로 썼는데 12/8 공포됨 — 근거 기록에 law.go.kr 주소가
 # 없어 위 감시가 못 봄) — 글 본문에서 입법예고·개정안 문장의 법령 이름을 뽑아, 그 법령에 새 판(공포)이 생기면 재확인 표시.
 PROPOSAL_TEXT = re.compile(r"입법예고|(?:제정|개정)(?:령|규칙|법률)?안")
-PROPOSAL_MAX_NAMES = 120   # 하루에 여는 이름 수 (공개 글 먼저)
+PROPOSAL_MAX_NAMES = 300   # 하루에 여는 이름 수 (공개 글 먼저)
+PROPOSAL_RECENT_DAYS = 90  # 입법예고 날짜가 글에 없으면 최근 이 안에 공포된 판을 '그 안이 확정된 것'으로 봄
+OTHER_LAW = "타법개정"      # 다른 법이 바뀌며 이름·조문 번호만 고친 판 — 입법예고한 그 개정이 아님
+
+
+def proposal_dates(text: str) -> dict[str, dt.date | None]:
+    """본문 중 입법예고·개정안을 말하는 문단(p·li·tr·a)의 법령 이름 후보 (bot/calc_watch.laws_in) → 글에 적힌 가장 이른 날짜(없으면 None).
+    날짜는 입법예고를 말하는 문장에서만 읽는다 ('2026년 10월 1일 입법예고했고')."""
+    from .calc_watch import laws_in
+    from .expiry import sentence_dates
+    names: set[str] = set()
+    days: list[dt.date] = []
+    for seg in re.split(r"</(?:p|li|tr|a|h\d)>", text):
+        if PROPOSAL_TEXT.search(seg):
+            plain = re.sub(r"<[^>]+>", " ", seg)
+            found = laws_in(plain)
+            # '의료법 제34조, 의료법 시행규칙 개정안' → 안인 것은 시행규칙. 이미 시행되는 의료법까지 '안'으로 보지 않음
+            names |= {n for n in found if not {f"{n} 시행령", f"{n} 시행규칙"} & found}
+            days += [d for m in re.finditer(r"([^.。]{0,40})입법예고", plain) for d in sentence_dates(m.group(1))]
+    return dict.fromkeys(names, min(days) if days else None)
 
 
 def proposal_laws(text: str) -> set[str]:
-    """본문 중 입법예고·개정안을 말하는 문단(p·li·tr·a)에서 법령 이름 후보 (bot/calc_watch.laws_in)."""
-    from .calc_watch import laws_in
-    out: set[str] = set()
-    for seg in re.split(r"</(?:p|li|tr|a|h\d)>", text):
-        if PROPOSAL_TEXT.search(seg):
-            out |= laws_in(re.sub(r"<[^>]+>", " ", seg))
-    return out
+    return set(proposal_dates(text))
+
+
+def _confirmed(versions_: list[dict], seen: int | None, proposed: dt.date | None, today: dt.date) -> bool:
+    """글이 '안'이라고 말한 개정이 공포됐나. 본 적 있으면 그 뒤 새 판, 처음 보면 입법예고일(없으면 최근 90일) 뒤에 공포된 판."""
+    own = [v for v in versions_ if v.get("kind") != OTHER_LAW]
+    if seen is not None:
+        return any(int(v["mst"] or 0) > seen for v in own)
+    since = proposed or today - dt.timedelta(days=PROPOSAL_RECENT_DAYS)
+    return any(v.get("promulgated") and v["promulgated"] > since for v in own)
 
 
 def promulgated_proposals(posts: dict[str, dict], seen: dict[str, int], today: dt.date,
                           versions=law_api.versions) -> tuple[dict[str, list[str]], dict[str, int]]:
-    """입법예고안 문장의 법령에 처음 본 뒤 새 판이 생긴 글 → {글 번호: [법령]}, 새 기록(이름 → 가장 큰 법령일련번호).
-    처음 보는 이름은 기록만 (언제 공포됐는지 몰라 표시하지 않음 — 지금 글은 외부 검수가 봄)."""
+    """입법예고안 문장의 법령이 공포된 글 → {글 번호: [법령]}, 새 기록('글 번호|이름' → 가장 큰 법령일련번호).
+    기록은 글마다 따로: 이름만 기록하면 감시 시작 전에 공포됐거나(12/23 #2857 — 12/15 공포, 감시는 12/16 부터) 이미 기록된 법을
+    나중 글이 인용할 때 놓침. 한 번 표시한 판은 다시 표시하지 않음."""
     from .changed import LIVE
-    names_of: dict[str, set[str]] = {}
     order = sorted(posts.items(), key=lambda kv: kv[1].get("status") != "publish")  # 공개 글 먼저
-    for pid, post in order:
-        if post.get("status") in LIVE:
-            names = proposal_laws(f"{post.get('title', '')}\n{post.get('content', '')}")
-            if names:
-                names_of[pid] = names
-    names = []
-    for pid, _ in order:
-        for name in sorted(names_of.get(pid, ())):
-            if name not in names:
-                names.append(name)
-    newest, record = {}, dict(seen)
+    dates_of = {pid: proposal_dates(f"{post.get('title', '')}\n{post.get('content', '')}")
+                for pid, post in order if post.get("status") in LIVE}
+    names = list(dict.fromkeys(name for dates in dates_of.values() for name in sorted(dates)))
+    found = {}
     for name in names[:PROPOSAL_MAX_NAMES]:
         try:
-            newest[name] = max((int(v["mst"] or 0) for v in versions(name)), default=0)
+            found[name] = versions(name)
         except Exception:  # noqa: BLE001 - 못 열면 다음 날
             continue
-        record[name] = newest[name]
-    changed_names = {n for n, m in newest.items() if n in seen and m > int(seen[n] or 0)}
-    hits = {pid: sorted(ns & changed_names) for pid, ns in names_of.items() if ns & changed_names}
+    hits: dict[str, list[str]] = {}
+    record: dict[str, int] = {}
+    for pid, dates in dates_of.items():
+        for name in sorted(dates):
+            key = f"{pid}|{name}"
+            old = seen.get(key)
+            if name not in found:
+                if old is not None:
+                    record[key] = old
+                continue
+            if _confirmed(found[name], old, dates[name], today):
+                hits.setdefault(pid, []).append(name)
+            record[key] = max((int(v["mst"] or 0) for v in found[name]), default=0)
     return hits, record
 
 
@@ -462,7 +487,8 @@ def mark_promulgated(today: dt.date, bulk=None, wp=None) -> str:
     state = load_state()
     state["proposal_versions"] = record
     save_state(state)
-    return f"입법예고안 법령 {len(record)}개 · 새로 공포 → 재확인 표시 {len(marked)}편"
+    laws = {key.split("|", 1)[1] for key in record}
+    return f"입법예고안 법령 {len(laws)}개 · 새로 공포 → 재확인 표시 {len(marked)}편" + (f"({', '.join(marked[:10])})" if marked else "")
 
 
 def run(today: dt.date | None = None) -> str:

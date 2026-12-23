@@ -83,7 +83,7 @@ def _date(text: str) -> dt.date | None:
 
 
 def versions(name: str) -> list[dict]:
-    """법령 이름(정확히 같은 것만) → 시행일 기준 판 목록 [{mst, date, status(현행/시행예정/연혁)}], 시행일 순.
+    """법령 이름(정확히 같은 것만) → 시행일 기준 판 목록 [{mst, date, status(현행/시행예정/연혁), promulgated(공포일), kind(일부개정·타법개정…)}], 시행일 순.
     주의: 법령 ID 로 본문을 받으면 '마지막에 공포된 판'(아직 시행 전일 수 있음)이 온다 → 현행은 반드시 여기서 고른다."""
     xml = fetch("search", "eflaw", query=name, display="100")
     if not xml:
@@ -92,7 +92,8 @@ def versions(name: str) -> list[dict]:
     for law in ET.fromstring(xml).iter("law"):
         date = _date(law.findtext("시행일자") or "")
         if (law.findtext("법령명한글") or "").replace(" ", "") == name.replace(" ", "") and date:  # 띄어쓰기 무관
-            out.append({"mst": law.findtext("법령일련번호"), "date": date, "status": (law.findtext("현행연혁코드") or "").strip()})
+            out.append({"mst": law.findtext("법령일련번호"), "date": date, "status": (law.findtext("현행연혁코드") or "").strip(),
+                        "promulgated": _date(law.findtext("공포일자") or ""), "kind": (law.findtext("제개정구분명") or "").strip()})
     # 같은 날 시행되는 판이 여럿이면(같은 날 시행되는 개정이 따로 공포됨) 가장 나중 판(법령일련번호 큰 것)만 — 그 판에 모두 반영돼 있음
     by_date: dict[dt.date, dict] = {}
     for v in out:
