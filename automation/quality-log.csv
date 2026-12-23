@@ -770,3 +770,6 @@ date,post,fixes,types
 2026-12-22,828,4,missing_condition:3 wrong_fact:1
 2026-12-23,2857,14,missing_condition:4 outdated:10
 2026-12-23,3580,8,missing_condition:1 wrong_fact:7
+2026-12-23,5479,27,outdated:27
+2026-12-23,3465,11,outdated:11
+2026-12-23,4244,17,outdated:17

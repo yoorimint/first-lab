@@ -7462,6 +7462,9 @@ firstlab_stats_render_page();
         self.assertEqual(known_wrong(fire + "<p>소방안전관리자로 선임된 경력이 3년이면 응시할 수 있어요.</p>"), [])
         self.assertTrue(known_wrong(vet + "<p>시행령 개정안을 입법예고했고, 아직 확정 전이에요.</p>"))
         self.assertEqual(known_wrong(vet + "<p>시행령이 정한 순서는 아래와 같아요.</p>"), [])
+        self.assertTrue(known_wrong("<p>가변축이 달린 차예요.</p><p>개정안은 대상 차령을 단계적으로 넓혀요.</p>"))
+        self.assertTrue(known_wrong("<p>외국환거래법 개정</p><p>세부 기준을 정할 시행령은 아직 확정 전이에요.</p>"))
+        self.assertEqual(known_wrong("<p>외국환거래법 시행령은 12월 3일부터 시행 중이에요.</p>"), [])
 
     def test_age65_same_workplace_known_wrong(self):
         # 12/22 #828: 65세 예외를 '같은 곳에서 계속 일하는 경우'로 좁혀, 회사를 옮긴 사람이 실업급여를 포기할 수 있었음
