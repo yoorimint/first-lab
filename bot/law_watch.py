@@ -181,17 +181,19 @@ def matches(title: str, names: set[str]) -> str:
     return ""
 
 
-def proposals(names: set[str], fetch_page=_raw_text) -> list[dict]:
-    """입법예고 중 우리 근거 법령의 것 — 확정 아님(바뀌거나 무산될 수 있음), 지켜볼 목록."""
-    out, seen = [], set()
+def proposals(names: set[str], fetch_page=_raw_text) -> tuple[list[dict], int]:
+    """(입법예고 중 우리 근거 법령의 것 — 확정 아님·지켜볼 목록, 목록에서 읽은 전체 줄 수).
+    줄 수가 0 이면 '새 입법예고 없음'이 아니라 목록을 못 읽은 것 (12/24: 기록이 늘 '0건'이라 고장인지 알 수 없었음)."""
+    out, seen, rows = [], set(), 0
     for page in range(1, PROPOSAL_PAGES + 1):
         for pid, title, ministry, start, end in _PROPOSAL_ROW.findall(fetch_page(PROPOSAL_LIST.format(page=page))):
+            rows += 1
             law = matches(title.strip(), names)
             if law and pid not in seen:
                 seen.add(pid)
                 out.append({"law": law, "title": title.strip(), "ministry": ministry.strip(),
                             "period": f"{start.strip()} ~ {end.strip()}", "url": f"https://opinion.lawmaking.go.kr/gcom/ogLmPp/{pid}"})
-    return out
+    return out, rows
 
 
 def api_changes(cited: dict[str, dict[str, set[str]]], name_of: dict[str, str], today: dt.date,
@@ -524,7 +526,7 @@ def run(today: dt.date | None = None) -> str:
             api_note += f", 행정규칙·자치법규 실패({type(e).__name__})"
     else:
         rule_seen = None
-    pre = proposals(names)
+    pre, pre_rows = proposals(names)
     marked = mark_posts([j for j in just if j["posts"]])
     if law_api.available():
         try:
@@ -539,7 +541,7 @@ def run(today: dt.date | None = None) -> str:
     if rule_seen is not None:
         state["rule_versions"] = rule_seen
     msg = (f"법령 감시: 근거 법령 {len(laws)}개 확인, 앞으로 시행 {len(upcoming)}건({api_note}), "
-           f"입법예고 {len(pre)}건(확정 아님), 막 시행 {len(just)}건(재검증 표시 {len(marked)}편)")
+           f"입법예고 {len(pre)}건(목록 {pre_rows}건 중, 확정 아님){'' if pre_rows else ' — 목록을 못 읽음'}, 막 시행 {len(just)}건(재검증 표시 {len(marked)}편)")
     add_log(state, True, msg)
     save_state(state)
     return msg

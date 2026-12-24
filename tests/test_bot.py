@@ -3359,7 +3359,10 @@ class LawWatchTest(unittest.TestCase):
                '<p>행정안전부</p></td><td data-th="입법의견 접수기간"><p>2026. 11. 5.</p><p>~2026. 12. 15.</p></td>'
                '<a href="/gcom/ogLmPp/89372" title="y">지방세기본법 시행령 일부개정령안 입법예고</a> <td data-th="소관부처 (법령종류)">'
                '<p>행정안전부</p></td><td data-th="입법의견 접수기간"><p>2026. 11. 5.</p><p>~2026. 12. 15.</p></td>')
-        got = law_watch.proposals({"지방세법"}, fetch_page=lambda u: row if "pageIndex=1" in u else "")
+        got, rows = law_watch.proposals({"지방세법"}, fetch_page=lambda u: row if "pageIndex=1" in u else "")
+        self.assertEqual(rows, 2)
+        self.assertEqual(law_watch.proposals({"지방세법"}, fetch_page=lambda u: ""), ([], 0))  # 0줄 = 못 읽음 (기록에 남김)
+        self.assertIn("목록을 못 읽음", (ROOT / "bot" / "law_watch.py").read_text(encoding="utf-8"))
         self.assertEqual([g["title"] for g in got], ["지방세법 시행령 일부개정령안 입법예고"])  # 지방세기본법은 다른 법
         self.assertEqual(got[0]["period"], "2026. 11. 5. ~ 2026. 12. 15.")
 
