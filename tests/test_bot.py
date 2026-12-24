@@ -3549,6 +3549,23 @@ class LawApiTest(unittest.TestCase):
         hits, _ = law_watch.promulgated_proposals(posts, seen, today, versions=new, full_name=lambda n: None)
         self.assertEqual(hits, {})                     # 한 번 표시한 판은 다시 표시하지 않음 (무한 반복 금지)
 
+    def test_pending_decree_sentence_marks_post_when_decree_promulgated(self):
+        """12/25 #7706: 새 법(2027.1.1 시행) 글이 '시행령이나 지침이 나와야 알 수 있어요'·'시행령이 나온 뒤 따로 봐야 해요'로 남았는데
+        시행령이 12/15 공포됨. 입법예고·개정안이라는 말이 없어 감시가 못 찾고 공개 직전 재검수에서야 나옴."""
+        import datetime as dt
+        from bot import law_watch
+        law = "청소년지도자의 처우 및 지위 향상을 위한 법률"
+        html = ("<p>마지막 줄의 단체·기관은 대통령령(시행령)으로 정해요. 그래서 위 목록에 없는 곳에서 일한다면, 시행령이 나온 뒤 포함되는지 따로 봐야 해요.</p>"
+                "<p>위 내용은 시행령이나 지침이 나와야 알 수 있어요. 법 원문은 국가법령정보센터(law.go.kr)에서 법 이름으로 찾아볼 수 있어요.</p>"
+                f'<p class="fl-basis">근거: {law} 제2조·제4조</p>')
+        name = law + " 시행령"
+        self.assertIn(name, law_watch.proposal_laws(html))
+        self.assertNotIn("에서 법 시행령", law_watch.proposal_laws(html))  # '…에서 법 이름으로' 같은 말은 이름으로 안 봄
+        posts = {"7706": {"status": "future", "title": "청소년지도자 처우개선", "content": html}}
+        vers = lambda n: [{"mst": "5", "date": dt.date(2027, 1, 1), "status": "시행예정", "promulgated": dt.date(2026, 12, 15), "kind": "제정"}] if n == name else []
+        self.assertEqual(law_watch.promulgated_proposals(posts, {}, dt.date(2026, 12, 24), versions=vers, full_name=lambda n: None)[0], {"7706": [name]})
+        self.assertEqual(law_watch.proposal_laws("<p>시행령 제3조에 따라 2주 안에 신고해요.</p>"), set())  # 이미 있는 시행령을 말하는 문장은 아님
+
     def test_already_promulgated_proposal_marks_new_post(self):
         """12/23 #2857: 12/15 공포된 시행령을 '10/1 입법예고, 아직 확정 전'으로 쓴 글이 공개됨. 처음 본 날은 기록만 해서 놓쳤고,
         '…에 관한 법률'로 끝나는 이름은 읽지도 못했음. #3465·#4244·#5479 도 같은 상태로 공개돼 있었음."""

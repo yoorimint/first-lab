@@ -410,7 +410,11 @@ def keep_upcoming(upcoming: list[dict], done: list[str]) -> list[dict]:
 
 # ── 입법예고안으로 쓴 글 (12/16 #928: 시행령 '입법예고안 기준·확정 전'으로 썼는데 12/8 공포됨 — 근거 기록에 law.go.kr 주소가
 # 없어 위 감시가 못 봄) — 글 본문에서 입법예고·개정안 문장의 법령 이름을 뽑아, 그 법령에 새 판(공포)이 생기면 재확인 표시.
-PROPOSAL_TEXT = re.compile(r"입법예고|(?:제정|개정)(?:령|규칙|법률)?안")
+# '시행령이나 지침이 나와야 알 수 있어요'·'시행령이 나온 뒤 따로 봐야 해요' — 입법예고라고 안 써도 아직 없는 시행령을 기다리는 문장
+# (12/25 #7706: 새 법의 시행령이 12/15 공포됐는데 '나와야 안다'로 공개 직전까지 남음 — 입법예고·개정안 문장만 봐서 못 찾음)
+PENDING_RULE = r"(?:시행령|시행규칙)[^.。]{0,12}?(?:나와야|나온 뒤|나온 후|나오면|정해지면|마련되면)"
+PROPOSAL_ONLY = re.compile(r"입법예고|(?:제정|개정)(?:령|규칙|법률)?안")
+PROPOSAL_TEXT = re.compile(PROPOSAL_ONLY.pattern + "|" + PENDING_RULE)
 PROPOSAL_MAX_NAMES = 300   # 하루에 여는 이름 수 (공개 글 먼저)
 PROPOSAL_RECENT_DAYS = 90  # 입법예고 날짜가 글에 없으면 최근 이 안에 공포된 판을 '그 안이 확정된 것'으로 봄
 OTHER_LAW = "타법개정"      # 다른 법이 바뀌며 이름·조문 번호만 고친 판 — 입법예고한 그 개정이 아님
@@ -436,8 +440,11 @@ def proposal_dates(text: str) -> dict[str, dt.date | None]:
     if not segs:
         return {}
     said = " ".join(segs)
-    names = {n for seg in segs for n in laws_in(seg)}
-    bases = {_base_law(n) for n in names} or {_base_law(n) for n in laws_in(re.sub(r"<[^>]+>", " ", text))}
+    # 기다리는 문장('시행령이 나와야')에는 법 이름이 거의 없음 ('법 원문은 …에서 법 이름으로' 같은 말만) → 그 문단은 이름을 안 뽑고 글 전체의 법에 붙임
+    names = {n for seg in segs if PROPOSAL_ONLY.search(seg) for n in laws_in(seg)}
+    basis = " ".join(re.findall(r'class="fl-basis"[^>]*>(.*?)</p>', text, re.S))  # 절 끝 '근거:' 줄의 법이 먼저 (글 전체는 잘린 이름이 많음)
+    bases = ({_base_law(n) for n in names} or {_base_law(n) for n in laws_in(re.sub(r"<[^>]+>", " ", basis))}
+             or {_base_law(n) for n in laws_in(re.sub(r"<[^>]+>", " ", text))})
     kinds = set(_SUB_RULE.findall(said))
     if kinds:
         # '의료법 제34조, 의료법 시행규칙 개정안' → 안인 것은 시행규칙. 법 자체를 '안'이라고 쓴 때만 법도 봄
