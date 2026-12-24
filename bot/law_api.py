@@ -102,6 +102,21 @@ def versions(name: str) -> list[dict]:
     return sorted(by_date.values(), key=lambda v: v["date"])
 
 
+def full_name(short: str) -> str | None:
+    """줄임 이름 → 정식 이름: 공식 약칭('국가유공자법 시행령') 또는 '…에 관한 법률'을 줄인 말('독립유공자예우법').
+    줄임 이름 그대로는 검색이 0건이라 '법' 앞말로 찾음 (12/24 확인)."""
+    m = re.fullmatch(r"(.{3,})법( 시행령| 시행규칙)?", short.strip())
+    xml = fetch("search", "law", query=m.group(1), display="100") if m else None
+    if not xml:
+        return None
+    long = f"{m.group(1)}에 관한 법률{m.group(2) or ''}".replace(" ", "")
+    for law in ET.fromstring(xml).iter("law"):
+        name = (law.findtext("법령명한글") or "").strip()
+        if (law.findtext("법령약칭명") or "").replace(" ", "") == short.replace(" ", "") or name.replace(" ", "") == long:
+            return name or None
+    return None
+
+
 def jo_code(article: str) -> str | None:
     """'제47조의4' → '004704' (법제처 조문 번호: 조 4자리 + 가지 2자리)."""
     m = re.fullmatch(r"제(\d+)조(?:의(\d+))?", article.replace(" ", ""))

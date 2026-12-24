@@ -416,20 +416,34 @@ PROPOSAL_RECENT_DAYS = 90  # 입법예고 날짜가 글에 없으면 최근 이 
 OTHER_LAW = "타법개정"      # 다른 법이 바뀌며 이름·조문 번호만 고친 판 — 입법예고한 그 개정이 아님
 
 
+DONE_TEXT = re.compile(r"(?:공포|시행)(?:됐|돼|되어|되었)")   # '개정안을 발표했고 12월 10일부터 시행됐어요' — 이미 확정 내용으로 고친 문단 (#1397)
+STILL_TEXT = re.compile(r"확정 전|확정되|아직")
+_SUB_RULE = re.compile(r"(시행령|시행규칙)")
+
+
+def _base_law(name: str) -> str:
+    return re.sub(r" ?(?:시행령|시행규칙)$", "", name)
+
+
 def proposal_dates(text: str) -> dict[str, dt.date | None]:
     """본문 중 입법예고·개정안을 말하는 문단(p·li·tr·a)의 법령 이름 후보 (bot/calc_watch.laws_in) → 글에 적힌 가장 이른 날짜(없으면 None).
-    날짜는 입법예고를 말하는 문장에서만 읽는다 ('2026년 10월 1일 입법예고했고')."""
+    날짜는 입법예고를 말하는 문장에서만 읽는다 ('2026년 10월 1일 입법예고했고').
+    이름 없이 '같은 법 시행령 개정령안'·'시행령 개정안'이라고만 쓰면 그 문단들의 법(없으면 글에 나온 법)에 붙인다 (12/24 #2875)."""
     from .calc_watch import laws_in
     from .expiry import sentence_dates
-    names: set[str] = set()
-    days: list[dt.date] = []
-    for seg in re.split(r"</(?:p|li|tr|a|h\d)>", text):
-        if PROPOSAL_TEXT.search(seg):
-            plain = re.sub(r"<[^>]+>", " ", seg)
-            found = laws_in(plain)
-            # '의료법 제34조, 의료법 시행규칙 개정안' → 안인 것은 시행규칙. 이미 시행되는 의료법까지 '안'으로 보지 않음
-            names |= {n for n in found if not {f"{n} 시행령", f"{n} 시행규칙"} & found}
-            days += [d for m in re.finditer(r"([^.。]{0,40})입법예고", plain) for d in sentence_dates(m.group(1))]
+    segs = [re.sub(r"<[^>]+>", " ", seg) for seg in re.split(r"</(?:p|li|tr|a|h\d)>", text) if PROPOSAL_TEXT.search(seg)]
+    segs = [seg for seg in segs if STILL_TEXT.search(seg) or not DONE_TEXT.search(seg)]
+    if not segs:
+        return {}
+    said = " ".join(segs)
+    names = {n for seg in segs for n in laws_in(seg)}
+    bases = {_base_law(n) for n in names} or {_base_law(n) for n in laws_in(re.sub(r"<[^>]+>", " ", text))}
+    kinds = set(_SUB_RULE.findall(said))
+    if kinds:
+        # '의료법 제34조, 의료법 시행규칙 개정안' → 안인 것은 시행규칙. 법 자체를 '안'이라고 쓴 때만 법도 봄
+        names = {f"{base} {kind}" for base in bases for kind in kinds}
+        names |= {b for b in bases if re.search(re.escape(b) + r"\s*(?:일부|전부)?\s*개정(?:법률)?안", said)}
+    days = [d for seg in segs for m in re.finditer(r"([^.。]{0,40})입법예고", seg) for d in sentence_dates(m.group(1))]
     return dict.fromkeys(names, min(days) if days else None)
 
 
@@ -447,7 +461,7 @@ def _confirmed(versions_: list[dict], seen: int | None, proposed: dt.date | None
 
 
 def promulgated_proposals(posts: dict[str, dict], seen: dict[str, int], today: dt.date,
-                          versions=law_api.versions) -> tuple[dict[str, list[str]], dict[str, int]]:
+                          versions=law_api.versions, full_name=law_api.full_name) -> tuple[dict[str, list[str]], dict[str, int]]:
     """입법예고안 문장의 법령이 공포된 글 → {글 번호: [법령]}, 새 기록('글 번호|이름' → 가장 큰 법령일련번호).
     기록은 글마다 따로: 이름만 기록하면 감시 시작 전에 공포됐거나(12/23 #2857 — 12/15 공포, 감시는 12/16 부터) 이미 기록된 법을
     나중 글이 인용할 때 놓침. 한 번 표시한 판은 다시 표시하지 않음."""
@@ -460,6 +474,9 @@ def promulgated_proposals(posts: dict[str, dict], seen: dict[str, int], today: d
     for name in names[:PROPOSAL_MAX_NAMES]:
         try:
             found[name] = versions(name)
+            if not found[name]:
+                full = full_name(name)
+                found[name] = versions(full) if full else []
         except Exception:  # noqa: BLE001 - 못 열면 다음 날
             continue
     hits: dict[str, list[str]] = {}

@@ -3539,14 +3539,14 @@ class LawApiTest(unittest.TestCase):
         old = lambda n: [{"mst": "100", "date": dt.date(2014, 1, 17), "status": "현행"}] if n == name else []
         new = lambda n: old(n) + ([{"mst": "300", "date": dt.date(2026, 12, 17), "status": "시행예정"}] if n == name else [])
         today = dt.date(2026, 12, 16)
-        hits, seen = law_watch.promulgated_proposals(posts, {}, today, versions=old)
+        hits, seen = law_watch.promulgated_proposals(posts, {}, today, versions=old, full_name=lambda n: None)
         self.assertEqual(hits, {})                     # 처음 본 날은 기록만
-        hits, seen = law_watch.promulgated_proposals(posts, seen, today, versions=old)
+        hits, seen = law_watch.promulgated_proposals(posts, seen, today, versions=old, full_name=lambda n: None)
         self.assertEqual(hits, {})                     # 그대로면 표시 없음
-        hits, seen = law_watch.promulgated_proposals(posts, seen, today, versions=new)
+        hits, seen = law_watch.promulgated_proposals(posts, seen, today, versions=new, full_name=lambda n: None)
         self.assertEqual(hits, {"928": [name]})        # 새 판(공포)이 생기면 그 글에 표시
         self.assertEqual(seen["928|" + name], 300)
-        hits, _ = law_watch.promulgated_proposals(posts, seen, today, versions=new)
+        hits, _ = law_watch.promulgated_proposals(posts, seen, today, versions=new, full_name=lambda n: None)
         self.assertEqual(hits, {})                     # 한 번 표시한 판은 다시 표시하지 않음 (무한 반복 금지)
 
     def test_already_promulgated_proposal_marks_new_post(self):
@@ -3562,12 +3562,31 @@ class LawApiTest(unittest.TestCase):
 
         def vers(promulgated, kind="일부개정"):
             return lambda n: [{"mst": "9", "date": dt.date(2027, 1, 1), "status": "시행예정", "promulgated": promulgated, "kind": kind}] if n == name else []
-        self.assertEqual(law_watch.promulgated_proposals(posts, {}, today, versions=vers(dt.date(2026, 12, 15)))[0], {"2857": [name]})
-        self.assertEqual(law_watch.promulgated_proposals(posts, {}, today, versions=vers(dt.date(2026, 8, 25)))[0], {})  # 입법예고 전 판
-        self.assertEqual(law_watch.promulgated_proposals(posts, {}, today, versions=vers(dt.date(2026, 12, 15), "타법개정"))[0], {})
+        self.assertEqual(law_watch.promulgated_proposals(posts, {}, today, versions=vers(dt.date(2026, 12, 15)), full_name=lambda n: None)[0], {"2857": [name]})
+        self.assertEqual(law_watch.promulgated_proposals(posts, {}, today, versions=vers(dt.date(2026, 8, 25)), full_name=lambda n: None)[0], {})  # 입법예고 전 판
+        self.assertEqual(law_watch.promulgated_proposals(posts, {}, today, versions=vers(dt.date(2026, 12, 15), "타법개정"), full_name=lambda n: None)[0], {})
         both = "<p>근거: 의료법 제34조의2, 의료법 시행규칙 일부개정령안</p>"
         self.assertIn("의료법 시행규칙", law_watch.proposal_laws(both))
         self.assertNotIn("의료법", law_watch.proposal_laws(both))
+
+    def test_proposal_names_same_law_and_short_name(self):
+        """12/24 #2875: '같은 법 시행령 일부개정령안'·약칭 '독립유공자예우법 시행령'으로만 써서 12/15 공포를 새벽 감시가 놓침."""
+        from bot import law_api, law_watch
+        same = ("<p>8월 19일 시행령 개정안을 입법예고했고, 아직 확정 전이에요.</p>"
+                "<p>근거: 독립유공자예우에 관한 법률 제12조제4항, 같은 법 시행령 일부개정령안</p>")
+        self.assertIn("독립유공자예우에 관한 법률 시행령", law_watch.proposal_laws(same))
+        self.assertNotIn("독립유공자예우에 관한 법률", law_watch.proposal_laws(same))
+        far = "<p>근거: 고용보험법 제10조</p><p>시행령 개정안은 아직 확정 전이에요.</p>"
+        self.assertEqual(law_watch.proposal_laws(far), {"고용보험법 시행령"})  # 문단에 법 이름이 없으면 글에 나온 법
+        self.assertIn("고용보험법", law_watch.proposal_laws("<p>고용보험법 개정안과 시행령 개정안이 있어요.</p>"))
+        xml = ("<r><law><법령일련번호>292653</법령일련번호><현행연혁코드>시행예정</현행연혁코드><법령명한글>독립유공자예우에 관한 법률 시행령</법령명한글>"
+               "<법령약칭명>독립유공자법 시행령</법령약칭명><공포일자>20261215</공포일자><제개정구분명>일부개정</제개정구분명><시행일자>20270101</시행일자></law></r>")
+        with mock.patch.object(law_api, "fetch", return_value=xml):
+            self.assertEqual(law_api.full_name("독립유공자예우법 시행령"), "독립유공자예우에 관한 법률 시행령")
+            self.assertEqual(law_api.full_name("독립유공자법 시행령"), "독립유공자예우에 관한 법률 시행령")
+            self.assertIsNone(law_api.full_name("독립유공자예우법 시행규칙"))
+        done = "<p>시행규칙 개정안을 발표했어요. 이 개정은 12월 10일부터 시행됐어요.</p><p>근거: 대기환경보전법 제60조의2</p>"
+        self.assertEqual(law_watch.proposal_laws(done), set())  # 이미 확정 내용으로 고친 글(#1397)은 표시하지 않음
 
     def test_lawtext_shows_new_article_not_yet_in_force(self):
         """12/23 #2857: 새로 생기는 조문이 '찾지 못함'으로만 나와 이미 공포된 걸 모르고 씀."""
