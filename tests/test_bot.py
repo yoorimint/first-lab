@@ -7513,6 +7513,8 @@ firstlab_stats_render_page();
         self.assertTrue(known_wrong("<p>가변축이 달린 차예요.</p><p>개정안은 대상 차령을 단계적으로 넓혀요.</p>"))
         self.assertTrue(known_wrong("<p>외국환거래법 개정</p><p>세부 기준을 정할 시행령은 아직 확정 전이에요.</p>"))
         self.assertEqual(known_wrong("<p>외국환거래법 시행령은 12월 3일부터 시행 중이에요.</p>"), [])
+        self.assertTrue(known_wrong("<p>비대면진료</p><p>6개월·7일 같은 숫자는 하위법령안 기준이에요.</p>"))  # 12/25 #3465
+        self.assertEqual(known_wrong("<p>비대면진료 처방은 의료법 시행규칙 제31조의3이 정했어요.</p>"), [])
 
     def test_age65_same_workplace_known_wrong(self):
         # 12/22 #828: 65세 예외를 '같은 곳에서 계속 일하는 경우'로 좁혀, 회사를 옮긴 사람이 실업급여를 포기할 수 있었음
