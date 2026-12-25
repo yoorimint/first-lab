@@ -1298,6 +1298,22 @@ def notice_year_label(title: str, excerpt: str, body_html: str) -> list[str]:
     return []
 
 
+# 제목은 올해(내년) 글인데 공식 링크는 지난해 시행계획·공고 — 그새 새 공고가 나왔는데 못 봄 (12/25 #6200: 2027년 글에 2026년도 시행계획)
+_PLAN_LINK = re.compile(r"(20\d\d)년도?[^<]{0,40}(?:시행계획|시행공고|공고)")
+
+
+def last_year_plan_link(title: str, body_html: str) -> list[str]:
+    """제목 연도의 공고를 링크하지도, 아직 안 나왔다고 쓰지도 않은 글의 전년도 공고 링크."""
+    years = {int(y) for y in re.findall(r"20\d\d", title or "")}
+    links = [_plain(t) for t in re.findall(r"<a [^>]*>(.*?)</a>", body_html or "", re.S)]
+    linked = {int(y) for t in links for y in _PLAN_LINK.findall(t)}
+    out = []
+    for y in years:
+        if y - 1 in linked and y not in linked and not re.search(rf"{y}년[^.]{{0,60}}(?:아직|나오면|나온 뒤|공고되면|발표되면)", _plain(body_html or "")):
+            out.append(f"{y}년 글인데 링크는 {y - 1}년도 공고 — {y}년도 공고가 나왔는지 찾아 바꾸고, 없으면 '{y}년 공고는 아직 안 나왔다'고 쓰기")
+    return out
+
+
 # 법이 하위 법령에 맡긴 값을 글이 그대로 옮김 — 시행령까지 읽으면 숫자가 있음 (11/7 #1705 '신고일부터 4주 범위에서
 # 대통령령으로 정한 기간' → 시행령 제71조의2 '2주'). 아직 하위 법령이 없는 개정 예정 내용은 그렇다고 쓰면 통과.
 _DELEGATED = re.compile(r"(?:대통령령|시행령|시행규칙|총리령|[가-힣]+부령)(?:으로|에서) 정(?:한|하는|해진)\s*(?:기간|비율|일수|기한|한도)")

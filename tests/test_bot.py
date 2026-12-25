@@ -2639,6 +2639,15 @@ class NoticeYearLabelTest(unittest.TestCase):
         self.assertEqual(notice_year_label("정책자금: 연간 7천만 원(2026년 공고)", "", body), [])
         self.assertEqual(notice_year_label("엑셀 자격증 22,000원", "", "<p>2027년 9월 1일부터 채용 공고 가점이 바뀌어요.</p>"), [])
 
+    def test_last_year_plan_link(self):
+        """12/25 #6200: 2027년 시험 글의 공식 링크가 2026년도 시행계획 (2027년도 계획은 11/23 이미 공고)."""
+        from bot.condition_gate import last_year_plan_link
+        title, old = "2027 국가기술자격 시험과목 변경", '<li><a href="u">고용노동부 2026년도 국가기술자격 검정시행계획 공고</a></li>'
+        self.assertEqual(len(last_year_plan_link(title, old)), 1)
+        self.assertEqual(last_year_plan_link(title, old + '<li><a href="v">고용노동부 2027년도 검정시행계획 공고</a></li>'), [])
+        self.assertEqual(last_year_plan_link(title, "<p>2027년 공고는 아직 안 나왔어요.</p>" + old), [])
+        self.assertEqual(last_year_plan_link("시험과목 변경", old), [])
+
 
 class ReviewRatesTest(unittest.TestCase):
     """11/7 #1752: 검수자가 한국은행 사이트를 못 열어 4.96%를 확인불가로 — 서버 ECOS 값을 검수 파일에 넣음."""
@@ -3355,14 +3364,14 @@ class LawWatchTest(unittest.TestCase):
     def test_proposals_and_scheduled_versions(self):
         import datetime as dt
         from bot import law_watch
-        row = ('<a href="/gcom/ogLmPp/89364" title="x">지방세법 시행령 일부개정령안 입법예고</a> <td data-th="소관부처 (법령종류)">'
+        row = ('<a href="/gcom/ogLmPp/89364?pageIndex=1" title="x">지방세법 시행령 일부개정령안 입법예고</a> <td data-th="소관부처 (법령종류)">'
                '<p>행정안전부</p></td><td data-th="입법의견 접수기간"><p>2026. 11. 5.</p><p>~2026. 12. 15.</p></td>'
                '<a href="/gcom/ogLmPp/89372" title="y">지방세기본법 시행령 일부개정령안 입법예고</a> <td data-th="소관부처 (법령종류)">'
                '<p>행정안전부</p></td><td data-th="입법의견 접수기간"><p>2026. 11. 5.</p><p>~2026. 12. 15.</p></td>')
-        got, rows = law_watch.proposals({"지방세법"}, fetch_page=lambda u: row if "pageIndex=1" in u else "")
-        self.assertEqual(rows, 2)
-        self.assertEqual(law_watch.proposals({"지방세법"}, fetch_page=lambda u: ""), ([], 0))  # 0줄 = 못 읽음 (기록에 남김)
-        self.assertIn("목록을 못 읽음", (ROOT / "bot" / "law_watch.py").read_text(encoding="utf-8"))
+        got, note = law_watch.proposals({"지방세법"}, fetch_page=lambda u: row if "pageIndex=1" in u else "")
+        self.assertEqual(note, "목록 2건 중")  # 링크 뒤에 '?pageIndex=1' 이 붙어도, 안 붙어도 읽음
+        self.assertEqual(law_watch.proposals({"지방세법"}, fetch_page=lambda u: ""), ([], "목록 접속 실패"))
+        self.assertIn("형식이 바뀜", law_watch.proposals({"지방세법"}, fetch_page=lambda u: "<html>다른 화면</html>")[1])
         self.assertEqual([g["title"] for g in got], ["지방세법 시행령 일부개정령안 입법예고"])  # 지방세기본법은 다른 법
         self.assertEqual(got[0]["period"], "2026. 11. 5. ~ 2026. 12. 15.")
 

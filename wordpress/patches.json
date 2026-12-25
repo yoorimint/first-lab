@@ -17580,5 +17580,41 @@
     "tag": "p",
     "replace_paragraph": "시행령은 2026년 12월 15일 공포돼 2027년 1월 1일 법과 함께 시행돼요. 보수의 실제 기준은 보수 지침이 나와야 알 수 있어요.",
     "prevention": "review_only:새 법의 시행령이 글 쓴 뒤(12/15) 공포된 것 — 공포 시점은 글 쓸 때 알 수 없어 관문으로 못 막음. 대신 법령 감시가 '시행령이 나와야' 문장도 찾아 공포되면 재확인 표시(bot/law_watch.py PENDING_RULE, tests test_pending_decree_sentence_marks_post_when_decree_promulgated)"
+  },
+  {
+    "post": 6200,
+    "type": "outdated",
+    "prevention": "check:last_year_plan_link",
+    "why": "고용노동부 공고 제2026-518호 (2026-11-23 등록, 2027년도 국가기술자격 검정시행계획) 직접 확인",
+    "find": "2026년도 계획은 2025년 12월 고용노동부 공지사항에 올라왔어요.",
+    "tag": "p",
+    "replace_paragraph": "2027년도 시행계획은 2026년 11월 23일 고용노동부 공지사항에 올라왔어요. 회차별 날짜는 이 계획이나 큐넷 공지사항에서 확인하세요."
+  },
+  {
+    "post": 6200,
+    "type": "outdated",
+    "prevention": "check:last_year_plan_link",
+    "why": "고용노동부 공고 제2026-518호 (2026-11-23 등록, 2027년도 국가기술자격 검정시행계획) 직접 확인",
+    "find": "고용노동부 2026년도 국가기술자격 검정시행계획 공고",
+    "tag": "li",
+    "replace_paragraph": "<a href=\"https://www.moel.go.kr/news/notice/noticeView.do?bbs_seq=20261100752\" target=\"_blank\" rel=\"noopener\">고용노동부 2027년도 국가기술자격 검정시행계획 공고</a>"
+  },
+  {
+    "post": 6200,
+    "type": "no_source",
+    "why": "응시자 수 근거가 글에 없음",
+    "find": "수험생이 많은 종목부터 정리했어요.",
+    "tag": "p",
+    "replace_paragraph": "과목 수가 줄어드는 주요 종목을 정리했어요. 왼쪽이 2026년까지, 오른쪽이 2027년부터예요.",
+    "prevention": "review_only:예외·조건 누락은 글마다 문장이 달라 코드로 못 가림 — 외부 검수(원문 대조)로만 잡음"
+  },
+  {
+    "post": 6200,
+    "why": "개정 이유의 37개 종목은 2027·2028년 시험과목표를 합친 수 (제483호 별표 2의2·8의2)",
+    "find": "이 개정 이유에는 37개 종목의 시험과목을 개편·조정한다고 적혀 있어요.",
+    "tag": "p",
+    "replace_paragraph": "2026년 9월 7일 개정은 이 표에서 정보처리기사·산업안전기사 등 일부 종목을 다시 고쳤어요. 개정 이유에 적힌 37개 종목에는 2028년에 바뀌는 종목도 들어 있어요.",
+    "prevention": "review_only:예외·조건 누락은 글마다 문장이 달라 코드로 못 가림 — 외부 검수(원문 대조)로만 잡음",
+    "type": "missing_condition"
   }
 ]

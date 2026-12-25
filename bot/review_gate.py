@@ -196,6 +196,7 @@ def problems(review: list[dict] | None, title: str = "", excerpt: str = "", body
     out += condition_gate.holiday_attendance(excerpt, body_html)
     out += condition_gate.labor_day_exception(body_html)
     out += condition_gate.notice_year_label(title, excerpt, body_html)
+    out += condition_gate.last_year_plan_link(title, body_html)
     out += condition_gate.unresolved_delegation(body_html)
     out += condition_gate.county_scope(body_html)
     out += condition_gate.average_wage_floor(body_html)

@@ -1475,3 +1475,5 @@
 - #7706 [outdated] 새 법의 시행령이 글 쓴 뒤(12/15) 공포된 것 — 공포 시점은 글 쓸 때 알 수 없어 관문으로 못 막음. 대신 법령 감시가 '시행령이 나와야' 문장도 찾아 공포되면 재확인 표시(bot/law_watch.py PENDING_RULE, tests test_pending_decree_sentence_marks_post_when_decree_promulgated) — 시행령(대통령령 제36939호) 2026.12.15 공포, 2027.1.1 시행 — law.go.kr 원문 직접 확인: 제2조가 해당 단체·기관
 - #7706 [outdated] 새 법의 시행령이 글 쓴 뒤(12/15) 공포된 것 — 공포 시점은 글 쓸 때 알 수 없어 관문으로 못 막음. 대신 법령 감시가 '시행령이 나와야' 문장도 찾아 공포되면 재확인 표시(bot/law_watch.py PENDING_RULE, tests test_pending_decree_sentence_marks_post_when_decree_promulgated) — 시행령(대통령령 제36939호) 2026.12.15 공포, 2027.1.1 시행 — law.go.kr 원문 직접 확인: 제8조②④가 방법·포함 
 - #7706 [outdated] 새 법의 시행령이 글 쓴 뒤(12/15) 공포된 것 — 공포 시점은 글 쓸 때 알 수 없어 관문으로 못 막음. 대신 법령 감시가 '시행령이 나와야' 문장도 찾아 공포되면 재확인 표시(bot/law_watch.py PENDING_RULE, tests test_pending_decree_sentence_marks_post_when_decree_promulgated) — 시행령(대통령령 제36939호) 2026.12.15 공포, 2027.1.1 시행 — law.go.kr 원문 직접 확인
+- #6200 [no_source] 예외·조건 누락은 글마다 문장이 달라 코드로 못 가림 — 외부 검수(원문 대조)로만 잡음 — 응시자 수 근거가 글에 없음
+- #6200 [missing_condition] 예외·조건 누락은 글마다 문장이 달라 코드로 못 가림 — 외부 검수(원문 대조)로만 잡음 — 개정 이유의 37개 종목은 2027·2028년 시험과목표를 합친 수 (제483호 별표 2의2·8의2)
