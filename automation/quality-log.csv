@@ -778,3 +778,4 @@ date,post,fixes,types
 2026-12-24,7706,5,outdated:5
 2026-12-25,6200,4,missing_condition:1 no_source:1 outdated:2
 2026-12-25,3465,32,missing_condition:1 no_source:1 outdated:30
+2026-12-26,9469,13,missing_condition:12 wrong_fact:1

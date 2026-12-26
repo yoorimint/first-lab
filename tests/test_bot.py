@@ -3597,6 +3597,7 @@ class LawApiTest(unittest.TestCase):
 
     def test_proposal_names_same_law_and_short_name(self):
         """12/24 #2875: '같은 법 시행령 일부개정령안'·약칭 '독립유공자예우법 시행령'으로만 써서 12/15 공포를 새벽 감시가 놓침."""
+        import datetime as dt
         from bot import law_api, law_watch
         same = ("<p>8월 19일 시행령 개정안을 입법예고했고, 아직 확정 전이에요.</p>"
                 "<p>근거: 독립유공자예우에 관한 법률 제12조제4항, 같은 법 시행령 일부개정령안</p>")
@@ -3611,6 +3612,8 @@ class LawApiTest(unittest.TestCase):
             self.assertEqual(law_api.full_name("독립유공자예우법 시행령"), "독립유공자예우에 관한 법률 시행령")
             self.assertEqual(law_api.full_name("독립유공자법 시행령"), "독립유공자예우에 관한 법률 시행령")
             self.assertIsNone(law_api.full_name("독립유공자예우법 시행규칙"))
+        checked = "<p>부동산 거래신고 등에 관한 법률</p><p>2026년 12월 12일 기준으로 이 시행령 개정은 아직 공포되지 않았어요.</p><p>시행령이 나오면 확인하세요.</p>"
+        self.assertEqual(set(law_watch.proposal_dates(checked).values()), {dt.date(2026, 12, 12)})  # 12/26 #2842
         done = "<p>시행규칙 개정안을 발표했어요. 이 개정은 12월 10일부터 시행됐어요.</p><p>근거: 대기환경보전법 제60조의2</p>"
         self.assertEqual(law_watch.proposal_laws(done), set())  # 이미 확정 내용으로 고친 글(#1397)은 표시하지 않음
 

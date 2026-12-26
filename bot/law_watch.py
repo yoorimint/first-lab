@@ -433,8 +433,8 @@ def _base_law(name: str) -> str:
 
 
 def proposal_dates(text: str) -> dict[str, dt.date | None]:
-    """본문 중 입법예고·개정안을 말하는 문단(p·li·tr·a)의 법령 이름 후보 (bot/calc_watch.laws_in) → 글에 적힌 가장 이른 날짜(없으면 None).
-    날짜는 입법예고를 말하는 문장에서만 읽는다 ('2026년 10월 1일 입법예고했고').
+    """본문 중 입법예고·개정안을 말하는 문단(p·li·tr·a)의 법령 이름 후보 (bot/calc_watch.laws_in) → 이 날 뒤에 공포된 판만 새것(모르면 None).
+    날짜는 '…기준 아직' 문장, 없으면 입법예고를 말하는 문장에서만 읽는다 ('2026년 10월 1일 입법예고했고').
     이름 없이 '같은 법 시행령 개정령안'·'시행령 개정안'이라고만 쓰면 그 문단들의 법(없으면 글에 나온 법)에 붙인다 (12/24 #2875)."""
     from .calc_watch import laws_in
     from .expiry import sentence_dates
@@ -453,8 +453,12 @@ def proposal_dates(text: str) -> dict[str, dt.date | None]:
         # '의료법 제34조, 의료법 시행규칙 개정안' → 안인 것은 시행규칙. 법 자체를 '안'이라고 쓴 때만 법도 봄
         names = {f"{base} {kind}" for base in bases for kind in kinds}
         names |= {b for b in bases if re.search(re.escape(b) + r"\s*(?:일부|전부)?\s*개정(?:법률)?안", said)}
+    # 'O월 O일 기준으로 아직 공포되지 않았어요' — 그날까지 나온 판은 글쓴이가 이미 본 것 (12/26 #2842: 9/30 개정을 새것으로 표시)
+    plain = re.sub(r"<[^>]+>", " ", text)
+    seen = [d for m in re.finditer(r"([^.。]{0,40})기준[^.。]{0,60}아직", plain) for d in sentence_dates(m.group(1))]
     days = [d for seg in segs for m in re.finditer(r"([^.。]{0,40})입법예고", seg) for d in sentence_dates(m.group(1))]
-    return dict.fromkeys(names, min(days) if days else None)
+    start = max(seen) if seen else min(days) if days else None
+    return dict.fromkeys(names, start)
 
 
 def proposal_laws(text: str) -> set[str]:
