@@ -781,3 +781,4 @@ date,post,fixes,types
 2026-12-26,9469,13,missing_condition:12 wrong_fact:1
 2026-12-26,8944,8,missing_condition:8
 2026-12-27,1403,7,missing_condition:5 no_source:2
+2026-12-27,1408,5,missing_condition:4 outdated:1
