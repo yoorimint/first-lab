@@ -3590,6 +3590,9 @@ class LawApiTest(unittest.TestCase):
             return lambda n: [{"mst": "9", "date": dt.date(2027, 1, 1), "status": "시행예정", "promulgated": promulgated, "kind": kind}] if n == name else []
         self.assertEqual(law_watch.promulgated_proposals(posts, {}, today, versions=vers(dt.date(2026, 12, 15)), full_name=lambda n: None)[0], {"2857": [name]})
         self.assertEqual(law_watch.promulgated_proposals(posts, {}, today, versions=vers(dt.date(2026, 8, 25)), full_name=lambda n: None)[0], {})  # 입법예고 전 판
+        zero = {f"2857|{name}": 0}  # 전에 이름을 못 찾아 0 으로 남은 기록 (12/27 #1403)
+        self.assertEqual(law_watch.promulgated_proposals(posts, zero, today, versions=vers(dt.date(2026, 8, 25)), full_name=lambda n: None)[0], {})
+        self.assertEqual(law_watch.promulgated_proposals(posts, zero, today, versions=vers(dt.date(2026, 12, 15)), full_name=lambda n: None)[0], {"2857": [name]})
         self.assertEqual(law_watch.promulgated_proposals(posts, {}, today, versions=vers(dt.date(2026, 12, 15), "타법개정"), full_name=lambda n: None)[0], {})
         both = "<p>근거: 의료법 제34조의2, 의료법 시행규칙 일부개정령안</p>"
         self.assertIn("의료법 시행규칙", law_watch.proposal_laws(both))

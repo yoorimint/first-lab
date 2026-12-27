@@ -468,7 +468,7 @@ def proposal_laws(text: str) -> set[str]:
 def _confirmed(versions_: list[dict], seen: int | None, proposed: dt.date | None, today: dt.date) -> bool:
     """글이 '안'이라고 말한 개정이 공포됐나. 본 적 있으면 그 뒤 새 판, 처음 보면 입법예고일(없으면 최근 90일) 뒤에 공포된 판."""
     own = [v for v in versions_ if v.get("kind") != OTHER_LAW]
-    if seen is not None:
+    if seen:  # 0 = 그때는 이름을 못 찾음 → 본 적 없는 것 (12/27 #1403: 줄임 이름을 찾게 되자 옛 판까지 '새로 공포'로 표시)
         return any(int(v["mst"] or 0) > seen for v in own)
     since = proposed or today - dt.timedelta(days=PROPOSAL_RECENT_DAYS)
     return any(v.get("promulgated") and v["promulgated"] > since for v in own)
