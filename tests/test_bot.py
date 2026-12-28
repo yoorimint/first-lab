@@ -3533,6 +3533,21 @@ class LawApiTest(unittest.TestCase):
             marked = law_watch.mark_posts(just, post_id_of=ids.get, wp=wp)
         self.assertEqual(sorted(marked), ["5", "823"])   # 초안도 표시, 휴지통 글은 빼고
 
+    def test_core_laws_keep_posts_and_no_post_cap(self):
+        """개정 하나에 걸린 글은 10편이 넘어도 모두 표시, 핵심 법령 결과가 글 목록을 지우지 않음 (12/28 소득세법 2027.1.1)."""
+        import datetime as dt
+        from bot import law_watch
+        cited = {"u": {"제1조": {f"글{i}" for i in range(15)}}}
+        old, new = {"date": dt.date(2026, 1, 1)}, {"date": dt.date(2027, 1, 1)}
+        api = SimpleNamespace(versions=lambda n: [old, new], current=lambda v, day: [x for x in v if x["date"] <= day][-1],
+                                    upcoming_changes=lambda n, art, day, v: [], same_text=lambda x, y: x == y,
+                                    article=lambda n, art, v: {"text": str(v["date"])})
+        _, just = law_watch.api_changes(cited, {"u": "소득세법"}, dt.date(2027, 1, 2), api)
+        self.assertEqual(len(just[0]["posts"]), 15)
+        core = [{"law": "소득세법", "date": "2027-01-01", "articles": ["제2조"], "posts": [], "key": just[0]["key"], "source": "생활 핵심 법령"}]
+        merged = law_watch.merge_core(just, core)
+        self.assertEqual((len(merged[0]["posts"]), merged[0]["articles"]), (15, ["제2조"]))
+
     def test_promulgated_proposal_marks_post(self):
         """12/16 #928: 시행령 '입법예고안 기준·확정 전'으로 쓴 글 — 그 시행령이 12/8 공포됐는데 표시가 없었음."""
         import datetime as dt
@@ -7521,6 +7536,19 @@ firstlab_stats_render_page();
         self.assertEqual(known_wrong("<p>외국환거래법 시행령은 12월 3일부터 시행 중이에요.</p>"), [])
         self.assertTrue(known_wrong("<p>비대면진료</p><p>6개월·7일 같은 숫자는 하위법령안 기준이에요.</p>"))  # 12/25 #3465
         self.assertEqual(known_wrong("<p>비대면진료 처방은 의료법 시행규칙 제31조의3이 정했어요.</p>"), [])
+
+    def test_freelancer_withholding_cut_2027(self):
+        """프리랜서 원천징수 3.3%→2.2% (12/28): 옛 세율만 적은 글은 막고, 함께 적은 글·다른 3.3%는 통과."""
+        import datetime as dt
+        from bot.condition_gate import known_wrong
+        day = dt.date(2026, 12, 30)
+        old = "<p>3.3%를 떼고 받는 프리랜서도 신고해요.</p>"
+        self.assertTrue(known_wrong(old, day))
+        self.assertEqual(known_wrong(old, dt.date(2026, 12, 29)), [])
+        self.assertEqual(known_wrong(old + "<p>2027년 1월 1일부터 받는 돈은 2.2%예요.</p>", day), [])
+        for other in ("80세 이상은 연금소득세 3.3%를 떼요.", "민간 의무고용률은 2027년 3.3%예요.", "금리는 연 3.3%예요.", "약 13.3%를 떼요."):
+            self.assertEqual(known_wrong(f"<p>{other}</p>", day), [], other)
+        self.assertTrue(known_wrong("<p>지금은 3.3%를 떼요.</p><p>정부의 2026년 세제개편안에 인적용역 사업소득의 세율을 낮추는 내용이 있어요.</p><p>확정되면 2.2%가 돼요.</p>", day))
 
     def test_age65_same_workplace_known_wrong(self):
         # 12/22 #828: 65세 예외를 '같은 곳에서 계속 일하는 경우'로 좁혀, 회사를 옮긴 사람이 실업급여를 포기할 수 있었음

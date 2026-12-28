@@ -26,6 +26,7 @@ QUEUE_DIR = Path(__file__).resolve().parent.parent / "wordpress" / "queue"
 LOOKAHEAD_DAYS = 120   # 이 안에 시행되는 개정을 글감으로
 JUST_DAYS = 30         # 최근 이 안에 시행된 개정은 기존 글 재검증
 MAX_LAWS = 400         # 하루에 여는 법령 수 (11/5 검토: 150 이면 몇 주 안에 넘어 가나다순 뒤쪽 법령을 영영 안 봄 — 넘으면 기록에 남김)
+UPCOMING_POSTS = 10    # 시행 예정 항목마다 저장하는 글 수 (목록 크기만 줄임 — 재검증 표시는 전부, 12/28)
 UPCOMING_MAX = 150     # 저장하는 시행 예정 항목 수 (계산기 감시 bot/calc_watch 도 이 목록을 봄)
 WORKERS = 6            # 동시에 여는 수 (law.go.kr 이 끊지 않을 정도)
 from .changed import META as LAW_META, flag  # noqa: E402  '시행일 법령명' — 갱신 대상 표시 (bot/changed.py)
@@ -148,11 +149,11 @@ def scan(laws: dict[str, set[str]], today: dt.date, fetcher=source_check.fetch, 
             if key in seen:  # 같은 법을 다른 주소로 적은 경우 한 번만
                 for item in upcoming + just:
                     if (item["law"], item["date"], tuple(item["articles"])) == (name, f"{when:%Y-%m-%d}", tuple(articles)):
-                        item["posts"] = sorted(set(item["posts"]) | laws[base])[:10]
+                        item["posts"] = sorted(set(item["posts"]) | laws[base])
                 continue
             seen.add(key)
             item = {"law": name, "url": base, "date": f"{when:%Y-%m-%d}", "articles": articles,
-                    "posts": sorted(p for p in laws[base] if p)[:10], "key": f"{name}|{when:%Y-%m-%d}"}
+                    "posts": sorted(p for p in laws[base] if p), "key": f"{name}|{when:%Y-%m-%d}"}
             if today < when <= today + dt.timedelta(days=LOOKAHEAD_DAYS):
                 upcoming.append(item)
             elif today - dt.timedelta(days=JUST_DAYS) <= when <= today:
@@ -220,7 +221,7 @@ def api_changes(cited: dict[str, dict[str, set[str]]], name_of: dict[str, str], 
         def item(v: dict, changed: list[str]) -> dict:
             posts = set(whole) | {p for a in changed for p in arts[a] if p}
             return {"law": name, "url": "", "date": f"{v['date']:%Y-%m-%d}", "articles": changed,
-                    "posts": sorted(posts)[:10], "key": f"{name}|{v['date']:%Y-%m-%d}", "source": "법제처 API"}
+                    "posts": sorted(posts), "key": f"{name}|{v['date']:%Y-%m-%d}", "source": "법제처 API"}
         upcoming = []
         for v in (v for v in vers if today < v["date"] <= today + dt.timedelta(days=LOOKAHEAD_DAYS)):
             upcoming.append(item(v, []))
@@ -229,7 +230,7 @@ def api_changes(cited: dict[str, dict[str, set[str]]], name_of: dict[str, str], 
                 for u in upcoming:
                     if u["date"] == f"{ch['date']:%Y-%m-%d}":
                         u["articles"].append(art)
-                        u["posts"] = sorted(set(u["posts"]) | {p for p in arts[art] if p})[:10]
+                        u["posts"] = sorted(set(u["posts"]) | {p for p in arts[art] if p})
         just = []
         before = [v for v in vers if v["date"] < now["date"]]
         if before and today - now["date"] <= dt.timedelta(days=JUST_DAYS):
@@ -256,6 +257,13 @@ def merge(old: list[dict], new: list[dict]) -> list[dict]:
     by_key = {x["key"]: x for x in old}
     by_key.update({x["key"]: x for x in new})
     return sorted(by_key.values(), key=lambda x: x["date"])
+
+
+def merge_core(upcoming: list[dict], core: list[dict]) -> list[dict]:
+    """생활 핵심 법령 결과를 더함 — 바뀌는 조문 목록은 핵심 법령 것, 근거로 쓴 글 목록은 앞 결과 것을 지킴
+    (12/28: 빈 글 목록이 덮어써서 소득세법 등 2027.1.1 개정에 걸린 글이 0편으로 보였음)."""
+    posts = {x["key"]: x["posts"] for x in upcoming}
+    return merge(upcoming, [{**c, "posts": c["posts"] or posts.get(c["key"], [])} for c in core])
 
 
 def mark_posts(just: list[dict], post_id_of=None, wp=None) -> list[str]:
@@ -543,7 +551,7 @@ def run(today: dt.date | None = None) -> str:
             from .calc_watch import calc_laws  # 계산기 근거 법령도 같이 (개정되면 계산기 값 고치기 — bot/calc_watch.py)
             watch = sorted(set(CORE_LAWS) | {law for laws_ in calc_laws().values() for law in laws_})
             core, notices = core_changes(today, names=watch), notice_changes(today)
-            upcoming = merge(upcoming, core + notices)
+            upcoming = merge_core(upcoming, core + notices)
             api_note += f", 생활 핵심 법령 시행 예정 {len(core)}건, 기준값 고시 {len(notices)}건"
         except Exception as e:  # noqa: BLE001
             api_note += f", 핵심 법령·고시 실패({type(e).__name__})"
@@ -568,6 +576,7 @@ def run(today: dt.date | None = None) -> str:
     state = load_state()  # 저장 때 다른 실행 기록과 합쳐짐 (bot/state.save_state)
     # 이미 글을 쓴(또는 건너뛴) 항목은 뒤로 — 60칸이 쓴 항목으로 차서 새 글감이 잘리던 일 (11/7: 60건 모두 쓴 것, 새 글감 0)
     upcoming = keep_upcoming(upcoming, state.get("law_changes_done") or [])
+    upcoming = [{**u, "posts": (u.get("posts") or [])[:UPCOMING_POSTS]} for u in upcoming]
     state["law_changes"] = {"checked": f"{today:%Y-%m-%d}", "upcoming": upcoming, "proposals": pre[:30]}
     if rule_seen is not None:
         state["rule_versions"] = rule_seen

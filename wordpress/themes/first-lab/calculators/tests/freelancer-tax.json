@@ -4,7 +4,8 @@
   "input": {
    "mode": "gross",
    "amount": 1000000,
-   "kind": "repeat"
+   "kind": "repeat",
+   "paid": "2026-12-31"
   },
   "expect": {
    "income_tax": 30000,
@@ -18,7 +19,8 @@
   "input": {
    "mode": "gross",
    "amount": 3000000,
-   "kind": "repeat"
+   "kind": "repeat",
+   "paid": "2026-12-31"
   },
   "expect": {
    "income_tax": 90000,
@@ -32,7 +34,8 @@
   "input": {
    "mode": "gross",
    "amount": 500000,
-   "kind": "repeat"
+   "kind": "repeat",
+   "paid": "2026-12-31"
   },
   "expect": {
    "income_tax": 15000,
@@ -46,7 +49,8 @@
   "input": {
    "mode": "gross",
    "amount": 33333,
-   "kind": "repeat"
+   "kind": "repeat",
+   "paid": "2026-12-31"
   },
   "expect": {
    "income_tax": 990,
@@ -65,7 +69,8 @@
   "input": {
    "mode": "gross",
    "amount": 33333,
-   "kind": "other"
+   "kind": "other",
+   "paid": "2026-12-31"
   },
   "expect": {
    "income_tax": 0,
@@ -84,7 +89,8 @@
   "input": {
    "mode": "gross",
    "amount": 33334,
-   "kind": "other"
+   "kind": "other",
+   "paid": "2026-12-31"
   },
   "expect": {
    "income_tax": 1000,
@@ -103,7 +109,8 @@
   "input": {
    "mode": "net",
    "amount": 1000000,
-   "kind": "repeat"
+   "kind": "repeat",
+   "paid": "2026-12-31"
   },
   "expect": {
    "gross": 1034120,
@@ -118,7 +125,8 @@
   "input": {
    "mode": "net",
    "amount": 967000,
-   "kind": "repeat"
+   "kind": "repeat",
+   "paid": "2026-12-31"
   },
   "expect": {
    "gross": 999980,
@@ -131,7 +139,8 @@
   "input": {
    "mode": "gross",
    "amount": 1,
-   "kind": "repeat"
+   "kind": "repeat",
+   "paid": "2026-12-31"
   },
   "expect": {
    "income_tax": 0,
@@ -145,7 +154,8 @@
   "input": {
    "mode": "net",
    "amount": 10000,
-   "kind": "other"
+   "kind": "other",
+   "paid": "2026-12-31"
   },
   "expect": {
    "gross": 10000,
@@ -162,7 +172,8 @@
   "input": {
    "mode": "net",
    "amount": 33333,
-   "kind": "other"
+   "kind": "other",
+   "paid": "2026-12-31"
   },
   "expect": {
    "gross": 33333,
@@ -176,7 +187,8 @@
   "input": {
    "mode": "net",
    "amount": 33334,
-   "kind": "other"
+   "kind": "other",
+   "paid": "2026-12-31"
   },
   "expect": {
    "gross": 34464,
@@ -191,7 +203,8 @@
   "input": {
    "mode": "net",
    "amount": 10000,
-   "kind": "repeat"
+   "kind": "repeat",
+   "paid": "2026-12-31"
   },
   "expect": {
    "gross": 10330,
@@ -204,7 +217,8 @@
   "input": {
    "mode": "gross",
    "amount": 1,
-   "kind": "repeat"
+   "kind": "repeat",
+   "paid": "2026-12-31"
   },
   "expect": {
    "total": 0,
@@ -219,11 +233,153 @@
   "input": {
    "mode": "gross",
    "amount": 1034000,
-   "kind": "repeat"
+   "kind": "repeat",
+   "paid": "2026-12-31"
   },
   "expect": {
    "total": 34120,
    "net": 999880
   }
+ },
+ {
+  "why": "2027.1.1 지급분 인적용역 100만 원: 소득세 2% 20,000원(소득세법 제129조①3호 본문, 법률 제22151호 부칙 제16조) + 지방 2,000원 = 22,000원, 실수령 978,000원",
+  "input": {
+   "mode": "gross",
+   "amount": 1000000,
+   "kind": "repeat",
+   "paid": "2027-01-01"
+  },
+  "expect": {
+   "income_tax": 20000,
+   "local_tax": 2000,
+   "total": 22000,
+   "net": 978000
+  },
+  "notes_include": [
+   "2.2%"
+  ],
+  "boundary": true
+ },
+ {
+  "why": "하루 전 2026.12.31 지급분은 3%: 33,000원",
+  "input": {
+   "mode": "gross",
+   "amount": 1000000,
+   "kind": "repeat",
+   "paid": "2026-12-31"
+  },
+  "expect": {
+   "total": 33000,
+   "net": 967000
+  },
+  "notes_exclude": [
+   "2.2%"
+  ],
+  "boundary": true
+ },
+ {
+  "why": "2027년 보험 모집수당은 3% 유지 (제129조①3호 나목): 33,000원",
+  "input": {
+   "mode": "gross",
+   "amount": 1000000,
+   "kind": "sales",
+   "paid": "2027-01-01"
+  },
+  "expect": {
+   "income_tax": 30000,
+   "local_tax": 3000,
+   "total": 33000,
+   "net": 967000
+  },
+  "notes_include": [
+   "3.3%"
+  ]
+ },
+ {
+  "why": "2027년 의료보건 용역은 3% 유지 (제129조①3호 가목): 33,000원",
+  "input": {
+   "mode": "gross",
+   "amount": 1000000,
+   "kind": "other",
+   "paid": "2027-01-01"
+  },
+  "expect": {
+   "income_tax": 30000,
+   "total": 33000,
+   "net": 967000
+  },
+  "notes_include": [
+   "시행령"
+  ]
+ },
+ {
+  "why": "2027년 역산: 실수령 100만 원 → 세전 1,022,480원 (Python 전수 탐색으로 따로 계산)",
+  "input": {
+   "mode": "net",
+   "amount": 1000000,
+   "kind": "repeat",
+   "paid": "2027-01-01"
+  },
+  "expect": {
+   "gross": 1022480,
+   "income_tax": 20440,
+   "local_tax": 2040,
+   "total": 22480,
+   "net": 1000000
+  }
+ },
+ {
+  "why": "2024.6.30 지급분은 소액 부징수 규정이 달라(소득세법 2023.12.31 부칙 제6조) 계산하지 않음",
+  "input": {
+   "mode": "gross",
+   "amount": 30000,
+   "kind": "repeat",
+   "paid": "2024-06-30"
+  },
+  "expect_error": true,
+  "boundary": true
+ },
+ {
+  "why": "2024.7.1 지급분부터 계속·반복 인적용역은 1천 원 미만도 뗌: 900 + 90원",
+  "input": {
+   "mode": "gross",
+   "amount": 30000,
+   "kind": "repeat",
+   "paid": "2024-07-01"
+  },
+  "expect": {
+   "income_tax": 900,
+   "local_tax": 90,
+   "net": 29010
+  },
+  "boundary": true
+ },
+ {
+  "why": "없는 날짜는 계산하지 않음",
+  "input": {
+   "mode": "gross",
+   "amount": 1000000,
+   "kind": "repeat",
+   "paid": "2026-02-30"
+  },
+  "expect_error": true
+ },
+ {
+  "why": "보험 모집 등은 회사 연말정산으로 끝날 수 있음 (소득세법 제73조①4호·제144조의2)",
+  "input": {
+   "mode": "gross",
+   "amount": 1000000,
+   "kind": "sales",
+   "paid": "2026-12-31"
+  },
+  "expect": {
+   "total": 33000
+  },
+  "notes_include": [
+   "연말정산"
+  ],
+  "notes_exclude": [
+   "돌려받아요"
+  ]
  }
 ]
