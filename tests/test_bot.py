@@ -3533,6 +3533,35 @@ class LawApiTest(unittest.TestCase):
             marked = law_watch.mark_posts(just, post_id_of=ids.get, wp=wp)
         self.assertEqual(sorted(marked), ["5", "823"])   # 초안도 표시, 휴지통 글은 빼고
 
+    def test_link_watch_flags_only_gone_pages(self):
+        """공개 뒤 공식 링크가 없는 페이지가 되면 재확인 표시, 접속 실패·차단은 표시 안 함 (12/28 #8898)."""
+        import datetime as dt, http.client as http_client, io, urllib.error
+        from bot import link_watch
+        day = dt.date(2026, 12, 28)
+        pid = str(day.toordinal() % link_watch.DAYS + link_watch.DAYS)
+        body = ('<p><a href="https://www.moel.go.kr/x">본문</a></p><ul>\n<li><a href="https://www.moel.go.kr/a?x=1&amp;y=2" target="_blank">가</a></li>'
+                '<li><a href="https://first-lab.kr/b">나</a></li></ul>')
+        self.assertEqual(link_watch.links_in(body), ["https://www.moel.go.kr/a?x=1&y=2"])
+        posts = {pid: {"status": "publish", "content": body}, str(int(pid) + 1): {"status": "publish", "content": body},
+                 str(int(pid) + 7): {"status": "draft", "content": body}}
+        marks = []
+        line = link_watch.run(day, posts, check=lambda u: True, flag=lambda ids, why: marks.append((ids, why)) or ids)
+        self.assertEqual([m[0] for m in marks], [[int(pid)]])
+        self.assertIn("없는 페이지 1개", line)
+
+        def fails(e):
+            def opener(req, timeout):
+                raise e
+            return opener
+        http = lambda code: urllib.error.HTTPError("u", code, "", {}, io.BytesIO())
+        self.assertTrue(link_watch.gone("https://a.go.kr", fails(http(404))))
+        self.assertFalse(link_watch.gone("https://a.go.kr", fails(http(403))))
+        self.assertFalse(link_watch.gone("https://a.go.kr", fails(TimeoutError())))
+        self.assertFalse(link_watch.gone("https://a.go.kr", fails(http_client.IncompleteRead(b""))))
+        page = lambda text: lambda req, timeout: io.BytesIO(text.encode())
+        self.assertTrue(link_watch.gone("https://a.go.kr", page("<p>요청하신 페이지를 찾을 수 없습니다.</p>")))
+        self.assertFalse(link_watch.gone("https://a.go.kr", page("<p>안내</p>")))
+
     def test_core_laws_keep_posts_and_no_post_cap(self):
         """개정 하나에 걸린 글은 10편이 넘어도 모두 표시, 핵심 법령 결과가 글 목록을 지우지 않음 (12/28 소득세법 2027.1.1)."""
         import datetime as dt
@@ -7265,13 +7294,14 @@ firstlab_stats_render_page();
         그 묶음은 systemd 별도 실행(bot/links_job.py)으로, 단계마다 이름을 남겨 멈춘 곳을 다음 실행이 기록."""
         from datetime import datetime
         from unittest import mock
-        from bot import run, official_links, related_posts, source_check, known_watch, schedule
+        from bot import run, link_watch, official_links, related_posts, source_check, known_watch, schedule
         steps = []
         with mock.patch.object(official_links, "run", lambda: None), \
              mock.patch.object(official_links, "recheck_dead", lambda: []), \
              mock.patch.object(related_posts, "run", lambda: "관련 글"), \
              mock.patch.object(source_check, "backfill_reviewed", lambda: None), \
              mock.patch.object(known_watch, "run", lambda: "감시"), \
+             mock.patch.object(link_watch, "run", lambda: "링크"), \
              mock.patch.object(schedule, "upcoming", lambda now: [1]), \
              mock.patch.object(schedule, "ready_drafts", lambda: [1]), \
              mock.patch.object(schedule, "publish_order", lambda ids, now: ids), \
@@ -7279,7 +7309,7 @@ firstlab_stats_render_page();
             state = {"log": []}
             run.link_maintenance(state, datetime(2026, 11, 15, 23, 5), step=steps.append)
         self.assertEqual(steps, ["공식 사이트 링크 확인", "다음 공개 순서", "대기 글 검색량", "주소 안 열림 보류 다시 보기",
-                                 "틀린 문구 감시", "관련 글 계산", "검수 확인 사이트 채우기"])
+                                 "틀린 문구 감시", "공식 링크 열어 보기", "관련 글 계산", "검수 확인 사이트 채우기"])
         run_py = (ROOT / "bot" / "run.py").read_text(encoding="utf-8")
         self.assertIn('side_jobs.launch("firstlab-links", "bot.links_job")', run_py)
 

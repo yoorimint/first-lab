@@ -19064,5 +19064,14 @@
     "replace_paragraph": "<a href=\"https://www.historyexam.go.kr/web/info/regulation/cancel\" target=\"_blank\" rel=\"noopener\">한국사능력검정시험 홈페이지: 취소·환불 규정</a>",
     "type": "outdated",
     "prevention": "review_only:예외·조건 누락은 글마다 문장이 달라 코드로 못 가림 — 외부 검수(원문 대조)로만 잡음"
+  },
+  {
+    "post": 6966,
+    "type": "outdated",
+    "why": "정부24 해당 혜택 페이지가 없어짐 (신청 종료, 12/28 직접 열어 확인)",
+    "find": "rcvfvrSvc/dtlEx/644000000864",
+    "tag": "li",
+    "remove_element": true,
+    "prevention": "review_only:공개 뒤 링크 상태는 문장 검사로 못 봄 — bot/link_watch.py 가 주 1회 열어 보고 표시"
   }
 ]

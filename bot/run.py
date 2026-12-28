@@ -321,6 +321,14 @@ def link_maintenance(state: dict, now: datetime, step=lambda name: None) -> None
                 state["known_watch_date"] = today
             except Exception as e:  # noqa: BLE001 - 실패하면 다음 차례에 다시
                 add_log(state, False, f"틀린 문구 감시 실패: {str(e)[:150]}")
+        if state.get("link_watch_date") != today:  # 하루 한 번: 공개 글의 공식 링크가 없는 페이지가 됐는지 (bot/link_watch.py, 12/28)
+            try:
+                step("공식 링크 열어 보기")
+                from . import link_watch
+                add_log(state, True, link_watch.run())
+                state["link_watch_date"] = today
+            except Exception as e:  # noqa: BLE001 - 실패하면 다음 차례에 다시
+                add_log(state, False, f"공식 링크 열어 보기 실패: {str(e)[:150]}")
         from . import related_posts
         stamp = f"{now:%Y-%m-%d}/v{related_posts.VERSION}"  # 계산 방식이 바뀌면(VERSION) 그날 바로 다시
         if state.get("related_posts_date") != stamp:  # 관련 글·계산기(내용 기준) 하루 한 번 다시 계산 (공개 때도 함)
