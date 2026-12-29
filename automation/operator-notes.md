@@ -235,7 +235,7 @@
 ## 12/29 PDF 도구와 무료 도구 모음
 - 지시: "다음 도구 PDF 합치기 나누기도 만들어봐, pdf로 할 수 있는 건 뭐든 때려 넣어라, 사람들이 와 이게 무료라고 생각들 정도로" / "견적서 거래명세서는 왜 따로 빼놨노, 나중에 계속 만드는 거는 어떻게 할라고"
 - 위 메뉴에는 **"무료 도구"(/tools/) 하나만** 둔다. 새 도구는 `tools/<이름>/pages.json` 에 넣으면 페이지·모음 목록·다른 도구 아래 목록에 저절로 실린다 (검사: test_every_tool_is_reachable).
-- PDF 도구: `wordpress/themes/first-lab/tools/pdf/`. 기능 하나 = `js/tasks.js` 한 묶음. 주소 /pdf/ · /pdf-merge/ · /pdf-split/ · /pdf-compress/ · /pdf-to-jpg/ 는 같은 화면에 대표 기능(type)만 다르다. 비슷한 글을 더 찍어 내지 않는다 (얇은 페이지 판정 위험).
+- PDF 도구: `wordpress/themes/first-lab/tools/pdf/`. 기능 하나 = `js/tasks.js` 한 묶음. 처음에는 검색어별로 5개 주소로 냈다가 같은 날 운영자 '왜 쪼개놨노, 하나로 하면 안 되나', '나머지 주소 없애면 되지' → **/pdf/ 하나만 남김** (옛 주소 4개는 pages.json removed 로 없앰). 같은 화면을 이름만 바꿔 여러 페이지로 내지 않는다 (검사: test_one_page_per_screen).
 - 가져다 쓴 프로그램은 `vendor/<이름-판번호>/` 에 라이선스와 함께 둔다. 판을 올릴 때는 폴더를 새로 만든다 (덮어쓰면 방문자 브라우저가 옛 파일을 계속 씀).
 - 파일을 서버로 보내지 않는다는 약속은 test_nothing_leaves_the_browser 가 지킨다. 서버에서 바꾸는 기능(오피스·한글 → PDF)은 넣지 않았다.
 - 시험 범위: 크롬(PC·아이폰13·갤럭시S9+ 화면 흉내)과 WebKit. 실제 휴대폰 기기, 실제 MS 오피스에서는 못 해 봄.

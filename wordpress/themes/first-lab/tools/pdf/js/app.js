@@ -289,3 +289,4 @@ addEventListener('paste', (e) => { if (e.clipboardData?.files.length && !documen
 addEventListener('beforeunload', (e) => { if (unsaved) e.preventDefault(); }); // 저장 안 한 작업이 날아가지 않게
 draw();
 root.classList.add('is-ready');
+if (location.hash) document.getElementById(location.hash.slice(1))?.scrollIntoView(); // 단추 목록이 위에 끼어들어 밀린 자리를 다시 맞춤

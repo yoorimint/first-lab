@@ -7,6 +7,7 @@
  * 도구 하나 = 테마 tools/<도구>/ 폴더:
  *   pages.json   페이지 목록 (주소 → 제목·검색 제목·설명·기본 문서). 여기에 더하면 페이지가 저절로 생기고
  *                무료 도구 모음(/tools/)과 다른 도구 페이지 아래 목록에도 저절로 실린다 (group 묶음, menu 이름, short 한 줄)
+ *                없앨 페이지는 removed 에 주소를 적음 → 휴지통으로 (목록에서 빠진 것만 보고 지우면 배포 도중 잘못 지울 수 있음)
  *   <주소>.html  설명 글. {app} 자리에 도구 화면, {files} 자리에 폴더 주소가 들어간다
  *   app.html     도구 화면, tool.css·js/ 모양과 동작 (자료는 방문자 브라우저 안에만 저장, 서버로 안 보냄)
  * tools/hub/ 는 도구 화면이 없는 모음 페이지 (type 이 'list'). {list} 자리에 목록이 들어간다.
@@ -112,6 +113,13 @@ function firstlab_tools_sync(): void {
 			),
 		);
 		$ids[ $slug ] = $found ? wp_update_post( $post + array( 'ID' => $id ) ) : wp_insert_post( $post );
+	}
+	foreach ( array_merge( ...array_values( array_column( firstlab_tool_pages(), 'removed' ) ) ) as $slug ) {
+		$old = get_page_by_path( $slug );
+		if ( $old && $old->ID === (int) ( $ids[ $slug ] ?? 0 ) && str_contains( $old->post_content, '[firstlab_tool' ) ) { // 우리가 만든 페이지만
+			wp_trash_post( $old->ID );
+		}
+		unset( $ids[ $slug ] );
 	}
 	update_option( FIRSTLAB_TOOLS_OPTION, array( 'hash' => $hash, 'ids' => array_filter( $ids ) ) );
 }

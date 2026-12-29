@@ -82,12 +82,24 @@ class ToolPagesTest(unittest.TestCase):
             for other in apps:
                 self.assertEqual(link(slug) in self.out["html"][other], slug != other, f"{other} 아래 목록의 {slug}")
 
+    def test_removed_pages(self):
+        """12/29 운영자 'pdf 주소 왜 쪼개놨노 … 나머지 주소 없애면 되지' → 우리가 만든 페이지만 없애고 남의 글은 건드리지 않음."""
+        self.assertEqual(self.out["sync"]["removed"], ["trash", "publish"])
+        for page in self.out["pages"].values():
+            self.assertFalse(set(page.get("removed", [])) & set(self.out["pages"]))
+
+    def test_one_page_per_screen(self):
+        """같은 화면을 이름만 바꿔 여러 페이지로 쪼개지 않음 (견적서·거래명세서는 만드는 문서가 다름)."""
+        self.assertEqual([s for s, p in self.out["pages"].items() if p["tool"] == "pdf"], ["pdf"])
+
     def test_links_between_pages(self):
-        """글 안의 링크가 없는 도구 페이지를 가리키지 않게."""
+        """글 안의 링크가 없는 도구 페이지·자리를 가리키지 않게."""
         known = set(self.out["pages"]) | {"calculators", "vat-calculator"}
         for slug, page_html in self.out["html"].items():
-            for target in re.findall(r'href="/([^"/]+)/"', page_html):
-                self.assertIn(target, known, f"{slug} 글의 링크")
+            for target, spot in re.findall(r'href="(?:/([^"/]+)/)?(?:#([^"]+))?"', page_html):
+                self.assertIn(target or slug, known, f"{slug} 글의 링크")
+                if spot:
+                    self.assertIn(f'id="{spot}"', self.out["html"][target or slug], f"{slug} 글의 링크 #{spot}")
 
 
 class ToolFilesTest(unittest.TestCase):

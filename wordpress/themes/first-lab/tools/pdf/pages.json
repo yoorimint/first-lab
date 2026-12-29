@@ -3,60 +3,29 @@
     "type": "all",
     "group": "PDF",
     "title": "PDF 편집 무료 도구",
-    "menu": "PDF 편집 전체 기능",
-    "short": "글자 넣기·서명·가리기·암호·글자 인식까지 36가지",
-    "seo_title": "PDF 편집 무료: 합치기·서명·변환 36가지 한곳에",
-    "description": "PDF 합치기, 나누기, 용량 줄이기, 글자 고치기, 서명, 암호, 엑셀·워드 변환, 글자 인식까지 36가지를 한 화면에서 해요. 회원가입과 설치가 없고 파일을 서버로 보내지 않아요.",
+    "menu": "PDF 편집",
+    "short": "합치기·나누기·용량 줄이기·변환·서명까지 36가지",
+    "seo_title": "PDF 합치기·나누기·용량 줄이기 무료 (36가지 편집)",
+    "description": "PDF 합치기, 나누기, 용량 줄이기, JPG·엑셀·워드 변환, 글자 고치기, 서명, 암호, 글자 인식까지 36가지를 한 화면에서 해요. 회원가입과 설치가 없고 파일을 서버로 보내지 않아요.",
     "app_name": "PDF 편집 도구",
     "category": "UtilitiesApplication",
-    "features": ["PDF 합치기·나누기", "용량 줄이기", "글자 넣기·글자 고치기", "서명·도장 넣기", "개인정보 가리기", "암호 걸기·풀기", "엑셀·워드·파워포인트·사진으로 바꾸기", "한글·영어 글자 인식(OCR)", "쪽번호·워터마크 넣기", "두 파일 비교"]
-  },
-  "pdf-merge": {
-    "type": "merge",
-    "group": "PDF",
-    "title": "PDF 합치기",
-    "menu": "PDF 합치기",
-    "short": "PDF와 사진 여러 개를 원하는 순서로 한 파일에",
-    "seo_title": "PDF 합치기 무료: 사진도 함께, 순서 바꿔 한 파일로",
-    "description": "PDF 여러 개와 사진을 원하는 순서로 한 파일로 합쳐요. 쪽을 끌어 순서를 바꾸고 필요 없는 쪽은 뺄 수 있어요. 회원가입 없이 무료이고 파일은 내 기기 안에서만 처리해요.",
-    "app_name": "PDF 합치기",
-    "category": "UtilitiesApplication",
-    "features": ["PDF 여러 개 합치기", "사진(JPG·PNG)을 PDF에 함께 넣기", "쪽을 끌어 순서 바꾸기", "쪽 돌리기·빼기·복제", "앞면·뒷면 스캔 번갈아 끼우기", "A4 크기로 맞추기"]
-  },
-  "pdf-split": {
-    "type": "split",
-    "group": "PDF",
-    "title": "PDF 나누기",
-    "menu": "PDF 나누기",
-    "short": "한 쪽씩, 몇 쪽씩, 원하는 쪽만 따로 저장",
-    "seo_title": "PDF 나누기(분할) 무료: 원하는 쪽만 따로 저장",
-    "description": "PDF를 한 쪽씩, 몇 쪽씩, 또는 적은 쪽 번호대로 나눠요. 필요한 쪽만 골라 한 파일로 저장하거나 필요 없는 쪽을 지울 수도 있어요. 회원가입과 설치 없이 무료예요.",
-    "app_name": "PDF 나누기",
-    "category": "UtilitiesApplication",
-    "features": ["한 쪽씩 나누기", "몇 쪽씩 묶어 나누기", "쪽 번호를 적어 나누기", "고른 쪽만 저장", "빈 쪽 찾아 빼기", "펼친 책 스캔을 두 쪽으로 자르기"]
-  },
-  "pdf-compress": {
-    "type": "compress",
-    "group": "PDF",
-    "title": "PDF 용량 줄이기",
-    "menu": "PDF 용량 줄이기",
-    "short": "메일·접수 용량 제한에 맞게 네 단계로",
-    "seo_title": "PDF 용량 줄이기 무료: 9.7MB 스캔을 705KB로",
-    "description": "PDF 안의 사진만 다시 저장해 용량을 줄여요. 시험용 스캔 5쪽이 9.7MB에서 705KB가 됐어요. 네 단계 화질 비교와 줄지 않을 때 할 일까지 적었어요. 회원가입 없이 무료예요.",
-    "app_name": "PDF 용량 줄이기",
-    "category": "UtilitiesApplication",
-    "features": ["네 단계로 용량 줄이기", "글자를 살린 채 사진만 줄이기", "줄인 뒤 용량 바로 보기", "스캔을 흑백으로 바꾸기", "필요 없는 쪽 빼기"]
-  },
-  "pdf-to-jpg": {
-    "type": "images",
-    "group": "PDF",
-    "title": "PDF를 JPG로 바꾸기",
-    "menu": "PDF를 JPG로",
-    "short": "쪽마다 사진으로, 긴 사진 한 장으로, 사진을 PDF로",
-    "seo_title": "PDF JPG 변환 무료: 긴 사진 한 장으로도 저장",
-    "description": "PDF를 쪽마다 JPG나 PNG 사진으로 바꾸고, 모든 쪽을 길게 이어 한 장으로도 저장해요. 반대로 사진 여러 장을 A4 PDF로 만들 수도 있어요. 회원가입 없이 무료예요.",
-    "app_name": "PDF JPG 변환",
-    "category": "UtilitiesApplication",
-    "features": ["쪽마다 JPG·PNG로 저장", "크기 세 단계(인쇄용 300dpi까지)", "모든 쪽을 긴 사진 한 장으로", "사진 여러 장을 PDF로", "PDF 안에 든 사진 꺼내기"]
+    "features": [
+      "PDF 합치기·나누기",
+      "용량 줄이기",
+      "글자 넣기·글자 고치기",
+      "서명·도장 넣기",
+      "개인정보 가리기",
+      "암호 걸기·풀기",
+      "엑셀·워드·파워포인트·사진으로 바꾸기",
+      "한글·영어 글자 인식(OCR)",
+      "쪽번호·워터마크 넣기",
+      "두 파일 비교"
+    ],
+    "removed": [
+      "pdf-merge",
+      "pdf-split",
+      "pdf-compress",
+      "pdf-to-jpg"
+    ]
   }
 }

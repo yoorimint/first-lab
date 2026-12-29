@@ -31,6 +31,7 @@ function wp_insert_post( $a ) {
 	$GLOBALS['db']['writes']++;
 	return $id;
 }
+function wp_trash_post( $id ) { $GLOBALS['db']['posts'][ $id ]->post_status = 'trash'; }
 function wp_update_post( $a ) { return wp_insert_post( $a ); }
 
 require dirname( __DIR__, 2 ) . '/wordpress/mu-plugins/first-lab-tools.php';
@@ -52,6 +53,15 @@ $out['sync']['same'] = $db['writes'];                      // 그대로면 아�
 $db['options']['firstlab_tool_pages']['hash'] = 'old';
 firstlab_tools_sync();
 $out['sync']['changed'] = array( $db['writes'], count( $db['posts'] ) ); // 바뀌면 고치기만, 새로 안 만듦
+// 없앤 주소: 우리가 만든 페이지만 휴지통으로
+$ids = $db['options']['firstlab_tool_pages']['ids'];
+foreach ( array( 'pdf-merge' => '[firstlab_tool]', 'pdf-split' => '손으로 쓴 글' ) as $slug => $content ) {
+	$ids[ $slug ] = wp_insert_post( array( 'post_name' => $slug, 'post_status' => 'publish', 'post_content' => $content ) );
+}
+$db['options']['firstlab_tool_pages'] = array( 'hash' => 'old', 'ids' => $ids );
+firstlab_tools_sync();
+$out['sync']['removed'] = array( $db['posts'][ $ids['pdf-merge'] ]->post_status, $db['posts'][ $ids['pdf-split'] ]->post_status );
+unset( $db['posts'][ $ids['pdf-merge'] ], $db['posts'][ $ids['pdf-split'] ] );
 $db['options']['firstlab_tool_pages']['hash'] = 'old';
 $db['posts'][1]->post_name   = 'x__trashed'; // 첫 페이지를 버림
 $db['posts'][1]->post_status = 'trash';
