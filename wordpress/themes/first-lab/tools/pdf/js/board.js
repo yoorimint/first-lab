@@ -48,7 +48,7 @@ async function draw(card) {
 /* ---------- 카드 ---------- */
 const ICON = {
   turn: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.5-5.8M20 3v5h-5"/></svg>',
-  open: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20l1-4L16 5l3 3L8 19z M14 7l3 3"/></svg>',
+  open: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M16 11a5 5 0 1 1-10 0 5 5 0 0 1 10 0zM15 15l5 5M11 9v4M9 11h4"/></svg>',
   drop: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13"/></svg>',
 };
 
@@ -56,7 +56,7 @@ function makeCard(page) {
   const card = document.createElement('li');
   card.className = 'pt-card';
   card.dataset.id = page.id;
-  card.innerHTML = `<button type="button" class="pt-pick"><canvas></canvas><span class="pt-no"></span></button><div class="pt-card-tools"><button type="button" data-do="turn">${ICON.turn}돌리기</button><button type="button" data-do="open">${ICON.open}쓰기</button><button type="button" data-do="drop">${ICON.drop}빼기</button></div>`;
+  card.innerHTML = `<button type="button" class="pt-pick"><canvas></canvas><span class="pt-no"></span></button><span class="pt-from"></span><div class="pt-card-tools"><button type="button" data-do="turn">${ICON.turn}돌리기</button><button type="button" data-do="open">${ICON.open}확대</button><button type="button" data-do="drop">${ICON.drop}빼기</button></div>`;
   watcher.observe(card);
   return card;
 }
@@ -72,6 +72,10 @@ export function drawBoard() {
     if (board.children[i] !== card) board.insertBefore(card, board.children[i] ?? null);
     card.style.setProperty('--file', now.files.length > 1 ? colors.get(page.file) : 'transparent');
     card.querySelector('.pt-no').textContent = i + 1;
+    const from = card.querySelector('.pt-from'); // 여러 파일일 때: 어느 파일의 몇 쪽인지
+    const file = now.files.length > 1 && page.src === page.file && now.files.find((f) => f.id === page.file);
+    from.hidden = !file;
+    if (file) from.replaceChildren(Object.assign(document.createElement('span'), { textContent: file.name.replace(/\.\w+$/, '') }), ` ${page.index + 1}쪽`);
     const on = picked.has(page.id);
     card.classList.toggle('is-picked', on);
     const pick = card.querySelector('.pt-pick');

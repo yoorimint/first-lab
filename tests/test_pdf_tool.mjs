@@ -54,6 +54,14 @@ test('글에 적은 기능 수와 실제 기능 수, 페이지 대표 기능', (
   for (const page of Object.values(JSON.parse(readFileSync(new URL('pages.json', base), 'utf8')))) assert.ok(page.type === 'all' || ids.includes(page.type), page.type);
 });
 
+test('저장한 뒤: 어디 있는지 알려 주고, 만든 파일로 이어서 하고, 닫을 수 있음 (12/29 방문자 시험)', async () => {
+  const { savedPlace } = await import('../wordpress/themes/first-lab/tools/pdf/js/output.js');
+  assert.match(savedPlace('Mozilla/5.0 (iPhone; CPU iPhone OS 18_0)'), /파일 앱/);
+  assert.match(savedPlace('Mozilla/5.0 (Windows NT 10.0)'), /폴더/);
+  const app = readFileSync(new URL('app.html', base), 'utf8');
+  for (const id of ['donePlace', 'doneMore', 'doneClose', 'doneShare', 'doneCopy']) assert.match(app, new RegExp(`id="${id}"`));
+});
+
 test('첫 화면: 자주 하는 일 8개까지, 실제 있는 기능만, 단추에는 하는 일만', () => {
   const source = readFileSync(new URL('js/tasks.js', base), 'utf8');
   const quick = [...source.slice(source.indexOf('export const QUICK')).matchAll(/^ {2}\['(\w+)', '([^']+)'/gm)];

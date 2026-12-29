@@ -76,9 +76,10 @@
 
   <dialog id="done" aria-labelledby="doneTitle">
     <h2 class="pt-title" id="doneTitle">다 만들었어요</h2>
-    <p class="pt-done"><b id="doneName"></b><span id="doneInfo"></span></p>
+    <p class="pt-done"><b id="doneName"></b><span id="doneInfo"></span><strong id="donePlace" role="status"></strong></p>
+    <textarea id="doneText" class="pt-read" rows="9" aria-label="읽은 글자" hidden></textarea>
     <p class="pt-hint" id="doneInApp" hidden>지금 보는 앱 안에서는 저장이 안 될 수 있어요. 크롬이나 사파리에서 이 페이지를 열어 주세요.</p>
-    <div class="pt-actions"><button type="button" id="doneSave" class="pt-main">저장하기</button><button type="button" id="doneShare">카톡·메일로 보내기</button><button type="button" id="doneClose">이어서 고치기</button></div>
+    <div class="pt-actions"><button type="button" id="doneCopy" class="pt-main">글자 복사하기</button><button type="button" id="doneSave" class="pt-main">저장하기</button><button type="button" id="doneShare">카톡·메일로 보내기</button><button type="button" id="doneMore">이 파일로 더 하기</button><button type="button" id="doneClose">닫기</button></div>
   </dialog>
 
   <dialog id="editor" class="pt-editor" aria-label="쪽에 쓰기">

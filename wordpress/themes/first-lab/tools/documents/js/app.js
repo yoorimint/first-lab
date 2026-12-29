@@ -1,7 +1,7 @@
 // 화면: 입력 ↔ 문서(doc) ↔ 미리보기 연결
 import { formatBizNo, isBlank, lineAmount, localDate, nextNumber, toNumber, totals, validBizNo, won } from './calc.js';
 import { loadFonts, renderDoc } from './render.js';
-import { canShareFiles, isInApp, pdfBlob, pngBlob, safeName, saveFile, shareFile } from './output.js';
+import { canShareFiles, isInApp, pdfBlob, pngBlob, safeName, savedPlace, saveFile, shareFile } from './output.js';
 import { store } from './store.js';
 
 const $ = (id) => document.getElementById(id);
@@ -40,16 +40,19 @@ let stampImage = null;
 
 /* ---------- 알림 ---------- */
 let toastTimer = 0;
-function toast(message, undo) {
+/** button: 알림 옆 단추 {label, run} */
+function toast(message, button) {
   const box = $('toast');
-  const [text, button] = box.children;
+  const [text, side] = box.children;
   text.textContent = message;
-  button.hidden = !undo;
-  button.onclick = () => { box.hidden = true; undo?.(); };
+  side.hidden = !button;
+  side.textContent = button?.label ?? '';
+  side.onclick = () => { box.hidden = true; button.run(); };
   box.hidden = false;
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => { box.hidden = true; }, undo ? 8000 : 3500);
+  toastTimer = setTimeout(() => { box.hidden = true; }, button ? 8000 : 3500);
 }
+const undoWith = (run) => ({ label: '되돌리기', run });
 
 /* ---------- 입력칸 ---------- */
 const getPath = (path) => path.split('.').reduce((o, k) => o?.[k], doc);
@@ -103,7 +106,8 @@ function itemRow(item) {
   const row = document.createElement('div');
   row.className = `dt-item${item.discount ? ' dt-discount' : ''}`;
   const amount = document.createElement('output');
-  amount.textContent = `${won(lineAmount(item, doc.vat).total)}원`;
+  const drawAmount = () => { amount.textContent = `${doc.vat === 'add' ? '부가세 더해 ' : ''}${won(lineAmount(item, doc.vat).total)}원`; };
+  drawAmount();
   const isShown = ([key]) => !(item.discount && ['spec', 'qty', 'unit'].includes(key)) && !(key === 'date' && doc.type !== 'statement');
   const field = ([key, label, cls, mode]) => {
     const wrap = document.createElement('label');
@@ -112,7 +116,8 @@ function itemRow(item) {
     const input = document.createElement('input');
     Object.assign(input, { id: `${key}-${item.id}`, type: key === 'date' ? 'date' : 'text', value: item[key] ?? '', autocomplete: 'off' });
     if (mode) input.inputMode = mode;
-    input.addEventListener('input', () => { item[key] = input.value; amount.textContent = `${won(lineAmount(item, doc.vat).total)}원`; edited(); });
+    input.addEventListener('input', () => { item[key] = input.value; drawAmount(); edited(); });
+    if (mode) input.addEventListener('focus', () => input.select()); // 미리 든 1 뒤에 10 을 쳐서 110 이 되지 않게
     if (key === 'price') input.addEventListener('blur', () => { input.value = FORMAT.money(input.value); item.price = input.value; });
     wrap.append(input);
     return wrap;
@@ -148,12 +153,12 @@ function removeItem(item) {
   if (!doc.items.length) doc.items.push(newItem());
   drawItems();
   changed();
-  toast('품목을 지웠어요', () => {
+  toast('품목을 지웠어요', undoWith(() => {
     if (doc !== target) return;
     doc.items.splice(at, 0, item);
     drawItems();
     changed();
-  });
+  }));
 }
 
 /* ---------- 합계·미리보기 ---------- */
@@ -171,6 +176,8 @@ function changed() {
   $('sumTax').textContent = `${won(sum.tax)}원`;
   $('sumTotal').textContent = `${won(sum.total)}원`;
   $('barTotal').textContent = `${won(sum.total)}원`;
+  $('dueBox').hidden = sum.due === null;
+  $('sumDue').textContent = sum.due === null ? '' : `${won(sum.due)}원`;
   $('newDoc').hidden = showSample;
   drawFolds();
   if (!store.setDraft(PAGE_TYPE, doc)) $('storageNote').textContent = '이 브라우저에는 저장할 수 없어요. 창을 닫으면 내용이 사라지니 PDF로 저장해 두세요.';
@@ -214,7 +221,8 @@ async function output(kind, how) {
     if (how === 'share') {
       if (!await shareFile(...file)) return;
     } else saveFile(...file);
-    if (kept) toast(`${how === 'share' ? '파일을 만들었어요' : '저장했어요'}${doc.supplier.name.trim() ? '' : '. 내 상호가 비어 있으니 확인해 주세요'}`); else toast('파일은 만들었지만 지난 문서에는 남기지 못했어요');
+    const next = how === 'save' && canShareFiles() ? { label: '카톡으로 보내기', run: () => output(kind, 'share') } : undefined;
+    if (kept) toast(`${how === 'share' ? '파일을 만들었어요' : `저장했어요. ${savedPlace()}`}${doc.supplier.name.trim() ? '' : '. 내 상호가 비어 있으니 확인해 주세요'}`, next); else toast('파일은 만들었지만 지난 문서에는 남기지 못했어요');
   } catch (e) { toast(e.message); } finally { buttons.forEach((b) => { b.disabled = false; }); }
 }
 
@@ -230,7 +238,7 @@ function switchTo(next, message) {
   const before = doc;
   show(next);
   $('dt-form').scrollIntoView();
-  toast(message, () => show(before));
+  toast(message, undoWith(() => show(before)));
 }
 
 /** 지난 문서로 새 문서: 날짜·번호·내 정보는 지금 것 */
@@ -264,7 +272,7 @@ function drawDocs() {
         drawDocs();
         countDocs();
         $('docs').close();
-        toast('지난 문서를 지웠어요', () => { store.setDocs(before); countDocs(); });
+        toast('지난 문서를 지웠어요', undoWith(() => { store.setDocs(before); countDocs(); }));
       }),
     );
     li.append(line('dt-line', d.client.name || '거래처 없음', `${won(totals(d).total)}원`), line('dt-note', `${TYPE_NAME[d.type] ?? ''} ${d.no} (${d.date})`), buttons);
@@ -332,7 +340,9 @@ $('addItem').addEventListener('click', () => addItem());
 $('addDiscount').addEventListener('click', () => addItem({ name: '할인', discount: true }));
 $('newDoc').addEventListener('click', () => switchTo(blankDoc(doc.type), '새 문서를 열었어요'));
 $('toStatement').addEventListener('click', () => switchTo(copyOf(doc, 'statement'), '같은 내용으로 거래명세서를 만들었어요'));
-$('goPreview').addEventListener('click', () => $('dt-preview').scrollIntoView());
+let atPreview = false; // 휴대폰: 문서를 보는 중이면 같은 단추로 적던 곳에 돌아감
+new IntersectionObserver(([e]) => { atPreview = e.isIntersecting; $('goPreview').textContent = atPreview ? '내용 고치기' : '문서 보기'; }, { rootMargin: '-50% 0px -50% 0px' }).observe($('dt-preview'));
+$('goPreview').addEventListener('click', () => $(atPreview ? 'dt-form' : 'dt-preview').scrollIntoView());
 $('stampFile').addEventListener('change', (e) => { if (e.target.files[0]) setStamp(e.target.files[0]); e.target.value = ''; });
 $('stampClear').addEventListener('click', () => { stampImage = null; store.setStamp(null); $('stampClear').hidden = true; changed(); });
 $('openDocs').addEventListener('click', () => { $('docSearch').value = ''; drawDocs(); $('docs').showModal(); });

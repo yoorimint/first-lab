@@ -1,7 +1,7 @@
 // PDF 에서 다른 파일 꺼내기: 사진·글자·워드·엑셀·파워포인트·안에 든 그림·글자 인식(OCR)
 import { ocrWorker, pdfJs, pdfLib } from './libs.js';
 import { loadLib, saveLib } from './build.js';
-import { pageView, tone } from './effects.js';
+import { contentBox, pageView, tone } from './effects.js';
 import { docx, pptx, xlsx } from './office.js';
 import { hiddenText, lineText, toLines, toParagraphs, toRuns, toTable } from './text.js';
 import { canvasBlob, canvasBytes, renderPage, tick } from './view.js';
@@ -46,7 +46,7 @@ async function pageLines(source, i) {
 async function allLines(source, progress) {
   const pages = [];
   for (let i = 0; i < source.count; i++) { pages.push(await pageLines(source, i)); progress((i + 1) / source.count); }
-  if (!pages.some((p) => p.length)) throw new Error('글자가 없는 PDF예요 (사진이나 스캔). 먼저 "글자 인식"을 해 주세요');
+  if (!pages.some((p) => p.length)) throw new Error('읽을 수 있는 글자를 찾지 못했어요. 더 밝고 반듯하게 찍은 사진으로 해 보세요');
   return pages;
 }
 
@@ -112,6 +112,16 @@ export async function innerImages(source, progress) {
 }
 
 /** 사진 속 글자를 읽어, 보이는 모습은 그대로 두고 그 위에 안 보이는 글자를 깜 → 검색·복사가 됨 */
+/** 글자가 없고 그림만 있는 쪽(사진·스캔)이 있으면 글자를 읽어 넣은 PDF, 다 글자가 있으면 null */
+export async function readable(source, progress) {
+  const only = new Set();
+  for (let i = 0; i < source.count; i++) {
+    if ((await pageLines(source, i)).length) continue;
+    if ((contentBox(await renderPage(source, flat(i), { width: 240 }))?.ink ?? 0) > 0.0004) only.add(i);
+  }
+  return only.size ? (await readScan(source.bytes, source.view, { only, progress })).bytes : null;
+}
+
 export async function readScan(bytes, view, { only, progress }) {
   progress(0, '글자 읽는 부품을 받는 중');
   const count = view.numPages;

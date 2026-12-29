@@ -55,3 +55,6 @@ export async function shareFile(filename, blob) {
 export const isInApp = (agent = navigator.userAgent) => /KAKAOTALK|NAVER\(inapp|Instagram|FBAN|FBAV|Line\//i.test(agent);
 
 export const safeName = (text) => String(text).replace(/[\\/:*?"<>|\s]+/g, '_').replace(/^_+|_+$/g, '').slice(0, 80);
+
+/** 저장한 파일이 어디 있는지 */
+export const savedPlace = (agent = navigator.userAgent) => (/iPhone|iPad/.test(agent) ? "파일 앱의 '다운로드'에 있어요" : /Android/.test(agent) ? "'내 파일' 앱의 '다운로드'에 있어요" : "'다운로드' 폴더에 있어요");

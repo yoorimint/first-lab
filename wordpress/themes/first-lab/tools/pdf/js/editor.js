@@ -140,7 +140,7 @@ function drawPanel() {
   $('edWhite').setAttribute('aria-pressed', !!m?.white);
   $('edAll').hidden = !m || now.pages.length < 2 || !!m.cover;
   $('edDelete').hidden = !m;
-  $('edHint').textContent = m ? '' : HINT[tool];
+  $('edHint').textContent = m ? '' : tool === 'move' && !marks.length ? '위에서 넣을 것을 고르세요. 다 봤으면 "완료"를 누르세요.' : HINT[tool];
   $('edHint').hidden = !!m;
 }
 
@@ -181,15 +181,27 @@ function addText(x, y) {
   $('edText').focus();
 }
 
+/** 서명 자리: 방금 쓴 이름 오른쪽(자리가 없으면 아래). 쓴 글자가 없으면 지금 보이는 곳 한가운데 */
+function signSpot(w, h) {
+  const near = marks.findLast((m) => m.type === 'text' && !m.cover);
+  if (!near) return null;
+  const [x, y] = view.convertToViewportPoint(near.cx, near.cy);
+  const [halfW, halfH] = [w * view.scale / 2, h * view.scale / 2];
+  const right = x + near.w * view.scale / 2 + halfW + 8;
+  return right + halfW < view.width ? [right, y] : [Math.max(halfW, Math.min(x, view.width - halfW)), Math.min(view.height - halfH, y + near.h * view.scale / 2 + halfH + 4)];
+}
+
 function addImage(image, extra = {}) {
   const span = Math.min(view.width, view.height) / view.scale;
   const w = span * (extra.photo ? 0.35 : 0.28);
   const stage = $('edStage').getBoundingClientRect();
   const paper = $('edPaper').getBoundingClientRect();
   const y = Math.min(view.height * 0.9, Math.max(40, (stage.top + stage.bottom) / 2 - paper.top)); // 지금 보이는 곳 한가운데
-  const [cx, cy] = view.convertToPdfPoint(view.width / 2, y);
-  add({ type: 'image', image, w, h: w * image.height / image.width, cx, cy, ...extra });
+  const h = w * image.height / image.width;
+  const [cx, cy] = view.convertToPdfPoint(...((!extra.photo && signSpot(w, h)) || [view.width / 2, y]));
+  add({ type: 'image', image, w, h, cx, cy, ...extra });
   setTool('move', true);
+  toast('끌어서 자리를 맞추세요');
 }
 
 /** 다른 쪽에도 눈에 보이는 같은 자리에 바르게 (돌아간 쪽, 크기가 다른 쪽도) */

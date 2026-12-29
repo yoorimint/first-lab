@@ -8,18 +8,19 @@ export function saveFile({ name, blob }) {
 }
 
 const asFile = ({ name, blob }) => new File([blob], name, { type: blob.type });
-export function canShare(file) {
-  try { return !!navigator.canShare?.({ files: [asFile(file)] }); } catch { return false; }
+const MAX_SHARE = 10; // 크롬이 한 번에 받는 파일 수
+export function canShare(files) {
+  try { return files.length <= MAX_SHARE && !!navigator.canShare?.({ files: files.map(asFile) }); } catch { return false; }
 }
 
 /** 보냈으면 true, 이용자가 닫았으면 false. 보내기 창을 못 띄우면 파일로 저장 */
-export async function shareFile(file) {
+export async function shareFiles(files) {
   try {
-    await navigator.share({ files: [asFile(file)] });
+    await navigator.share({ files: files.map(asFile) });
     return true;
   } catch (e) {
     if (e?.name === 'AbortError') return false;
-    saveFile(file);
+    files.forEach(saveFile);
     return true;
   }
 }
@@ -28,3 +29,6 @@ export async function shareFile(file) {
 export const isInApp = (agent = navigator.userAgent) => /KAKAOTALK|NAVER\(inapp|Instagram|FBAN|FBAV|Line\//i.test(agent);
 
 export const safeName = (text) => String(text).replace(/\.(pdf|jpe?g|png|webp|gif|bmp|heic|avif)$/i, '').replace(/[\\/:*?"<>|\s]+/g, '_').replace(/^_+|_+$/g, '').slice(0, 80) || '문서';
+
+/** 저장한 파일이 어디 있는지 */
+export const savedPlace = (agent = navigator.userAgent) => (/iPhone|iPad/.test(agent) ? "파일 앱의 '다운로드'에 있어요" : /Android/.test(agent) ? "'내 파일' 앱의 '다운로드'에 있어요" : "'다운로드' 폴더에 있어요");

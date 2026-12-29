@@ -46,6 +46,7 @@ dialog .pt-menu{padding:16px 0 0}
 .pt-work>.pt-say{padding:10px max(16px,4vw);border-top:1px solid var(--line)}
 .pt-files{padding:0 max(16px,4vw) 14px}
 .pt-files-head{display:flex;justify-content:space-between;align-items:center}
+.pt .pt-files-head,.pt #fileList{max-width:720px}
 .pt #fileList{list-style:none;margin:8px 0 0;padding:0}
 .pt #fileList li{display:flex;align-items:center;gap:6px;margin:0;padding:6px 0 6px 10px;border-top:1px solid var(--line);box-shadow:inset 5px 0 0 var(--file)}
 .pt-file-name{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -58,6 +59,8 @@ dialog .pt-menu{padding:16px 0 0}
 .pt .pt-pick[aria-pressed=true]{background:#fff;color:var(--ink)}
 .pt-pick canvas{display:block;max-width:100%;max-height:230px;width:auto;height:auto;border:1px solid var(--line);pointer-events:none}
 .pt-no{position:absolute;left:6px;bottom:6px;min-width:28px;padding:2px 7px;border-radius:3px;background:var(--ink);color:#fff;font-size:14px;text-align:center}
+.pt-from{display:flex;justify-content:center;gap:4px;padding:4px 8px;font-size:14px;color:var(--soft);white-space:nowrap}
+.pt-from span{overflow:hidden;text-overflow:ellipsis}
 .pt-card.is-picked{outline:4px solid #ffe14d;outline-offset:2px}
 .pt-card.is-picked .pt-no{background:#ffe14d;color:var(--ink)}
 .pt-card.is-moving{opacity:.35}
@@ -98,7 +101,8 @@ dialog .pt-menu{padding:16px 0 0}
 .pt #busyText{margin:0 0 12px;font-weight:600}
 .pt progress{width:100%;height:12px;accent-color:var(--blue)}
 .pt .pt-done{display:grid;gap:4px;margin:14px 0 0;font-size:17px}
-.pt #done .pt-main{min-height:54px;flex:1 0 100%;font-size:18px}
+.pt .pt-read{margin-top:12px;resize:vertical;line-height:1.6}
+.pt #done .pt-main{order:-1;min-height:54px;flex:1 0 100%;font-size:18px}
 
 /* 쪽에 쓰기 */
 .pt .pt-editor{width:100vw;height:100vh;height:100dvh;max-height:none;padding:0;border-radius:0;background:var(--blue)}

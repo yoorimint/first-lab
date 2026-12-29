@@ -8,6 +8,7 @@ export const LEVEL = {
   light: { side: 2200, quality: 0.82 },
   normal: { side: 1500, quality: 0.7 },
   strong: { side: 1000, quality: 0.5 },
+  tiny: { side: 760, quality: 0.35 }, // '정해진 용량에 맞추기'에서만
 };
 
 /** 겹겹이 포장된 것(ASCII85 안의 JPEG 등)을 마지막 한 겹만 남기고 풂 → [남은 포장, 내용, 풀이 설정] */
@@ -85,4 +86,17 @@ export async function compress(bytes, { level }, { progress, view }) {
   }
   const out = await saveLib(doc);
   return [out, tidy, bytes].reduce((a, b) => (b.length < a.length ? b : a));
+}
+
+/** 정해진 용량 이하가 될 때까지 화질을 한 단계씩 낮춤 (덜 흐린 것부터). 끝까지 안 되면 가장 작은 것 */
+export async function compressTo(bytes, limit, progress) {
+  if (bytes.length <= limit) return bytes;
+  const steps = ['light', 'normal', 'strong', 'tiny'];
+  let best = bytes;
+  for (const [i, level] of steps.entries()) {
+    const out = await compress(bytes, { level }, { progress: (ratio) => progress((i + ratio) / steps.length, '용량을 맞추는 중') });
+    if (out.length < best.length) best = out;
+    if (best.length <= limit) break;
+  }
+  return best;
 }

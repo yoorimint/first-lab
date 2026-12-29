@@ -44,7 +44,7 @@ export async function openPdf(bytes, name, password) {
   if (text.includes('/Encrypt')) {
     try {
       const open = await qpdf(bytes, [`--password=${password ?? ''}`, '--decrypt', 'IN', 'OUT']);
-      return { ...await toSource(open, name), note: password === undefined ? '인쇄나 편집이 제한된 파일이에요. 저장하면 제한 없는 새 PDF가 되니, 고쳐도 되는 문서인지 확인하세요' : '암호를 풀었어요. 저장하면 암호 없는 PDF가 돼요' };
+      return { ...await toSource(open, name), locked: true, note: password === undefined ? '인쇄나 편집이 제한된 파일이에요. 저장하면 제한 없는 새 PDF가 되니, 고쳐도 되는 문서인지 확인하세요' : '암호를 풀었어요. 저장하면 암호 없는 PDF가 돼요' };
     } catch {
       const wrong = await openForView(bytes, password).then((v) => v.loadingTask.destroy(), (e) => e.name === 'PasswordException');
       if (wrong) throw new NeedPassword(password === undefined ? '' : '암호가 맞지 않아요');

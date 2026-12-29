@@ -33,9 +33,9 @@
     <fieldset>
       <legend>품목</legend>
       <div class="dt-segments" role="radiogroup" aria-label="부가세">
-        <label><input type="radio" name="vat" value="add" id="vatAdd"><span>부가세 별도</span></label>
-        <label><input type="radio" name="vat" value="incl" id="vatIncl"><span>부가세 포함</span></label>
-        <label><input type="radio" name="vat" value="none" id="vatNone"><span>부가세 없음</span></label>
+        <label><input type="radio" name="vat" value="add" id="vatAdd"><span>부가세 별도<small>10% 더 받음</small></span></label>
+        <label><input type="radio" name="vat" value="incl" id="vatIncl"><span>부가세 포함<small>단가에 들어 있음</small></span></label>
+        <label><input type="radio" name="vat" value="none" id="vatNone"><span>부가세 없음<small>쌀·채소 등 면세</small></span></label>
       </div>
       <div id="items"></div>
       <div class="dt-actions">
@@ -52,10 +52,11 @@
     <fieldset data-only="statement">
       <legend>외상값</legend>
       <div class="dt-grid">
-        <label>전미수금<input id="prevDue" data-bind="prevDue" data-format="money" inputmode="numeric" autocomplete="off"></label>
-        <label>입금액<input id="paid" data-bind="paid" data-format="money" inputmode="numeric" autocomplete="off"></label>
-        <label class="dt-wide dt-check"><input type="checkbox" id="twoCopies" data-bind="twoCopies">2부로 만들기 (공급받는자용, 공급자용)</label>
+        <label>지난 외상 (전미수금)<input id="prevDue" data-bind="prevDue" data-format="money" inputmode="numeric" autocomplete="off"></label>
+        <label>이번에 받은 돈 (입금액)<input id="paid" data-bind="paid" data-format="money" inputmode="numeric" autocomplete="off"></label>
       </div>
+      <dl class="dt-sum" id="dueBox" hidden><div class="dt-big"><dt>남은 외상</dt><dd id="sumDue"></dd></div></dl>
+      <label class="dt-check"><input type="checkbox" id="twoCopies" data-bind="twoCopies">2부로 만들기 (공급받는자용, 공급자용)</label>
       <p class="dt-note">거래명세서는 세금계산서가 아니에요. 세금계산서를 발급할 거래라면 따로 발급해야 해요.</p>
     </fieldset>
 
@@ -65,12 +66,12 @@
       <div class="dt-grid">
         <label>상호<input id="myName" data-bind="supplier.name" autocomplete="organization"></label>
         <label>사업자등록번호<input id="myBiz" data-bind="supplier.bizNo" data-format="biz" inputmode="numeric" autocomplete="off"><small class="dt-warn" hidden>번호를 다시 확인해 주세요</small></label>
+        <label class="dt-wide">전화<input id="myTel" data-bind="supplier.tel" inputmode="tel" autocomplete="off"></label>
       </div>
       <details class="dt-fold">
-        <summary><b>더 적기</b><span data-hint="대표자, 전화, 주소, 업태, 종목, 입금계좌, 도장"></span></summary>
+        <summary><b>더 적기</b><span data-hint="대표자, 주소, 업태, 종목, 입금계좌, 도장"></span></summary>
         <div class="dt-grid">
-        <label>대표자<input id="myCeo" data-bind="supplier.ceo" autocomplete="off"></label>
-        <label>전화<input id="myTel" data-bind="supplier.tel" inputmode="tel" autocomplete="off"></label>
+        <label class="dt-wide">대표자<input id="myCeo" data-bind="supplier.ceo" autocomplete="off"></label>
         <label class="dt-wide">주소<input id="myAddr" data-bind="supplier.addr" autocomplete="off"></label>
         <label>업태<input id="myType" data-bind="supplier.bizType" autocomplete="off"></label>
         <label>종목<input id="myItem" data-bind="supplier.bizItem" autocomplete="off"></label>

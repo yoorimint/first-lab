@@ -59,6 +59,12 @@ export function replaceAll(source, from = now.pages) {
   change({ pages: Array.from({ length: source.count }, (_, i) => pageOf(source, i, same ? from[i].file : from[0].file)) });
 }
 
+/** 만든 파일로 처음부터 이어서 함 (되돌리기로 앞의 작업에 돌아갈 수 있음) */
+export function startWith(source) {
+  sources.set(source.id, source);
+  change({ files: [{ id: source.id, name: source.name, color: COLORS[0] }], pages: Array.from({ length: source.count }, (_, i) => pageOf(source, i, source.id)) });
+}
+
 export function insertSource(source, at) {
   sources.set(source.id, source);
   const near = now.pages[Math.max(0, at - 1)] ?? now.pages[0];
