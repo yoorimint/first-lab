@@ -42,4 +42,4 @@ export function moveBefore(list, picked, target) {
   return [...rest.slice(0, at), ...moving, ...rest.slice(at)];
 }
 
-export const fileSize = (n) => (n < 1024 * 1024 ? `${Math.max(1, Math.round(n / 1024)).toLocaleString('ko-KR')}KB` : `${(n / 1024 / 1024).toFixed(1)}MB`);
+export const fileSize = (n) => (n >= 1024 ** 3 ? `${(n / 1024 ** 3).toFixed(1)}GB` : n < 1024 * 1024 ? `${Math.max(1, Math.round(n / 1024)).toLocaleString('ko-KR')}KB` : `${(n / 1024 / 1024).toFixed(1)}MB`);

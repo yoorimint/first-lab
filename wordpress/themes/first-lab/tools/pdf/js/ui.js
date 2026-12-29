@@ -32,10 +32,12 @@ export function reason({ name, message = '' }) {
   return /[가-힣]/.test(message) ? message : '처리하지 못했어요. 다시 해 보고, 그래도 안 되면 다른 파일로 해 주세요';
 }
 
-/** 오래 걸리는 일. 두 번 눌러도 한 번만, 실패하면 까닭을 알림 */
-export async function busy(label, fn) {
+/** 오래 걸리는 일. 두 번 눌러도 한 번만, 실패하면 까닭을 알림. stop 을 주면 '그만두기' 단추가 나옴 */
+export async function busy(label, fn, { stop } = {}) {
   if ($('busy').open) return undefined;
   progress(0, label);
+  $('busyStop').hidden = !stop;
+  $('busyStop').onclick = stop ?? null;
   $('toast').hidden = true; // 지난 안내가 다음 일을 가리지 않게
   $('busy').showModal();
   try { return await fn(); } catch (e) {
@@ -90,7 +92,7 @@ function fieldRow(f, start) {
 
 /* ---------- 저장 창 ---------- */
 const touch = matchMedia('(pointer:coarse)').matches;
-const isPhotos = (files) => files.every((f) => f.blob.type.startsWith('image/'));
+const isPhotos = (files) => files.every((f) => /^(image|video)\//.test(f.blob.type)); // 사진첩에 들어가는 것
 /** 보낼 파일: 여러 장이면 zip 대신 낱개로 (받는 앱이 받을 수 있을 때) */
 const toShare = ({ pieces }) => (pieces && canShare(pieces) ? pieces : results);
 
@@ -109,7 +111,7 @@ export function showResult(files) {
   $('donePlace').textContent = '';
   $('doneName').textContent = asText ? '' : file.name;
   $('doneInfo').textContent = file.note ?? fileSize(files.reduce((n, f) => n + f.blob.size, 0));
-  showPicture(files);
+  showPreview(files);
   $('doneText').hidden = $('doneCopy').hidden = !asText;
   $('doneText').value = file.text ?? '';
   $('doneCopy').textContent = COPY_ALL;
@@ -124,17 +126,19 @@ export function showResult(files) {
   $('doneText').scrollTop = 0;
 }
 
-/** 사진 한 장을 만들었으면 저장하기 전에 보여 줌 */
-function showPicture(files) {
-  const one = files.length === 1 && !files[0].pieces && files[0].blob.type.startsWith('image/');
-  if ($('donePic').src) URL.revokeObjectURL($('donePic').src);
-  $('donePic').hidden = !one;
-  if (one) $('donePic').src = URL.createObjectURL(files[0].blob); else $('donePic').removeAttribute('src');
+/** 사진·영상·소리 하나를 만들었으면 저장하기 전에 보여 줌 */
+function showPreview(files) {
+  const one = files.length === 1 && !files[0].pieces ? files[0].blob : null;
+  for (const [id, kind] of [['donePic', /^image\//], ['doneVideo', /^(video|audio)\//]]) {
+    if ($(id).src) URL.revokeObjectURL($(id).src.split('#')[0]);
+    $(id).hidden = !kind.test(one?.type);
+    if ($(id).hidden) $(id).removeAttribute('src'); else $(id).src = `${URL.createObjectURL(one)}${id === 'doneVideo' ? '#t=0.001' : ''}`; // 아이폰은 틀기 전에 첫 장면을 안 보여 줌
+  }
 }
 
 /** 다음에 누를 단추 하나만 빨갛게 */
 function mainButton(id) {
-  for (const b of $('done').querySelectorAll('.pt-actions button')) b.classList.toggle('pt-main', b.id === id);
+  for (const b of $('done').querySelectorAll('.pt-actions button')) { b.classList.toggle('pt-main', b.id === id); b.classList.remove('pt-wide'); }
 }
 
 function saved() {
@@ -142,7 +146,9 @@ function saved() {
   $('doneTitle').textContent = '저장했어요';
   $('donePlace').textContent = savedPlace();
   $('doneSave').textContent = '다시 저장하기';
+  const big = $('done').querySelector('.pt-main');
   mainButton(null);
+  big?.classList.add('pt-wide'); // 자리는 그대로 두어 옆 단추가 움직이지 않게
 }
 
 export function setupUi(hooks) {
@@ -161,4 +167,5 @@ export function setupUi(hooks) {
   $('doneText').addEventListener('input', () => { results = [{ ...results[0], blob: new Blob(['\ufeff', $('doneText').value], { type: 'text/plain' }) }]; $('doneCopy').textContent = COPY_ALL; });
   $('doneMore').addEventListener('click', () => { $('done').close(); on.more(results[0]); });
   $('doneClose').addEventListener('click', () => { $('done').close(); on.close(); });
+  $('done').addEventListener('close', () => $('doneVideo').pause());
 }

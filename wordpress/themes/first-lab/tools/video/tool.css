@@ -1,0 +1,64 @@
+/* 동영상 도구. 나머지 모양은 PDF 도구의 tool.css 를 같이 씀 (pages.json 의 uses) */
+.vd [hidden]{display:none!important}
+.vd .pt-quick{min-height:0}
+.pt .vd-note{margin:14px 0 0;font-size:15px;color:#fff}
+.vd-jobs{display:flex;border-bottom:2px solid var(--ink)}
+.pt .vd-jobs button{flex:1;min-height:50px;border:0;border-radius:0;font-size:17px}
+.vd-both{display:grid;grid-template-columns:3fr 2fr}
+.vd-screen{display:grid;place-items:center;align-content:center;min-height:300px;padding:14px;background:#111318}
+.vd-frame{position:relative;max-width:100%;overflow:hidden}
+.vd-frame video{display:block;max-width:100%;max-height:62vh;margin:0 auto}
+.vd-frame canvas{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;pointer-events:none}
+.pt .vd-blind{margin:0;color:#fff}
+.vd-side{display:grid;gap:16px;align-content:start;padding:18px max(18px,2vw) 24px}
+.pt .vd-info{margin:0;font-size:15px;color:var(--soft)}
+.vd-info b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:17px;color:var(--ink)}
+.pt #openTrim{justify-self:start}
+
+.vd-strip{position:relative;height:60px;margin:0 22px;touch-action:none;cursor:pointer;user-select:none;-webkit-user-select:none}
+.vd-strip canvas{display:block;width:100%;height:100%;background:#2b2f38}
+.vd-off{position:absolute;top:0;bottom:0;background:rgb(255 255 255/.72)}
+.vd-off-a{left:0;width:var(--from)}
+.vd-off-b{left:var(--to);right:0}
+.vd-now{position:absolute;top:-5px;bottom:-5px;left:var(--now);width:3px;margin-left:-1px;background:var(--ink);box-shadow:0 0 0 1px #fff}
+.pt .vd-strip button{position:absolute;top:-4px;bottom:-4px;width:24px;min-height:0;padding:0;border:0;background:var(--red);touch-action:none;cursor:ew-resize}
+.vd-strip button::after{content:"";width:4px;height:22px;border-radius:2px;background:#fff}
+.vd-strip button::before{content:"";position:absolute;inset:-6px 0 -6px -20px}
+.vd-strip [data-edge=to]::before{inset:-6px -20px -6px 0}
+.vd-strip.is-carry{cursor:grab}
+.pt .vd-strip [data-edge=from]{left:var(--from);margin-left:-24px;border-radius:6px 0 0 6px}
+.pt .vd-strip [data-edge=to]{left:var(--to);border-radius:0 6px 6px 0}
+.vd-marks{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:16px}
+.vd-time{display:flex}
+.vd-marks.is-hours{grid-template-columns:1fr}
+.pt .vd-time button{flex:none;width:42px;padding:0;font-size:22px;touch-action:manipulation}
+.pt .vd-marks input{display:block;width:100%;min-height:44px;padding:0;font:inherit;font-size:16px;letter-spacing:-.02em;text-align:center;color:var(--ink);background:#fff;border:solid var(--line);border-width:1px 0;font-variant-numeric:tabular-nums}
+.vd-length output{flex:1}
+.pt .vd-length button{padding:8px 10px}
+.pt .vd-length{display:flex;align-items:center;gap:8px;margin:10px 0 0;font-weight:700}
+.vd-length .is-over{color:var(--red)}
+
+.vd-options{display:grid;gap:14px}
+.vd-pick label{display:flex;align-items:center;gap:12px;min-height:56px;padding:8px 12px;border:1px solid var(--line);cursor:pointer}
+.vd-pick label+label{margin-top:-1px}
+.pt .vd-pick legend{margin-bottom:8px;font-size:17px}
+.vd-pick label:has(:checked){position:relative;background:#eef3ff;border-color:var(--blue)}
+.vd-pick label:has(:disabled){opacity:.55;cursor:default}
+.vd-pick input[type=radio]{flex:none;width:20px;height:20px;margin:0;accent-color:var(--blue)}
+.vd-pick span{flex:1}
+.vd-pick b{display:block;font-size:16px;font-weight:600}
+.vd-pick small{font-size:15px;color:var(--soft)}
+.pt .vd-mb{width:90px;min-height:40px;margin:4px 4px 0 0;padding:4px 8px;font:inherit;font-size:16px;border:1px solid var(--line);border-radius:4px}
+.is-gif .vd-pick{display:grid;grid-template-columns:repeat(3,1fr);gap:0 6px}
+.is-gif .vd-pick legend{grid-column:1/-1}
+.is-gif .vd-pick label{margin:0;flex-direction:column;align-items:flex-start;gap:4px;border-radius:4px}
+.vd-extra summary{padding:8px 0;font-weight:600;cursor:pointer}
+.vd-extra div{display:flex;flex-wrap:wrap;gap:8px;padding-top:6px}
+
+@media(max-width:899px){
+  .vd-both{display:block}
+  .vd-screen{min-height:0;padding:0}
+  .vd-frame video{max-height:36vh}
+  .vd-side{gap:14px;padding:14px 14px 22px}
+  .pt .vd-jobs button{font-size:16px;padding:8px 4px}
+}

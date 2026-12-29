@@ -1,0 +1,53 @@
+<div class="pt vd alignfull" data-task="{type}">
+  <section id="start" class="pt-start" aria-label="동영상 넣기">
+    <div class="pt-hello">
+      <p class="pt-ask" id="askJob">동영상으로 무엇을 할까요?</p>
+      <div class="pt-quick" role="group" aria-labelledby="askJob">
+        <button type="button" data-start="shrink"><b>용량 줄이기</b><span>카톡·메일로 보낼 수 있게</span></button>
+        <button type="button" data-start="cut"><b>필요한 부분만 자르기</b><span>앞뒤를 잘라 내요</span></button>
+        <button type="button" data-start="gif"><b>움짤 만들기</b><span>움직이는 GIF로, 글도 넣어요</span></button>
+        <button type="button" data-start="sound"><b>소리만 꺼내기</b><span>MP3 파일로 저장해요</span></button>
+      </div>
+      <p class="vd-note" id="inApp" hidden>지금 보는 앱 안에서는 저장이 안 될 수 있어요. 크롬이나 사파리에서 이 페이지를 열어 주세요.</p>
+      <p class="vd-note vd-drop">동영상을 여기로 끌어다 놓아도 돼요.</p>
+      <input type="file" id="file" accept="video/*,.mkv,.avi,.ts" hidden>
+    </div>
+    <noscript><p class="pt-say">자바스크립트를 켜야 쓸 수 있어요.</p></noscript>
+  </section>
+
+  <section id="work" class="pt-work" aria-label="동영상" hidden>
+    <div class="vd-jobs" role="group" aria-label="할 일">
+      <button type="button" data-job="shrink">줄이기</button><button type="button" data-job="cut">자르기</button><button type="button" data-job="gif">움짤</button><button type="button" data-job="sound">소리</button>
+    </div>
+    <div class="vd-both">
+      <div class="vd-screen">
+        <div class="vd-frame"><video id="video" controls playsinline preload="auto"></video><canvas id="words" hidden></canvas></div>
+        <p class="vd-blind" id="blind" hidden>이 브라우저가 풀지 못하는 영상이에요. 찍은 휴대폰에서 하거나, 크롬·사파리를 최신으로 바꿔 열어 보세요.</p>
+      </div>
+      <div class="vd-side">
+        <p class="vd-info"><b id="movieName"></b><span id="movieInfo"></span></p>
+        <button type="button" id="openTrim">앞뒤 잘라 내기</button>
+        <div id="trim">
+          <div id="strip" class="vd-strip"><canvas id="film"></canvas><i class="vd-off vd-off-a"></i><i class="vd-off vd-off-b"></i><i class="vd-now"></i>
+            <button type="button" role="slider" data-edge="from" aria-label="시작" aria-valuemin="0"></button><button type="button" role="slider" data-edge="to" aria-label="끝" aria-valuemin="0"></button></div>
+          <div class="vd-marks">
+            <button type="button" id="markFrom">지금 장면부터</button><button type="button" id="markTo">지금 장면까지</button>
+            <div class="vd-time"><button type="button" data-step="from -0.1" aria-label="시작을 조금 앞으로">−</button><input id="from" autocomplete="off" aria-label="시작 시간"><button type="button" data-step="from 0.1" aria-label="시작을 조금 뒤로">+</button></div>
+            <div class="vd-time"><button type="button" data-step="to -0.1" aria-label="끝을 조금 앞으로">−</button><input id="to" autocomplete="off" aria-label="끝 시간"><button type="button" data-step="to 0.1" aria-label="끝을 조금 뒤로">+</button></div>
+          </div>
+          <p class="vd-length"><output id="lengthText"></output><button type="button" id="whole">전체로</button><button type="button" id="playPart">틀어 보기</button></p>
+        </div>
+        <div id="options"></div>
+        <details class="vd-extra" id="extra"><summary>더 하기</summary><div>
+          <button type="button" id="mute" aria-pressed="false">소리 빼기</button>
+          <button type="button" id="turn">옆으로 돌리기</button>
+          <button type="button" id="still">지금 장면을 사진으로</button>
+          <button type="button" id="other">다른 영상 고르기</button>
+        </div></details>
+      </div>
+    </div>
+  </section>
+
+  <div id="bar" class="pt-bar" role="group" aria-label="만들기" hidden><div><output id="barInfo"></output><button type="button" id="go" class="pt-main">만들기</button></div></div>
+
+{ui}</div>
