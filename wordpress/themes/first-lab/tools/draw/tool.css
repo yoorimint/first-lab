@@ -44,6 +44,8 @@ html.dw-lock,html.dw-lock body{overflow:hidden}
   .is-busy .dw-zoom{display:none}
   .dw-lock .pt.dw .pt-toast{top:166px}
   .pt .dw-write textarea{max-height:30vh}
+  .pt .dw-write.is-seats textarea{max-height:21vh}
+  .pt .dw-write .pt-actions button{padding-inline:10px;font-size:15px}
   .pt .dw-style button{padding:4px 8px;font-size:14px;letter-spacing:-.03em}
   .pt .dw-tip{font-size:14px;line-height:1.4}
   .pt .dw-top button{flex:1 1 auto;padding:4px 2px;font-size:14px;letter-spacing:-.05em;white-space:nowrap}
@@ -61,3 +63,6 @@ html.dw-lock,html.dw-lock body{overflow:hidden}
 }
 .pt .excalidraw-wysiwyg{outline:2px dashed #1c7ed6!important;outline-offset:5px;min-width:2em!important}
 .dw-style{min-height:56px}
+.pt .dw-write.is-seats textarea{white-space:pre-wrap}
+.pt .dw-seat [hidden]{display:none}
+@media(max-height:600px){.pt .dw-write.is-seats .pt-actions{position:static}}

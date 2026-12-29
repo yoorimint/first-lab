@@ -340,3 +340,6 @@
     - PDF 암호 창을 함께 쓰는 곳으로 옮기며 불러오기를 빠뜨림(올리기 전에 찾음) → tests/test_tools.py `test_shared_parts_are_imported`.
     - 끝까지 눌러 보기: `automation/ledger_walk.cjs` (파일 종류 × 순서 × 카드·통장, PC·휴대폰).
   - 다음: 깃허브 별점 순. Excalidraw(13.8만, MIT) → 손그림 칠판·약도·순서도. 그다음 화면 녹화(openscreen 4만, MIT).
+  - 12/30 ⑥ 순서도·조직도·자리 배치도·약도 `/diagram-maker/` (tools/draw). 그림판은 Excalidraw 0.18.1 을 다시 묶은 것(묶는 법과 고친 곳: automation/draw_vendor/build.mjs), 글 → 그림의 자리는 js/plan.js. 확인: `LC_ALL=C.UTF-8 VIEW=pc|phone node automation/draw_walk.cjs <주소>`, 검사 tests/test_draw_tool.mjs.
+    - 방문자 10명 + 막힌 역할 8번 더: 글씨 크기를 바꾸면 뒷글자가 잘림(저장한 그림도) → 폭을 다시 잼, 되돌아가는 선이 다른 칸을 뚫고 지나감 → 아무렇게나 만든 순서도 3,000개로 검사, 정해 둔 자리를 섞어 버림 → '적은 순서대로' 단추, 교탁에서 본 자리표를 따로 뽑으면 자리가 달라짐 → 같은 자리를 돌려 보기, 길게 누르면 영어 차림표가 뜨고 되돌리기가 안 먹음 → 그쪽 차림표를 없앰. 모두 draw_walk.cjs 로 고정.
+    - 한계: 옆 갈래 속에서 또 갈라지는 순서도는 글로 못 만들고 손으로 그려야 함. 실제 휴대폰·종이 인쇄는 못 해 봄.

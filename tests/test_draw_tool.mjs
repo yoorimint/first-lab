@@ -108,6 +108,7 @@ test('그림판 부품: 바깥에서 글꼴을 받지 않고, 한글이 낱말 �
   const dir = new URL('vendor/excalidraw-0.18.1/', TOOL);
   const code = fs.readdirSync(dir).filter((f) => f.endsWith('.js')).map((f) => fs.readFileSync(new URL(f, dir), 'utf8')).join('\n');
   assert.doesNotMatch(code, /esm\.sh/);
+  assert.doesNotMatch(code, /DEV:\s*(!0|true)|MODE:"development"|firebaseapp|localhost/, '개발용으로 묶이면 1분에 한 번 누른 단추가 안 먹음'); // 12/30 조합 시험에서 찾음
   assert.doesNotMatch(code, /Script=Katakana\}\\p\{Script=Hangul/);
   for (const [, file] of code.matchAll(/"\.\/fonts\/((?:Excalifont|Assistant)\/[^"]+)"/g)) assert.ok(fs.existsSync(new URL(`fonts/${file}`, dir)), file);
 });

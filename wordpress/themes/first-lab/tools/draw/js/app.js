@@ -15,7 +15,7 @@ const store = shelf('fl-draw', 'boards');
 const PLANS = {
   flow: {
     name: '순서도', label: '한 줄에 한 단계', run: (text) => flow(text),
-    hint: "물음표로 끝나는 줄은 갈림길이 돼요. 바로 아래에 '아니요: 할 일'을 적으면 옆으로 갈라져요. 뒤에 '> 단계 이름'을 붙이면 그 단계로 이어져요.",
+    hint: "물음표로 끝나는 줄은 갈림길이 돼요. 바로 아래에 '아니요: 할 일'을 적으면 옆으로 갈라지고, 그다음 줄은 '예'일 때 할 일이에요. 뒤에 '> 단계 이름'을 붙이면 그 단계로 이어져요.",
     text: '반품 접수\n물건 확인\n물건에 흠이 있나요?\n아니요: 배송비 빼고 환불 > 완료 문자\n전액 환불\n완료 문자',
   },
   org: {
@@ -126,7 +126,10 @@ function openWrite(kind, text) {
 /** 자리표는 단추가 둘. 줄마다 이어 적은 명단은 자리가 정해진 것이라 '적은 순서대로'가 빨간 단추 */
 function nameMake() {
   const seats = writing === 'seats';
-  const fixed = seats && (readSeats($('text').value, 6).middle || now?.options?.mix === false);
+  const byLine = seats && readSeats($('text').value, 6).middle; // 줄마다 이어 적었으면 한 줄에 몇 자리인지는 글에 있음
+  const fixed = byLine || (seats && now?.options?.mix === false);
+  $('cols').parentElement.hidden = byLine;
+  $('write').classList.toggle('is-seats', seats);
   $('inOrder').hidden = !seats;
   $('make').textContent = seats ? '섞어서 뽑기' : '그리기';
   $('inOrder').classList.toggle('pt-main', fixed);
@@ -181,7 +184,7 @@ function changed(next) {
   state = next;
   for (const b of $('tools').querySelectorAll('[data-tool]')) b.setAttribute('aria-pressed', b.dataset.tool === next.tool);
   $('desk').classList.toggle('is-busy', next.writing || next.picked.length > 0 || next.tool !== 'selection');
-  $('tip').textContent = next.writing ? '글씨를 다 적었으면 빈 곳을 누르세요.' : next.picked.length ? (board?.swaps ? '다른 칸 위로 끌어다 놓으면 둘이 자리를 바꿔요.' : '') : next.tool === 'selection' && now?.plan ? `칸을 더하거나 빼려면 '${$('again').textContent}', 색을 바꾸거나 옮기려면 칸을 누르세요.` : TIPS[next.tool] ?? '끌어서 그리세요.';
+  $('tip').textContent = next.writing ? '글씨를 다 적었으면 빈 곳을 누르세요.' : next.picked.length ? (board?.swaps ? '다른 칸 위로 끌어다 놓으면 둘이 자리를 바꿔요.' : '') : next.tool === 'selection' && now?.plan === 'seats' ? '두 사람 자리를 바꾸려면 한 칸을 끌어 다른 칸 위에 놓으세요.' : next.tool === 'selection' && now?.plan ? `칸을 더하거나 빼려면 '${$('again').textContent}', 색을 바꾸거나 옮기려면 칸을 누르세요.` : TIPS[next.tool] ?? '끌어서 그리세요.';
   drawStyle();
   if (ready) keep();
 }

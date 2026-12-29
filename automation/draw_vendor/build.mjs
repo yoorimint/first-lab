@@ -20,6 +20,8 @@ const PATCHES = [
 PATCHES.push([/dist\/dev\/index\.js$/, /$(?![\s\S])/, '\nexport { redrawTextBoundingBox };\n']);
 // 길게 누르거나 오른쪽 단추를 눌러도 그쪽 차림표(일부 영어)를 안 띄움. 하는 일은 모두 우리 단추에 있음
 PATCHES.push([/dist\/dev\/index\.js$/, '__publicField(this, "handleCanvasContextMenu", (event) => {', '__publicField(this, "handleCanvasContextMenu", (event) => { event.preventDefault(); return;']);
+// 배포용 설정으로. 개발용으로 두면 1분에 한 번 하는 속 검사가 오류를 던져 그때 누른 단추(똑같이 하나 더 등)가 안 먹음. 안 쓰는 바깥 서버 주소도 함께 빠짐
+PATCHES.push([/chunk-.*\.js$/, /var define_import_meta_env_default = \{[^\n]*\};/, 'var define_import_meta_env_default = { MODE: "production", DEV: false, PROD: true };']);
 const done = new Set();
 const patch = {
   name: 'patch',
