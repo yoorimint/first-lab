@@ -1,0 +1,52 @@
+<div class="pt xl fr alignfull" data-task="{type}">
+  <section id="start" class="pt-start" aria-label="할 일 고르기">
+    <div class="pt-hello">
+      <p class="pt-ask" id="askJob">파일로 무엇을 할까요?</p>
+      <div class="pt-quick" role="group" aria-labelledby="askJob">
+        <button type="button" data-job="dates"><b>사진을 날짜별로</b><span>찍은 날을 읽어 달마다 폴더로</span></button>
+        <button type="button" data-job="rename"><b>이름 한꺼번에 바꾸기</b><span>번호·날짜 붙이기, 글자 바꾸기</span></button>
+        <button type="button" data-job="list"><b>엑셀 목록대로 바꾸기</b><span>1.jpg → 김민준.jpg</span></button>
+        <button type="button" data-job="mend"><b>깨진 한글 이름 고치기</b><span>맥에서 받은 파일, 압축 파일</span></button>
+        <button type="button" data-job="table"><b>파일 목록을 엑셀로</b><span>폴더 안 이름·크기·날짜</span></button>
+        <button type="button" id="back" hidden><b>지난번 바꾼 것 되돌리기</b><span id="backNote"></span></button>
+      </div>
+    </div>
+    <noscript><p class="pt-say">자바스크립트를 켜야 쓸 수 있어요.</p></noscript>
+  </section>
+
+  <section id="ready" class="xl-ready" aria-labelledby="readyTitle" hidden>
+    <h2 class="pt-title" id="readyTitle"></h2>
+    <p id="readyHow"></p>
+    <div class="xl-row"><button type="button" id="pickFolder" class="pt-main">폴더 고르기</button><button type="button" id="pickFiles">파일 고르기</button><button type="button" id="sample">예시로 해 보기</button><button type="button" id="other">다른 일 고르기</button></div>
+    <p id="readyTip" class="fr-tip"></p>
+    <input type="file" id="files" multiple>
+    <input type="file" id="folder" webkitdirectory multiple>
+  </section>
+
+  <section id="work" class="pt-work" aria-label="새 이름 정하기" hidden>
+    <div class="pt-top">
+      <label class="xl-job">하는 일<select id="job"></select></label>
+      <button type="button" id="reset">처음으로</button>
+    </div>
+    <div class="xl-side">
+      <div class="xl-set"><p class="fr-from" id="from"></p><div id="options" class="xl-options"></div></div>
+      <div class="xl-look">
+        <p class="xl-sum" id="sum" role="status"></p>
+        <div id="notes"></div>
+        <div class="xl-scroll" tabindex="0" aria-label="바뀔 이름"><table id="table"></table></div>
+        <p class="xl-more" id="rest"></p>
+      </div>
+    </div>
+  </section>
+
+  <section id="finish" class="fr-finish" aria-labelledby="finishTitle" hidden>
+    <h2 class="pt-title" id="finishTitle" tabindex="-1"></h2>
+    <p id="finishSay"></p>
+    <div class="pt-actions"><button type="button" id="undo">되돌리기</button><button type="button" id="again">이 폴더 더 고치기</button><button type="button" id="home">처음으로</button></div>
+    <div class="xl-scroll" id="finishBox" tabindex="0" aria-label="바뀐 것"><table id="finishTable" class="is-names"></table></div>
+  </section>
+
+  <div id="bar" class="pt-bar" role="group" aria-label="하기" hidden>
+    <div><button type="button" id="zip" hidden>원본은 두고 사본으로 받기</button><button type="button" id="go" class="pt-main">새 이름으로 받기</button></div>
+  </div>
+{ui}</div>

@@ -1,0 +1,35 @@
+/* 파일 이름·정리 도구. 나머지 모양은 PDF·엑셀 도구의 tool.css 를 같이 씀 (pages.json 의 uses) */
+.fr .pt-quick{grid-template-columns:repeat(3,1fr);max-width:1000px;min-height:0}
+.fr .pt-quick #back{grid-column:1/-1}
+.pt .fr-tip:empty{display:none}
+.pt .fr-tip{margin:14px 0 0;font-size:16px}
+.pt .fr-from{margin:0;font-size:16px;font-weight:600}
+.fr-finish{padding:22px max(14px,4vw) 30px}
+.pt #finishTitle:focus{outline:none}
+.pt .fr-finish p{margin:8px 0 0;font-size:17px;white-space:pre-line}
+.fr-finish .xl-scroll{max-width:900px;margin-top:16px}
+.fr-step{display:grid;gap:10px;padding:0 0 16px;border-bottom:1px solid var(--line)}
+.fr-step .xl-row{justify-content:space-between}
+.pt .fr-step .xl-row b{font-size:16px}
+.fr-step .fr-pair{display:grid;grid-template-columns:1fr 1fr;gap:10px;align-items:end}
+.fr .xl-options small{display:block}
+.pt .fr-link{min-height:44px;padding:0 6px;border:0;background:none;color:var(--blue);text-decoration:underline}
+.pt .xl-scroll .fr-new{justify-content:flex-start;width:100%;min-height:40px;padding:4px 8px;border-color:transparent;background:none;font-weight:600;text-align:left;white-space:pre}
+.pt .xl-scroll .fr-new:hover{border-color:var(--line)}
+.pt .xl-scroll td.is-same .fr-new{color:var(--soft);font-weight:400}
+.pt.fr .xl-scroll td{vertical-align:middle}
+.pt .xl-scroll td.is-old{color:var(--soft);white-space:pre}
+.pt .xl-scroll tr.fr-folder td{background:#e8edf8;font-weight:700;color:var(--ink)}
+.pt .fr-note{margin:0 0 10px;padding:10px 12px;background:#fff6cf;font-size:16px}
+.fr #options textarea{min-height:160px;font-size:16px;line-height:1.5;white-space:pre;overflow-wrap:normal}
+@media (max-width:820px){
+  .fr .pt-quick{grid-template-columns:1fr 1fr}
+  .fr .xl-set{padding-bottom:16px;border-bottom:1px solid var(--line)}
+  .fr .pt-top{flex-wrap:nowrap}
+  .fr .xl-job{flex:1 1 0;min-width:0}
+}
+@media (max-width:480px){
+  .fr .pt-quick{grid-template-columns:1fr}
+  .pt .xl-scroll .is-names{table-layout:fixed;width:100%} /* 지금 이름과 새 이름이 한 화면에 보이게 줄을 바꿈 */
+  .pt .xl-scroll .is-names :is(td,.fr-new){white-space:pre-wrap;overflow-wrap:anywhere}
+}
