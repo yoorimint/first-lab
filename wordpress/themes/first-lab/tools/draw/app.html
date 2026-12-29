@@ -1,0 +1,53 @@
+<div class="pt dw alignfull" data-task="{type}">
+  <section id="start" class="pt-start" aria-label="그릴 것 고르기">
+    <div class="pt-hello">
+      <p class="pt-ask" id="askJob">무엇을 그릴까요?</p>
+      <div class="pt-quick" role="group" aria-labelledby="askJob">
+        <button type="button" data-plan="flow"><b>순서도</b><span>한 줄에 한 단계씩 적으면 그려져요</span></button>
+        <button type="button" data-plan="org"><b>조직도</b><span>이름을 들여 쓰면 그려져요</span></button>
+        <button type="button" data-plan="mind"><b>마인드맵</b><span>생각을 가지로 뻗기</span></button>
+        <button type="button" data-plan="seats"><b>자리 배치도</b><span>이름을 적으면 자리 뽑기까지</span></button>
+        <button type="button" id="map"><b>약도</b><span>밑그림에서 고쳐 그리기</span></button>
+        <button type="button" id="mark"><b>사진에 표시하기</b><span>화살표와 글씨 얹기</span></button>
+        <button type="button" id="blank"><b>빈 종이</b><span>펜과 도형으로 마음대로</span></button>
+      </div>
+      <div id="mine" class="dw-mine" hidden>
+        <h2 class="pt-title">내 그림</h2>
+        <ul id="mineList"></ul>
+      </div>
+      <p class="dw-note"><span id="mineNote">그림은 지금 쓰는 이 브라우저에 저절로 남아요.</span> <button type="button" id="openFile">저장해 둔 파일 열기</button></p>
+    </div>
+    <noscript><p class="pt-say">자바스크립트를 켜야 쓸 수 있어요.</p></noscript>
+  </section>
+  <input type="file" id="file" accept=".excalidraw,.json,application/json" hidden>
+  <input type="file" id="photo" accept="image/*" hidden>
+
+  <section id="desk" class="dw-desk" aria-label="그림판" hidden>
+    <div class="dw-top">
+      <button type="button" id="home">처음으로</button>
+      <button type="button" id="undo">되돌리기</button>
+      <button type="button" id="redo">다시 하기</button>
+      <button type="button" id="again" hidden>글 고치기</button>
+      <button type="button" id="save" class="pt-main">저장·인쇄</button>
+    </div>
+    <div id="tools" class="dw-tools" role="toolbar" aria-label="그리기 도구"></div>
+    <div class="dw-stage">
+      <div id="board" class="dw-board"></div>
+      <p id="tip" class="dw-tip" role="status"></p>
+      <div class="dw-zoom" role="group" aria-label="보는 크기"><button type="button" id="smaller">작게</button><button type="button" id="fit">화면에 맞추기</button><button type="button" id="bigger">크게</button></div>
+    </div>
+    <div id="style" class="dw-style" role="group" aria-label="꾸미기"></div>
+  </section>
+
+  <dialog id="write" class="dw-write" aria-labelledby="writeTitle">
+    <h2 class="pt-title" id="writeTitle"></h2>
+    <p class="pt-hint" id="writeHint"></p>
+    <label class="pt-field"><span id="writeLabel"></span><textarea id="text" rows="10" spellcheck="false"></textarea></label>
+    <div id="seatBox" class="dw-seat" hidden>
+      <label class="pt-field">한 줄에 몇 자리<select id="cols"></select></label>
+      <label class="pt-field">앞쪽에 적을 말<input type="text" id="front" value="교탁" maxlength="20" placeholder="없으면 비워 두기"></label>
+      <label class="dw-tick"><input type="checkbox" id="pair"> 둘씩 붙이기</label>
+    </div>
+    <div class="pt-actions"><button type="button" id="make" class="pt-main">그리기</button><button type="button" id="inOrder" hidden>적은 순서대로</button><button type="button" id="empty">비우기</button><button type="button" id="writeClose">취소</button></div>
+  </dialog>
+{ui}</div>

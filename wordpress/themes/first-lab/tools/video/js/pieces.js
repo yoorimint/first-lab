@@ -13,5 +13,5 @@ export function pieces() {
     parts = [...cut(0, position), { at: position, blob: new Blob([data]) }, ...cut(stop, end)];
     end = Math.max(end, stop);
   }
-  return { writable: new WritableStream({ write }), blob: (type) => new Blob(parts.map((p) => p.blob), { type }) };
+  return { get size() { return end; }, writable: new WritableStream({ write }), blob: (type) => new Blob(parts.map((p) => p.blob), { type }) };
 }
