@@ -2159,6 +2159,17 @@ class ExpiryTest(unittest.TestCase):
         self.dt = dt
         self.day = dt.date(2026, 11, 7)
 
+    def test_undecided_sentences_are_rechecked(self):
+        """12/29 #6282·#847: 쓸 때는 입법예고 중·국회 확정 전이었는데 공개 때는 끝난 일."""
+        from bot.expiry import undecided
+        old, today = self.dt.date(2026, 11, 16), self.dt.date(2026, 12, 29)
+        texts = ["2026년 11월 현재 시행령 개정안이 입법예고 중이라 아직 확정되지 않았어요.",
+                 "아직 확정된 건 아니에요. 예산은 국회에서 확정돼야 하고, 법도 바뀌어야 해요."]
+        for text in texts:
+            self.assertEqual(len(undecided([text], old, today)), 1, text)
+            self.assertEqual(undecided([text], self.dt.date(2026, 12, 20), today), [], "방금 확인한 글은 그대로")
+        self.assertEqual(undecided(["작년 법인세가 아직 확정되지 않았거나 가결산이에요.", "개정안은 12월 22일 공포됐어요."], old, today), [])
+
     def test_base_and_unreadable_cycle(self):
         from bot.expiry import due_date
         self.assertEqual(due_date("숫자 없는 안내", self.day)[0], self.day + self.dt.timedelta(days=180))

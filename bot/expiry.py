@@ -134,6 +134,21 @@ def passed_rounds(texts: list[str], written: dt.date, today: dt.date) -> list[st
     return list(dict.fromkeys(out))[:3]
 
 
+# 쓸 때 확정 전이던 일 (12/29 #6282 '입법예고 중이라 아직 확정되지 않았어요', #847 '예산은 국회에서 확정돼야 하고' — 둘 다 공개 때는 끝난 일)
+UNDECIDED = re.compile(r"입법예고 (?:중이|중인|중입|중에)|아직 (?:최종 )?(?:확정|결정|공포)(?:된 (?:건|것은) 아|되지 않)"
+                       r"|국회(?:에서|를|의)? ?(?:확정|통과|의결|심의|심사)(?:돼야|되어야|해야| 중)")
+_LAWMAKING = re.compile(r"개정|시행령|시행규칙|법안|예산|입법|국회|고시|개편안")
+UNDECIDED_DAYS = 21
+
+
+def undecided(texts: list[str], written: dt.date, today: dt.date) -> list[str]:
+    """확인한 지 3주가 넘은 '아직 확정 전' 문장 → 그사이 확정됐을 수 있으니 공개 전에 다시 확인 (확인하면 written 이 오늘이 되어 풀림)."""
+    if (today - written).days < UNDECIDED_DAYS:
+        return []
+    found = [t for t in texts if t and UNDECIDED.search(t) and _LAWMAKING.search(t)]
+    return [f"{written} 에 '아직 확정 전'이라고 쓴 문장: '{UNDECIDED.search(t)[0]}' ({t[:40]}) — 지금 확정됐는지 확인해 고치기" for t in found][:2]
+
+
 # 접수기간 표가 거의 다 지난 글 (12/21 #9555 대구 시니어 일자리: 9개 구·군 중 8곳 접수가 끝난 뒤, '끝났어요'로만 고쳐 공개됨 —
 # passed_rounds 는 문장만 봐서 지난 일로 고쳐 쓰면 통과. 신청하러 온 사람에게는 쓸모가 없음)
 _ROUND_COL = re.compile(r"(?:접수|신청|모집|원서).{0,6}(?:기간|기한|마감|일정)|^(?:접수|신청|모집) ?일$|^마감일?$")

@@ -818,3 +818,5 @@ date,post,fixes,types
 2026-12-28,1802,3,outdated:3
 2026-12-28,8898,23,missing_condition:12 outdated:7 wrong_fact:4
 2026-12-28,6966,1,outdated:1
+2026-12-29,6282,6,missing_condition:5 outdated:1
+2026-12-29,847,3,missing_condition:2 outdated:1
