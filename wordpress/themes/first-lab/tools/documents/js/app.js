@@ -65,6 +65,18 @@ function checkBizNo(input) {
   input.parentElement.querySelector('.dt-warn').hidden = digits === 0 || (digits < 10 && document.activeElement === input) || validBizNo(input.value);
 }
 
+const countDocs = () => { $('docCount').textContent = store.docs().length || ''; };
+
+/** 접힌 칸: 적은 내용이 있으면 그것을, 없으면 무엇을 적는 칸인지 보여 줌 */
+function drawFolds() {
+  document.querySelectorAll('.dt-fold').forEach((fold) => {
+    const hint = fold.querySelector('[data-hint]');
+    const filled = [...fold.querySelectorAll('input:not([type=file]),textarea')].filter((el) => !el.closest('[hidden]') && el.id !== 'docNo' && el.value.trim());
+    hint.textContent = filled.map((el) => (el.id === 'validDays' ? `${el.value}일 동안 유효` : el.value.trim())).join(', ') || hint.dataset.hint;
+    fold.classList.toggle('is-filled', !!filled.length);
+  });
+}
+
 function fillForm() {
   document.querySelectorAll('[data-bind]').forEach((el) => {
     const value = getPath(el.dataset.bind);
@@ -77,23 +89,23 @@ function fillForm() {
   $('dateLabel').textContent = doc.type === 'quote' ? '견적일' : '거래일';
   $('toStatement').hidden = doc.type !== 'quote';
   $('stampClear').hidden = !stampImage;
-  $('docCount').textContent = store.docs().length;
+  $('newDoc').hidden = showSample;
+  countDocs();
   $('clientList').replaceChildren(...store.clients().map((c) => new Option(c.person || '', c.name)));
   drawItems();
 }
 
 /* ---------- 품목 ---------- */
-const ITEM_FIELDS = [
-  ['date', '거래한 날 (비우면 거래일)', 'dt-wide'], ['name', '품목', 'dt-wide'], ['spec', '규격', ''], ['qty', '수량', '', 'decimal'], ['unit', '단위', ''],
-  ['price', '단가', 'dt-half', 'decimal'], ['note', '비고', 'dt-half'],
-];
+const ITEM_FIELDS = [['name', '품목', 'dt-wide'], ['qty', '수량', '', 'decimal'], ['price', '단가', 'dt-rest', 'decimal']];
+const ITEM_MORE = [['spec', '규격', ''], ['unit', '단위', ''], ['note', '비고', ''], ['date', '거래한 날 (비우면 거래일)', 'dt-wide']]; // 접어 두는 칸
 
 function itemRow(item) {
   const row = document.createElement('div');
   row.className = `dt-item${item.discount ? ' dt-discount' : ''}`;
-  for (const [key, label, cls, mode] of ITEM_FIELDS) {
-    if (item.discount && ['spec', 'qty', 'unit'].includes(key)) continue;
-    if (key === 'date' && doc.type !== 'statement') continue;
+  const amount = document.createElement('output');
+  amount.textContent = `${won(lineAmount(item, doc.vat).total)}원`;
+  const isShown = ([key]) => !(item.discount && ['spec', 'qty', 'unit'].includes(key)) && !(key === 'date' && doc.type !== 'statement');
+  const field = ([key, label, cls, mode]) => {
     const wrap = document.createElement('label');
     wrap.className = cls;
     wrap.textContent = item.discount ? { name: '할인 이름', price: '할인 금액' }[key] ?? label : label;
@@ -103,15 +115,19 @@ function itemRow(item) {
     input.addEventListener('input', () => { item[key] = input.value; amount.textContent = `${won(lineAmount(item, doc.vat).total)}원`; edited(); });
     if (key === 'price') input.addEventListener('blur', () => { input.value = FORMAT.money(input.value); item.price = input.value; });
     wrap.append(input);
-    row.append(wrap);
-  }
-  const amount = document.createElement('output');
-  amount.textContent = `${won(lineAmount(item, doc.vat).total)}원`;
+    return wrap;
+  };
+  const extra = ITEM_MORE.filter(isShown);
+  const more = document.createElement('details');
+  more.className = 'dt-fold dt-wide';
+  more.innerHTML = '<summary><b>더 적기</b><span></span></summary><div class="dt-item-more"></div>';
+  more.querySelector('span').dataset.hint = extra.map(([key, label]) => (key === 'date' ? '날짜' : label)).join(', ');
+  more.lastElementChild.append(...extra.map(field));
   const remove = document.createElement('button');
   Object.assign(remove, { type: 'button', className: 'dt-remove', textContent: '지우기' });
   remove.setAttribute('aria-label', `${item.name || '빈 품목'} 지우기`);
   remove.addEventListener('click', () => removeItem(item));
-  row.append(amount, remove);
+  row.append(...ITEM_FIELDS.filter(isShown).map(field), more, amount, remove);
   return row;
 }
 
@@ -155,6 +171,8 @@ function changed() {
   $('sumTax').textContent = `${won(sum.tax)}원`;
   $('sumTotal').textContent = `${won(sum.total)}원`;
   $('barTotal').textContent = `${won(sum.total)}원`;
+  $('newDoc').hidden = showSample;
+  drawFolds();
   if (!store.setDraft(PAGE_TYPE, doc)) $('storageNote').textContent = '이 브라우저에는 저장할 수 없어요. 창을 닫으면 내용이 사라지니 PDF로 저장해 두세요.';
   clearTimeout(drawTimer);
   drawTimer = setTimeout(draw, 150);
@@ -178,7 +196,7 @@ async function draw() {
 function rememberDoc() {
   const saved = clone({ ...doc, savedAt: new Date().toISOString() });
   const ok = store.setDocs([saved, ...store.docs().filter((d) => d.id !== doc.id)]) && store.rememberClient({ ...doc.client });
-  $('docCount').textContent = store.docs().length;
+  countDocs();
   return ok;
 }
 
@@ -196,7 +214,7 @@ async function output(kind, how) {
     if (how === 'share') {
       if (!await shareFile(...file)) return;
     } else saveFile(...file);
-    if (kept) toast(how === 'share' ? '파일을 만들었어요' : '저장했어요'); else toast('파일은 만들었지만 지난 문서에는 남기지 못했어요');
+    if (kept) toast(`${how === 'share' ? '파일을 만들었어요' : '저장했어요'}${doc.supplier.name.trim() ? '' : '. 내 상호가 비어 있으니 확인해 주세요'}`); else toast('파일은 만들었지만 지난 문서에는 남기지 못했어요');
   } catch (e) { toast(e.message); } finally { buttons.forEach((b) => { b.disabled = false; }); }
 }
 
@@ -244,9 +262,9 @@ function drawDocs() {
         const before = store.docs();
         store.setDocs(before.filter((x) => x.id !== d.id));
         drawDocs();
-        $('docCount').textContent = store.docs().length;
+        countDocs();
         $('docs').close();
-        toast('지난 문서를 지웠어요', () => { store.setDocs(before); $('docCount').textContent = before.length; });
+        toast('지난 문서를 지웠어요', () => { store.setDocs(before); countDocs(); });
       }),
     );
     li.append(line('dt-line', d.client.name || '거래처 없음', `${won(totals(d).total)}원`), line('dt-note', `${TYPE_NAME[d.type] ?? ''} ${d.no} (${d.date})`), buttons);

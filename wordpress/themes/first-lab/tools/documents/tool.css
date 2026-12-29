@@ -40,9 +40,22 @@
 :is(.dt-tabs,.dt-segments) :checked+span{background:var(--ink);color:#fff}
 
 .dt-item{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:8px;padding:14px 0;border-bottom:1px solid var(--line)}
-.dt-item label{grid-column:span 2}
+:is(.dt-item,.dt-item-more) label{grid-column:span 2}
 .dt-item .dt-wide{grid-column:1/-1}
-.dt-item .dt-half{grid-column:span 3}
+.dt-item .dt-rest{grid-column:span 4}
+.dt-item-more{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:8px;padding-bottom:8px}
+/* 꼭 필요하지 않은 칸은 접어 둠 */
+.dt-fold summary{display:flex;gap:8px;align-items:center;min-height:44px;color:var(--soft);font-size:15px;cursor:pointer;list-style:none}
+.dt-fold summary::-webkit-details-marker{display:none}
+.dt-fold summary::before{content:"+";flex:none;width:24px;height:24px;border:1px solid var(--line);border-radius:4px;color:var(--ink);font-size:18px;line-height:21px;text-align:center}
+.dt-fold[open] summary::before{content:"−"}
+.dt-fold summary b{flex:none;color:var(--ink);font-weight:600}
+.dt-fold summary span{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.dt-fold.is-filled summary span{color:var(--blue)}
+.dt-fold summary:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+.dt-grid+.dt-fold{margin-top:8px}
+.dt-alone{padding:10px 0;border-block:2px solid var(--ink)}
+.dt-alone summary b{font-size:19px;font-weight:700}
 .dt-item output{grid-column:span 4;align-self:center;font-weight:600;font-size:17px}
 .dt-item .dt-remove{grid-column:span 2}
 .dt-discount .dt-wide input,.dt-discount output{color:var(--red)}

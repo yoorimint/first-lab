@@ -6,12 +6,12 @@ import { openEditor, setupEditor } from './editor.js';
 import { canShare, isInApp, safeName, saveFile, shareFile } from './output.js';
 import { fileSize } from './ranges.js';
 import { addSources, canUndo, change, editPages, now, onChange, orderFiles, picked, pickedIndexes, replaceAll, sources, undo } from './state.js';
-import { GROUPS, TASKS } from './tasks.js';
+import { GROUPS, QUICK, TASKS } from './tasks.js';
 import { NeedPassword, openImage, openPdf } from './view.js';
 
 const $ = (id) => document.getElementById(id);
 const root = document.querySelector('.pt');
-const HOME = root.dataset.task; // 이 페이지의 대표 일 (pages.json 의 type)
+let job = ''; // 첫 화면에서 고른 일 (큰 단추가 이 일을 함). 파일부터 열었으면 ''
 let waiting = null; // 파일을 고른 뒤 이어서 할 일
 let results = [];
 let unsaved = false;
@@ -47,6 +47,7 @@ async function busy(label, fn) {
 }
 
 /* ---------- 파일 넣기 ---------- */
+const ANY_FILE = $('file').accept;
 const isPdf = (f) => f.type === 'application/pdf' || /\.pdf$/i.test(f.name);
 const isImage = (f) => f.type.startsWith('image/') || /\.(jpe?g|png|webp|gif|bmp|heic|avif)$/i.test(f.name);
 
@@ -132,10 +133,18 @@ function showResult(files) {
 }
 
 /* ---------- 할 일 ---------- */
+function pickFiles(id) {
+  waiting = id;
+  $('file').accept = id === 'frompic' ? 'image/*' : ANY_FILE;
+  $('file').click();
+  $('file').accept = ANY_FILE;
+}
+
 function runTask(id) {
   const task = TASKS[id];
   if ($('menu').open) $('menu').close();
-  if (!now.pages.length) { waiting = id; $('file').click(); return; }
+  if (!now.pages.length) { job = id; pickFiles(id); return; }
+  if (id === 'merge' && now.files.length < 2) { job = id; draw(); pickFiles(id); return; }
   if (task.open === 'compare') { busy('비교하는 중', openCompare); return; }
   if (task.open) { openEditor(now.pages[pickedIndexes()[0] ?? 0], task.open); return; }
   if (task.fields || task.hint) askOptions(task); else perform(task, {});
@@ -209,13 +218,26 @@ function drawFiles() {
   }));
 }
 
+/** 지금 무엇을 하면 되는지 한 줄 */
+function guide() {
+  if (job === 'merge' && now.files.length < 2) return '합칠 파일이 하나뿐이에요. "파일 더 넣기"를 눌러 주세요.';
+  if (job === 'merge') return '이 순서대로 합쳐요. 맞으면 아래 "합치기"를 누르세요.';
+  if (job && TASKS[job].open) return '다 썼으면 아래 "PDF 만들기"를 누르세요.';
+  if (job && TASKS[job].save) return `맞는 파일이면 아래 "${TASKS[job].button}"를 누르세요.`;
+  return matchMedia('(pointer:coarse)').matches ? '쪽을 길게 눌러 끌면 순서가 바뀌어요.' : '쪽을 끌면 순서가 바뀌고, 누르면 여러 개를 고를 수 있어요.';
+}
+
 function draw() {
   const has = now.pages.length > 0;
   root.classList.toggle('has-pages', has);
   $('work').hidden = !has;
   $('bar').hidden = !has;
   $('start').hidden = has;
-  $('undo').disabled = !canUndo();
+  if (!has && !waiting) job = '';
+  $('undo').hidden = !canUndo();
+  $('todo').hidden = !!job;
+  $('say').textContent = guide();
+  $('goMain').textContent = (TASKS[job]?.save && TASKS[job].button) || 'PDF 만들기';
   $('count').textContent = `모두 ${now.pages.length}쪽`;
   $('barPick').hidden = !picked.size;
   $('barMain').hidden = !!picked.size;
@@ -246,14 +268,20 @@ const menu = () => GROUPS.map(([title, tasks]) => {
 $('startMenu').append(...menu());
 $('menuList').append(...menu());
 
-const main = TASKS[HOME] ?? TASKS.merge; // 'all'(전체 기능 페이지)이면 그대로 PDF 저장
-$('goMain').textContent = HOME in TASKS ? main.button : 'PDF로 저장';
-$('goMain').addEventListener('click', () => (main === TASKS.merge ? perform(main, {}) : runTask(HOME)));
-$('goPdf').hidden = main === TASKS.merge;
-$('goPdf').addEventListener('click', () => perform(TASKS.merge, {}));
+const quickButton = (withHint) => ([id, hint, name = TASKS[id].name]) => {
+  const b = Object.assign(document.createElement('button'), { type: 'button', onclick: () => runTask(id) });
+  b.append(Object.assign(document.createElement('b'), { textContent: name }));
+  if (withHint) b.append(Object.assign(document.createElement('span'), { textContent: hint }));
+  return b;
+};
+$('quick').append(...QUICK.map(quickButton(true)));
+$('todoList').append(...QUICK.filter(([id]) => id !== 'frompic').map(quickButton(false)));
+
+const mergeReady = () => job === 'merge' && now.files.length > 1; // 순서를 보고 눌렀으니 더 묻지 않고 합침
+$('goMain').addEventListener('click', () => (TASKS[job]?.save && !mergeReady() ? runTask(job) : perform(TASKS.merge, {})));
 $('openMenu').addEventListener('click', () => $('menu').showModal());
 $('undo').addEventListener('click', undo);
-$('reset').addEventListener('click', () => { change({ pages: [] }); toast('모두 비웠어요', true); });
+$('reset').addEventListener('click', () => { change({ pages: [] }); toast('처음으로 돌아왔어요', true); });
 $('sortFiles').addEventListener('click', () => orderFiles([...now.files].sort((a, b) => a.name.localeCompare(b.name, 'ko', { numeric: true }))));
 
 const onPicked = {
@@ -269,14 +297,14 @@ const onPicked = {
 document.querySelectorAll('[data-picked]').forEach((b) => b.addEventListener('click', () => onPicked[b.dataset.picked]()));
 
 $('file').addEventListener('change', (e) => { const list = [...e.target.files]; e.target.value = ''; takeFiles(list); });
-$('file').addEventListener('cancel', () => { waiting = null; });
+$('file').addEventListener('cancel', () => { waiting = null; draw(); });
 $('askCancel').addEventListener('click', () => $('ask').close());
 $('menuClose').addEventListener('click', () => $('menu').close());
 $('pwCancel').addEventListener('click', () => $('pwBox').close(''));
 $('doneSave').addEventListener('click', () => { results.forEach(saveFile); unsaved = false; $('doneSave').textContent = '다시 저장'; toast('저장했어요. 내려받기(다운로드) 폴더를 보세요'); });
 $('doneShare').addEventListener('click', async () => { if (await shareFile(results[0])) unsaved = false; });
-$('done').addEventListener('close', () => { $('doneSave').textContent = '기기에 저장'; });
-$('doneClose').addEventListener('click', () => $('done').close());
+$('done').addEventListener('close', () => { $('doneSave').textContent = '저장하기'; });
+$('doneClose').addEventListener('click', () => { $('done').close(); job = ''; draw(); });
 $('busy').addEventListener('cancel', (e) => e.preventDefault());
 
 let over = 0; // 끌어온 파일이 화면 위에 있을 때만 표시

@@ -53,3 +53,11 @@ test('글에 적은 기능 수와 실제 기능 수, 페이지 대표 기능', (
   for (const [, n] of said.matchAll(/(\d+)가지/g)) assert.equal(Number(n), ids.length);
   for (const page of Object.values(JSON.parse(readFileSync(new URL('pages.json', base), 'utf8')))) assert.ok(page.type === 'all' || ids.includes(page.type), page.type);
 });
+
+test('첫 화면: 자주 하는 일 8개까지, 실제 있는 기능만, 단추에는 하는 일만', () => {
+  const source = readFileSync(new URL('js/tasks.js', base), 'utf8');
+  const quick = [...source.slice(source.indexOf('export const QUICK')).matchAll(/^ {2}\['(\w+)', '([^']+)'/gm)];
+  assert.ok(quick.length > 0 && quick.length <= 8);
+  for (const [, id, hint] of quick) { assert.match(source, new RegExp(`^ {4}${id}: \\{`, 'm')); assert.ok(hint.length <= 14, hint); }
+  for (const [, label] of source.matchAll(/button: '([^']+)'/g)) assert.doesNotMatch(label, /저장/); // '저장하기'는 마지막 창에서 한 번만
+});

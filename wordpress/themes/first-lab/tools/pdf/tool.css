@@ -16,12 +16,24 @@
 .pt-head{display:flex;gap:12px;justify-content:space-between;align-items:center}
 .pt-actions{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:16px}
 
-/* 파일 넣기 */
-.pt-drop{position:relative;display:grid;justify-items:center;align-content:center;gap:14px;min-height:min(46vh,340px);padding:32px max(20px,5vw);background:var(--blue);color:#fff;text-align:center;cursor:pointer}
-.pt-drop b{font-size:clamp(22px,5vw,32px);line-height:1.3;font-weight:700}
-.pt .pt-drop .pt-main{min-height:56px;padding:12px 36px;font-size:19px}
-.pt-drop small{max-width:44ch;font-size:15px;line-height:1.5}
-.pt.is-over :is(.pt-drop,.pt-board){box-shadow:inset 0 0 0 6px #ffe14d}
+/* 첫 화면: 자주 하는 일을 먼저, 나머지는 접어 둠 */
+.pt-hello{padding:22px max(14px,4vw) 18px;background:var(--blue);color:#fff}
+.pt .pt-ask{margin:0 0 12px;font-size:clamp(21px,5vw,28px);font-weight:700;line-height:1.3}
+.pt-quick{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;min-height:178px}
+.pt .pt-quick button{flex-direction:column;align-items:flex-start;gap:3px;min-height:84px;padding:12px 14px;border:0;text-align:left}
+.pt-quick b{font-size:19px;line-height:1.3}
+.pt-quick span{font-size:14.5px;font-weight:400;line-height:1.35;color:var(--soft)}
+.pt .pt-quick button:hover b{color:var(--blue);text-decoration:underline}
+.pt-drop{position:relative;display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;margin-top:14px;cursor:pointer}
+.pt .pt-drop .pt-button{background:none;border-color:#fff;color:#fff}
+.pt-drop small{font-size:15px}
+.pt-more summary{padding:16px max(16px,4vw);font-size:17px;font-weight:600;cursor:pointer}
+.pt-more .pt-menu{padding-top:4px}
+.pt-todo{padding:0 max(16px,4vw) 14px}
+.pt-todo>div{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.pt .pt-todo button{flex:1 0 auto;padding:6px 10px;font-size:15px;min-height:48px}
+.pt-todo button b{font-weight:600}
+.pt.is-over :is(.pt-hello,.pt-board){box-shadow:inset 0 0 0 6px #ffe14d}
 .pt-menu{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:22px 28px;padding:24px max(16px,4vw) 32px}
 .pt .pt-menu h3{margin:0 0 8px;padding:0;border:0;font-size:17px;font-weight:700;line-height:1.4}
 .pt-menu section>div{display:flex;flex-wrap:wrap;gap:6px}
@@ -52,10 +64,10 @@ dialog .pt-menu{padding:16px 0 0}
 .pt-card.is-before::after{left:-10px}.pt-card.is-after::after{right:-10px}
 .pt-card.is-bad .pt-pick::after{content:"미리 볼 수 없는 쪽";position:absolute;font-size:14px;color:var(--soft)}
 .pt-card-tools{display:grid;grid-template-columns:repeat(3,1fr);border-top:1px solid var(--line)}
-.pt .pt-card-tools button{padding:0;border:0;border-radius:0}
+.pt .pt-card-tools button{flex-direction:column;gap:1px;min-height:52px;padding:4px 0;border:0;border-radius:0;font-size:14px}
 .pt .pt-card-tools button+button{border-left:1px solid var(--line)}
 .pt .pt-card-tools button:hover{background:#eef1f7}
-.pt-card-tools svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.pt-card-tools svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 .pt-ghost{position:fixed;z-index:9;left:0;top:0;width:96px;pointer-events:none;opacity:.92}
 .pt-ghost canvas{width:100%;height:auto;background:#fff;box-shadow:4px 5px 0 rgb(0 0 0/.3)}
 .pt-ghost b{position:absolute;right:-10px;top:-10px;padding:2px 8px;border-radius:3px;background:#ffe14d;color:var(--ink)}
@@ -119,6 +131,14 @@ dialog .pt-menu{padding:16px 0 0}
 .pt .pt-toast button{flex:none;min-height:36px;background:none;color:#fff;border-color:#8b909c}
 
 @media(max-width:599px){
+  .pt-hello{padding-top:16px}
+  .pt-quick{grid-template-columns:repeat(2,1fr);gap:8px;min-height:320px}
+  .pt .pt-quick button{min-height:74px;padding:9px 12px}
+  .pt-quick b{font-size:18px}
+  .pt-quick span{font-size:14px}
+  .pt-top{gap:6px}
+  .pt-top output{font-size:17px}
+  .pt .pt-top :is(button,.pt-button){padding:8px;font-size:15px}
   .pt .pt-board{grid-template-columns:repeat(2,minmax(0,1fr))}
   .pt-ed-top{gap:4px;flex-wrap:nowrap}
   .pt .pt-ed-top button{min-width:0;padding:6px 0;flex:1 1 40px}

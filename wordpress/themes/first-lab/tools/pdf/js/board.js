@@ -56,7 +56,7 @@ function makeCard(page) {
   const card = document.createElement('li');
   card.className = 'pt-card';
   card.dataset.id = page.id;
-  card.innerHTML = `<button type="button" class="pt-pick"><canvas></canvas><span class="pt-no"></span></button><div class="pt-card-tools"><button type="button" data-do="turn">${ICON.turn}</button><button type="button" data-do="open">${ICON.open}</button><button type="button" data-do="drop">${ICON.drop}</button></div>`;
+  card.innerHTML = `<button type="button" class="pt-pick"><canvas></canvas><span class="pt-no"></span></button><div class="pt-card-tools"><button type="button" data-do="turn">${ICON.turn}돌리기</button><button type="button" data-do="open">${ICON.open}쓰기</button><button type="button" data-do="drop">${ICON.drop}빼기</button></div>`;
   watcher.observe(card);
   return card;
 }
@@ -77,7 +77,7 @@ export function drawBoard() {
     const pick = card.querySelector('.pt-pick');
     pick.setAttribute('aria-pressed', on);
     pick.setAttribute('aria-label', `${i + 1}쪽 고르기`);
-    const names = { turn: '오른쪽으로 돌리기', open: '크게 보고 고치기', drop: '빼기' };
+    const names = { turn: '돌리기', open: '크게 보고 쓰기', drop: '빼기' };
     card.querySelectorAll('[data-do]').forEach((b) => { b.title = names[b.dataset.do]; b.setAttribute('aria-label', `${i + 1}쪽 ${names[b.dataset.do]}`); });
     if (card.shown) ask(card);
   });

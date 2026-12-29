@@ -143,5 +143,31 @@ class ToolFilesTest(unittest.TestCase):
             self.assertIn("부가세 별도,부가세 포함,부가세 없음", xml[0])
 
 
+class EasyToUse(unittest.TestCase):
+    """12/29 운영자 '쓰기 편하고 직관적이어야 계속 방문한다' — 기준은 CLAUDE.md '도구 만들 때'."""
+
+    TOOLS = sorted((ROOT / "wordpress/themes/first-lab/tools").glob("*/app.html"))
+
+    def test_few_fields_at_first(self):
+        """처음부터 펼쳐진 칸은 8개까지 (품목 칸 3개는 js 가 만듦, 한 종류 문서에만 나오는 칸은 빼고 셈)."""
+        for app in self.TOOLS:
+            shown = re.sub(r"<(dialog|details)\b.*?</\1>|<fieldset data-only.*?</fieldset>", "", app.read_text(), flags=re.S)
+            fields = re.findall(r'<(?:textarea|select|input(?![^>]*type="(?:radio|file|checkbox)"))\b', shown)
+            self.assertLessEqual(len(fields), 8, app)
+
+    def test_buttons_say_what_they_do(self):
+        for app in self.TOOLS:
+            for attrs, inner in re.findall(r"<button\b([^>]*)>(.*?)</button>", app.read_text(), flags=re.S):
+                self.assertTrue(re.sub(r"<[^>]+>", "", inner).strip() or "aria-label" in attrs, f"{app}: 이름 없는 단추")
+
+    def test_short_lead(self):
+        """도구가 첫 화면에 보이게, 위 설명은 짧게."""
+        for page in (ROOT / "wordpress/themes/first-lab/tools").glob("*/*.html"):
+            text = page.read_text()
+            if "{app}" in text:
+                lead = re.sub(r"<[^>]+>", "", text.split("{app}")[0]).strip()
+                self.assertLessEqual(len(lead), 90, page)
+
+
 if __name__ == "__main__":
     unittest.main()

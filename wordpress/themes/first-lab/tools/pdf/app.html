@@ -1,12 +1,15 @@
 <div class="pt alignfull" data-task="{type}">
   <section id="start" class="pt-start" aria-label="파일 넣기">
-    <label class="pt-drop">
-      <input type="file" id="file" multiple accept="application/pdf,.pdf,image/*">
-      <b>PDF나 사진을 여기에 놓으세요</b>
-      <span class="pt-main">파일 고르기</span>
-      <small>여러 개를 한꺼번에 넣어도 돼요. 파일은 서버로 보내지 않고 이 기기 안에서만 처리해요.</small>
-    </label>
-    <div class="pt-menu" id="startMenu"></div>
+    <div class="pt-hello">
+      <p class="pt-ask" id="askJob">무엇을 할까요?</p>
+      <div class="pt-quick" id="quick" role="group" aria-labelledby="askJob"></div>
+      <label class="pt-drop">
+        <input type="file" id="file" multiple accept="application/pdf,.pdf,image/*">
+        <span class="pt-button">파일부터 열기</span>
+        <small>PDF나 사진을 여기로 끌어다 놓아도 돼요</small>
+      </label>
+    </div>
+    <details class="pt-more"><summary>다른 기능 모두 보기</summary><div class="pt-menu" id="startMenu"></div></details>
     <noscript><p class="pt-say">자바스크립트를 켜야 쓸 수 있어요.</p></noscript>
   </section>
 
@@ -14,22 +17,22 @@
     <div class="pt-top">
       <output id="count">0쪽</output>
       <label class="pt-button" for="file">파일 더 넣기</label>
-      <button type="button" id="undo" disabled>되돌리기</button>
-      <button type="button" id="reset">모두 비우기</button>
+      <button type="button" id="undo">되돌리기</button>
+      <button type="button" id="reset">처음으로</button>
     </div>
+    <div class="pt-todo" id="todo"><b id="todoTitle">이 파일로 할 일</b><div id="todoList" role="group" aria-labelledby="todoTitle"></div></div>
     <div id="files" class="pt-files" hidden>
       <div class="pt-files-head"><b>파일 순서</b><button type="button" id="sortFiles">이름순으로</button></div>
       <ol id="fileList"></ol>
     </div>
-    <p class="pt-say">쪽을 끌면 순서가 바뀌고, 누르면 골라져요. 휴대폰에서는 길게 누른 뒤 끄세요.</p>
+    <p class="pt-say" id="say"></p>
     <ol id="board" class="pt-board"></ol>
   </section>
 
   <div id="bar" class="pt-bar" role="group" aria-label="할 일" hidden>
     <div id="barMain">
-      <button type="button" id="openMenu">기능 전체</button>
-      <button type="button" id="goPdf">PDF 저장</button>
-      <button type="button" id="goMain" class="pt-main">저장</button>
+      <button type="button" id="openMenu">다른 기능</button>
+      <button type="button" id="goMain" class="pt-main">PDF 만들기</button>
     </div>
     <div id="barPick" hidden>
       <output id="pickCount"></output>
@@ -38,14 +41,14 @@
       <button type="button" data-picked="back">뒤로 ▶</button>
       <button type="button" data-picked="copy">복제</button>
       <button type="button" data-picked="drop">빼기</button>
-      <button type="button" data-picked="save" class="pt-main">이 쪽만 저장</button>
+      <button type="button" data-picked="save" class="pt-main">이 쪽만 뽑기</button>
       <button type="button" data-picked="more">다른 기능</button>
       <button type="button" data-picked="none">고르기 취소</button>
     </div>
   </div>
 
   <dialog id="menu" aria-labelledby="menuTitle">
-    <div class="pt-head"><h2 class="pt-title" id="menuTitle">기능 전체</h2><button type="button" id="menuClose">닫기</button></div>
+    <div class="pt-head"><h2 class="pt-title" id="menuTitle">다른 기능</h2><button type="button" id="menuClose">닫기</button></div>
     <p class="pt-hint" id="menuHint">쪽을 먼저 골라 두면 그 쪽에만 할 수 있는 기능도 있어요.</p>
     <div class="pt-menu" id="menuList"></div>
   </dialog>
@@ -75,7 +78,7 @@
     <h2 class="pt-title" id="doneTitle">다 만들었어요</h2>
     <p class="pt-done"><b id="doneName"></b><span id="doneInfo"></span></p>
     <p class="pt-hint" id="doneInApp" hidden>지금 보는 앱 안에서는 저장이 안 될 수 있어요. 크롬이나 사파리에서 이 페이지를 열어 주세요.</p>
-    <div class="pt-actions"><button type="button" id="doneSave" class="pt-main">기기에 저장</button><button type="button" id="doneShare">카톡·메일로 보내기</button><button type="button" id="doneClose">이어서 고치기</button></div>
+    <div class="pt-actions"><button type="button" id="doneSave" class="pt-main">저장하기</button><button type="button" id="doneShare">카톡·메일로 보내기</button><button type="button" id="doneClose">이어서 고치기</button></div>
   </dialog>
 
   <dialog id="editor" class="pt-editor" aria-label="쪽에 쓰기">

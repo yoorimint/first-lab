@@ -3,7 +3,7 @@
     <div class="dt-head">
       <h2 class="dt-title">내용 적기</h2>
       <div class="dt-actions">
-        <button type="button" id="openDocs">지난 문서 <b id="docCount">0</b></button>
+        <button type="button" id="openDocs">지난 문서 <b id="docCount"></b></button>
         <button type="button" id="newDoc">새로 쓰기</button>
       </div>
     </div>
@@ -17,11 +17,16 @@
       <legend>받는 곳</legend>
       <div class="dt-grid">
         <label class="dt-wide">상호 또는 이름<input id="clientName" data-bind="client.name" list="clientList" autocomplete="off"></label>
+      </div>
+      <details class="dt-fold">
+        <summary><b>더 적기</b><span data-hint="담당자, 연락처, 사업자등록번호, 주소"></span></summary>
+        <div class="dt-grid">
         <label>담당자<input id="clientPerson" data-bind="client.person" autocomplete="off" placeholder="예: 김담당 과장"></label>
         <label>연락처<input id="clientTel" data-bind="client.tel" autocomplete="off" inputmode="tel"></label>
         <label>사업자등록번호<input id="clientBiz" data-bind="client.bizNo" data-format="biz" inputmode="numeric" autocomplete="off"><small class="dt-warn" hidden>번호를 다시 확인해 주세요</small></label>
         <label>주소<input id="clientAddr" data-bind="client.addr" autocomplete="off"></label>
-      </div>
+        </div>
+      </details>
       <datalist id="clientList"></datalist>
     </fieldset>
 
@@ -44,20 +49,14 @@
       </dl>
     </fieldset>
 
-    <fieldset>
-      <legend>날짜와 조건</legend>
+    <fieldset data-only="statement">
+      <legend>외상값</legend>
       <div class="dt-grid">
-        <label><span id="dateLabel">날짜</span><input id="docDate" type="date" data-bind="date"></label>
-        <label>문서 번호<input id="docNo" data-bind="no" autocomplete="off"></label>
-        <label data-only="quote">유효기간 (일)<input id="validDays" data-bind="validDays" inputmode="numeric" autocomplete="off"></label>
-        <label data-only="quote">납기<input id="delivery" data-bind="delivery" autocomplete="off" placeholder="예: 발주 후 7일"></label>
-        <label data-only="quote" class="dt-wide">결제조건<input id="payment" data-bind="payment" autocomplete="off" placeholder="예: 납품 후 현금"></label>
-        <label data-only="statement">전미수금<input id="prevDue" data-bind="prevDue" data-format="money" inputmode="numeric" autocomplete="off"></label>
-        <label data-only="statement">입금액<input id="paid" data-bind="paid" data-format="money" inputmode="numeric" autocomplete="off"></label>
-        <label class="dt-wide">비고<textarea id="memo" data-bind="memo" rows="2"></textarea></label>
-        <label class="dt-wide dt-check" data-only="statement"><input type="checkbox" id="twoCopies" data-bind="twoCopies">2부로 만들기 (공급받는자용, 공급자용)</label>
+        <label>전미수금<input id="prevDue" data-bind="prevDue" data-format="money" inputmode="numeric" autocomplete="off"></label>
+        <label>입금액<input id="paid" data-bind="paid" data-format="money" inputmode="numeric" autocomplete="off"></label>
+        <label class="dt-wide dt-check"><input type="checkbox" id="twoCopies" data-bind="twoCopies">2부로 만들기 (공급받는자용, 공급자용)</label>
       </div>
-      <p class="dt-note" data-only="statement">거래명세서는 세금계산서가 아니에요. 세금계산서를 발급할 거래라면 따로 발급해야 해요.</p>
+      <p class="dt-note">거래명세서는 세금계산서가 아니에요. 세금계산서를 발급할 거래라면 따로 발급해야 해요.</p>
     </fieldset>
 
     <fieldset>
@@ -65,19 +64,35 @@
       <p class="dt-note">한 번 적으면 다음 문서에도 그대로 들어가요.</p>
       <div class="dt-grid">
         <label>상호<input id="myName" data-bind="supplier.name" autocomplete="organization"></label>
-        <label>대표자<input id="myCeo" data-bind="supplier.ceo" autocomplete="off"></label>
         <label>사업자등록번호<input id="myBiz" data-bind="supplier.bizNo" data-format="biz" inputmode="numeric" autocomplete="off"><small class="dt-warn" hidden>번호를 다시 확인해 주세요</small></label>
+      </div>
+      <details class="dt-fold">
+        <summary><b>더 적기</b><span data-hint="대표자, 전화, 주소, 업태, 종목, 입금계좌, 도장"></span></summary>
+        <div class="dt-grid">
+        <label>대표자<input id="myCeo" data-bind="supplier.ceo" autocomplete="off"></label>
         <label>전화<input id="myTel" data-bind="supplier.tel" inputmode="tel" autocomplete="off"></label>
         <label class="dt-wide">주소<input id="myAddr" data-bind="supplier.addr" autocomplete="off"></label>
         <label>업태<input id="myType" data-bind="supplier.bizType" autocomplete="off"></label>
         <label>종목<input id="myItem" data-bind="supplier.bizItem" autocomplete="off"></label>
         <label class="dt-wide">입금계좌<input id="myBank" data-bind="supplier.bank" autocomplete="off" placeholder="은행, 계좌번호, 예금주"></label>
-      </div>
-      <div class="dt-actions">
-        <label class="dt-button">도장 사진 넣기<input type="file" id="stampFile" accept="image/png,image/jpeg,image/webp"></label>
-        <button type="button" id="stampClear" hidden>도장 빼기</button>
-      </div>
+        </div>
+        <div class="dt-actions">
+          <label class="dt-button">도장 사진 넣기<input type="file" id="stampFile" accept="image/png,image/jpeg,image/webp"></label>
+          <button type="button" id="stampClear" hidden>도장 빼기</button>
+        </div>
+      </details>
     </fieldset>
+    <details class="dt-fold dt-alone">
+        <summary><b>날짜와 조건</b><span data-hint=""></span></summary>
+        <div class="dt-grid">
+        <label><span id="dateLabel">날짜</span><input id="docDate" type="date" data-bind="date"></label>
+        <label>문서 번호<input id="docNo" data-bind="no" autocomplete="off"></label>
+        <label data-only="quote">유효기간 (일)<input id="validDays" data-bind="validDays" inputmode="numeric" autocomplete="off"></label>
+        <label data-only="quote">납기<input id="delivery" data-bind="delivery" autocomplete="off" placeholder="예: 발주 후 7일"></label>
+        <label data-only="quote" class="dt-wide">결제조건<input id="payment" data-bind="payment" autocomplete="off" placeholder="예: 납품 후 현금"></label>
+        <label class="dt-wide">비고<textarea id="memo" data-bind="memo" rows="2"></textarea></label>
+        </div>
+      </details>
     <p class="dt-note" id="storageNote">적은 내용은 이 기기에만 저장되고 서버로 보내지 않아요. 브라우저 기록을 지우거나 아이폰에서 오래 안 쓰면 사라질 수 있으니, 중요한 문서는 PDF나 백업 파일로 남겨 두세요.</p>
   </section>
 

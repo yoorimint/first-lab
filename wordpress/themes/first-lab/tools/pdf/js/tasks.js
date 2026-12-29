@@ -2,6 +2,7 @@
 //   name·hint  단추 글과 창의 설명        fields  창에서 물어볼 것 (없으면 바로 실행)
 //   edit(값, ctx)    작업대를 바꿈        save(값, ctx)  파일을 만들어 [{name, blob}] 로 돌려줌
 //   picks: true      쪽을 골라 두면 그 쪽만 하는 일
+//   단추 글은 하는 일만 적는다 ('저장'은 마지막 창에서 한 번만 나와야 헷갈리지 않음)
 import { compress } from './compress.js';
 import { addNumbers, addWatermark, cleanInfo, contentBox, cropMargins, fitA4, flattenForm, halve, manyUp, toPictures } from './effects.js';
 import { innerImages, readScan, toExcel, toImages, toSlides, toText, toWord } from './extract.js';
@@ -33,9 +34,9 @@ const EDITOR = (tool) => ({ open: tool });
 
 export const GROUPS = [
   ['쪽 정리', {
-    merge: { name: '합치기', hint: '넣은 파일을 보이는 순서대로 한 PDF로 만들어요.', button: '합쳐서 저장', save: (_, ctx) => ctx.savePdf() },
+    merge: { name: '합치기', hint: '넣은 파일을 보이는 순서대로 한 PDF로 만들어요.', button: '합치기', save: (_, ctx) => ctx.savePdf() },
     split: {
-      name: '나누기', button: '나눠서 저장',
+      name: '나누기', button: '나누기',
       fields: [
         radio('how', '어떻게 나눌까요?', [['each', '한 쪽씩 전부'], ['every', '몇 쪽씩 묶어서'], ['range', '쪽 번호를 직접 적기'], ['file', '넣은 파일별로']]),
         { ...number('n', '몇 쪽씩', 2, 1, 999), when: (v) => v.how === 'every' },
@@ -54,8 +55,8 @@ export const GROUPS = [
       },
     },
     extract: {
-      name: '고른 쪽만 저장', button: '이 쪽만 저장', hint: '쪽을 먼저 고르면 그 쪽만 저장해요.',
-      fields: [{ type: 'text', name: 'ranges', label: '저장할 쪽', start: () => pickedIndexes().map((i) => i + 1).join(', '), placeholder: '예: 1, 3-5' }],
+      name: '필요한 쪽만 뽑기', button: '뽑기', hint: '적은 쪽만 모아 PDF 하나로 만들어요.',
+      fields: [{ type: 'text', name: 'ranges', label: '뽑을 쪽', start: () => pickedIndexes().map((i) => i + 1).join(', '), placeholder: '예: 1, 3-5' }],
       save: async ({ ranges }, ctx) => [pdfFile(`${ctx.name}_고른쪽`, await ctx.pdf(parseGroups(ranges, now.pages.length).flat().map((i) => now.pages[i])))],
     },
     pick: {
@@ -138,7 +139,7 @@ export const GROUPS = [
   }],
   ['다른 파일로 바꾸기', {
     images: {
-      name: 'PDF를 사진으로', button: '사진으로 저장',
+      name: 'PDF를 사진으로', button: '사진으로 바꾸기',
       fields: [
         radio('format', '사진 종류', [['jpg', 'JPG (작은 용량)'], ['png', 'PNG (글자가 또렷)']]),
         radio('dpi', '크기', [['110', '작게'], ['160', '보통'], ['300', '크게 (인쇄용)']], '160'),
@@ -146,16 +147,16 @@ export const GROUPS = [
       ],
       save: async (v, ctx) => pack(`${ctx.name}_사진`, await toImages(await ctx.source(), { ...v, dpi: +v.dpi }, ctx.progress)),
     },
-    frompic: { name: '사진을 PDF로', hint: 'JPG·PNG 사진을 넣으면 한 장이 한 쪽이 돼요.', button: 'PDF로 저장', fields: [radio('margin', '종이', [['keep', '사진 비율 그대로'], ['0', 'A4에 꽉 차게'], ['28', 'A4, 여백 1cm']])], save: async ({ margin }, ctx) => [pdfFile(ctx.name, margin === 'keep' ? await ctx.pdf() : await fitA4(await ctx.pdf(), { margin: +margin }, {}))] },
-    word: { name: 'PDF를 워드로', button: '워드로 저장', hint: '글자와 줄, 칸이 나뉜 표를 옮겨요. 사진과 디자인은 옮기지 않아요.', fields: [], save: async (_, ctx) => [{ name: `${ctx.name}.docx`, blob: await toWord(await ctx.source(), ctx.progress) }] },
-    excel: { name: 'PDF를 엑셀로', button: '엑셀로 저장', hint: '줄과 칸을 찾아 옮기고, 금액은 계산되는 숫자로 넣어요. 칸이 복잡하게 합쳐진 표는 손볼 곳이 있을 수 있어요.', fields: [radio('one', '시트', [['', '쪽마다 시트 하나'], ['1', '한 시트에 모두']])], save: async (v, ctx) => [{ name: `${ctx.name}.xlsx`, blob: await toExcel(await ctx.source(), v, ctx.progress) }] },
-    ppt: { name: 'PDF를 파워포인트로', button: 'PPT로 저장', hint: '한 쪽이 슬라이드 한 장이 돼요. 모양은 똑같지만 그림이라 글자는 고칠 수 없어요.', fields: [], save: async (_, ctx) => [{ name: `${ctx.name}.pptx`, blob: await toSlides(await ctx.source(), ctx.progress) }] },
-    txt: { name: '글자만 뽑기', button: '글자 저장', hint: '글자만 메모장 파일(txt)로 저장해요.', fields: [], save: async (_, ctx) => [{ name: `${ctx.name}.txt`, blob: new Blob(['\ufeff', await toText(await ctx.source(), ctx.progress)], { type: 'text/plain' }) }] },
+    frompic: { name: '사진을 PDF로', hint: 'JPG·PNG 사진을 넣으면 한 장이 한 쪽이 돼요.', button: 'PDF로 바꾸기', fields: [radio('margin', '종이', [['keep', '사진 비율 그대로'], ['0', 'A4에 꽉 차게'], ['28', 'A4, 여백 1cm']])], save: async ({ margin }, ctx) => [pdfFile(ctx.name, margin === 'keep' ? await ctx.pdf() : await fitA4(await ctx.pdf(), { margin: +margin }, {}))] },
+    word: { name: 'PDF를 워드로', button: '워드로 바꾸기', hint: '글자와 줄, 칸이 나뉜 표를 옮겨요. 사진과 디자인은 옮기지 않아요.', fields: [], save: async (_, ctx) => [{ name: `${ctx.name}.docx`, blob: await toWord(await ctx.source(), ctx.progress) }] },
+    excel: { name: 'PDF를 엑셀로', button: '엑셀로 바꾸기', hint: '줄과 칸을 찾아 옮기고, 금액은 계산되는 숫자로 넣어요. 칸이 복잡하게 합쳐진 표는 손볼 곳이 있을 수 있어요.', fields: [radio('one', '시트', [['', '쪽마다 시트 하나'], ['1', '한 시트에 모두']])], save: async (v, ctx) => [{ name: `${ctx.name}.xlsx`, blob: await toExcel(await ctx.source(), v, ctx.progress) }] },
+    ppt: { name: 'PDF를 파워포인트로', button: '파워포인트로 바꾸기', hint: '한 쪽이 슬라이드 한 장이 돼요. 모양은 똑같지만 그림이라 글자는 고칠 수 없어요.', fields: [], save: async (_, ctx) => [{ name: `${ctx.name}.pptx`, blob: await toSlides(await ctx.source(), ctx.progress) }] },
+    txt: { name: '글자만 뽑기', button: '글자 뽑기', hint: '글자만 메모장 파일(txt)로 저장해요.', fields: [], save: async (_, ctx) => [{ name: `${ctx.name}.txt`, blob: new Blob(['\ufeff', await toText(await ctx.source(), ctx.progress)], { type: 'text/plain' }) }] },
     photos: { name: '안에 든 사진 꺼내기', button: '사진 꺼내기', fields: [], hint: 'PDF에 들어 있는 사진만 원래 크기로 꺼내요.', save: async (_, ctx) => pack(`${ctx.name}_사진`, await innerImages(await ctx.source(), ctx.progress)) },
   }],
   ['용량·스캔', {
     compress: {
-      name: '용량 줄이기', button: '줄여서 저장',
+      name: '용량 줄이기', button: '용량 줄이기',
       fields: [radio('level', '얼마나 줄일까요?', [['light', '조금: 화질을 거의 그대로'], ['normal', '보통: 메일·제출용'], ['strong', '많이: 사진이 조금 흐려져요'], ['max', '최대: 쪽을 통째로 그림으로 (글자 복사 안 됨)']], 'normal')],
       async save(v, ctx) {
         const source = await ctx.source();
@@ -180,14 +181,14 @@ export const GROUPS = [
   }],
   ['암호·개인정보', {
     lock: {
-      name: '암호 걸기', button: '암호 걸어 저장', hint: '열 때 암호를 묻는 PDF로 저장해요. 잊으면 아무도 풀 수 없으니 꼭 적어 두세요.',
+      name: '암호 걸기', button: '암호 걸기', hint: '열 때 암호를 묻는 PDF로 저장해요. 잊으면 아무도 풀 수 없으니 꼭 적어 두세요.',
       fields: [{ type: 'password', name: 'pw', label: '암호', start: '', need: '암호를 적어 주세요' }, { type: 'password', name: 'again', label: '암호 한 번 더', start: '' }],
       async save({ pw, again }, ctx) {
         if (pw !== again) throw new Error('두 암호가 달라요');
         return [pdfFile(`${ctx.name}_암호`, await qpdf(await ctx.pdf(), ['--encrypt', pw, pw, '256', '--', 'IN', 'OUT']))];
       },
     },
-    unlock: { name: '암호 풀기', button: '암호 없이 저장', hint: '암호를 아는 PDF를 넣고 암호를 한 번 적으면, 다음부터 암호 없이 열리게 저장해요. 모르는 암호를 알아내지는 않아요.', fields: [], save: (_, ctx) => ctx.savePdf('_암호풀림') },
+    unlock: { name: '암호 풀기', button: '암호 풀기', hint: '암호를 아는 PDF를 넣고 암호를 한 번 적으면, 다음부터 암호 없이 열리게 저장해요. 모르는 암호를 알아내지는 않아요.', fields: [], save: (_, ctx) => ctx.savePdf('_암호풀림') },
     redact: { name: '개인정보 가리기', ...EDITOR('redact') },
     clean: { name: '문서 정보 지우기', button: '지우기', hint: '파일에 숨어 있는 만든 사람·제목·날짜와 딸린 파일을 지워요. 쪽에 보이는 내용은 그대로예요.', fields: [], async edit(_, ctx) { await ctx.replace(await cleanInfo(await ctx.pdf())); return '문서 정보를 지웠어요'; } },
     flatten: { name: '양식 굳히기', button: '굳히기', hint: '칸에 적은 내용과 메모를 쪽에 붙여, 받는 사람이 고칠 수 없게 해요.', fields: [], edit: whole(flattenForm) },
@@ -198,3 +199,15 @@ export const GROUPS = [
 ];
 
 export const TASKS = Object.assign({}, ...GROUPS.map(([, tasks]) => tasks));
+
+/** 첫 화면에 크게 보이는 일: [기능, 한 줄 설명, (다르게 부를 이름)]. 휴대폰 한 화면에 다 보이게 8개까지만 */
+export const QUICK = [
+  ['merge', '여러 파일을 하나로', 'PDF 합치기'],
+  ['split', '여러 개로 쪼개기', 'PDF 나누기'],
+  ['compress', '메일·접수용으로 작게'],
+  ['text', '빈칸 채우고 서명하기', '글자·서명 넣기'],
+  ['images', 'JPG 사진으로 저장'],
+  ['frompic', '사진 여러 장을 한 파일로'],
+  ['excel', '표를 엑셀에서 고치기'],
+  ['unlock', '열 때 암호 안 묻게'],
+];
