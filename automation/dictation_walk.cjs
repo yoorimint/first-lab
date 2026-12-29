@@ -133,7 +133,7 @@ async function walk(browser, name, option) {
     check(`${name} ${shape} 영상에 자막 넣기`, `${w}x${h}` === size && sec > 7 && sound, `${((Date.now() - from) / 1000).toFixed(1)}초, ${sec}초짜리, 소리 ${sound}`);
     await page.click('#other');
   }
-  const wide = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
+  const wide = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
   check(`${name} 옆으로 안 넘침`, wide <= 0, `${wide}`);
   check(`${name} 오류 없음`, !errors.length, errors.join(' / '));
 }

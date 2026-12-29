@@ -1,0 +1,64 @@
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Black+Han+Sans&family=Gaegu:wght@700&family=IBM+Plex+Sans+KR:wght@600&family=Jua&family=Nanum+Myeongjo:wght@800&family=Noto+Sans+KR:wght@900&display=swap">
+<div class="pt cd alignfull" data-task="{type}">
+  <section id="start" class="pt-start" aria-label="만들 것 고르기">
+    <div class="pt-hello">
+      <p class="pt-ask" id="askJob">무엇을 만들까요?</p>
+      <div class="pt-quick" role="group" aria-labelledby="askJob">
+        <button type="button" id="last" hidden><b>지난번 것 이어서</b><span id="lastName"></span></button>
+        <button type="button" data-kind="feed"><b>인스타 카드뉴스</b><span>세로 여러 장</span></button>
+        <button type="button" data-kind="video"><b>유튜브 썸네일</b><span>가로 한 장</span></button>
+        <button type="button" data-kind="square"><b>안내문·블로그 그림</b><span>정사각형 한 장</span></button>
+        <button type="button" data-kind="tall"><b>쇼츠·스토리 표지</b><span>휴대폰 화면 꽉 차게</span></button>
+      </div>
+      <p class="cd-note" id="lastNote" hidden>지난번 것은 이 브라우저에만 있어요. <button type="button" id="forget">지우기</button></p>
+    </div>
+    <noscript><p class="pt-say">자바스크립트를 켜야 쓸 수 있어요.</p></noscript>
+  </section>
+
+  <section id="work" class="pt-work cd-desk" aria-label="만들기" hidden>
+    <div class="cd-view">
+      <canvas id="view" class="cd-page" role="img" aria-label="만드는 그림"></canvas>
+      <div id="strip" class="cd-strip" role="group" aria-label="장 고르기" hidden></div>
+    </div>
+    <div class="cd-set">
+      <div>
+        <label class="cd-name" for="text">글</label>
+        <textarea id="text" rows="7" spellcheck="false"></textarea>
+        <button type="button" id="spread" hidden>글이 길어요. 문장마다 여러 장으로 나누기</button>
+        <div class="cd-row"><button type="button" id="strong">고른 말 강조</button><button type="button" id="clear">글 비우기</button></div>
+        <p class="pt-hint">첫 줄은 크게, 다음 줄은 작게 나와요. <b>빈 줄</b>을 넣으면 다음 장이 돼요.</p>
+      </div>
+      <label class="cd-name cd-kind">그림 크기<select id="kind"></select></label>
+      <div>
+        <p class="cd-name" id="lookName">모양</p>
+        <div id="looks" class="cd-looks" role="group" aria-labelledby="lookName"></div>
+        <div id="colors" class="cd-colors" role="group" aria-label="색"></div>
+        <label class="cd-name cd-kind cd-place" id="placeBox">글 자리<select id="place"><option value="bottom">아래</option><option value="middle">가운데</option><option value="top">위</option></select></label>
+      </div>
+      <div>
+        <p class="cd-name" id="photoName">사진</p>
+        <div class="cd-row" role="group" aria-labelledby="photoName">
+          <button type="button" id="pickPhoto">사진 넣기</button>
+          <button type="button" id="cut" hidden>사람만 오리기</button>
+          <button type="button" id="spreadPhoto" hidden>모든 장에 넣기</button>
+          <button type="button" id="drop" hidden>사진 빼기</button>
+        </div>
+        <label class="cd-zoom" id="zoomBox" hidden>사진 크기<input type="range" id="zoom" min="0.5" max="2.5" step="0.01" value="1"></label>
+        <p class="pt-hint" id="photoTip" hidden>그림 위에서 사진을 끌면 자리가 옮겨져요.</p>
+        <input type="file" id="file" accept="image/*" multiple hidden>
+      </div>
+      <details>
+        <summary>글씨 크기, 이름·번호 넣기</summary>
+        <div class="pt-fields">
+          <label class="pt-field">글씨 크기<select id="size"><option value="0.8">작게</option><option value="1" selected>보통</option><option value="1.25">크게</option></select></label>
+          <label class="pt-field">모든 장에 넣을 이름<input type="text" id="mark" maxlength="40" placeholder="@내계정, 가게 이름"></label>
+        </div>
+        <label class="cd-tick"><input type="checkbox" id="count"> 둘째 장부터 번호 넣기</label>
+      </details>
+    </div>
+  </section>
+
+  <div id="bar" class="pt-bar" role="group" aria-label="저장" hidden>
+    <div><button type="button" id="home">처음으로</button><button type="button" id="save" class="pt-main">저장하기</button></div>
+  </div>
+{ui}</div>

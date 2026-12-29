@@ -95,7 +95,7 @@ const SCREENS = { phone: devices['Galaxy S9+'], pc: { viewport: { width: 1280, h
     check('나눌 때 어떻게 저장할지 물음', (await page.innerText('#ask')).includes('따로따로'));
     const pieces = read(await save('#askGo'));
     check('6만 줄 나누기', pieces.reduce((n, p) => n + p.rows.length, 0) === 60000, String(pieces.length));
-    check('옆으로 안 넘침', await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+    check('옆으로 안 넘침', await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth));
     check('오류 없음', !errors.length, errors.join(' / '));
     console.log(`${screen} (6만 줄 열기 ${opened}ms, 저장까지 ${Date.now() - before}ms)\n  ${said.join('\n  ')}`);
     return said.every((s) => s.startsWith('통과'));
