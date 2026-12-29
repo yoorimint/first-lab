@@ -10,13 +10,14 @@ const NAMES = {
   time: '이용시간 승인시간 거래시간 사용시간 시간 이용시각 거래시각 time',
   who: '이용가맹점명 이용가맹점 가맹점명 이용하신가맹점 이용하신곳 이용하신가맹점명 가맹점 이용가맹점/은행명 가맹점명/국가명 사용처 이용처 쓴곳 거래기록사항 기재내용 보낸분/받는분 받는분/보낸분 의뢰인/수취인 상대방 상대방명 거래처명 거래처 상호명 상호 상품명 내용 거래내용 이용내용 이용내역 사용내역 적요 description merchant',
   amount: '국내이용금액 이용금액 승인금액 매출금액 거래금액 사용금액 결제금액 이용원금 원화금액 매입금액 합계금액 금액 청구금액 결제원금 원금 amount',
-  out: '출금액 출금금액 찾으신금액 출금 지급금액 지급액 인출금액 보내신금액 쓴돈 지출',
-  in: '입금액 입금금액 맡기신금액 입금 받으신금액 들어온돈 수입',
+  out: '출금액 출금금액 찾으신금액 출금 지급금액 지급액 인출금액 보내신금액 쓴돈 세지않은나간돈 지출',
+  in: '입금액 입금금액 맡기신금액 입금 받으신금액 들어온돈 세지않은들어온돈 수입',
   left: '잔액 거래후잔액 거래후잔고 통장잔액 balance',
   gone: '취소금액 매입취소금액 승인취소금액',
   status: '취소여부 승인구분 승인상태 거래상태 매입상태 매출구분 상태 취소구분 승인취소구분 이용상태',
   type: '타입 입출금구분 수입/지출 구분 거래구분 거래유형 거래종류',
   approve: '승인번호 거래번호',
+  split: '할부/회차 할부개월 할부개월수 할부기간 할부기간/회차 할부 일시불할부구분 이용구분 매출구분 회차 할부회차 개월',
   card: '이용카드 이용카드명 카드번호 카드명 카드 결제수단 어디서 계좌번호',
   sort: '분류 대분류 카테고리',
   trade: '업종 업종명 가맹점업종 가맹점업종명',
@@ -69,6 +70,13 @@ export function timeOf(cell) {
 const CANCEL = /취소|반품|환불|refund|cancel/i;
 const YES = /^(y|yes|예|o|○|취소)$/i;
 const NOT_ROW = /^(합계|총계|소계|누계|총합계|합\s*계|총\s*계|소\s*계)/;
+/** 할부 칸들 → '할부 12개월'. 일시불이면 빈 글. '12/3' 은 큰 쪽이 개월 수 (회사마다 앞뒤가 다름) */
+function splitOf(cells) {
+  const said = cells.map((c) => textOf(c).trim()).filter(Boolean);
+  const months = Math.max(0, ...said.flatMap((t) => (/^\d{1,2}(?:\s*개월)?$|^\d{1,2}\s*\/\s*\d{1,2}$|^할부\s*\d/.test(t) ? t.match(/\d+/g).map(Number) : [])));
+  if (months < 1 && !said.some((t) => /^할부/.test(t))) return '';
+  return months > 1 ? `할부 ${months}개월` : '할부';
+}
 const wordy = (row) => row.some((c) => !isBlank(c)) && row.every((c) => isBlank(c) || (typeof c === 'string' && !/\d/.test(c)));
 
 /** 옆이나 아래로 넓힌 칸을 채운 사본 */
@@ -97,11 +105,11 @@ export function makerOf(name, sheet) {
   return name.normalize('NFC').replace(/\.[^.]+$/, '').slice(0, 20);
 }
 
-/** 시트 하나. pick: 사람이 고른 { row: 제목 줄, day, who, amount: 열 번호 } → { rows, bank: 통장인지, abroad: 다른 나라 돈이라 못 읽은 줄, odd: 날짜나 금액을 못 읽은 줄 } · 제목 줄을 못 찾으면 null */
+/** 시트 하나. pick: 사람이 고른 { row: 제목 줄, day, who, amount: 열 번호 } → { rows, bank: 통장인지, abroad: 다른 나라 돈이라 못 읽은 줄들의 글, odd: 날짜나 금액을 못 읽은 줄 } · 제목 줄을 못 찾으면 null */
 export function readSheet(sheet, { year = null, pick = null } = {}) {
   const grid = spread(sheet);
   const thisYear = yearIn(grid) ?? year;
-  const found = { rows: [], bank: false, abroad: 0, odd: 0 };
+  const found = { rows: [], bank: false, abroad: [], odd: 0 };
   let now = pick && { ...rolesOf([]), day: [pick.day], who: [pick.who], amount: [pick.amount] }; // 지금 쓰는 제목 줄 (한 시트에 일시불·할부 표가 따로 있기도 함)
   for (let r = pick ? pick.row + 1 : 0; r < grid.length; r += 1) {
     const row = grid[r];
@@ -134,6 +142,8 @@ function readRow(row, at, year, found) {
   const status = words(first(row, at.status));
   const line = { day: when.day, time: when.time || timeOf(first(row, at.time)), who: who || '이름 없음', approve: words(first(row, at.approve)), card: words(first(row, at.card)), sort: words(first(row, at.sort)), trade: words(first(row, at.trade)) };
   line.note = [...new Set(at.note.map((c) => words(row[c])).filter((t) => t && t !== line.who))].join(' ');
+  const split = bank ? '' : splitOf([...at.split, ...at.type].map((c) => row[c]));
+  if (split && !line.note.includes('할부')) line.note = `${split} ${line.note}`.trim();
   if (at.ours) { line.from = line.card; line.card = ''; }
   if (bank) found.bank = true;
   if (at.out.length && (out || into)) { // 나간 돈과 들어온 돈 칸이 따로 있는 통장
@@ -141,7 +151,11 @@ function readRow(row, at, year, found) {
     return;
   }
   const amount = moneyOf(first(row, at.amount, (c) => moneyOf(c)));
-  if (amount === null || amount === 0) { if (!isBlank(first(row, at.abroad, (c) => !/^0*$/.test(textOf(c)))) || /[a-z]{3}/i.test(textOf(first(row, at.amount)))) found.abroad += 1; else if (first(row, at.amount) === null && !at.out.length) found.odd += 1; return; }
+  if (amount === null || amount === 0) {
+    const other = words(first(row, at.abroad, (c) => !isBlank(c) && !/^[0.]*$/.test(textOf(c))) ?? first(row, at.amount, (c) => /[a-z]{3}/i.test(textOf(c))));
+    if (other) found.abroad.push(`${Number(when.day.slice(5, 7))}/${Number(when.day.slice(8))} ${line.who} ${other}`); else if (first(row, at.amount) === null && !at.out.length) found.odd += 1;
+    return;
+  }
   const said = /^(입금|수입|들어온)/.test(type) ? 'in' : /^(출금|지출|나간)/.test(type) ? 'out' : '';
   if (bank || said) {
     if (!bank && /^이체$/.test(type)) line.sort ||= '이체';
@@ -186,7 +200,7 @@ export function readMessages(text, today = new Date()) {
     const [front, back = ''] = body.split(date[0]);
     const who = names(back)[0] ?? names(front).at(-1); // 가게 이름은 날짜 바로 뒤에 옴
     if (!day || !who) { odd += 1; continue; }
-    rows.push({ day, time: date[4] ? timeOf(date[4]) : '', who, amount: Math.abs(Number(money[1].replace(/,/g, ''))), way: /입금/.test(part) && !/승인/.test(part) ? 'in' : 'out', approve: '', card, sort: '', trade: '', note: '', ...(/취소/.test(part) ? { off: 'gone' } : {}) });
+    rows.push({ day, time: date[4] ? timeOf(date[4]) : '', who, amount: Math.abs(Number(money[1].replace(/,/g, ''))), way: /입금/.test(part) && !/승인/.test(part) ? 'in' : 'out', approve: '', card, sort: '', trade: '', note: /(\d+)\s*개월/.test(part) ? `할부 ${/(\d+)\s*개월/.exec(part)[1]}개월` : '', ...(/취소/.test(part) ? { off: 'gone' } : {}) });
   }
   return { rows, odd };
 }

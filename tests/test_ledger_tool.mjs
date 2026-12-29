@@ -37,12 +37,14 @@ test('카드사마다 다른 열 이름을 읽음', () => {
     assert.equal(spent(got.rows), 268100, name);
   }
 });
-test('카드사 파일 두 개를 어떤 짝으로 넣어도 같은 결제는 한 번만 셈', () => {
+test('카드사 파일 두 개를 어떤 짝으로 넣어도: 같은 카드면 한 번만, 다른 카드면 따로 셈', () => {
   const all = Object.entries(CARDS).map(([name, text]) => [name, read(text).rows]);
   for (const [a, one] of all) for (const [b, two] of all) {
+    const [x, y] = [B.maker(a), B.maker(b)];
+    const other = x && y && x !== y; // 12/29 방문자: 구독료를 카드 두 장으로 같은 날 냈더니 하나가 '이미 있음'으로 빠짐
     const got = B.merge(B.merge([], one, a).rows, two, b);
-    assert.equal(got.twice, 3, `${a} + ${b}`);
-    assert.equal(spent(got.rows), 268100, `${a} + ${b}`);
+    assert.equal(got.twice.length, other ? 0 : 3, `${a} + ${b}`);
+    assert.equal(spent(got.rows), other ? 536200 : 268100, `${a} + ${b}`);
   }
 });
 
@@ -92,16 +94,33 @@ test('겹친 파일과 정말 두 번 쓴 것', () => {
   assert.equal(spent(B.merge([], two, 'a').rows), 3000, '한 파일의 같은 줄은 둘 다');
   assert.equal(spent(B.merge(B.merge([], two, 'a').rows, two, 'b').rows), 3000, '같은 파일을 또 넣어도 그대로');
   const cut = read(`${head}2026-12-01|스타벅스강|6,100`).rows;
-  assert.equal(B.merge(cut, read(`${head}2026-12-01|스타벅스강남점|6,100`).rows, 'b').twice, 1, '잘린 이름');
-  assert.equal(B.merge(cut, read(`${head}2026-12-01|이디야커피|6,100`).rows, 'b').twice, 0, '다른 가게');
+  assert.equal(B.merge(cut, read(`${head}2026-12-01|스타벅스강남점|6,100`).rows, 'b').twice.length, 1, '잘린 이름');
+  assert.equal(B.merge(cut, read(`${head}2026-12-01|이디야커피|6,100`).rows, 'b').twice.length, 0, '다른 가게');
   const installment = read('이용일|이용가맹점|이용금액|회차\n2026-10-05|하이마트|600,000|1').rows;
   assert.equal(spent(B.merge(installment, read('이용일|이용가맹점|이용금액|회차\n2026-10-05|하이마트|600,000|2').rows, 'b').rows), 600000, '할부는 한 번');
+});
+
+test('같은 회사의 카드 두 장은 끝 번호로 가림', () => {
+  const card = (no) => read(`카드번호|이용일자|이용가맹점|이용금액\n${no}|2026-12-07|넷플릭스|17,000`).rows;
+  for (const [a, b, want] of [['5310-****-****-9912', '5310-****-****-1004', 34000], ['5310-****-****-9912', '본인 9912', 17000], ['본인 912', '9912', 17000], ['본인', '9912', 17000], ['가족 1234', '본인 9912', 34000]]) assert.equal(spent(B.merge(B.merge([], card(a), '신한카드').rows, card(b), '신한카드').rows), want, `${a} + ${b}`);
+  const file = (name) => read('날짜|쓴 곳|금액\n2026-12-07|꽃집|17,000').rows.length && B.merge(B.merge([], read('날짜|쓴 곳|금액\n2026-12-07|꽃집|17,000').rows, '모임 2025').rows, read('날짜|쓴 곳|금액\n2026-12-07|꽃집|17,000').rows, name);
+  assert.equal(file('모임 2026').twice.length, 1, '파일 이름의 숫자는 카드 번호가 아님');
+});
+test('통장과 카드의 같은 금액은 시간이 다르면 따로', () => {
+  const bank = read('거래일시|내용|적요|출금액|입금액|잔액\n2026-12-03 09:00|스타벅스|체크카드|6,100|0|1').rows;
+  for (const [time, want] of [['18:20', 12200], ['09:01', 6100], ['', 6100]]) assert.equal(spent(B.merge(bank, read(`이용일자|이용시간|이용가맹점|이용금액\n2026-12-03|${time}|스타벅스|6,100`).rows, '신한카드').rows), want, time);
+});
+test('할부는 산 날에 전액, 몇 개월인지 적어 둠', () => {
+  for (const [head, value, want] of [['할부개월', '3', '할부 3개월'], ['할부/회차', '12/3', '할부 12개월'], ['할부/회차', '1/3', '할부 3개월'], ['회차', '1', '할부'], ['일시불할부구분', '할부', '할부'], ['일시불할부구분', '일시불', ''], ['할부개월', '0', ''], ['할부기간', '00', ''], ['할부/회차', '', ''], ['이용구분', '국내', '']]) {
+    const [row] = read(`이용일|이용가맹점|이용금액|${head}\n2026-12-01|하이마트|90,000|${value}`).rows;
+    assert.deepEqual([row.amount, row.note], [90000, want], `${head} ${value}`);
+  }
 });
 
 test('못 읽는 줄은 지어내지 않음', () => {
   const got = read('이용일|가맹점명|이용금액|현지이용금액\n2026-12-01|AMAZON||USD 7.96\n2026-12-02|이마트|1,000|\n안내|금액은 달라질 수 있습니다||');
   assert.deepEqual(brief(got.rows), ['2026-12-02  이마트 1000']);
-  assert.equal(got.abroad, 1);
+  assert.deepEqual(got.abroad, ['12/1 AMAZON USD 7.96']);
   assert.equal(R.readSheet(sheet('이름|주소\n가|서울')), null);
   assert.equal(R.dayOf('2026-02-30', 2026), null);
   for (const [text, want] of [['12,000원', 12000], ['-1,500', -1500], ['(2,000)', -2000], ['△3,000', -3000], ['₩4,000', 4000], ['USD 5', null], ['', null], ['12월', null]]) assert.equal(R.moneyOf(text), want, text);
@@ -151,15 +170,26 @@ test('매달 나가는 돈', () => {
   for (const m of ['10', '11', '12']) lines.push(`2026-${m}-07|넷플릭스|17,000`, `2026-${m}-21|SKT|${m === '12' ? '72,000' : '69,000'}`, `2026-${m}-0${Number(m) - 9}|이마트|${m}0,000`, `2026-${m}-10|스타벅스|5,000`, `2026-${m}-19|스타벅스|5,000`);
   lines.push('2026-10-03|끊은구독|9,900');
   const found = B.steady(B.tally(read(`이용일자|이용가맹점|이용금액\n${lines.join('\n')}`).rows).rows);
-  assert.deepEqual(found.map((f) => [f.who, f.amount, f.months, f.before]), [['SKT', 72000, 3, 69000], ['넷플릭스', 17000, 3, 17000]]);
+  assert.deepEqual(found.map((f) => [f.who, f.amount, f.months, f.before, f.since]), [['SKT', 72000, 3, 69000, '2026-12-21'], ['넷플릭스', 17000, 3, null, null]]);
+  const raised = ['09|13,500', '10|13,500', '11|17,000', '12|17,000'].map((l) => l.split('|')).map(([m, won]) => `2026-${m}-07|어떤구독|${won}`).join('\n'); // 두 달 전에 오른 것도 말해야 함 (12/29 방문자)
+  const [up] = B.steady(B.tally(read(`이용일자|이용가맹점|이용금액\n${raised}`).rows).rows);
+  assert.equal(B.changeOf(up), '11월 7일부터 3,500원 올랐어요 (전에는 13,500원)');
+  const [late] = B.steady(B.tally(read(`이용일자|이용가맹점|이용금액\n${raised}`).rows, { start: 25 }).rows);
+  assert.equal(B.changeOf(late), B.changeOf(up), '한 달을 25일부터 세도 오른 날은 그대로');
 });
 
-test('저장한 엑셀을 다시 넣으면 합계와 분류가 그대로', async () => {
-  let rows = B.merge([], read(CARDS.신한카드).rows, '신한카드').rows;
+for (const [name, card] of [['그 카드의 내역이 있을 때', '신한카드'], ['다른 카드의 내역만 있을 때', '삼성카드']]) test(`저장한 엑셀을 다시 넣으면 합계와 분류가 그대로: ${name}`, async () => {
+  let rows = B.merge([], read(CARDS[card]).rows, card).rows;
   rows = B.merge(rows, read(BANKS.국민은행).rows, '국민은행').rows;
-  rows = B.merge(rows, read('이용일자|이용가맹점|이용금액\n2026-12-09|쿠팡|-7,000\n2026-11-09|대성상회|7,000').rows, '신한카드').rows;
+  rows = B.merge(rows, read('이용일자|이용가맹점|이용금액\n2026-12-09|쿠팡|-7,000\n2026-11-09|대성상회|7,000').rows, card).rows;
   const first = B.tally(rows, { rules: { [B.ruleKey(rows.at(-1))]: 'gift' } });
   const book = openBook(XLSX, await toXlsx(toBook(first)), 'a.xlsx');
+  const [sums, list] = book.sheets.map((s) => s.grid.map((r) => r.map((c) => c?.v ?? c)));
+  const col = (name) => list.slice(1).reduce((n, r) => n + (Number(r[list[0].indexOf(name)]) || 0), 0);
+  const every = [...first.months.values()];
+  assert.equal(col('쓴 돈'), every.reduce((n, m) => n + m.spent, 0), "'쓴 돈' 열을 더하면 합계와 같음 (카드값·적금은 다른 열)");
+  assert.equal(col('들어온 돈'), every.reduce((n, m) => n + m.earned, 0));
+  for (let c = 1; c < sums[0].length; c += 1) { const at = sums.findIndex((r) => r[0] === '쓴 돈 모두'); assert.equal(sums.slice(1, at).reduce((n, r) => n + r[c], 0), sums[at][c], `${sums[0][c]}: 분류를 더하면 합계`); }
   const again = book.sheets.map((s) => R.readSheet(s)).filter((r) => r?.rows.length);
   assert.equal(again.length, 1, '합계 시트는 내역으로 읽지 않음');
   const second = B.tally(B.merge([], again[0].rows, '가계부').rows);

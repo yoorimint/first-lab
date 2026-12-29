@@ -7,7 +7,11 @@
 .pt .lg-month select{max-width:320px;margin:0;font-size:19px;font-weight:700}
 .lg-said{padding:12px max(14px,4vw);background:#fff4cc}
 .pt .lg-said p{margin:0;font-size:15px;line-height:1.55}
-.pt .lg-said button{margin-top:8px}
+.pt .lg-said button,.pt .lg-said a{margin-top:8px}
+.pt .lg-said a{display:inline-flex;align-items:center;min-height:44px;font-weight:700}
+.pt-hello>.lg-said{margin-top:12px;border-radius:4px;color:var(--ink)}
+.pt .lg-twice summary{min-height:44px;padding:10px 0 0;font-size:15px;cursor:pointer}
+.pt .lg-twice ul{margin:8px 0 0;padding-left:18px;font-size:15px}
 .lg-sum{padding:18px max(14px,4vw);border-block:1px solid var(--line)}
 .pt .lg-sum p{margin:0;font-size:16px}
 .pt .lg-sum b{display:block;font-size:clamp(30px,8vw,42px);font-weight:800;line-height:1.25;letter-spacing:-.02em}
@@ -26,11 +30,13 @@
 .lg-sorts b{font-variant-numeric:tabular-nums}
 .lg-sorts small{color:var(--soft);font-size:14px;font-weight:400}
 .lg-sorts i{grid-column:1/-1;height:10px;width:max(2px,calc(var(--part)*100%));background:var(--bar);border-radius:0 4px 4px 0}
-.pt .lg-sorts .is-none{margin-bottom:6px;background:#fff4cc}
+.lg-sorts i~small{grid-column:1/-1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pt .lg-sorts .is-none{margin-top:6px;background:#fff4cc}
 .lg-sorts .is-none{align-content:center}
 .lg-sorts .is-none i{display:none}
-.pt .lg-aside{margin:12px 0 0;color:var(--soft);font-size:15px}
+.pt .lg-sum .lg-aside{margin-top:8px;font-size:15px;line-height:1.55}
 .pt .lg-aside button{margin-top:6px}
+.pt .lg-sum .lg-aside:empty{display:none}
 
 .lg-desk>div>section+section{margin-top:30px}
 .pt .lg-find input{margin:4px 0 0}
@@ -56,6 +62,7 @@
 .lg-months span{order:1;padding-bottom:6px;white-space:nowrap}
 .pt .lg-steady li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:0 12px;margin:0;padding:9px 0;border-top:1px solid var(--line)}
 .lg-steady small{grid-column:1/-1;color:var(--soft);font-size:14px}
+.lg-steady .is-up{color:#b3261e}
 .lg-steady b{font-variant-numeric:tabular-nums}
 .pt #pasteText{font-size:16px;line-height:1.5}
 @media (max-width:760px){

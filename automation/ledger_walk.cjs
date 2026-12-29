@@ -65,22 +65,22 @@ const DEC_BANK = 509000;
     const [card, bank] = [await FORMS.xlsx('신한카드', CARD), await FORMS.csv('국민은행', BANK)];
     await give(page, [card, bank]);
     await page.screenshot({ path: path.join(shots, `${screen}-work.png`), fullPage: true });
-    check(`${screen} 넣은 건수를 알림`, (await say(page)).includes('신한카드.xlsx: 8건') && (await say(page)).includes('국민은행.csv: 4건'), await say(page));
-    check(`${screen} 카드값은 뺐다고 적음`, (await page.innerText('#aside')).includes('63,100원은 카드 내역과 겹쳐서'), await page.innerText('#aside'));
+    check(`${screen} 넣은 건수를 알림`, (await say(page)).includes('신한카드.xlsx: 8건') && (await say(page)).includes('취소된 결제 1건(쿠팡 50,000원)') && (await say(page)).includes('국민은행.csv: 4건'), await say(page));
+    check(`${screen} 카드값은 뺐다고 적음`, (await page.innerText('#aside')).includes('63,100원은 카드 내역으로 이미 세고 있어서'), await page.innerText('#aside'));
     await page.click('#aside button');
     check(`${screen} 카드값도 넣기`, await spent(page) === DEC_CARD + DEC_BANK + 63100);
     await page.click('#toast button');
     check(`${screen} 되돌리기`, await spent(page) === DEC_CARD + DEC_BANK);
-    check(`${screen} 지난달과 견줌`, (await page.innerText('#against')).includes('지난달'), await page.innerText('#against'));
+    check(`${screen} 지난달과 견줌`, (await page.innerText('#against')) === '11월 25일까지 쓴 22,000원보다 550,100원 더 썼어요. 지난달 내역에는 국민은행 것이 없어요', await page.innerText('#against'));
     check(`${screen} 들어온 돈`, (await page.innerText('#earned')).includes('2,850,000원'));
     await page.click('#sorts .is-none');
-    check(`${screen} 안 나눈 것만 보기`, (await page.innerText('#listTitle')).includes('2건'), await page.innerText('#listTitle'));
-    await page.getByLabel('대성상회 분류').selectOption('mart');
+    check(`${screen} 안 나눈 것만 보기`, (await page.innerText('#listTitle')).includes('3건'), await page.innerText('#listTitle')); // 12월 2건 + 11월 1건
+    await page.getByLabel('대성상회 분류').first().selectOption('mart');
     check(`${screen} 같은 가게 함께 바뀜`, (await page.innerText('#toast')).includes("'대성상회' 2건을 '장보기·편의점'"), await page.innerText('#toast'));
     await page.getByLabel('홍길동 분류').selectOption('move');
     check(`${screen} 세지 않기`, await spent(page) === DEC_CARD + 9000, String(await spent(page)));
     check(`${screen} 다 나누면 안내가 사라짐`, await page.locator('#sorts .is-none').count() === 0);
-    await page.click('#all');
+    check(`${screen} 다 나누면 전체 내역으로`, !(await page.isVisible('#all')));
     await page.fill('#find', '넷플');
     check(`${screen} 찾기`, await page.locator('#list li').count() === 1);
     await page.fill('#find', '');
@@ -159,12 +159,25 @@ const DEC_BANK = 509000;
     await odd.waitForFunction(() => document.getElementById('said').textContent.includes('카카오뱅크'));
     check(`${screen} 암호 파일`, (await say(odd)).includes('카카오뱅크.xlsx: 3건'), await say(odd));
     await odd.setInputFiles('#file', [put('명세서.pdf', '%PDF-1.4'), put('빈것.csv', ''), put('깨짐.xlsx', 'PK\u0003\u0004abcd')]);
-    await odd.waitForSelector('#toast:not([hidden])');
-    check(`${screen} 못 읽는 파일은 까닭을 말함`, /엑셀이 아니에요/.test(await odd.innerText('#toast')), await odd.innerText('#toast'));
+    await odd.waitForFunction(() => document.getElementById('said').textContent.includes('엑셀이 아니에요'));
+    check(`${screen} 못 읽는 파일은 까닭과 갈 곳을 말함`, await odd.isVisible('#said a[href="/photo-to-excel/"]'), await say(odd));
 
     await odd.setInputFiles('#file', put('보안메일.html', '<!DOCTYPE html><html><body><p>생년월일을 넣으세요</p><input></body></html>'));
-    await odd.waitForFunction(() => document.getElementById('toast').textContent.includes('보안메일'));
-    check(`${screen} 보안메일은 다른 길을 알려 줌`, /이용내역/.test(await odd.innerText('#toast')));
+    await odd.waitForFunction(() => document.getElementById('said').textContent.includes('보안메일'));
+    check(`${screen} 보안메일은 다른 길을 알려 줌`, /이용내역/.test(await say(odd)));
+
+    /* 카드 두 장으로 같은 날 낸 구독료, 또 넣은 파일 */
+    const two = await open();
+    await two.setInputFiles('#file', put('명세서.pdf', '%PDF-1.4'));
+    await two.waitForSelector('#trouble:not([hidden])');
+    check(`${screen} 첫 화면에서도 까닭이 남음`, await two.isVisible('#trouble a'));
+    await give(two, [card, await FORMS.xlsx('삼성카드', CARD)]);
+    check(`${screen} 카드가 다르면 따로 셈`, await spent(two) === DEC_CARD * 2, `${await spent(two)} ${await say(two)}`);
+    await give(two, [card]);
+    check(`${screen} 또 넣은 것은 보여 주고 빼기 단추는 없음`, /이미 다 들어/.test(await say(two)) && await two.isVisible('#said details') && !/방금 넣은 것 빼기/.test(await say(two)), await say(two));
+    await two.click('#said summary');
+    await two.click('#said details button');
+    check(`${screen} 그래도 모두 넣기`, await spent(two) > DEC_CARD * 2, String(await spent(two)));
 
     /* 여러 해 치 */
     const many = await open();
@@ -178,7 +191,7 @@ const DEC_BANK = 509000;
     await many.waitForFunction(() => document.getElementById('toast').textContent.includes('바꿨어요'));
     check(`${screen} 12,000건에서 분류 바꾸기 ${Date.now() - mark}ms`, Date.now() - mark < 3000);
 
-    for (const p of [page, again, odd, many]) { const [wide, screenWide] = await p.evaluate(() => [document.documentElement.scrollWidth, document.documentElement.clientWidth]); if (wide > screenWide) check(`${screen} 옆으로 넘침`, false, `${wide} > ${screenWide}`); }
+    for (const p of [page, again, odd, two, many]) { const [wide, screenWide] = await p.evaluate(() => [document.documentElement.scrollWidth, document.documentElement.clientWidth]); if (wide > screenWide) check(`${screen} 옆으로 넘침`, false, `${wide} > ${screenWide}`); }
     check(`${screen} 화면 오류 없음`, !errors.length, errors.join('\n'));
   }
   await browser.close();
