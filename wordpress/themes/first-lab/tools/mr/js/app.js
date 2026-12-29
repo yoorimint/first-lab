@@ -21,6 +21,9 @@ let rest = null; // 남은 부분을 할 일
 let key = 0;
 
 /* ---------- 가르기 ---------- */
+const roughly = (seconds) => length(Math.floor(seconds)); // 재생 시계와 같은 숫자가 나오게 버림
+const partOf = (whole, from, to) => `전체 ${roughly(whole)} 중 ${clock(from).slice(0, -2)}~${clock(to).slice(0, -2)} 부분`;
+
 /** from: 긴 노래의 몇 초부터 */
 async function take(file, name, from = 0) {
   if (!file) return;
@@ -35,9 +38,10 @@ async function take(file, name, from = 0) {
     try {
       const began = performance.now();
       const { left, right } = sides(read.song);
+      const part = read.whole > LONGEST ? `${partOf(read.whole, from, from + read.song.duration)}을 하고 있어요\n` : '';
       const done = !stopped && await Promise.race([halted, takeVoice(left, right, team.workers, {
         into: sides(read.voice), stopped: () => stopped,
-        progress: (r) => progress(r, `${name}\n목소리를 빼는 중 ${Math.round(r * 100)}%\n${remaining(r, (performance.now() - began) / 1000)}`),
+        progress: (r) => progress(r, `${name}\n${part}목소리를 빼는 중 ${Math.round(r * 100)}%\n${remaining(r, (performance.now() - began) / 1000)}`),
       })]);
       return done && !stopped && read; // 거의 끝날 때 눌러도 그만둠
     } finally { team.close(); }
@@ -61,7 +65,7 @@ async function take(file, name, from = 0) {
   $('songName').textContent = name;
   const to = from + desk.seconds;
   const left = made.whole - to;
-  cut = made.whole > LONGEST ? `전체 ${length(made.whole)} 중 ${clock(from).slice(0, -2)}~${clock(to).slice(0, -2)} 부분이에요.${left > 1 ? ` 남은 ${length(left)}는 따로 해야 해요.` : ''}` : '';
+  cut = made.whole > LONGEST ? `${partOf(made.whole, from, to)}이에요.${left > 1 ? ` 남은 ${roughly(left)}는 따로 해야 해요.` : ''}` : '';
   rest = left > 1 ? () => take(file, `${name.replace(/ \(\d+\)$/, '')} (${to / LONGEST + 1})`, to) : null;
   $('cut').hidden = !cut;
   $('cutText').textContent = cut;
