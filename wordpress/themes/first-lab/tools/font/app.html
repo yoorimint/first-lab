@@ -1,0 +1,75 @@
+<div class="pt hf alignfull" data-task="{type}">
+  <section id="start" class="pt-start" aria-label="시작">
+    <div class="pt-hello">
+      <p class="pt-ask" id="askHow">28자만 쓰면 내 글씨가 폰트가 돼요</p>
+      <div class="pt-quick" role="group" aria-labelledby="askHow">
+        <button type="button" id="startPad"><b id="startTitle">화면에 손으로 쓰기</b><span id="startInfo">손가락이나 펜으로 한 글자씩</span></button>
+        <button type="button" id="startPaper"><b>종이에 써서 찍기</b><span>볼펜으로 쓴 진짜 내 글씨</span></button>
+        <button type="button" id="openFont" hidden><b>내 폰트 열기</b><span>지난번에 만든 글씨</span></button>
+      </div>
+    </div>
+    <noscript><p class="pt-say">자바스크립트를 켜야 쓸 수 있어요.</p></noscript>
+  </section>
+
+  <section id="write" class="hf-write" aria-label="글자 쓰기" hidden>
+    <div class="hf-one">
+      <div class="hf-head"><p class="hf-ask" id="nowAsk" role="status"></p><output id="nowCount"></output></div>
+      <canvas id="pad" class="hf-pad" width="800" height="800" aria-label="여기에 쓰세요"></canvas>
+      <div class="hf-tools">
+        <button type="button" id="undoStroke">한 획 지우기</button>
+        <button type="button" id="clearPad">다시 쓰기</button>
+        <button type="button" id="nextLetter" class="pt-main">다음 글자</button>
+      </div>
+    </div>
+    <div class="hf-side">
+      <p class="pt-hint">흐린 글자는 크기와 자리만 맞추라고 있는 거예요. 똑같이 따라 쓰지 말고 평소 글씨로 쓰세요.</p>
+      <div id="strip" class="hf-strip" role="group" aria-label="쓴 글자"></div>
+      <button type="button" id="leavePad" hidden>폰트로 돌아가기</button>
+    </div>
+  </section>
+
+  <section id="result" class="hf-result" aria-label="내 폰트" hidden>
+    <label class="hf-label" for="tryText">내 글씨로 나오는지 아무 말이나 써 보세요</label>
+    <textarea id="tryText" class="hf-try" rows="5" spellcheck="false"></textarea>
+    <div class="hf-row">
+      <fieldset class="hf-pen"><legend>펜 굵기</legend><div id="pens"></div></fieldset>
+      <div class="hf-more">
+        <button type="button" id="fixLetters">마음에 안 드는 글자 고치기</button>
+        <button type="button" id="addMore">숫자·영어도 쓰기</button>
+        <button type="button" id="startOver">새 폰트 만들기</button>
+      </div>
+    </div>
+  </section>
+
+  <div id="bar" class="pt-bar" role="group" aria-label="저장" hidden>
+    <div>
+      <button type="button" id="saveCard">이 글을 사진으로 저장</button>
+      <button type="button" id="saveFont" class="pt-main">폰트 파일 받기</button>
+    </div>
+  </div>
+
+  <dialog id="paperGuide" aria-labelledby="paperTitle">
+    <h2 class="pt-title" id="paperTitle">이렇게 써서 찍어 주세요</h2>
+    <div id="paperSample" class="hf-sample" aria-label="쓸 글자 28자"></div>
+    <ol class="hf-steps">
+      <li>줄 없는 흰 종이에 위 글자를 같은 차례로, 한 줄에 7자씩 네 줄로 씁니다.</li>
+      <li>글자 사이를 손가락 한 마디쯤 띄웁니다. 붙으면 두 글자를 한 글자로 봅니다.</li>
+      <li>바로 위에서 28자가 다 나오게 찍습니다.</li>
+    </ol>
+    <input type="file" id="shot" accept="image/*" capture="environment" hidden>
+    <input type="file" id="album" accept="image/*" hidden>
+    <div class="pt-actions">
+      <button type="button" id="takeShot" class="pt-main" hidden>사진 찍기</button>
+      <button type="button" id="pickShot">찍어 둔 사진 고르기</button>
+      <button type="button" id="closePaper">닫기</button>
+    </div>
+  </dialog>
+
+  <dialog id="letters" class="hf-letters" aria-labelledby="lettersTitle">
+    <h2 class="pt-title" id="lettersTitle">고칠 글자를 누르세요</h2>
+    <p class="pt-hint" id="lettersHint"></p>
+    <div id="grid" class="hf-grid"></div>
+    <div class="pt-actions"><button type="button" id="closeLetters" class="pt-main">다 봤어요</button></div>
+  </dialog>
+
+{ui}</div>

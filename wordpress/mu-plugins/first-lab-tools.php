@@ -258,7 +258,7 @@ if ( function_exists( 'add_action' ) ) {
 			}
 			$read = '/assets/readability.css'; // 설명 글은 다른 글과 같은 모양으로
 			wp_enqueue_style( 'firstlab-readability', get_stylesheet_directory_uri() . $read, array(), (string) filemtime( get_stylesheet_directory() . $read ) );
-			wp_enqueue_style( 'firstlab-tool-font', 'https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+KR:wght@400;600;700&display=swap', array(), null ); // phpcs:ignore WordPress.WP.EnqueuedResourceParameters -- 문서 그림에 쓰는 글꼴
+			wp_enqueue_style( 'firstlab-webfont', 'https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+KR:wght@400;600;700&display=swap', array(), null ); // phpcs:ignore WordPress.WP.EnqueuedResourceParameters -- 문서 그림에 쓰는 글꼴
 			$own = array_map( static fn( $tool ) => "$tool/tool.css", firstlab_tool_folders( firstlab_tool_pages()[ $slug ] ) );
 			foreach ( array_merge( array( 'list.css' ), $own ) as $css ) {
 				if ( is_file( firstlab_tools_path( $css ) ) ) {

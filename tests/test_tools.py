@@ -14,7 +14,7 @@ ROOT = Path(__file__).resolve().parent.parent
 THEME = ROOT / "wordpress" / "themes" / "first-lab"
 TOOLS = THEME / "tools"
 TOOL = TOOLS / "documents"
-APPS = {"documents": r"\.dt|#(pages|items)|post-title", "pdf": r"\.pt|#[a-z]", "hwp": r"\.(pt|hw)\b|\.hw-", "photo": r"\.(pt|ph)\b|\.ph-"}  # 도구 폴더 → tool.css 가 건드려도 되는 곳
+APPS = {"documents": r"\.dt|#(pages|items)|post-title", "pdf": r"\.pt|#[a-z]", "hwp": r"\.(pt|hw)\b|\.hw-", "photo": r"\.(pt|ph)\b|\.ph-", "font": r"\.(pt|hf)\b|\.hf-"}  # 도구 폴더 → tool.css 가 건드려도 되는 곳
 
 
 @unittest.skipUnless(shutil.which("php"), "php 없음")
@@ -104,7 +104,7 @@ class ToolPagesTest(unittest.TestCase):
 
 class ToolFilesTest(unittest.TestCase):
     def test_calculation(self):
-        for name in ("test_documents_tool.mjs", "test_pdf_tool.mjs", "test_hwp_tool.mjs", "test_photo_tool.mjs"):
+        for name in ("test_documents_tool.mjs", "test_pdf_tool.mjs", "test_hwp_tool.mjs", "test_photo_tool.mjs", "test_font_tool.mjs"):
             run = subprocess.run(["node", "--test", str(ROOT / "tests" / name)], capture_output=True, text=True)
             self.assertEqual(run.returncode, 0, run.stdout[-2000:] + run.stderr[-500:])
 
@@ -131,6 +131,17 @@ class ToolFilesTest(unittest.TestCase):
             for selector in re.findall(r"([^{}]+)\{", css):
                 if not selector.strip().startswith(("@", "to", "from")):
                     self.assertRegex(selector, own, f"테마 전체에 번지는 규칙: {selector.strip()}")
+
+    def test_style_names_do_not_clash(self):
+        """12/29 도구 폴더 이름이 font 라 웹 글꼴과 이름이 겹쳐 그 도구의 모양이 통째로 빠졌음."""
+        php = (ROOT / "wordpress/mu-plugins/first-lab-tools.php").read_text(encoding="utf-8")
+        fixed = set(re.findall(r"wp_enqueue_style\( 'firstlab-tool-([a-z]+)'", php))
+        self.assertEqual(fixed & {folder.name for folder in TOOLS.iterdir() if folder.is_dir()}, set())
+
+    def test_no_lookbehind(self):
+        """옛 아이폰(16.3 이하)은 (?<= 가 하나만 있어도 도구 전체가 안 열림."""
+        for path in TOOLS.glob("*/js/*.js"):
+            self.assertNotRegex(path.read_text(encoding="utf-8"), r"\(\?<[=!]", path.name)
 
     def test_excel_forms(self):
         for name, sheets in (("estimate-form", 1), ("statement-form", 2)):

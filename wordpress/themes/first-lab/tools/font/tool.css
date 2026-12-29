@@ -1,0 +1,44 @@
+/* 손글씨 폰트 도구. 나머지 모양은 PDF 도구의 tool.css 를 같이 씀 (pages.json 의 uses) */
+.hf [hidden]{display:none!important}
+.hf .pt-quick{grid-template-columns:repeat(auto-fit,minmax(min(100%,250px),320px));min-height:0}
+.hf-write{display:grid;grid-template-columns:minmax(0,460px) minmax(0,1fr);gap:24px 32px;padding:20px max(14px,4vw) 28px;background:var(--blue)}
+.hf-head{display:flex;justify-content:space-between;align-items:baseline;color:#fff}
+.pt .hf-ask{margin:0;font-size:20px;font-weight:600}
+.hf-ask b{font-size:34px;line-height:1.2}
+.hf-head output{font-size:18px;font-weight:700;font-variant-numeric:tabular-nums}
+.hf-pad{display:block;width:100%;height:auto;aspect-ratio:1;margin-top:8px;background:#fff;touch-action:none;cursor:crosshair;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+.hf-tools{display:grid;grid-template-columns:auto auto 1fr;gap:8px;margin-top:10px}
+.pt .hf-tools button{min-height:54px;padding:8px 10px;font-size:15px;white-space:nowrap}
+.pt .hf-tools .pt-main{font-size:18px}
+.pt .hf-tools button:disabled{opacity:1;color:#8c93a3;background:#e4e8f1;border-color:#e4e8f1}
+.pt .hf-side .pt-hint{color:#fff;font-size:16px}
+.hf-strip{display:flex;flex-wrap:wrap;gap:6px;margin:14px 0}
+.pt .hf-strip button{width:52px;height:52px;padding:3px;border:0}
+.pt .hf-strip button[aria-current]{outline:4px solid #ffe14d}
+.hf-strip canvas,.hf-grid canvas{display:block;width:100%;height:auto}
+.hf-result{padding:20px max(14px,4vw) 24px;background:var(--blue)}
+.pt .hf-label{display:block;margin:0 0 8px;color:#fff;font-size:18px;font-weight:600}
+.pt textarea.hf-try{margin:0;display:block;width:100%;min-height:210px;padding:18px 20px;border:0;border-radius:0;background:#fff;color:var(--ink);font-size:clamp(34px,5vw,50px);line-height:1.45;word-break:keep-all;resize:vertical}
+.hf-row{display:flex;flex-wrap:wrap;gap:16px 32px;align-items:end;margin-top:16px}
+.pt .hf-pen{margin:0;padding:0;border:0}
+.pt .hf-pen legend{padding:0;margin-bottom:6px;color:#fff;font-weight:600}
+.hf-pen div,.hf-more{display:flex;flex-wrap:wrap;gap:6px}
+.pt .hf-pen button[aria-pressed=true]{background:#ffe14d;border-color:#ffe14d;color:var(--ink)}
+.hf-sample{margin:14px 0;padding-block:12px;border-block:1px solid var(--line);font-size:clamp(24px,7.4vw,32px);line-height:1.55;letter-spacing:.42em;padding-left:.42em;text-align:center;white-space:pre}
+.pt .hf-steps{margin:0;padding-left:22px;font-size:16px;line-height:1.55}
+.pt .hf-steps li{margin:0 0 6px}
+.hf-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(62px,1fr));gap:6px;margin-top:14px}
+.pt .hf-grid button{flex-direction:column;gap:0;padding:4px}
+.hf-grid span{font-size:14px;font-weight:400;color:var(--soft)}
+.pt .hf-grid .is-odd{background:#fff1a8;border-color:#d8b400}
+@media(max-width:899px){
+  .hf .pt-quick{grid-template-columns:1fr}
+  .hf-write{display:block;padding:12px 14px 20px}
+  .hf-pad{max-width:calc(100svh - 270px);margin-inline:auto}
+  .hf-side{margin-top:12px}
+  .hf-strip{flex-wrap:nowrap;overflow-x:auto;margin:10px -14px 12px;padding:5px 14px}
+  .pt .hf-strip button{flex:0 0 50px}
+  .hf-more{width:100%}
+  .pt.hf .pt-bar button{flex:1 0 auto;padding-inline:8px}
+  .pt .hf-more button{flex:1 1 auto}
+}
