@@ -109,6 +109,7 @@ export function showResult(files) {
   $('donePlace').textContent = '';
   $('doneName').textContent = asText ? '' : file.name;
   $('doneInfo').textContent = file.note ?? fileSize(files.reduce((n, f) => n + f.blob.size, 0));
+  showPicture(files);
   $('doneText').hidden = $('doneCopy').hidden = !asText;
   $('doneText').value = file.text ?? '';
   $('doneCopy').textContent = COPY_ALL;
@@ -121,6 +122,14 @@ export function showResult(files) {
   $('done').showModal();
   $('doneText').setSelectionRange(0, 0);
   $('doneText').scrollTop = 0;
+}
+
+/** 사진 한 장을 만들었으면 저장하기 전에 보여 줌 */
+function showPicture(files) {
+  const one = files.length === 1 && !files[0].pieces && files[0].blob.type.startsWith('image/');
+  if ($('donePic').src) URL.revokeObjectURL($('donePic').src);
+  $('donePic').hidden = !one;
+  if (one) $('donePic').src = URL.createObjectURL(files[0].blob); else $('donePic').removeAttribute('src');
 }
 
 /** 다음에 누를 단추 하나만 빨갛게 */

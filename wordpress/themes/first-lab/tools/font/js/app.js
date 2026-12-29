@@ -3,7 +3,7 @@ import { safeName } from '../../pdf/js/output.js';
 import { askOptions, busy, progress, setupUi, showResult, toast } from '../../pdf/js/ui.js';
 import { guessCorners, openPhoto, straighten } from '../../photo/js/scan.js';
 import { PEN, buildFont, check } from './build.js';
-import { PAPERS, drawCard } from './card.js';
+import { PAPERS, SHAPES, drawCard } from './card.js';
 import { MORE, TO_WRITE } from './hangul.js';
 import { drawStrokes, setupPad } from './pad.js';
 import { readPaper } from './paper.js';
@@ -217,10 +217,14 @@ function askName() {
   });
 }
 
+const pick = (name, label, all, first) => ({ name, type: 'radio', label, start: all[work[name]] ? work[name] : first, options: Object.entries(all).map(([k, [text]]) => [k, text]) });
+
 function askCard() {
   if (!$('tryText').value.trim()) { toast('위 칸에 글을 먼저 써 주세요'); $('tryText').focus(); return; }
-  askOptions({ name: '사진으로 저장', hint: '폰트를 깔지 않아도 카톡이나 인스타그램에 올릴 수 있어요.', button: '사진 만들기', fields: [{ name: 'paper', type: 'radio', label: '종이', start: 'white', options: Object.entries(PAPERS).map(([k, [name]]) => [k, name]) }] }, async ({ paper }) => {
-    const blob = await busy('사진을 만드는 중', () => drawCard($('tryText').value, family, paper));
+  askOptions({ name: '사진으로 저장', hint: '폰트를 깔지 않아도 카톡이나 인스타그램에 올릴 수 있어요.', button: '사진 만들기', fields: [pick('shape', '모양', SHAPES, 'fit'), pick('paper', '종이', PAPERS, 'white')] }, async ({ paper, shape }) => {
+    Object.assign(work, { paper, shape }); // 다음에도 같은 것으로
+    keep();
+    const blob = await busy('사진을 만드는 중', () => drawCard($('tryText').value, family, paper, shape));
     if (blob) showResult([{ name: `${safeName(work.name)}_편지.png`, blob }]);
   });
 }

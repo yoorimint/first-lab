@@ -9,7 +9,7 @@ const { buildFont, check } = await at('build');
 const { outline } = await at('outline');
 const { findLetters, readPaper } = await at('paper');
 const { strokesOf } = await at('trace');
-const { wrap } = await at('card');
+const { fit, wrap } = await at('card');
 
 const written = (change = (p) => p, inOrder = true) => Object.fromEntries(TO_WRITE.map((c) => [c, { strokes: modelOf(c).map((s) => s.map(change)), inOrder }]));
 const FONT = await buildFont(written(), { family: '시험 글씨', latin: 'Test' });
@@ -187,4 +187,13 @@ test('편지 사진의 줄 나누기', () => {
   const lines = wrap('하나 둘셋 넷\n다섯', 5, (t) => [...t].length);
   assert.deepEqual(lines, ['하나 둘셋', '넷', '다섯']);
   assert.deepEqual(wrap('가나다라마바사', 3, (t) => [...t].length), ['가나다', '라마바', '사']);
+});
+
+test('사진의 글씨는 칸에 꽉 차게, 넘치지는 않게', () => {
+  const measure = (t, size) => [...t].length * size * 0.8;
+  const short = fit('생일 축하해', 900, 900, measure);
+  assert.ok(short.size >= 200, `${short.size}`);
+  const long = fit('가나다 라마바 '.repeat(40), 900, 900, measure);
+  assert.ok(long.lines.length * long.size * 1.5 <= 900 || long.size <= 44);
+  assert.deepEqual(fit('아주아주긴낱말하나', 900, 900, measure).lines, ['아주아주긴낱말하나'], '낱말이 잘리지 않게 줄임');
 });

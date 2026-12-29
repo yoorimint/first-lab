@@ -56,8 +56,8 @@ function jungBoxes(jung, tail) {
   const side = (list, x0) => { // 세로 모음 (뒤에 ㅣ 가 붙을 수 있음)
     const [v, extra] = list;
     const left = 'ㅓㅕ'.includes(v);
-    const stem = extra ? (left ? x0 + 130 : x0 + 40) : (left ? 760 : v === 'ㅣ' ? 740 : 680);
-    const arm = extra ? 120 : 170;
+    const stem = extra ? (left ? x0 + 130 : x0 + 80) : (left ? 760 : v === 'ㅣ' ? 740 : 680);
+    const arm = extra ? (left ? 120 : 835 - stem) : 170; // ㅐ 의 가지는 뒤의 ㅣ 에 닿음
     const first = v === 'ㅣ' ? [stem, y0, stem, y1] : left ? [stem - arm, y0 + (extra ? 30 : 0), stem, y1 - (extra ? 30 : 0)] : [stem, y0 + (extra ? 30 : 0), stem + arm, y1 - (extra ? 30 : 0)];
     return extra ? [[v, first], ['ㅣ', [840, y0, 840, y1]]] : [[v, first]];
   };

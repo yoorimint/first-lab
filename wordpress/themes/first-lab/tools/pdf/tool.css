@@ -14,6 +14,7 @@
 .pt input[type=file]{position:absolute;opacity:0;width:1px;height:1px;pointer-events:none}
 .pt .pt-hint,.pt .pt-say{margin:0;font-size:15px;color:var(--soft)}
 .pt-head{display:flex;gap:12px;justify-content:space-between;align-items:center}
+.pt-pic{display:block;max-width:100%;max-height:44vh;margin:12px auto 0;border:1px solid #d5dae4;background:repeating-conic-gradient(#c3c9d5 0 25%,#dfe3ea 0 50%) 0 0/20px 20px}
 .pt-actions{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:16px}
 
 /* 첫 화면: 자주 하는 일을 먼저, 나머지는 접어 둠 */
