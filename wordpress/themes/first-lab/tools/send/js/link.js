@@ -22,7 +22,8 @@ async function ask(body) {
 }
 export const openCode = async (room) => (await ask({ do: 'open', room })).code;
 export const shutCode = (room, code) => ask({ do: 'shut', room, code }).catch(() => {}); // 못 지워도 10분 뒤 없어짐
-export const joinCode = async (code) => (await ask({ do: 'join', code })).room;
+export const keyOf = (room) => room.slice(-10); // QR 에만 담음: 같은 와이파이의 남이 번호를 많이 틀려도 막히지 않게
+export const joinCode = async (code, key) => (await ask({ do: 'join', code, key })).room;
 
 /** 주소를 다 모은 한 장짜리 설명으로 (쪽지 한 번에 끝나게) */
 async function described(pc) {
@@ -48,8 +49,11 @@ export function meet({ room, side, on }) {
     const { box: other } = await ask({ do: 'swap', room, side, ...(box && { box: JSON.stringify(box) }) });
     try { return JSON.parse(other) ?? {}; } catch { return {}; }
   };
+  let tried = 0;
   const fresh = () => {
+    if (pc && Date.now() - tried > OPEN_IN - 5000) on.blocked(); // 상대가 먼저 포기하고 다시 걸어 옴 → 우리 시계도 다 된 것으로
     drop();
+    tried = Date.now();
     const mine = new RTCPeerConnection({ iceServers: STUN });
     pc = mine;
     setTimeout(() => { if (pc === mine && !over) { drop(); on.blocked(); } }, OPEN_IN);

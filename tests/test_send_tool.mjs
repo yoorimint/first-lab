@@ -62,3 +62,9 @@ test('기기 이름, 남은 시간, 주소, 번호', () => {
   assert.deepEqual([linkIn('보기 https://a.kr/b?c=1 끝'), linkIn('www.a.kr'), linkIn('javascript:alert(1)'), linkIn('그냥 글')], ['https://a.kr/b?c=1', 'https://www.a.kr/', null, null]);
   assert.equal(digitsOf('12-34 5678'), '123456');
 });
+
+test('휴대폰에서는 폴더 창을 쓰지 않음 (12/29 방문자: 갤럭시에서 모두 저장하기가 아무 일도 안 함)', async () => {
+  const { readFileSync } = await import('node:fs');
+  const app = readFileSync(new URL('app.js', JS), 'utf8');
+  for (const line of app.split('\n').filter((l) => /if .*showDirectoryPicker/.test(l))) assert.match(line, /!me\.hand/);
+});

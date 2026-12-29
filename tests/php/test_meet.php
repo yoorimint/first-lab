@@ -41,6 +41,11 @@ check( '이상한 번호', 404 === $ask( array( 'do' => 'join', 'code' => '../..
 for ( $i = 1; $i < FIRSTLAB_MEET_MISS; $i++ ) { $ask( array( 'do' => 'join', 'code' => '000000' ), '2.2.2.2' ); }
 check( '번호 짐작을 막음', 429 === $ask( array( 'do' => 'join', 'code' => '000000' ), '2.2.2.2' )[0] && 404 === $ask( array( 'do' => 'join', 'code' => '000000' ), '3.3.3.3' )[0] );
 
+$code = $ask( array( 'do' => 'open', 'room' => $room ) )[1]['code'];
+check( '막힌 곳에서는 맞는 번호도 안 됨', 429 === $ask( array( 'do' => 'join', 'code' => $code ), '2.2.2.2' )[0] );
+check( '막힌 곳에서도 QR 은 됨', array( 200, array( 'room' => $room ) ) === $ask( array( 'do' => 'join', 'code' => $code, 'key' => substr( $room, -10 ) ), '2.2.2.2' ) );
+check( '열쇠가 틀리면 맞는 번호라도 안 됨', 404 === $ask( array( 'do' => 'join', 'code' => $code, 'key' => '0000000000' ), '4.4.4.4' )[0] );
+
 $_SERVER['HTTP_HOST'] = 'first-lab.kr';
 $_SERVER['HTTP_ORIGIN'] = 'https://first-lab.kr'; check( '우리 페이지', firstlab_meet_from_us() );
 $_SERVER['HTTP_ORIGIN'] = 'https://evil.example'; check( '남의 페이지', ! firstlab_meet_from_us() );

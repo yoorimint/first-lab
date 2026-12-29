@@ -5,7 +5,7 @@
  *
  * POST /wp-json/firstlab/v1/meet  (JSON)
  *   {do:'open', room}             → {code}  여섯 자리 번호를 만들어 방에 붙임 (10분)
- *   {do:'join', code}             → {room}  번호로 방 찾기
+ *   {do:'join', code, key}        → {room}  번호로 방 찾기. key 는 QR 에만 담는 방 이름 끝 10자 (맞으면 남이 많이 틀린 것과 상관없이)
  *   {do:'shut', room, code}       → {}      이어졌으니 번호를 없앰 (다른 사람이 못 들어오게)
  *   {do:'swap', room, side, box}  → {box}   내 쪽지를 두고 상대 쪽지를 가져옴 (box 를 빼면 보기만)
  * 쪽지는 연결에 쓰는 짧은 글뿐이고 10분 뒤 지운다. 잦은 물음이라 테마·글을 불러오기 전에 답하고 끝낸다. DB 에 쓰지 않는다.
@@ -82,11 +82,15 @@ function firstlab_meet_answer( array $ask, string $from ): array {
 			$code   = (string) ( $ask['code'] ?? '' );
 			$counts = 'miss-' . md5( $from );
 			$missed = (int) firstlab_meet_read( $counts );
+			$found  = preg_match( '/^\d{6}$/', $code ) ? firstlab_meet_read( 'code-' . $code ) : null;
+			$key    = $ask['key'] ?? null;
+			if ( null !== $found && is_string( $key ) && hash_equals( substr( $found, -10 ), $key ) ) {
+				return array( 200, array( 'room' => $found ) );
+			}
 			if ( $missed >= FIRSTLAB_MEET_MISS ) {
 				return array( 429, array( 'error' => 'many' ) );
 			}
-			$found = preg_match( '/^\d{6}$/', $code ) ? firstlab_meet_read( 'code-' . $code ) : null;
-			if ( null === $found ) {
+			if ( null === $found || null !== $key ) {
 				firstlab_meet_write( $counts, (string) ( $missed + 1 ) );
 				return array( 404, array( 'error' => 'none' ) );
 			}

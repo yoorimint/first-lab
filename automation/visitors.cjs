@@ -112,8 +112,7 @@ if (who !== 'serve') {
       const seen = people.get(whose)?.page;
       const qr = seen?.locator('canvas[aria-label*="QR"]');
       if (!qr || !await qr.isVisible()) throw new Error('그 화면에 QR 이 안 보여요');
-      const code = (await seen.locator('#code').textContent()).replace(/\D/g, '');
-      const to = `${seen.url().split('#')[0]}#${code}`;
+      const to = await qr.getAttribute('data-to');
       me.news.push(`카메라에 뜬 주소를 눌렀음: ${to}`);
       await me.page.goto('about:blank');
       await me.page.goto(to);

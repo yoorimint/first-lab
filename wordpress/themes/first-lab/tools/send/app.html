@@ -6,17 +6,20 @@
         <div>
           <p class="pt-ask">휴대폰 카메라로 비추세요</p>
           <p>카메라에 뜨는 주소를 누르면 이어져요.</p>
-          <p class="sd-or">카메라가 안 되면 휴대폰에서 <b class="sd-here"></b> 를 열고 이 번호를 적으세요.</p>
+          <p class="sd-or">카메라가 안 되면 이 번호를 적으세요</p>
           <p class="sd-code" id="code" aria-live="polite">번호를 받는 중</p>
+          <p>휴대폰에서 <b class="sd-here"></b> 를 열면 적는 칸이 나와요. 번호는 10분 동안 한 기기만 쓸 수 있어요.</p>
         </div>
       </div>
       <form id="theirs" class="sd-theirs" hidden>
         <label class="pt-ask" for="digits">컴퓨터에 보이는 번호를 적으세요</label>
         <p>컴퓨터에서 <b class="sd-here"></b> 를 열면 여섯 자리 번호가 나와요.</p>
         <p class="sd-write"><input id="digits" inputmode="numeric" autocomplete="off" placeholder="123 456"><button type="submit" id="join" class="pt-main">잇기</button></p>
+        <p id="oops" class="sd-oops" role="alert"></p>
       </form>
       <p id="wait" class="sd-wait" role="status"></p>
-      <button type="button" id="turn" class="sd-turn">번호를 적어서 잇기</button>
+      <button type="button" id="turn" class="sd-turn">반대로 여기서 번호 적기</button>
+      <p id="away" class="sd-later" hidden>컴퓨터가 지금 옆에 없으면 주소를 나에게 보내 두세요. <button type="button" id="later">이 주소 보내 두기</button></p>
     </div>
     <noscript><p class="pt-say">자바스크립트를 켜야 쓸 수 있어요.</p></noscript>
   </section>
@@ -35,6 +38,7 @@
     </div>
     <form id="note" class="sd-note"><label for="words">글이나 주소 보내기</label><div><textarea id="words" rows="1" placeholder="붙여 넣고 보내세요"></textarea><button type="submit">글 보내기</button></div></form>
     <div class="sd-got" id="gotBar" hidden><button type="button" id="saveAll">모두 저장하기</button></div>
+    <p id="savedAt" class="sd-saved" role="status"></p>
     <ul id="feed" class="sd-feed" aria-label="보내고 받은 것"></ul>
   </section>
 {ui}</div>

@@ -8,7 +8,7 @@ const FULL = 8 * 1024 * 1024; // 이만큼 밀려 있으면 쉼
 const LOW = 1024 * 1024;
 const PACK = 16 * 1024 * 1024; // 받은 조각을 이만큼 모아 Blob 으로 (큰 파일도 메모리를 안 잡아먹게)
 
-/** on: hi(상대), text(글), begin({id,name,size}) → 이미 받은 것이면 false, part(id, 받은 양), done(id, File), drop(id), sent(id, 보낸 양), got(id), refused(id), keep(), bye() 상대가 끊음, failed(id, e), close() */
+/** on: hi(상대), text(글), begin({id,name,size}) → 이미 받은 것이면 false, part(id, 받은 양), done(id, File), drop(id), sent(id, 보낸 양), got(id), refused(id), keep(), forget(), bye() 상대가 끊음, failed(id, e), close() */
 export function carry(channel, on) {
   const line = []; // 보낼 차례
   let running = false;
@@ -49,6 +49,7 @@ export function carry(channel, on) {
     hi: (m) => on.hi(m),
     text: (m) => on.text(String(m.text ?? '')),
     keep: () => on.keep(),
+    forget: () => on.forget(),
     file(m) { taking = { id: m.id, name: String(m.name || '파일'), size: Number(m.size) || 0, type: String(m.type ?? ''), got: 0, packs: [], loose: [], held: 0, off: false }; if (on.begin(taking) === false) { taking.off = true; say({ t: 'got', id: taking.id }); } },
     end(m) {
       if (taking?.id !== m.id) return;

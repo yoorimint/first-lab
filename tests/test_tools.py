@@ -149,7 +149,7 @@ class ToolFilesTest(unittest.TestCase):
                 if path.parent.parent.name == "send" and path.name == "link.js":
                     self.assertEqual(js.count("fetch("), 1)
                     self.assertIn("const HERE = '/wp-json/firstlab/v1/meet';", js)
-                    self.assertEqual(set(re.findall(r"ask\(\{ do: '(\w+)', ([^}]*)\}", js)), {("open", "room "), ("shut", "room, code "), ("join", "code "), ("swap", "room, side, ...(box && { box: JSON.stringify(box) ")},
+                    self.assertEqual(set(re.findall(r"ask\(\{ do: '(\w+)', ([^}]*)\}", js)), {("open", "room "), ("shut", "room, code "), ("join", "code, key "), ("swap", "room, side, ...(box && { box: JSON.stringify(box) ")},
                                      "두 기기를 이어 주는 쪽지 말고는 서버로 못 보냄")
                     self.assertNotIn("turn:", js, "파일이 남의 서버를 거쳐 가게 됨")
                     continue

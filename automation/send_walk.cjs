@@ -31,7 +31,7 @@ const SCREENS = {
     if (before) await home.addInitScript(before);
     const page = await home.newPage();
     page.errors = [];
-    page.on('pageerror', (e) => page.errors.push(e.message));
+    page.on('pageerror', (e) => { if (!/googlesyndication|googletagmanager/.test(e.stack ?? '')) page.errors.push(e.message); }); // 광고 코드는 인터넷이 끊기면 스스로 오류를 냄
     page.on('request', (r) => { if (!/^(blob|data):/.test(r.url()) && new URL(r.url()).host !== new URL(url).host && !/google|gstatic/.test(r.url())) page.errors.push(`바깥 주소: ${r.url()}`); });
     await page.goto(to);
     await page.waitForSelector('.pt.is-ready');
@@ -39,14 +39,17 @@ const SCREENS = {
   };
   const $ = (page, id) => page.locator(`#${id}`);
   const text = (page, id) => $(page, id).textContent();
-  const toast = (page) => page.evaluate(() => (document.getElementById('toast').hidden ? '' : document.getElementById('toast').textContent));
+  const toast = (page) => page.evaluate(() => (document.getElementById('toast').hidden ? '' : document.getElementById('toast').textContent) + document.getElementById('oops').textContent);
+  /** 번호를 일부러 많이 틀린 뒤 10분 막힘이 남아 다음 시험이 못 이어지지 않게 (12/30 방문자 셋이 막혔음) */
+  const forgive = () => { const dir = path.join(os.tmpdir(), 'first-lab-meet'); if (!live && fs.existsSync(dir)) for (const f of fs.readdirSync(dir)) if (f.startsWith('miss-')) fs.rmSync(path.join(dir, f)); };
+  forgive();
   const codeOf = async (page) => { await page.waitForFunction(() => /^\d{3} \d{3}$/.test(document.getElementById('code').textContent), null, { timeout: 15000 }); return (await text(page, 'code')).replace(' ', ''); };
   const isLinked = (page, ms = 40000) => page.waitForFunction(() => !document.getElementById('linked').hidden && !document.getElementById('linked').classList.contains('is-lost') && /이어졌어요/.test(document.getElementById('who').textContent), null, { timeout: ms }).then(() => true, () => false);
   /** a 가 번호를 보이고 b 가 적음 (또는 QR 주소로 들어감) */
   const join = async (a, b, by = 'code') => {
     if (await $(a, 'mine').isHidden()) await $(a, 'turn').click();
     const code = await codeOf(a);
-    if (by === 'qr') { await b.goto('about:blank'); await b.goto(`${url}#${code}`); await b.waitForSelector('.pt.is-ready'); } else { if (await $(b, 'theirs').isHidden()) await $(b, 'turn').click(); await $(b, 'digits').fill(code); await $(b, 'join').click(); }
+    if (by === 'qr') { await b.goto('about:blank'); await b.goto(await $(a, 'qr').getAttribute('data-to')); await b.waitForSelector('.pt.is-ready'); } else { if (await $(b, 'theirs').isHidden()) await $(b, 'turn').click(); await $(b, 'digits').fill(code); await $(b, 'join').click(); }
     return await isLinked(a) && await isLinked(b);
   };
   const row = (page, name) => page.locator('#feed li', { hasText: name });
@@ -120,10 +123,16 @@ const SCREENS = {
   await hand.waitForFunction(() => document.querySelector('#feed progress')?.value > 1e6, null, { timeout: 15000 }).catch(() => {});
   await hand.reload(); await hand.waitForSelector('.pt.is-ready');
   check(await arrived(hand, 1, 90000) && (await saved(hand, '끊긴 것.bin')).hash === hash(again), '보내다 끊겨도 이어진 뒤 다시 보내짐');
+  /* 보내던 쪽이 새로고침하면 파일을 잃음 → 받는 쪽이 끝없이 기다리지 않고, 둘 다 다시 보내라고 알림 (12/29 방문자) */
+  await $(hand, 'files').setInputFiles(file('사라질 것.bin', junk(48e6, 42)));
+  await pc.waitForFunction(() => document.querySelector('#feed progress')?.value > 1e6, null, { timeout: 15000 }).catch(() => {});
+  await hand.reload(); await hand.waitForSelector('.pt.is-ready'); await isLinked(hand); await isLinked(pc);
+  await pc.waitForFunction(() => /오다가 끊겼어요/.test(document.getElementById('feed').textContent), null, { timeout: 5000 }).catch(() => {});
+  check(/오다가 끊겼어요/.test(await row(pc, '사라질 것').textContent()) && /끊겼어요. 다시 골라 보내/.test(await row(hand, '사라질 것').textContent()), '보내던 쪽이 새로고침하면 둘 다 다시 보내라고 알림', `${await row(pc, '사라질 것').textContent()} / ${await row(hand, '사라질 것').textContent()}`);
   /* 끊기: 상대도 알고, 받은 것은 남음. 저장 안 한 것이 있으면 치우기 전에 물음 */
   await $(hand, 'files').setInputFiles(file('안 저장한 것.txt', Buffer.from('a'), 'text/plain')); await pc.waitForFunction(() => /안 저장한 것/.test(document.getElementById('feed').textContent) && /저장하기/.test(document.getElementById('feed').textContent)); await pc.waitForTimeout(300);
   await $(hand, 'cut').click(); await pc.waitForFunction(() => !document.getElementById('start').hidden, null, { timeout: 5000 }).catch(() => {});
-  check(await $(pc, 'start').isVisible() && await $(hand, 'start').isVisible() && await $(pc, 'linked').isVisible(), '끊으면 둘 다 첫 화면, 받은 것은 남음', await text(pc, 'who'));
+  check(await $(pc, 'start').isVisible() && await $(hand, 'start').isVisible() && await $(pc, 'linked').isVisible() && !await $(pc, 'pick').isVisible() && await $(hand, 'linked').isHidden(), '끊으면 둘 다 첫 화면, 받은 것이 있는 쪽에만 남음', await text(pc, 'who'));
   await fits(pc, '끊은 뒤'); await pc.screenshot({ path: `${out}/after-cut.png` });
   await $(pc, 'cut').click(); check(await $(pc, 'ask').isVisible(), '저장 안 한 것이 있으면 물어봄'); await $(pc, 'askCancel').click(); check(await row(pc, '안 저장한 것').isVisible(), '취소하면 남음'); await $(pc, 'cut').click(); await $(pc, 'askGo').click(); check(await $(pc, 'linked').isHidden(), '치우기');
   /* 끊은 뒤 새 번호로 다시 */
@@ -136,7 +145,7 @@ const SCREENS = {
   await pc.close(); await hand.close();
   hand = await open('phone', { context: handHome }); await hand.waitForTimeout(1500); check(/지난번에 이은/.test(await text(hand, 'wait')), '휴대폰: 지난번 기기를 찾는다고 말함', await text(hand, 'wait'));
   pc = await open('pc', { context: pcHome }); check(await isLinked(pc) && await isLinked(hand), '둘 다 열기만 하면 이어짐');
-  await $(pc, 'keep').click(); check(await $(pc, 'keep').getAttribute('aria-pressed') === 'false' && await pc.evaluate(() => !localStorage.getItem('fl-send-friend')), '잊기');
+  check(/켜짐/.test(await text(pc, 'keep')), '켜짐이 글로 보임'); await $(pc, 'keep').click(); await hand.waitForFunction(() => document.getElementById('keep').getAttribute('aria-pressed') === 'false', null, { timeout: 5000 }).catch(() => {}); for (const p of [pc, hand]) check(await $(p, 'keep').getAttribute('aria-pressed') === 'false' && await p.evaluate(() => JSON.parse(localStorage.getItem('fl-send-friend') ?? 'null') === null), '한쪽에서 끄면 둘 다 잊음');
   pc.errors.push(...errors); await end(pc, hand);
 
   /* 저장 갈래: 폴더 고르기(이름 겹침), 여럿 내려받기, 아이폰 보내기 창 */
@@ -147,11 +156,18 @@ const SCREENS = {
   await $(pc, 'saveAll').click(); await pc.waitForFunction(() => /저장했어요/.test(document.getElementById('toast').textContent), null, { timeout: 10000 }).catch(() => {});
   const inside = await pc.evaluate(async () => { const top = await (await navigator.storage.getDirectory()).getDirectoryHandle('받은것'); const all = {}; for await (const [n, h] of top.entries()) all[n] = (await h.getFile()).size; return all; });
   check(Object.keys(inside).length === many.length + 1 && inside['사진.jpg'] === 3 && inside['사진 (2).jpg'] === 100 && inside['사진 (3).jpg'] === 101, '폴더에 모두 저장, 있던 파일은 안 덮음', JSON.stringify(inside).slice(0, 160));
+  check(/'받은것' 폴더에 14개를 저장했어요. 이름이 겹친 2개/.test(await text(pc, 'savedAt')) && await pc.locator('#feed li', { hasText: "'사진 (2).jpg'로 저장했어요" }).count() === 1, '어디에 무슨 이름으로 저장했는지 남음', await text(pc, 'savedAt'));
+  await row(pc, '여러 장 12.jpg').getByRole('button', { name: '다시 저장하기' }).click(); await pc.waitForTimeout(300); check(/이미 '받은것' 폴더에/.test(await toast(pc)), '다시 저장하기는 아까 그 폴더를 봄', await toast(pc));
   check(await $(pc, 'gotBar').isHidden() && await $(pc, 'pick').evaluate((b) => b.classList.contains('pt-main')), '다 저장하면 모두 저장 단추가 사라짐');
   await end(pc, hand);
   pc = await open('pc', { before: 'delete window.showDirectoryPicker' }); hand = await open('phone'); await join(pc, hand);
   await $(hand, 'files').setInputFiles(many.slice(0, 4)); await arrived(pc, 4);
   const downs = []; pc.on('download', (d) => downs.push(d.suggestedFilename())); await $(pc, 'saveAll').click(); await pc.waitForTimeout(4500); check(downs.length === 4, '폴더를 못 고르는 브라우저는 차례로 내려받음', downs.join());
+  await end(pc, hand);
+  // 갤럭시 크롬에도 폴더 창이 있지만 다운로드 폴더를 못 고름 → 쓰지 않고 차례로 (12/29 방문자: 눌러도 아무 일 없음)
+  pc = await open('pc'); hand = await open('phone', { before: 'window.showDirectoryPicker = () => new Promise(() => {})' }); await join(pc, hand);
+  await $(pc, 'files').setInputFiles(many.slice(0, 4)); await arrived(hand, 4);
+  const got = []; hand.on('download', (d) => got.push(d.suggestedFilename())); await $(hand, 'saveAll').click(); await hand.waitForTimeout(4500); check(got.length === 4 && /4개를 저장했어요.*갤러리/.test(await text(hand, 'savedAt')), '갤럭시: 모두 저장하기', `${got.join()} / ${await text(hand, 'savedAt')}`);
   await end(pc, hand);
   const shares = `window.shared = []; navigator.canShare = () => true; navigator.share = async ({ files }) => { window.shared.push(files.map((f) => f.name)); if (window.sayNo) throw new DOMException('x', 'AbortError'); }`;
   pc = await open('pc'); hand = await open('iphone', { before: shares }); await join(pc, hand);
@@ -160,6 +176,11 @@ const SCREENS = {
   await hand.evaluate(() => { window.sayNo = false; }); await $(hand, 'saveAll').click(); await hand.waitForTimeout(300); const rest = await text(hand, 'saveAll'); await $(hand, 'saveAll').click(); await hand.waitForTimeout(300);
   check(/4개 모두/.test(rest) && await hand.evaluate(() => window.shared.map((s) => s.length).join()) === '10,10,4' && await $(hand, 'gotBar').isHidden(), '아이폰: 10개씩 나눠 저장', rest);
   await end(pc, hand);
+
+  /* 주소를 나에게 보내기, 복사: 클립보드를 막아 둔 브라우저에서도 */
+  hand = await open('iphone', { before: `window.sent = []; navigator.share = async (x) => { window.sent.push(x.url); }` }); await $(hand, 'later').click(); check((await hand.evaluate(() => window.sent.join())) === url, '이 주소 보내 두기'); await end(hand);
+  pc = await open('pc'); hand = await open('phone', { before: `navigator.clipboard && (navigator.clipboard.writeText = () => Promise.reject(new Error('no'))); document.addEventListener('copy', () => { window.copied = document.activeElement.value; });` }); await join(pc, hand);
+  await $(pc, 'words').fill('복사할 글'); await pc.locator('#note button').click(); await hand.getByRole('button', { name: '복사하기' }).click(); await hand.waitForTimeout(200); check(await hand.evaluate(() => window.copied) === '복사할 글' && /복사했어요/.test(await toast(hand)), '복사하기', await toast(hand)); await fits(hand, '글 받은 화면'); await end(pc, hand);
 
   /* 막힌 것들 */
   hand = await open('phone');
@@ -173,7 +194,7 @@ const SCREENS = {
   pc = await open('pc', { before: wall }); hand = await open('phone', { before: wall }); { const code = await codeOf(pc); await $(hand, 'digits').fill(code); await $(hand, 'join').click(); }
   await Promise.all([pc, hand].map((p) => p.waitForSelector('#stuck:not([hidden])', { timeout: 40000 }).catch(() => {}))); check(await $(pc, 'stuck').isVisible() && await $(hand, 'stuck').isVisible(), '서로 찾았지만 길이 막히면 까닭과 할 일을 알려 줌'); await fits(hand, '막힘'); await hand.screenshot({ path: `${out}/stuck.png` }); await end(pc, hand);
   pc = await open('pc', { before: 'delete window.RTCPeerConnection' }); check(/쓸 수 없어요/.test(await text(pc, 'wait')), '못 쓰는 브라우저면 알려 줌'); await end(pc);
-  if (!live) { hand = await open('phone'); for (let i = 0; i < 61; i++) { await $(hand, 'digits').fill(String(100001 + i)); await $(hand, 'join').click(); await hand.waitForFunction(() => !document.getElementById('join').disabled); } check(/잠깐 막혔어요/.test(await toast(hand)), '번호 짐작을 막음', await toast(hand)); await end(hand); }
+  if (!live) { hand = await open('phone'); for (let i = 0; i < 61; i++) { await $(hand, 'digits').fill(String(100001 + i)); await $(hand, 'join').click(); await hand.waitForFunction(() => !document.getElementById('join').disabled); } check(/10분쯤 막혔어요/.test(await toast(hand)), '번호 짐작을 막음', await toast(hand)); await hand.waitForTimeout(8000); check(/10분쯤 막혔어요/.test(await text(hand, 'oops')), '왜 안 되는지가 사라지지 않음'); await fits(hand, '틀렸을 때'); await hand.screenshot({ path: `${out}/oops.png` }); await end(hand); pc = await open('pc'); hand = await open('phone'); check(await join(pc, hand, 'qr'), '남이 많이 틀려 막혀도 QR 로는 이어짐'); await end(pc, hand); forgive(); }
   await browser.close();
   console.log(bad ? `나쁨 ${bad}개` : '모두 좋음', out);
   process.exit(bad ? 1 : 0);
