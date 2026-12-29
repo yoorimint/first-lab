@@ -4,6 +4,7 @@ import { asNumber, toGrid } from './text.js';
 
 const XML = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n';
 const OD = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships';
+const DRAWING = 'http://schemas.openxmlformats.org/drawingml/2006';
 const PKG = 'http://schemas.openxmlformats.org/package/2006';
 // eslint-disable-next-line no-control-regex
 export const esc = (s) => String(s).replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\ufffe\uffff]/g, '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -41,12 +42,14 @@ export function docx(pages) {
   return docxFile(body);
 }
 
-/** 본문 XML → 워드 파일 (A4) */
-export function docxFile(body) {
+/** 본문 XML → 워드 파일 (A4). images: 본문에서 rId1, rId2 … 로 부르는 JPG */
+export function docxFile(body, images = []) {
   return zip({
     '[Content_Types].xml': types([['word/document.xml', 'wordprocessingml.document.main']]),
     '_rels/.rels': rels([['officeDocument', 'word/document.xml']]),
-    'word/document.xml': `${XML}<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body>${body}<w:sectPr><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="1134" w:right="1134" w:bottom="1134" w:left="1134" w:header="567" w:footer="567" w:gutter="0"/></w:sectPr></w:body></w:document>`,
+    ...(images.length && { 'word/_rels/document.xml.rels': rels(images.map((_, i) => ['image', `media/image${i + 1}.jpg`])) }),
+    ...Object.fromEntries(images.map((bytes, i) => [`word/media/image${i + 1}.jpg`, bytes])),
+    'word/document.xml': `${XML}<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"${images.length ? ` xmlns:r="${OD}" xmlns:wp="${DRAWING}/wordprocessingDrawing" xmlns:a="${DRAWING}/main" xmlns:pic="${DRAWING}/picture"` : ''}><w:body>${body}<w:sectPr><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="1134" w:right="1134" w:bottom="1134" w:left="1134" w:header="567" w:footer="567" w:gutter="0"/></w:sectPr></w:body></w:document>`,
   });
 }
 

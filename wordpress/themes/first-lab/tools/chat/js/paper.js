@@ -32,7 +32,8 @@ export function measurer() {
   };
 }
 
-export function drawPage(ops, canvas, scale = SCALE) {
+/** 'photo' 는 화면·그림 파일에서만 그림. PDF 에는 색을 줄이지 않고 따로 얹음 */
+export function drawPage(ops, canvas, scale = SCALE, { photos = true } = {}) {
   canvas.width = Math.round(PAGE.width * scale);
   canvas.height = Math.round(PAGE.height * scale);
   const ctx = canvas.getContext('2d', { willReadFrequently: true });
@@ -46,6 +47,7 @@ export function drawPage(ops, canvas, scale = SCALE) {
       ctx.fillText(o.text, o.x, o.y);
       continue;
     }
+    if (o.op === 'photo') { if (photos) ctx.drawImage(o.image, o.x, o.y, o.w, o.h); continue; }
     ctx.beginPath();
     if (o.r && ctx.roundRect) ctx.roundRect(o.x, o.y, o.w, o.h, o.r); else ctx.rect(o.x, o.y, o.w, o.h);
     ctx.fillStyle = o.fill;
@@ -143,7 +145,7 @@ export async function makePdf(pages, title, onPage) {
   const canvas = document.createElement('canvas');
   for (const [i, ops] of pages.entries()) {
     if (onPage(i) === false) return null;
-    const ctx = drawPage(ops, canvas);
+    const ctx = drawPage(ops, canvas, SCALE, { photos: false });
     const { width, height } = canvas;
     const { pixels, colors } = toPalette(ctx.getImageData(0, 0, width, height).data);
     const dict = { Type: 'XObject', Subtype: 'Image', Width: width, Height: height, BitsPerComponent: 8, ColorSpace: ['Indexed', 'DeviceRGB', colors.length / 3 - 1, L.PDFHexString.of(hex(colors))] };
@@ -151,8 +153,9 @@ export async function makePdf(pages, title, onPage) {
       ? doc.context.flateStream(pixels, dict)
       : doc.context.stream(await deflate(pixels), { ...dict, Filter: 'FlateDecode' });
     const page = doc.addPage([PAGE.width, PAGE.height]);
-    page.node.set(L.PDFName.of('Resources'), doc.context.obj({ XObject: { Im1: doc.context.register(image) }, Font: { F1: font } }));
-    page.node.set(L.PDFName.of('Contents'), doc.context.register(doc.context.flateStream(`q ${PAGE.width} 0 0 ${PAGE.height} 0 0 cm /Im1 Do Q\n${textLayer(ops, emoji)}`)));
+    const photos = await Promise.all(ops.filter((o) => o.op === 'photo').map(async (o, n) => ({ ...o, id: `Ph${n + 1}`, ref: (await doc.embedJpg(o.jpeg)).ref })));
+    page.node.set(L.PDFName.of('Resources'), doc.context.obj({ XObject: { Im1: doc.context.register(image), ...Object.fromEntries(photos.map((p) => [p.id, p.ref])) }, Font: { F1: font } }));
+    page.node.set(L.PDFName.of('Contents'), doc.context.register(doc.context.flateStream(`q ${PAGE.width} 0 0 ${PAGE.height} 0 0 cm /Im1 Do Q\n${photos.map((p) => `q ${num(p.w)} 0 0 ${num(p.h)} ${num(p.x)} ${num(PAGE.height - p.y - p.h)} cm /${p.id} Do Q\n`).join('')}${textLayer(ops, emoji)}`)));
     await new Promise((ok) => { setTimeout(ok, 0); }); // 진행 막대와 '그만두기'가 움직일 틈
   }
   doc.context.assign(font, blankFont(doc, L, emoji));
