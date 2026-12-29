@@ -4,6 +4,7 @@
 //        folder 폴더 (폴더 고르는 창이 떴을 때. 그 폴더의 복사본으로 하니 진짜 파일은 그대로)   ·   inside (고른 폴더 안이 지금 어떤지)
 //        twice x y (두 번 누르기)   ·   paste 글파일 (여러 줄 붙여 넣기)   ·   swipe x1 y1 x2 y2 (길게 누르지 않고 바로 긋기)
 //        share tab|window|screen|cancel (화면 고르는 창이 떴을 때. 지어낸 화면이 나옴)
+//        scan 이름 (이 휴대폰 카메라로 그 사람 화면의 QR 을 비춤. 한 사람이 기기 둘을 쓰면 이름을 둘로: kim, kim-pc)
 //        scroll 600   ·   drag x1 y1 x2 y2   ·   files 파일1 파일2 (파일 고르는 창이 떴을 때)   ·   look
 // 명령마다 화면 사진 경로와 일어난 일(파일 창·내려받기·알림)을 알려 준다. 사람 역할과 부탁할 일: automation/visitors.md
 const http = require('node:http');
@@ -105,6 +106,18 @@ if (who !== 'serve') {
         }
         window.visitorFolder(top);
       }, [me.folder, files]);
+    },
+    // 카메라 흉내: 상대 화면에 QR 이 보일 때만 거기 담긴 주소를 엶 (QR 그림이 맞는지는 따로 시험)
+    scan: async (me, whose) => {
+      const seen = people.get(whose)?.page;
+      const qr = seen?.locator('canvas[aria-label*="QR"]');
+      if (!qr || !await qr.isVisible()) throw new Error('그 화면에 QR 이 안 보여요');
+      const code = (await seen.locator('#code').textContent()).replace(/\D/g, '');
+      const to = `${seen.url().split('#')[0]}#${code}`;
+      me.news.push(`카메라에 뜬 주소를 눌렀음: ${to}`);
+      await me.page.goto('about:blank');
+      await me.page.goto(to);
+      await me.page.waitForTimeout(5000);
     },
     share: (me, what) => me.page.evaluate((w) => { if (!window.visitorShare) throw new Error('화면 고르는 창이 안 떠 있어요'); window.visitorShare(w); }, what),
     inside: async (me) => {
