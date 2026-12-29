@@ -1,11 +1,15 @@
 // PDF 안의 글자를 줄·문단·표로 되짚기 (화면 없이 검사할 수 있는 계산만)
 
+/** PDF 길이 1이 화면에서 몇 픽셀인가. viewport.scale 에는 큰 도면의 단위 배율(UserUnit)이 빠져 있음 */
+export const zoomOf = ({ transform: [a, b] }) => Math.hypot(a, b);
+
 /** pdf.js 글자 조각 → [{x, y, w, size, text}] (y 는 위에서부터) */
 export function toRuns(items, viewport) {
+  const zoom = zoomOf(viewport);
   return items.filter((it) => it.str && it.str.trim()).map((it) => {
     const [a, b, , , e, f] = it.transform;
     const [x, y] = viewport.convertToViewportPoint(e, f);
-    return { x, y, w: it.width * viewport.scale, size: Math.hypot(a, b) * viewport.scale || it.height, text: it.str };
+    return { x, y, w: it.width * zoom, size: Math.hypot(a, b) * zoom || it.height, text: it.str };
   });
 }
 

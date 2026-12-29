@@ -2,7 +2,7 @@
 // 휴대폰·PC 첫 화면 사진과 함께 넘침, 누르기 작은 단추, 처음 보이는 칸·단추 수를 적는다
 const { chromium, devices } = require('playwright');
 
-const [url, dir = '.'] = process.argv.slice(2);
+const [url, dir = require('node:os').tmpdir()] = process.argv.slice(2); // 사진이 저장소에 섞여 올라가지 않게
 const SCREENS = { phone: devices['iPhone 13'], small: devices['Galaxy S9+'], pc: { viewport: { width: 1280, height: 800 } } };
 
 const look = () => {

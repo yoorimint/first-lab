@@ -104,7 +104,7 @@ async function start() {
   $('why').hidden = true;
   if (text.length > LIMIT) { say(`${LIMIT.toLocaleString('ko-KR')}자까지만 돼요. 글을 나눠서 해 주세요.`); return; }
   const next = toLines(text).map((line) => { const said = reading(line.text, names); return { ...line, auto: said, said, seed: 1 }; }).filter(({ said }) => said);
-  if (!next.length) { say('읽을 글을 먼저 적어 주세요.'); $('text').focus(); return; }
+  if (!next.length) { say(text ? '읽을 수 있는 글자가 없어요. 한글·영어·숫자로 적어 주세요.' : '읽을 글을 먼저 적어 주세요.'); $('text').focus(); return; }
   hush();
   const team = await ready();
   if (!team) return;
@@ -241,7 +241,7 @@ function askSave() {
     ],
   }, async ({ type, times, srt }) => {
     const title = (lines[0].text.slice(0, 21).match(/^.{6,20}(?=\s)/)?.[0] ?? lines[0].text.slice(0, 20)).trim(); // 낱말 가운데서 안 잘리게
-    const name = safeName(`${title.replace(/[.,!?]/g, '')}_${nameOf(how.voice)}`);
+    const name = safeName(`${title.replace(/[.,!?]+(?=\s|$)/g, '')}_${nameOf(how.voice)}`);
     const files = await busy('소리 파일을 만드는 중', async () => {
       const { wave, spoken } = repeat(whole, Number(times));
       let blob;

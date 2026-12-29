@@ -22,6 +22,9 @@ export function changed(now, before) {
 /** 장면 차례. 되감기를 켜면 갔다가 돌아옴 */
 export const order = (n, back) => [...Array(n).keys(), ...(back ? [...Array(Math.max(0, n - 2)).keys()].map((i) => n - 2 - i) : [])];
 
+/** i번째 장면을 보여 줄 시간(ms). 움짤은 0.01초 단위라, 반올림한 나머지를 다음 장면에 넘겨 전체 길이를 맞춤 */
+export const showFor = (i, fps) => (Math.round(((i + 1) * 100) / fps) - Math.round((i * 100) / fps)) * 10;
+
 /** 글을 폭에 맞게 나눔. measure(글) → 폭 */
 export function wrap(text, width, measure) {
   return String(text).split('\n').flatMap((line) => {
@@ -79,7 +82,7 @@ export async function makeGif(movie, { from, to, size, text = '', back = false, 
   while (colors.length < 256) colors.push([0, 0, 0]); // 비워 둔 번호까지 256색
   let before = null;
   for (const [i, at] of order(count, back).entries()) {
-    gif.writeFrame(changed(drawn[at], before), box.width, box.height, { palette: i ? undefined : colors, delay: Math.round(1000 / fps), transparent: i > 0, transparentIndex: CLEAR, dispose: 1 });
+    gif.writeFrame(changed(drawn[at], before), box.width, box.height, { palette: i ? undefined : colors, delay: showFor(i, fps), transparent: i > 0, transparentIndex: CLEAR, dispose: 1 });
     before = drawn[at];
   }
   gif.finish();

@@ -151,3 +151,8 @@ test('실제 모델이 읽음: 알맞은 길이, 말소리만 한 크기, 씨앗
   assert.ok(peak > 0.05 && peak < 1.5, `${peak}`);
   assert.ok(Math.abs(noise(9999, 3).reduce((a, v) => a + v * v, 0) / 9999 - 1) < 0.05);
 });
+
+test('주소의 https:// 와 숨은 글자는 읽지 않음', () => {
+  assert.equal(reading('https://www.first-lab.kr 에서 만나요'), 'first-lab.kr 에서 만나요');
+  assert.equal(reading('가\u200b나\ufeff다'), '가나다');
+});

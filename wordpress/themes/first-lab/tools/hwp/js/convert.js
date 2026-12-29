@@ -11,6 +11,8 @@ const tick = () => new Promise((ok) => { setTimeout(ok); }); // 진행 막대가
 const toBlob = (canvas, type, quality) => new Promise((ok, no) => { canvas.toBlob((b) => (b ? ok(b) : no(new Error('그림을 만들지 못했어요'))), type, quality); });
 const runsOf = (doc, i) => JSON.parse(doc.getPageTextLayout(i)).runs;
 
+const LONG_SCALE = 1.25; // 길게 한 장으로 이을 때의 크기
+
 export function drawPage(doc, i, scale, canvas = document.createElement('canvas')) {
   doc.renderPageToCanvas(i, canvas, scale);
   return canvas;
@@ -49,16 +51,19 @@ function invisibleFont(out, L) {
 export async function toImages(doc, { format, long }, progress) {
   const type = format === 'png' ? 'image/png' : 'image/jpeg';
   const count = doc.pageCount();
+  if (long && count > 1) {
+    const sizes = Array.from({ length: count }, (_, i) => { const { width, height } = JSON.parse(doc.getPageInfo(i)); return { width: width * LONG_SCALE, height: height * LONG_SCALE }; });
+    return [{ name: `길게.${format}`, blob: await tall(sizes, async (i, canvas) => { drawPage(doc, i, LONG_SCALE, canvas); await tick(); }, type, progress) }];
+  }
   const files = [];
-  const sheets = [];
+  const canvas = document.createElement('canvas');
   for (let i = 0; i < count; i++) {
-    const canvas = drawPage(doc, i, long ? 1.25 : 2);
-    if (long && count > 1) sheets.push(canvas);
-    else files.push({ name: `${String(i + 1).padStart(String(count).length, '0')}.${format}`, blob: await toBlob(canvas, type, 0.9) });
+    drawPage(doc, i, 2, canvas);
+    files.push({ name: `${String(i + 1).padStart(String(count).length, '0')}.${format}`, blob: await toBlob(canvas, type, 0.9) });
     progress((i + 1) / count);
     await tick();
   }
-  return sheets.length ? [{ name: `길게.${format}`, blob: await tall(sheets, type) }] : files;
+  return files;
 }
 
 function blocksOf(doc) {

@@ -8,9 +8,16 @@ const NO_SHIFT = 0.05; // 소리·그림 조각을 그대로 옮길 때 봐주�
 
 /** 파일 → { file, name, input, picture, seconds, width, height, fps, size, sound, hdr, readable } */
 export async function openMovie(file) {
+  try { return await readMovie(file); } catch (e) {
+    if (/[가-힣]/.test(e.message)) throw e;
+    throw new Error('파일이 끝까지 받아지지 않았거나 깨진 영상이에요. 원본을 다시 받아서 넣어 주세요', { cause: e });
+  }
+}
+
+async function readMovie(file) {
   const { ALL_FORMATS, BlobSource, Input } = await media();
   const input = new Input({ formats: ALL_FORMATS, source: new BlobSource(file) });
-  if (!(await input.canRead())) throw new Error('읽을 수 없는 파일이에요. MP4·MOV·WebM 같은 동영상 파일을 골라 주세요');
+  if (!(await input.canRead())) throw new Error('읽을 수 없는 파일이에요. MP4·MOV·WebM·MKV 동영상을 골라 주세요');
   const picture = await input.getPrimaryVideoTrack();
   if (!picture) throw new Error('그림이 없는 파일이에요. 동영상 파일을 골라 주세요');
   const track = await input.getPrimaryAudioTrack();

@@ -10,6 +10,7 @@ export const PAPERS = {
   clear: ['배경 없음, 검은 글씨', null, '#1b1b1d'],
   clearWhite: ['배경 없음, 흰 글씨', null, '#ffffff'],
 };
+const LONGEST = 12000; // 사진 한 장의 높이
 export const SHAPES = { fit: ['글 길이에 맞게', 0], square: ['정사각형', 1080], story: ['스토리용 세로', 1920] };
 
 /** 칸 너비에 맞춰 줄 나누기: 띄어쓰기에서, 한 낱말이 길면 글자에서 */
@@ -26,13 +27,14 @@ export function wrap(text, room, measure) {
   return out;
 }
 
-/** 칸에 들어가는 가장 큰 글씨. 낱말이 잘리거나 넘치면 줄임. measure(글, 크기) → 너비 */
+/** 칸에 들어가는 가장 큰 글씨. 낱말이 잘리거나 넘치면 줄임. measure(글, 크기) → 너비. over: 가장 작게 해도 넘침 */
 export function fit(text, wide, high, measure, [big, small] = [260, 44]) {
   for (let size = big; ; size -= 4) {
     const width = (t) => measure(t, size);
     const lines = wrap(text, wide, width);
     const whole = text.split(/\s+/).every((word) => width(word) <= wide);
-    if (size <= small || (whole && lines.length * size * LINE <= high)) return { size, lines };
+    const over = lines.length * size * LINE > high;
+    if (size <= small || (whole && !over)) return { size, lines, over };
   }
 }
 
@@ -45,12 +47,14 @@ export function drawCard(text, family, paper, shape = 'fit') {
   const measure = (t, size) => { ctx.font = font(size); return ctx.measureText(t).width; };
   const rows = text.trim().split('\n').length;
   const room = high ? high - PAD * 2 - (shape === 'story' ? 300 : 0) : Math.max(rows * 180, 900) * LINE; // 스토리는 위아래가 단추에 가림
-  const { size, lines } = fit(text.trim(), WIDE - PAD * 2, room, measure, [high ? 260 : text.length > 60 ? 84 : 180, 44]);
+  const { size, lines, over } = fit(text.trim(), WIDE - PAD * 2, room, measure, high ? [260, 32] : [text.length > 60 ? 84 : 180, 44]);
   const step = Math.round(size * LINE);
+  if (high && over) throw new Error(`글이 길어서 ${SHAPES[shape][0]}에는 다 안 들어가요. 모양을 '${SHAPES.fit[0]}'로 고르거나 글을 줄여 주세요`);
+  if (!high && lines.length * step + PAD * 2 > LONGEST) throw new Error('글이 너무 길어 사진 한 장에 안 들어가요. 나눠서 저장해 주세요');
   const block = Math.max(...lines.map((t) => measure(t, size)));
   const tight = !high && !back; // 얹어 쓸 글씨는 빈 곳을 잘라 냄
   canvas.width = tight ? Math.ceil(block + PAD) : WIDE;
-  canvas.height = high || Math.min(12000, lines.length * step + (tight ? PAD : PAD * 2));
+  canvas.height = high || lines.length * step + (tight ? PAD : PAD * 2);
   if (back) { ctx.fillStyle = back; ctx.fillRect(0, 0, canvas.width, canvas.height); }
   const top = (canvas.height - lines.length * step) / 2;
   lines.forEach((line, i) => {

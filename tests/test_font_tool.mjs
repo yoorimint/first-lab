@@ -197,3 +197,10 @@ test('사진의 글씨는 칸에 꽉 차게, 넘치지는 않게', () => {
   assert.ok(long.lines.length * long.size * 1.5 <= 900 || long.size <= 44);
   assert.deepEqual(fit('아주아주긴낱말하나', 900, 900, measure).lines, ['아주아주긴낱말하나'], '낱말이 잘리지 않게 줄임');
 });
+
+test('사진 카드: 가장 작은 글씨로도 안 들어가면 말없이 자르지 않고 알림', () => {
+  const measure = (t, size) => [...t].length * size;
+  assert.equal(fit('짧은 글', 1000, 1000, measure).over, false);
+  const long = fit('가나다 라마바 '.repeat(100), 1000, 1000, measure, [260, 32]);
+  assert.deepEqual([long.size <= 32, long.over], [true, true]);
+});

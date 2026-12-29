@@ -5,7 +5,7 @@ import test from 'node:test';
 const js = (name) => import(new URL(`../wordpress/themes/first-lab/tools/video/js/${name}.js`, import.meta.url));
 const { LIMITS, choices, clock, easyPlan, fit, keepBits, length, lower, planUnder, quality, remaining, seconds } = await js('plan');
 const { pieces } = await js('pieces');
-const { changed, gifSize, order, wrap } = await js('gif');
+const { SIZES, changed, gifSize, order, showFor, wrap } = await js('gif');
 
 const MB = 1024 * 1024;
 const phone = { width: 1920, height: 1080, fps: 30, seconds: 60, size: 130 * MB, sound: { bits: 192e3 } };
@@ -111,4 +111,12 @@ test('움짤 글은 낱말에서 줄을 바꾸고 긴 낱말만 자름', () => {
   assert.deepEqual(wrap('가나다라마바사', 3, width), ['가나다', '라마바', '사']);
   assert.deepEqual(wrap('위\n아래', 10, width), ['위', '아래']);
   assert.deepEqual(wrap('   ', 10, width), []);
+});
+
+test('움짤 길이가 고른 길이와 같음 (장면 시간을 반올림해도 어긋나지 않음)', () => {
+  for (const { fps } of Object.values(SIZES)) {
+    const delays = Array.from({ length: fps * 5 }, (_, i) => showFor(i, fps));
+    assert.equal(delays.reduce((a, b) => a + b, 0), 5000, `${fps}장`);
+    assert.ok(delays.every((d) => d % 10 === 0 && d >= 20), '움짤은 0.01초 단위');
+  }
 });
