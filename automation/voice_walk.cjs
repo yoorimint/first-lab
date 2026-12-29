@@ -73,7 +73,7 @@ async function walk(browser, name, option) {
   for (const d of files) await d.saveAs(path.join(dir, `${name}-${d.suggestedFilename()}`));
   const names = files.map((d) => d.suggestedFilename());
   check(`${name} 저장`, names.length === 2 && /묵직한_남자\.mp3$/.test(names[0]) && /\.srt$/.test(names[1]) && fs.readFileSync(path.join(dir, `${name}-${names[1]}`), 'utf8').includes('3층'), names.join(', '));
-  check(`${name} 옆으로 안 넘침`, await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+  check(`${name} 옆으로 안 넘침`, await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth));
   check(`${name} 오류 없음`, errors.length === 0, errors.join(' / '));
 }
 

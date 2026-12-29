@@ -1,0 +1,47 @@
+/* 썸네일·카드뉴스 도구. 나머지 모양은 PDF 도구의 tool.css 를 같이 씀 (pages.json 의 uses) */
+.cd{overflow-anchor:none} /* 작은 그림 줄이 나중에 생길 때 화면이 밀려 글 칸이 가려지지 않게 */
+.cd .pt-quick{grid-template-columns:repeat(auto-fit,minmax(min(100%,190px),1fr));min-height:0;max-width:1000px}
+.cd .pt-quick span{font-size:16px}
+.cd-desk{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(320px,1fr);gap:28px;align-items:start;padding:20px max(14px,3vw) 32px}
+.cd-view{position:sticky;top:12px;display:grid;gap:12px;justify-items:center;padding:16px;background:#e3e6ed}
+.cd-page{display:block;max-width:100%;max-height:min(62vh,620px);width:auto;height:auto;background:#fff}
+.cd-page.can-move{cursor:move;touch-action:none}
+.cd-strip{display:flex;gap:8px;width:100%;padding:4px;overflow-x:auto;scroll-padding:40px}
+.pt .cd-strip button{position:relative;flex:none;display:block;min-height:0;padding:0;border:0;border-radius:0;background:none}
+.cd-strip canvas{display:block;height:92px;width:auto}
+.pt .cd-strip button[aria-pressed=true]{background:none;outline:4px solid var(--blue);outline-offset:0}
+.cd-strip span{position:absolute;left:4px;bottom:4px;min-width:24px;padding:0 6px;background:var(--ink);color:#fff;font-size:14px;text-align:center}
+.cd-set{display:grid;gap:22px}
+.pt .cd-name{display:block;margin:0 0 6px;font-size:18px;font-weight:700}
+.pt .cd-set textarea{margin:0 0 8px;font-size:17px;line-height:1.55;resize:vertical}
+.pt .cd-set .pt-hint{margin-top:8px;font-size:16px}
+.pt #spread{width:100%;margin:0 0 8px;border-color:var(--blue);background:var(--blue);color:#fff;font-size:17px;font-weight:700}
+.cd-row{display:flex;flex-wrap:wrap;gap:8px}
+.cd-looks{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.pt .cd-looks button{flex-direction:column;justify-content:space-between;gap:4px;padding:6px 4px;font-size:15px}
+.pt .cd-looks button[aria-pressed=true]{background:#fff;color:var(--ink);border-color:var(--blue);box-shadow:0 0 0 3px var(--blue)}
+.cd-looks canvas{display:block;max-width:100%;max-height:96px;width:auto;height:auto}
+.cd-colors{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.pt .cd-colors button{width:56px;padding:0;overflow:hidden;font-size:20px;font-weight:700}
+.pt .cd-colors button[aria-pressed=true]{box-shadow:0 0 0 3px #fff,0 0 0 6px var(--blue)}
+.pt .cd-zoom{display:flex;align-items:center;gap:12px;margin-top:10px;font-size:16px}
+.cd-zoom input{flex:1;height:44px;accent-color:var(--blue)}
+.pt .cd-kind{display:flex;align-items:center;gap:12px;margin:0}
+.pt .cd-kind select{flex:1;min-width:0;margin:0;font-size:16px;font-weight:400}
+.pt .cd-place{margin-top:14px}
+.pt .cd-kind[hidden]{display:none}
+.pt .cd-tick{display:flex;align-items:center;gap:10px;min-height:44px;margin-top:10px;font-size:16px}
+.cd-tick input{width:22px;height:22px;accent-color:var(--blue)}
+.pt .cd-note{margin:14px 0 0;font-size:16px}
+.pt .cd-note button{min-height:44px;padding:0 10px;border:0;background:none;color:var(--blue);text-decoration:underline}
+.cd summary{padding:12px 0;font-size:17px;font-weight:600;cursor:pointer}
+@media (max-width:820px){
+  .cd-desk{grid-template-columns:minmax(0,1fr);gap:16px;padding:0 0 24px}
+  .cd-view{top:0;z-index:2;gap:6px;padding:8px}
+  .cd-page{max-height:31vh}
+  .cd-strip{padding:4px 4px 6px}
+  .cd-strip canvas{height:44px}
+  .cd-strip span{font-size:12px}
+  .cd-set{padding:0 14px}
+}
+@media (max-width:480px){.cd .pt-quick{grid-template-columns:1fr 1fr}.cd .pt-quick #last{grid-column:1/-1}}
