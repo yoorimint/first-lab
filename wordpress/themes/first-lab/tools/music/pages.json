@@ -1,0 +1,22 @@
+{
+  "piano-sheet-music": {
+    "type": "music",
+    "uses": ["pdf"],
+    "group": "동영상·소리",
+    "title": "피아노 녹음을 악보로 바꾸기",
+    "menu": "피아노 녹음을 악보로",
+    "short": "치는 소리를 녹음해 넣으면 악보가 나와요",
+    "seo_title": "피아노 녹음 악보 변환 무료 (MP3 → 악보 PDF)",
+    "description": "피아노 녹음이나 MP3를 넣으면 양손 악보를 그려 줍니다. 박자와 조를 바꾸고 틀린 음을 고친 뒤 PDF, MIDI, 뮤즈스코어 파일로 저장합니다. 회원가입이 없고 녹음을 서버로 보내지 않습니다.",
+    "app_name": "피아노 녹음 악보 변환 도구",
+    "category": "MultimediaApplication",
+    "features": [
+      "피아노 녹음(MP3·M4A·WAV)을 양손 악보로 변환",
+      "박자표·조표 자동 찾기와 바꾸기",
+      "틀린 음 고치기와 지우기",
+      "계이름(도레미) 적기",
+      "다른 조로 옮기기",
+      "PDF·그림·MIDI·MusicXML 저장"
+    ]
+  }
+}
