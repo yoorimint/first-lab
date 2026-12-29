@@ -58,9 +58,10 @@ async function take(file, name) {
   $('fix').open = false;
   $('start').hidden = true;
   for (const id of ['work', 'bar']) $(id).hidden = false;
+  $('cut').hidden = heard.seconds <= LONGEST;
+  $('cut').textContent = `전체 ${Math.floor(heard.seconds / 60)}분 ${Math.floor(heard.seconds % 60)}초 중 앞의 ${LONGEST / 60}분만 악보로 만들었어요. 뒤쪽은 곡마다 따로 녹음한 파일로 넣어 주세요.`;
   await refresh();
   $('work').scrollIntoView({ block: 'start' });
-  if (heard.seconds > LONGEST) toast(`길어서 앞의 ${LONGEST / 60}분만 악보로 만들었어요`, false, 7000);
 }
 
 function fillChoices() {

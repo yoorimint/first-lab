@@ -50,6 +50,11 @@ class ToolPagesTest(unittest.TestCase):
                 self.assertNotRegex(lead, r"무료|서버|회원가입")
                 self.assertNotIn("서버", page["description"])
 
+    def test_cut_notice_stays(self):
+        """긴 파일의 뒤를 뺐다는 안내를 금방 사라지는 알림으로만 하지 않음 (12/29 방문자 kyung). 화면의 .pt-cut 에."""
+        for path in TOOLS.glob("*/js/*.js"):
+            self.assertNotRegex(path.read_text(), r"toast\([^\n]*(앞의|분만)", path)
+
     def test_search_info(self):
         for slug, page in self.out["pages"].items():
             with self.subTest(slug=slug):
