@@ -1,0 +1,71 @@
+/* 이력서. 나머지 모양은 PDF 도구의 tool.css 를 같이 씀 (pages.json 의 uses) */
+.pt .rs-note{margin:14px 0 0;font-size:15px}
+.pt .rs-note button{min-height:44px;margin-left:4px;color:#fff;background:none;border-color:#fff}
+.pt .rs-hide{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+.pt .rs-top{position:sticky;top:0;z-index:3;background:#fff;border-bottom:1px solid var(--line)}
+.rs-which{flex:1 1 130px}
+.pt .rs-which select{width:100%;min-height:44px;padding:6px 10px;font:inherit;font-weight:600;color:var(--ink);background:#fff;border:1px solid var(--line);border-radius:4px}
+.rs-desk{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+.rs-form{border-right:1px solid var(--line)}
+.rs-part{border-bottom:1px solid var(--line);scroll-margin-top:84px}
+.rs-part summary{padding:16px max(16px,4vw);cursor:pointer;font-size:18px}
+.rs-part summary b{font-weight:700}
+.rs-part summary small{margin-left:10px;font-size:15px;color:var(--soft)}
+.rs-in{padding:0 max(16px,4vw) 22px}
+.rs-basic{display:flex;flex-wrap:wrap;gap:16px 20px;align-items:flex-start}
+.rs-photo{display:flex;flex-direction:column;gap:6px;width:108px}
+.pt .rs-face{width:108px;height:144px;padding:0;overflow:hidden;background:#f4f5f8;border-style:dashed}
+.rs-face img{display:block;width:100%;height:100%;object-fit:cover}
+.rs-fields{flex:1 1 260px;display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,210px),1fr));gap:12px}
+.pt .rs-row{display:flex;flex-wrap:wrap;gap:12px;margin:0 0 14px;padding:14px;border:1px solid var(--line);border-radius:4px}
+.pt .rs :is(.pt-field){margin:0}
+.rs-row .pt-field{flex:1 1 180px;margin:0}
+.rs-row .is-short{flex:0 1 128px}
+.rs-row .is-long{flex:1 1 100%}
+.rs-row .rs-check{align-self:flex-end;min-height:44px;margin:0}
+.pt .rs-form :is(input[type=text],select,textarea){width:100%;min-height:44px;padding:8px 10px;font:inherit;font-size:16px;color:var(--ink);background:#fff;border:1px solid #8b909c;border-radius:4px}
+.pt .rs-form .is-long textarea{line-height:1.6;resize:vertical;field-sizing:content;min-height:92px}
+.pt .rs-form .rs-essay textarea{min-height:220px;max-height:60vh}
+.pt .rs-form input:disabled{background:#eef0f4;color:var(--soft)}
+.pt .rs-warn{flex:1 1 100%;margin:0;color:var(--red);font-weight:600}
+.pt .rs-warn:empty{display:none}
+.pt .rs-count{flex:1 1 260px;margin:0;font-size:15px;color:var(--soft);font-variant-numeric:tabular-nums}
+.rs-count b{color:var(--ink)}
+.pt .rs-count.is-over,.rs-count.is-over b{color:var(--red)}
+.pt .rs-drop{margin-left:auto}
+.rs-chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.pt .rs-next{display:flex;margin:20px 0 0 auto;background:var(--ink);border-color:var(--ink);color:#fff}
+.pt .rs-pick{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 16px;padding:0;border:0}
+.pt .rs-pick legend{margin-bottom:6px;padding:0;font-weight:600}
+.pt .rs-look{display:none}
+.rs-paper{padding:14px 18px;background:#dfe3ea}
+.rs-sheets{display:flex;flex-direction:column;gap:14px;align-items:center}
+.rs-sheets canvas{display:block;box-sizing:border-box;width:100%;max-width:640px;height:auto;background:#fff;border:1px solid #c3c9d5}
+.rs-looks,.rs-turn{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.rs-looks{margin-bottom:12px}
+.rs-turn{margin-left:auto;font-weight:600}
+.rs-turn[hidden]{display:none}
+.pt .rs-looks select{min-height:44px;padding:6px 10px;font:inherit;font-weight:600;color:var(--ink);background:#fff;border:1px solid var(--line);border-radius:4px}
+@media(min-width:1000px){
+  .rs-side{position:sticky;top:84px}
+  .rs-sheets canvas{display:none;width:auto;max-width:100%;max-height:calc(100vh - 170px)}
+  .rs-sheets .is-on{display:block}
+}
+.pt.rs #askHint{white-space:pre-line}
+.pt.rs #donePic{max-height:36vh}
+.rs-more{display:grid;gap:8px;margin-top:14px}
+.pt .rs-more button{flex-direction:column;align-items:flex-start;gap:2px;padding:12px 14px;text-align:left}
+.rs-more b{font-size:17px}
+.rs-more span{font-size:14.5px;font-weight:400;color:var(--soft)}
+.rs-crop{display:block;width:210px;height:280px;margin:12px auto;border:1px solid var(--line);cursor:grab;touch-action:none}
+@media(max-width:999px){
+  .rs-desk{display:block}
+  .rs-form{border-right:0}
+  .pt .rs-look{display:inline-flex}
+  .rs-paper{display:none;padding:12px}
+  .pt .rs-turn{display:none}
+  .rs-part{scroll-margin-top:138px}
+  .is-looking .rs-paper{display:flex}
+  .is-looking .rs-form{display:none}
+  .pt .rs-top :is(.rs-look,.pt-main){flex:1 1 40%;justify-content:center}
+}
