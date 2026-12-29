@@ -1,5 +1,5 @@
 {
-  "basis_date": "2026-11-08", "yearly": false,
+  "basis_date": "2026-11-08", "yearly": false, "law_checked": ["국세기본법|2027-01-01"],
   "max_input": 100000000000, "max_days": 3650,
   "won10_keys": ["full_penalty", "under_penalty", "delay_penalty", "penalty"],
   "sources": [
@@ -11,6 +11,7 @@
   "rate_pct": 10,
   "fraud_rate_pct": 40,
   "daily_rate_per_100k": 22,
+  "pay_day_counts_from": "2027-01-01",
   "delay_rule_from": "2026-07-01",
   "reduction": [
     {"months": 1, "label": "1개월", "cut_pct": 90},

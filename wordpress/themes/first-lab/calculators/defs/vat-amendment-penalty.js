@@ -38,7 +38,8 @@
       if (due === null || paid === null) throw new u.InputError('원래 기한과 납부하는 날을 모두 넣어 주세요.');
       if (paid <= due) throw new u.InputError('납부하는 날이 원래 기한보다 뒤여야 해요. 기한이 지나기 전이면 이 계산 대상이 아니에요.');
       if (u.isoDate(paid) < d.delay_rule_from) throw new u.InputError('2026년 7월 1일 이후에 납부하는 경우를 계산해요.');
-      const days = u.daysBetween(due, paid) - 1; // 기한 다음 날부터 납부일 전날까지 (제47조의4①1)
+      // 기한 다음 날부터 납부일 전날까지. 원래 기한이 2027-01-01 이후면 납부한 날도 셈 (제47조의4①1, 법률 제22143호 부칙 제5조①)
+      const days = u.daysBetween(due, paid) - (u.isoDate(due) >= d.pay_day_counts_from ? 0 : 1);
       if (days > d.max_days) throw new u.InputError('기한이 지난 지 10년이 넘으면 계산하지 않아요.');
 
       const rate = v.fraud === 'yes' ? d.fraud_rate_pct : d.rate_pct;

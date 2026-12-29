@@ -8,6 +8,7 @@ import { makeTtf } from './ttf.js';
 export const PEN = { thin: 17, normal: 24, bold: 34 }; // 펜 굵기의 절반
 const SIDE = 45;     // 글자 양옆 틈
 const SPACE = 300;   // 띄어쓰기 너비
+const FLOOR = 605;   // 받침 있는 글자에서 아래 모음(ㅗㅜㅡ)과 받침이 만나는 높이
 const ODD = 300;     // 이보다 크면 다른 글자로 보임
 
 const cache = new WeakMap(); // 쓴 글자 → 나눈 결과 (다시 쓰면 새 것이라 저절로 다시 나눔)
@@ -55,6 +56,17 @@ function placed(piece, box) {
   return piece.strokes.map((s) => s.map((p) => { const q = move(p); return [q[0] + shift[0], q[1] + shift[1]]; }));
 }
 
+/** 아래 모음과 받침이 서로 넘어가지 않게 넘친 만큼만 눌러 줌 ('국'의 ㅜ 가 ㄱ 을 뚫으면 ㅋ 으로 보임) */
+function apart(strokes, role, shape, tail, r) {
+  if (!tail || shape === 'side' || role === 'cho' || !strokes.length) return strokes;
+  const [, top, , bottom] = boxOf(strokes.flat());
+  const [hold, edge, limit] = role === 'jung' ? [top, bottom, FLOOR - r - 22] : [bottom, top, FLOOR + r + 22];
+  const over = role === 'jung' ? edge > limit : edge < limit;
+  if (!over || Math.abs(edge - hold) < 1) return strokes;
+  const k = Math.max(0.3, (limit - hold) / (edge - hold));
+  return strokes.map((s) => s.map(([x, y]) => [x, hold + (y - hold) * k]));
+}
+
 /** 화면이 멈추지 않게 가끔 쉼 */
 function rester(gap = 40) {
   let last = Date.now();
@@ -81,10 +93,10 @@ export async function buildFont(letters, { family, latin, pen = PEN.normal, date
   const partGlyph = ({ role, jamo, parts }, shape, tail) => {
     const key = `${role}${jamo}${shape !== 'side'}${tail}${parts.map((p) => p[1].map(Math.round)).join('|')}`;
     if (!made.has(key)) {
-      const strokes = parts.flatMap(([basic, box]) => {
+      const strokes = apart(parts.flatMap(([basic, box]) => {
         const piece = choose(pieces, role, basic, shape, tail);
         return piece ? placed(piece, box) : [];
-      });
+      }), role, shape, tail, pen);
       made.set(key, glyphs.length);
       glyphs.push({ ...ink(strokes, parts.length > 1 && role !== 'jung' ? pen * 0.86 : pen), advance: 1000 }); // ㅃ·ㄶ 처럼 좁게 붙은 낱자는 조금 가늘게
     }

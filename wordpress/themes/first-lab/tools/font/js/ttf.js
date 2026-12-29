@@ -98,11 +98,14 @@ const checksum = (bytes) => {
   return sum;
 };
 
+/** 폰트마다 다른 영문 이름: 같으면 두 번째 폰트를 설치할 때 앞의 것과 겹침 */
+const latinOf = (family) => `MyHandwriting ${[...family].reduce((h, c) => (h * 31 + c.codePointAt(0)) >>> 0, 7).toString(36).toUpperCase()}`;
+
 /**
  * glyphs: [{ contours, advance, codes }] 낱자 또는 [{ parts: [[번호, dx]…], advance, codes }] 합친 글자. 0번은 없는 글자 자리.
  * 합친 글자는 앞에 나온 낱자만 쓸 수 있음. codes: 이 글자의 유니코드 번호들
  */
-export function makeTtf(glyphs, { family, latin = 'MyHandwriting', date = new Date() }) {
+export function makeTtf(glyphs, { family, latin = latinOf(family), date = new Date() }) {
   const made = [];
   for (const g of glyphs) made.push(g.parts ? compositeGlyph(g.parts, made) : g.contours?.length ? simpleGlyph(g.contours) : { bytes: new Uint8Array(0), box: [0, 0, 0, 0], points: 0, contours: 0 });
   const drawn = made.filter((m) => m.points);

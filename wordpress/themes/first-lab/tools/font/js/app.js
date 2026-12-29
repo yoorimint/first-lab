@@ -109,9 +109,14 @@ function next() {
   go(later);
 }
 
-/** 다 썼으면 폰트로, 아니면 못 쓴 글자로 */
+/** 다 썼으면 폰트로, 아니면 못 쓴 글자로. 숫자·영어를 쓰고 왔으면 보기 글에 바로 보여 줌 */
 function finish() {
-  if (isDone()) { openResult(); return; }
+  if (isDone()) {
+    const added = list === TO_WRITE || single ? '' : list.filter((c) => work.letters[c]).join('');
+    if (added && !$('tryText').value.includes(added)) $('tryText').value = `${added}\n${$('tryText').value}`;
+    openResult();
+    return;
+  }
   openPad(TO_WRITE, TO_WRITE.findIndex((c) => !work.letters[c]));
 }
 
@@ -147,7 +152,7 @@ async function takePhoto(photoFile) {
   stale = true;
   keep();
   await openResult();
-  openLetters(got.odd);
+  openLetters(got.odd, true);
 }
 
 /* ---------- 폰트 ---------- */
@@ -185,11 +190,11 @@ async function openResult() {
   drawPens();
 }
 
-/** 쓴 글자를 한눈에. odd: 다시 볼 글자 */
-function openLetters(odd = []) {
+/** 쓴 글자를 한눈에. odd: 다시 볼 글자, read: 방금 사진에서 읽었나 */
+function openLetters(odd = [], read = false) {
   const all = [...TO_WRITE, ...Object.values(MORE).flatMap((m) => m.list).filter((c) => work.letters[c])];
-  $('lettersTitle').textContent = odd.length ? '글자가 맞는지 봐 주세요' : '고칠 글자를 누르세요';
-  $('lettersHint').textContent = odd.length ? `노란 ${odd.length}자는 잘못 읽었을 수 있어요. 이상한 글자를 누르면 화면에 다시 쓸 수 있어요.` : '누르면 그 글자만 다시 쓸 수 있어요. 고친 낱자는 다른 글자에도 같이 바뀌어요.';
+  $('lettersTitle').textContent = odd.length ? '글자가 맞는지 봐 주세요' : read ? '28자를 모두 찾았어요' : '고칠 글자를 누르세요';
+  $('lettersHint').textContent = odd.length ? `노란 ${odd.length}자는 잘못 읽었을 수 있어요. 이상한 글자를 누르면 화면에 다시 쓸 수 있어요.` : `${read ? '마음에 안 드는 글자가 있으면 누르세요. ' : ''}누른 글자만 다시 쓸 수 있고, 같은 자음·모음이 들어간 다른 글자도 함께 바뀌어요.`;
   $('grid').replaceChildren(...all.map((c) => {
     const b = thumb(c, () => { $('letters').close(); openPad([c], 0, true); });
     b.append(Object.assign(document.createElement('span'), { textContent: c }));
@@ -199,10 +204,14 @@ function openLetters(odd = []) {
   $('letters').showModal();
 }
 
-const fontFile = () => ({ name: `${safeName(work.name)}.ttf`, blob: new Blob([file], { type: 'font/ttf' }), note: '받은 파일을 열어 설치하면 한글·워드 같은 프로그램의 글꼴 목록에 나와요. 휴대폰마다 다른 설치 방법은 아래 설명에 있어요' });
+const HOW_TO_USE = touch
+  ? '컴퓨터로 보내 설치하면 한글·워드에서 쓸 수 있어요. 휴대폰 전체 글씨를 바꾸는 파일은 아니에요. 카톡이나 인스타그램에는 \'이 글을 사진으로 저장\'이 쉬워요'
+  : '받은 파일을 두 번 누르고 \'설치\'를 누르세요. 한글·워드를 껐다 켜면 글꼴 목록에 나와요';
+const fontFile = () => ({ name: `${safeName(work.name)}.ttf`, blob: new Blob([file], { type: 'font/ttf' }), note: HOW_TO_USE });
 
 function askName() {
-  askOptions({ name: '폰트 이름', hint: '글꼴 목록에 이 이름으로 나와요.', button: '폰트 만들기', fields: [{ name: 'name', type: 'text', label: '이름', start: work.name, need: '이름을 적어 주세요' }] }, async ({ name }) => {
+  const rest = MORE.digit.list.some((c) => !work.letters[c]) ? ' 숫자는 아직 안 써서 기본 글꼴로 나와요.' : '';
+  askOptions({ name: '폰트 이름', hint: `글꼴 목록에 이 이름으로 나와요.${rest}`, button: '폰트 만들기', fields: [{ name: 'name', type: 'text', label: '이름', start: work.name, need: '이름을 적어 주세요' }] }, async ({ name }) => {
     if (name.trim() !== work.name) { work.name = name.trim().slice(0, 30); stale = true; keep(); }
     if (await make()) showResult([fontFile()]);
   });
@@ -238,7 +247,7 @@ $('openFont').addEventListener('click', openResult);
 $('undoStroke').addEventListener('click', () => pad.undo());
 $('clearPad').addEventListener('click', () => pad.clear());
 $('nextLetter').addEventListener('click', next);
-$('leavePad').addEventListener('click', () => { keepLetter(); openResult(); });
+$('leavePad').addEventListener('click', () => { keepLetter(); finish(); });
 $('fixLetters').addEventListener('click', () => openLetters());
 $('closeLetters').addEventListener('click', () => $('letters').close());
 $('startOver').addEventListener('click', () => renew(drawStart));
@@ -248,6 +257,7 @@ $('addMore').addEventListener('click', () => {
 });
 $('saveFont').addEventListener('click', askName);
 $('saveCard').addEventListener('click', askCard);
+$('tryText').addEventListener('focus', () => { if ($('tryText').value === HELLO) $('tryText').select(); }); // 보기 글은 바로 덮어쓰게
 $('tryText').addEventListener('input', () => { work.text = $('tryText').value; keep(); });
 $('paperSample').textContent = TO_WRITE.join('').replace(/.{7}/g, '$&\n').trim();
 $('takeShot').hidden = !touch;

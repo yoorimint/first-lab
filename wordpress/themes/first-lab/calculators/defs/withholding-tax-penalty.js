@@ -25,7 +25,8 @@
       if (u.isoDate(due) < d.rule_from) throw new u.InputError('원래 기한이 2026년 7월 1일 이후인 경우를 계산해요.');
       if (paid <= due) throw new u.InputError('내는 날이 원래 기한보다 뒤여야 해요. 기한 안에 내면 가산세가 없어요.');
 
-      const days = u.daysBetween(due, paid) - 1; // 기한 다음 날부터 납부일 전날까지 (제47조의5①2)
+      // 기한 다음 날부터 납부일 전날까지. 원래 기한이 2027-01-01 이후면 납부한 날도 셈 (제47조의5①2, 법률 제22143호 부칙 제5조①)
+      const days = u.daysBetween(due, paid) - (u.isoDate(due) >= d.pay_day_counts_from ? 0 : 1);
       const basePart = (tax * d.base_pct) / 100;
       const dayPart = (tax * days * d.daily_rate_per_100k) / 100000;
       const cap = (tax * d.cap_pct) / 100;

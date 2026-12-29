@@ -83,6 +83,7 @@ function fieldRow(f, start) {
   const control = f.type === 'select'
     ? make('select', { name: f.name }, ...f.options.map(([value, text]) => make('option', { value, textContent: text, selected: value === start })))
     : make('input', { name: f.name, type: f.type, value: start, placeholder: f.placeholder ?? '', autocomplete: f.type === 'password' ? 'new-password' : 'off' });
+  if (f.type === 'text' && start) control.addEventListener('focus', () => control.select(), { once: true }); // 미리 채운 이름은 바로 덮어쓰게
   if (f.type === 'number') { control.min = typeof f.min === 'function' ? f.min() : f.min; control.max = typeof f.max === 'function' ? f.max() : f.max; control.required = true; }
   return make('label', { className: 'pt-field' }, f.label, control);
 }

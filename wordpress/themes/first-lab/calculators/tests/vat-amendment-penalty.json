@@ -215,5 +215,6 @@
       "paid": "2026-06-30"
     },
     "expect_error": true
-  }
+  },
+  {"why": "기한 2027-01-25: 납부일도 셈 → 1/26~2/4 = 10일, 100만 × 10 × 0.022% = 2,200, 과소신고 10만 × 10% = 10,000 (제47조의4①1, 부칙 제5조①)", "input": {"extra_tax": 1000000, "fraud": "no", "due": "2027-01-25", "paid": "2027-02-04"}, "expect": {"cut_pct": 90, "days": 10, "full_penalty": 100000, "under_penalty": 10000, "delay_penalty": 2200, "penalty": 12200, "total": 1012200}, "boundary": true}
 ]

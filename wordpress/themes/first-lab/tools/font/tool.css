@@ -42,3 +42,5 @@
   .pt.hf .pt-bar button{flex:1 0 auto;padding-inline:8px}
   .pt .hf-more button{flex:1 1 auto}
 }
+.hf-letters .pt-actions{position:sticky;bottom:-20px;margin:8px -20px -20px;padding:12px 20px 20px;background:#fff}
+.hf-letters h2:focus{outline:0}

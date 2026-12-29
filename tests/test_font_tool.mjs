@@ -121,6 +121,23 @@ test("'과'에는 '고'에 쓰는 ㄱ 이 들어감 (좌로 보이지 않게)", 
   assert.ok(bent('과') > 1, '납작한 ㄱ');
 });
 
+test("ㅜ 의 다리를 길게 써도 '국'의 받침을 뚫지 않음", async () => {
+  const w = written();
+  const long = modelOf('춤');
+  const leg = long.findIndex((s) => s.length === 2 && s[0][0] === s[1][0]); // ㅜ 의 세로획
+  long[leg] = [long[leg][0], [long[leg][1][0], long[leg][1][1] + 90]];
+  w['춤'] = { strokes: long, inOrder: true };
+  const f = readTtf(await buildFont(w, { family: 'a' }));
+  const at = f.tables.glyf.at + f.v.getUint32(f.tables.loca.at + f.glyphOf('국'.codePointAt(0)) * 4) + 10;
+  const [, vowel, last] = [0, 1, 2].map((i) => f.box(f.v.getUint16(at + i * 8 + 2)));
+  assert.ok(vowel[1] - last[3] >= 30, `모음 아래 ${vowel[1]}, 받침 위 ${last[3]}`);
+});
+
+test('이름이 다르면 폰트 안의 영문 이름도 다름 (둘 다 설치할 수 있게)', async () => {
+  const latin = async (family) => Buffer.from(await buildFont(written(), { family })).toString('latin1').replaceAll('\0', '').match(/MyHandwriting \w+/)[0];
+  assert.notEqual(await latin('할머니체'), await latin('엄마체'));
+});
+
 test('더 쓴 숫자는 그대로 들어감', async () => {
   const f = readTtf(await buildFont({ ...written(), 7: { strokes: [[[300, 200], [650, 200], [450, 830]]], inOrder: true } }, { family: 'a' }));
   assert.ok(f.box(f.glyphOf(55))[3] > 600);

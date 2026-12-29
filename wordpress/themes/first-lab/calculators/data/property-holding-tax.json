@@ -1,28 +1,33 @@
 {
-  "law_checked": ["종합부동산세법 시행령|2026-12-03", "지방세법 시행령|2026-12-03"],
-  "won10_keys": ["jongbu", "rural", "total"], "basis_date": "2026-11-04", "yearly_checked": 2026,
+  "law_checked": ["종합부동산세법 시행령|2026-12-03", "지방세법 시행령|2026-12-03", "종합부동산세법|2027-01-01", "농어촌특별세법|2027-01-01"],
+  "won10_keys": ["jongbu", "rural", "total"],
+  "basis_date": "2026-12-29",
+  "yearly_checked": 2026,
   "sources": [
-    {"name": "국가법령정보센터 종합부동산세법 (제8조 공제 9억·12억 원, 제10조의2 부부 공동명의 1주택 특례, 제9조 세율·재산세 공제·고령자·장기보유 공제, 제16조 납부기간)", "url": "https://www.law.go.kr/법령/종합부동산세법"},
+    {"name": "국가법령정보센터 종합부동산세법 (2027년 1월 1일 시행 법률 제22153호: 제7조 납세의무자, 제8조 공제, 제9조 세율·세액공제)", "url": "https://www.law.go.kr/법령/종합부동산세법"},
     {"name": "국가법령정보센터 종합부동산세법 시행령 (제2조의4 공정시장가액비율 60%, 제4조의3 공제할 재산세액 계산식)", "url": "https://www.law.go.kr/법령/종합부동산세법시행령"},
     {"name": "국가법령정보센터 지방세법 시행령 (제109조 주택 재산세 공정시장가액비율 60%, 2026년 1세대 1주택 43~45%)", "url": "https://www.law.go.kr/법령/지방세법시행령"},
     {"name": "국가법령정보센터 농어촌특별세법 (제5조 종합부동산세액의 20%)", "url": "https://www.law.go.kr/법령/농어촌특별세법"}
   ],
-  "deduction": {"one": 1200000000, "joint": 900000000, "two": 900000000, "three": 900000000},
-  "fair_ratio_pct": 60,
+  "year": 2027,
+  "threshold": {"one": 1400000000, "joint": 900000000, "two": 900000000, "three": 900000000},
+  "deduction": {"one": {"yes": 1400000000, "no": 1200000000}, "joint": {"yes": 900000000, "no": 600000000}},
+  "deduction_many": {"base": 400000000, "home_share": 500000000},
+  "fair_ratio_pct": 70,
   "brackets": {
     "two": [
       {"upto": 300000000, "permille": 5},
       {"upto": 600000000, "permille": 7},
-      {"upto": 1200000000, "permille": 10},
-      {"upto": 2500000000, "permille": 13},
-      {"upto": 5000000000, "permille": 15},
-      {"upto": 9400000000, "permille": 20},
-      {"upto": null, "permille": 27}
+      {"upto": 1200000000, "permille": 13},
+      {"upto": 2500000000, "permille": 15},
+      {"upto": 5000000000, "permille": 20},
+      {"upto": 9400000000, "permille": 27},
+      {"upto": null, "permille": 35}
     ],
     "three": [
       {"upto": 300000000, "permille": 5},
       {"upto": 600000000, "permille": 7},
-      {"upto": 1200000000, "permille": 10},
+      {"upto": 1200000000, "permille": 13},
       {"upto": 2500000000, "permille": 20},
       {"upto": 5000000000, "permille": 30},
       {"upto": 9400000000, "permille": 40},
@@ -31,10 +36,13 @@
   },
   "property_tax": {"ratio_pct_one": 45, "ratio_pct_other": 60, "top_rate_permille": 4},
   "age_credit": [{"from": 70, "pct": 40}, {"from": 65, "pct": 30}, {"from": 60, "pct": 20}],
-  "hold_credit": [{"from": 15, "pct": 50}, {"from": 10, "pct": 40}, {"from": 5, "pct": 20}],
+  "live_credit": [{"from": 15, "pct": 50}, {"from": 10, "pct": 40}, {"from": 5, "pct": 20}],
+  "hold_credit": [{"from": 15, "pct": 25}, {"from": 10, "pct": 20}, {"from": 5, "pct": 10}],
   "credit_max_pct": 80,
+  "credit_max_won": 8000000,
   "rural_pct": 20,
   "installment_over": 2500000,
-  "yearly_recheck": "2026-12-31",
-  "yearly_pending": "2026 세제개편안(종부세 1주택 공제·공정시장가액비율) 국회 처리·12월 공포, 재산세 1주택 비율 45% 특례(2026년분 한정, 5~6월 시행령)"
+  "yearly_recheck": "2027-02-20",
+  "yearly_pending": "종부세법 시행령 제2조의4 공정시장가액비율(법 하한 70%로 계산 중, 시행령 공포되면 실제 값으로)·재산세 1주택 비율(2026년분 45% 특례, 2027년분은 5~6월 시행령)",
+  "scheduled": [{"from": "2028-01-01", "values": {"year": 2028, "brackets": {"two": [{"upto": 300000000, "permille": 5}, {"upto": 600000000, "permille": 7}, {"upto": 1200000000, "permille": 13}, {"upto": 2500000000, "permille": 20}, {"upto": 5000000000, "permille": 30}, {"upto": 9400000000, "permille": 40}, {"upto": null, "permille": 50}], "three": [{"upto": 300000000, "permille": 5}, {"upto": 600000000, "permille": 7}, {"upto": 1200000000, "permille": 13}, {"upto": 2500000000, "permille": 20}, {"upto": 5000000000, "permille": 30}, {"upto": 9400000000, "permille": 40}, {"upto": null, "permille": 50}]}, "hold_credit": [], "credit_max_won": 6000000}, "source": {"name": "국가법령정보센터 종합부동산세법 제9조 (2028년 이후 납세의무 성립분: 단일 세율, 거주기간 공제만, 공제 한도 600만 원)", "url": "https://www.law.go.kr/법령/종합부동산세법"}}]
 }
