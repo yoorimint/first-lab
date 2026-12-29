@@ -40,7 +40,7 @@ async function walk(browser, name, start, kind, steps = async () => {}) {
   await Promise.all([
     walk(browser, 'table', 'table', 'table').then(({ file, saved }) => {
       const text = readPdf(file);
-      check('표 PDF', ['이지영', '가나은행 123-456-789012', '2026년 11월 30일', '원본 확인값', '21개 중 21개'].every((t) => text.includes(t)), saved);
+      check('표 PDF', ['이지영', '가나은행 123-456-789012', '2026년 11월 30일', '원본 파일 확인 번호', '21개 중 21개'].every((t) => text.includes(t)), saved);
       check('표 PDF 크기', fs.statSync(file).size < 400000, `${fs.statSync(file).size}바이트`);
     }),
     walk(browser, 'bubble', 'bubble', 'bubble', async (page) => {
@@ -54,7 +54,7 @@ async function walk(browser, name, start, kind, steps = async () => {}) {
       await page.click('text=형광펜 칠하기');
     }).then(({ file, saved }) => {
       const text = readPdf(file);
-      check('말풍선 PDF, 찾기와 이름 가리기', text.includes('상대방') && !text.includes('김민수') && !saved.includes('김민수') && text.includes('찾은 말: 30만') && !text.includes('칼국수'), saved);
+      check('말풍선 PDF, 찾기와 이름 가리기', text.includes('상대방') && !text.includes('김민수') && !saved.includes('김민수') && text.includes('찾은 말: 30만') && text.includes('오늘 안에 보낼게') && !text.includes('칼국수'), saved);
     }),
     walk(browser, 'excel', 'find', 'excel', async (page) => { await page.click('[data-topic=money]'); await page.uncheck('#near'); }).then(({ file }) => {
       const sheet = run('unzip', ['-p', file, 'xl/worksheets/sheet1.xml']).toString();

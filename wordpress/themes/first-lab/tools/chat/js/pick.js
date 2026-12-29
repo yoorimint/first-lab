@@ -1,8 +1,11 @@
 // 넣을 말 고르기: 기간, 찾는 말, 뺀 말, 이름·번호 가리기 (화면 없이 검사)
-export const NEAR = 5; // '앞뒤 대화도 같이'에서 앞뒤로 더 넣는 개수
+/** '앞뒤 대화도 같이': 앞뒤 1시간 안의 말 5개까지. 그 안에 답이 없으면 하루 안의 첫 답장까지 (약속한 말이 빠지지 않게) */
+const NEAR = 5;
+const HOUR = 36e5;
+const DAY = 24 * HOUR;
 
 export const TOPICS = {
-  money: ['돈 이야기', /\d\s*(?:만|천|백|억)?\s*원|\d\s*(?:만|천만|억)(?![가-힣])|입금|송금|이체|계좌|잔금|월급|급여|임금|빌려|빌린|빌렸|갚|환불|대금|보증금|월세|이자|정산/],
+  money: ['돈 이야기', /\d\s*(?:만|천|백|억)?\s*원|\d\s*(?:만|천만|억)(?![가-힣])|입금|송금|이체|계좌|잔금|월급|급여|임금|빌려|빌린|빌렸|갚|환불|대금|보증금|월세|이자|정산|밀린|못 받|달 ?치|(?:까지|먼저|이번 ?달|다음 ?달|다음 ?주|내일).{0,20}(?:줄게|드릴게|보낼게|넣을게|주겠)/],
   link: ['링크', /https?:\/\/|www\./i],
   media: ['사진·파일', null],
 };
@@ -15,24 +18,29 @@ export function select(messages, { first = 0, last = messages.length - 1, words 
   const ok = (i) => !dropped.has(i) && (notices || messages[i].kind !== 'notice');
   const looking = words.length > 0 || topics.length > 0;
   const hits = new Set();
-  const list = [];
-  let until = -1; // 여기까지는 앞에서 찾은 말의 뒷대화
-  for (let i = first; i <= last; i += 1) {
-    if (!ok(i)) continue;
-    if (looking && !matches(messages[i], words, topics)) {
-      if (i <= until) list.push(i);
-      continue;
-    }
-    if (looking) {
-      hits.add(i);
-      if (near) {
-        for (let k = Math.max(first, i - NEAR, (list.at(-1) ?? -1) + 1); k < i; k += 1) if (ok(k)) list.push(k);
-        until = i + NEAR;
-      }
-    }
-    list.push(i);
-  }
-  return { list, hits };
+  const range = [];
+  for (let i = first; i <= last; i += 1) if (ok(i)) range.push(i);
+  if (!looking) return { list: range, hits };
+  const keep = new Set();
+  range.forEach((i, at) => {
+    if (!matches(messages[i], words, topics)) return;
+    hits.add(i);
+    keep.add(i);
+    if (near) around(messages, range, at).forEach((k) => keep.add(k));
+  });
+  return { list: range.filter((i) => keep.has(i)), hits };
+}
+
+/** range[at] 의 앞뒤 대화 */
+function around(messages, range, at) {
+  const me = messages[range[at]];
+  const out = [];
+  for (let k = at - 1; k >= Math.max(0, at - NEAR) && me.at - messages[range[k]].at <= HOUR; k -= 1) out.push(range[k]);
+  const next = range.slice(at + 1, at + 1 + NEAR);
+  const isReply = (i) => messages[i].who && messages[i].who !== me.who && messages[i].at - me.at <= DAY;
+  const reply = next.findIndex(isReply);
+  next.forEach((i, n) => { if (messages[i].at - me.at <= HOUR || n <= reply) out.push(i); });
+  return out;
 }
 
 function matches(m, words, topics) {

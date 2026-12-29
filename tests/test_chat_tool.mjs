@@ -79,7 +79,8 @@ test('찾는 말과 앞뒤 대화, 뺀 말, 기간', () => {
   const found2 = textsOf({ words: ['월세'] });
   assert.deepEqual(found2.list, [2]);
   assert.deepEqual(textsOf({ words: ['월세'], near: true }).list, [0, 1, 2, 3, 4, 5, 6, 7]);
-  assert.deepEqual(textsOf({ words: ['월세'], near: true, first: 1, dropped: new Set([4]) }).list, [1, 2, 3, 5, 6, 7]);
+  assert.deepEqual(textsOf({ words: ['월세'], near: true, first: 1, dropped: new Set([4]) }).list, [1, 2, 3, 5, 6, 7, 8]);
+  assert.deepEqual(textsOf({ words: ['30만'], near: true, first: 14 }).list, [15, 16, 17, 18, 19, 20], '다른 날 잡담은 안 섞임');
   const money = textsOf({ topics: ['money'], near: true }).list;
   assert.deepEqual(money, [...new Set(money)].sort((a, b) => a - b), '겹치지 않고 차례대로');
   assert.ok(textsOf({ topics: ['link'] }).hits.size === 1 && textsOf({ topics: ['media'] }).hits.size === 2);
@@ -87,6 +88,14 @@ test('찾는 말과 앞뒤 대화, 뺀 말, 기간', () => {
   const r = rangeOf(chat.messages, '2026-09-20', '2026-09-20');
   assert.deepEqual([r.first, isoDay(chat.messages[r.last].at)], [9, '2026-09-20']);
   assert.equal(rangeOf(chat.messages, '2026-10-01', '2026-10-05'), null);
+});
+
+test('돈 이야기: 주겠다는 약속과 늦게 온 답장이 안 빠짐 (12/29 방문자: 사장 답이 빠진 문서)', () => {
+  const pay = readChat(lines('2026년 6월 9일 오전 9:00, 나 : 출근했습니다', '2026년 6월 10일 오전 9:00, 나 : 월급 언제쯤 될까요', '2026년 6월 10일 오전 9:01, 나 : 사장님?', '2026년 6월 10일 오후 5:00, 사장 : 조금만 기다려라', '2026년 6월 10일 오후 7:00, 사장 : 퇴근해라', '2026년 6월 15일 오후 5:00, 사장 : 다음 주 금요일까지 줄게', '2026년 6월 18일 오후 5:00, 나 : 비 많이 오네요'));
+  const { list, hits } = select(pay.messages, { topics: ['money'], near: true });
+  assert.deepEqual(list, [1, 2, 3, 5]);
+  assert.deepEqual([...hits], [1, 5]);
+  assert.deepEqual(found('30만 원 줄게', [/\d+만 원/]), [[0, 5]]);
 });
 
 test('이름과 번호 가리기: 날짜와 금액은 그대로', () => {

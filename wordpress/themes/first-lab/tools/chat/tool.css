@@ -1,5 +1,5 @@
 /* 카톡 대화 정리 도구. 나머지 모양은 PDF 도구의 tool.css 를 같이 씀 (pages.json 의 uses) */
-.pt .kc-how{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;margin:14px 0 0}
+.pt .kc-how{display:flex;flex-wrap:wrap;gap:4px 12px;align-items:center;margin:0 0 14px;font-size:15px}
 .pt .kc-how button{background:none;border-color:#fff;color:#fff}
 .kc .pt-quick{min-height:0}
 .kc-work{display:grid;grid-template-columns:minmax(270px,340px) minmax(0,1fr);align-items:start}
@@ -29,6 +29,10 @@
 .kc-do{display:flex;flex-wrap:wrap;gap:6px;margin:2px 0 8px}
 .kc-do.is-mine{align-self:flex-end;justify-content:flex-end}
 .pt #more{margin-top:14px;width:100%;max-width:720px}
+/* 창 제목은 열릴 때 초점만 받음 (누르는 것이 아님) */
+.pt #howTitle{margin-bottom:12px}
+.pt #howTitle:focus{outline:0}
+.kc #donePic{max-height:34vh}
 .pt #how ol{margin:16px 0 12px;padding-left:22px}
 .pt #how li{margin:8px 0}
 .pt #how button[aria-pressed=true]{background:var(--ink)}

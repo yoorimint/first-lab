@@ -2,13 +2,13 @@
   <section id="start" class="pt-start" aria-label="대화 파일 넣기">
     <div class="pt-hello">
       <p class="pt-ask" id="askJob">카톡 대화로 무엇을 할까요?</p>
+      <p class="kc-how"><button type="button" id="openHow">대화 파일 받는 법</button><span>카톡에서 먼저 받아 와야 해요</span></p>
       <div class="pt-quick" role="group" aria-labelledby="askJob">
         <button type="button" data-start="table"><b>제출할 문서로 정리</b><span>날짜·이름·내용을 표로, PDF</span></button>
         <button type="button" data-start="bubble"><b>대화방 모습 그대로 저장</b><span>말풍선 PDF로 간직해요</span></button>
         <button type="button" data-start="find"><b>필요한 말만 찾기</b><span>돈 이야기, 링크, 찾는 낱말</span></button>
         <button type="button" id="trySample"><b>예시로 먼저 해 보기</b><span>파일 없이 구경해요</span></button>
       </div>
-      <p class="kc-how"><span>카톡에서 받은 대화 파일이 필요해요.</span><button type="button" id="openHow">대화 파일 받는 법</button></p>
       <input type="file" id="file" accept=".txt,.csv,.zip,text/plain,text/csv,application/zip" multiple hidden>
     </div>
     <noscript><p class="pt-say">자바스크립트를 켜야 쓸 수 있어요.</p></noscript>
@@ -17,14 +17,14 @@
   <section id="work" class="kc-work" aria-label="대화 고르기" hidden>
     <div class="kc-pick">
       <p class="kc-room"><b id="room"></b><span id="roomInfo"></span></p>
+      <label class="pt-field">내 이름 (내 말은 오른쪽에)<select id="me"></select></label>
       <label class="pt-field">찾는 말<input id="words" type="search" placeholder="예: 보증금, 입금" autocomplete="off" enterkeyhint="search"></label>
       <div class="kc-topics" role="group" aria-label="자주 찾는 것"><button type="button" data-topic="money" aria-pressed="false">돈 이야기</button><button type="button" data-topic="link" aria-pressed="false">링크</button><button type="button" data-topic="media" aria-pressed="false">사진·파일</button></div>
-      <label class="pt-choice" id="nearRow" hidden><input type="checkbox" id="near" checked><span>앞뒤 대화 5개도 같이 넣기</span></label>
+      <label class="pt-choice" id="nearRow" hidden><input type="checkbox" id="near" checked><span>앞뒤 대화와 답장도 같이 넣기</span></label>
       <fieldset class="kc-days"><legend>기간</legend><div><input type="date" id="from" aria-label="처음 날"><span>부터</span><input type="date" id="to" aria-label="마지막 날"><span>까지</span></div></fieldset>
       <button type="button" id="allDays" hidden>전체 기간으로</button>
       <details>
-        <summary>이름 가리기, 내 이름 정하기</summary>
-        <label class="pt-field">나는 누구인가요?<select id="me"></select></label>
+        <summary>이름·번호 가리기</summary>
         <label class="pt-choice"><input type="checkbox" id="hideName"><span>이름 가리기</span></label>
         <label class="pt-choice"><input type="checkbox" id="hideNumber"><span>전화·계좌번호 가리기</span></label>
         <label class="pt-choice"><input type="checkbox" id="noNotice"><span>들어옴·나감 알림 빼기</span></label>
@@ -39,28 +39,28 @@
   </section>
 
   <div id="bar" class="pt-bar" role="group" aria-label="저장" hidden>
-    <div><output id="count"></output><button type="button" id="other">다른 대화</button><button type="button" id="save" class="pt-main">저장하기</button></div>
+    <div><output id="count"></output><button type="button" id="other">다른 대화</button><button type="button" id="save" class="pt-main">파일로 만들기</button></div>
   </div>
 
   <dialog id="how" aria-labelledby="howTitle">
     <h2 class="pt-title" id="howTitle" tabindex="-1" autofocus>대화 파일 받는 법</h2>
-    <div class="kc-topics" role="group" aria-label="기기"><button type="button" data-how="android">갤럭시·안드로이드</button><button type="button" data-how="iphone">아이폰</button><button type="button" data-how="pc">컴퓨터</button></div>
+    <div class="kc-topics" role="group" aria-label="기기"><button type="button" data-how="android">갤럭시</button><button type="button" data-how="iphone">아이폰</button><button type="button" data-how="pc">컴퓨터</button></div>
     <ol data-steps="android">
       <li>대화방 오른쪽 위 메뉴(≡)를 열고 톱니바퀴를 누릅니다.</li>
       <li><b>대화 내용 내보내기</b>를 누릅니다. 안 보이면 '채팅방 설정' 안에 있습니다.</li>
       <li><b>모든 메시지 내부저장소에 저장</b>을 고릅니다.</li>
-      <li>여기로 돌아와 '내 파일'의 KakaoTalk, Chats 폴더에서 txt 파일을 고릅니다.</li>
+      <li>여기로 돌아와 아래 <b>받은 파일 고르기</b>를 누르고, '내 파일'의 KakaoTalk 안 Chats 폴더에서 이름이 txt로 끝나는 파일을 고릅니다.</li>
     </ol>
     <ol data-steps="iphone" hidden>
       <li>대화방 오른쪽 위 메뉴(≡)를 열고 톱니바퀴를 누릅니다.</li>
       <li><b>대화 내용 내보내기</b>를 누릅니다. 안 보이면 '채팅방 설정' 안에 있습니다.</li>
-      <li>글자만 보내는 항목을 고르고, 공유 화면에서 <b>파일에 저장</b>을 누릅니다.</li>
-      <li>여기로 돌아와 저장한 txt나 zip 파일을 고릅니다.</li>
+      <li>사진 없이 글자(텍스트)만 보내는 쪽을 고르고, 다음 화면에서 <b>파일에 저장</b>을 누릅니다.</li>
+      <li>여기로 돌아와 아래 <b>받은 파일 고르기</b>를 누르고 방금 저장한 파일을 고릅니다.</li>
     </ol>
     <ol data-steps="pc" hidden>
       <li>PC 카톡에서 대화방을 열고 메뉴(≡)를 누릅니다.</li>
       <li><b>대화 내용</b>에서 <b>대화 내보내기</b>를 누릅니다. 단축키는 Ctrl+S입니다.</li>
-      <li>저장한 txt 파일을 여기에 넣습니다. 맥에서 받은 csv도 됩니다.</li>
+      <li>아래 <b>받은 파일 고르기</b>를 누르고 저장한 파일을 고릅니다. 맥에서 받은 파일도 됩니다.</li>
     </ol>
     <p class="pt-hint">카톡 버전에 따라 이름이 조금 다를 수 있어요.</p>
     <div class="pt-actions"><button type="button" id="howPick" class="pt-main">받은 파일 고르기</button><button type="button" id="howClose">닫기</button></div>

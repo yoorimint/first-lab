@@ -36,11 +36,14 @@ export function wrap(text, room, measure) {
   return out;
 }
 
-/** 줄 안에서 찾은 낱말의 자리 [[처음, 끝]] */
+/** 줄 안에서 찾은 말의 자리 [[처음, 끝]]. words 는 소문자 낱말이나 정규식 */
 export function found(line, words) {
   const low = line.toLowerCase();
   const spots = [];
-  for (const w of words) for (let i = low.indexOf(w); i >= 0; i = low.indexOf(w, i + w.length)) spots.push([i, i + w.length]);
+  for (const w of words) {
+    if (w instanceof RegExp) for (const m of line.matchAll(new RegExp(w.source, `g${w.flags.replace('g', '')}`))) spots.push([m.index, m.index + m[0].length]);
+    else for (let i = low.indexOf(w); i >= 0; i = low.indexOf(w, i + w.length)) spots.push([i, i + w.length]);
+  }
   return spots;
 }
 
