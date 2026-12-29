@@ -2,10 +2,12 @@
 // 시험 영상을 만들어 줄이기·자르기·움짤·소리를 차례로 하고, 나온 파일을 ffprobe 로 읽어 기대와 견준다
 const { chromium, devices } = require('playwright');
 const { execFileSync: run } = require('child_process');
+const fs = require('fs');
 const os = require('os');
 const path = require('path');
 
 const [url, dir = os.tmpdir()] = process.argv.slice(2);
+fs.mkdirSync(dir, { recursive: true });
 const source = path.join(dir, 'walk.mp4');
 run('ffmpeg', ['-v', 'error', '-y', '-f', 'lavfi', '-i', 'testsrc2=size=1280x720:rate=30', '-f', 'lavfi', '-i', 'sine', '-t', '6', '-c:v', 'libx264', '-preset', 'ultrafast', '-b:v', '8M', '-pix_fmt', 'yuv420p', '-c:a', 'aac', '-metadata', 'location=+37.5+127.0/', source]);
 const probe = (file) => JSON.parse(run('ffprobe', ['-v', 'error', '-show_streams', '-show_format', '-of', 'json', file]));

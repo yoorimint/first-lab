@@ -60,6 +60,7 @@ test('저장한 뒤: 어디 있는지 알려 주고, 만든 파일로 이어서 
   assert.match(savedPlace('Mozilla/5.0 (Windows NT 10.0)'), /폴더/);
   const app = readFileSync(new URL('ui.html', base), 'utf8');
   for (const id of ['donePlace', 'doneMore', 'doneClose', 'doneShare', 'doneCopy']) assert.match(app, new RegExp(`id="${id}"`));
+  assert.match(readFileSync(new URL('tool.css', base), 'utf8'), /\.pt-place\{[^}]*min-height:1lh/, '안내 한 줄 자리를 비워 둬야 저장한 뒤 단추가 안 밀림');
 });
 
 test('첫 화면: 자주 하는 일 8개까지, 실제 있는 기능만, 단추에는 하는 일만', () => {
