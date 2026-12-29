@@ -1,12 +1,14 @@
 // 화면 묶기: 사진 고르기 → 읽기 → 고치기 → 엑셀·복사
 import { xlsx } from '../../pdf/js/office.js';
+import { safeName } from '../../pdf/js/output.js';
 import { askOptions, busy, progress, setupUi, showResult, toast } from '../../pdf/js/ui.js';
 import { asNumber } from '../../pdf/js/text.js';
 import { openCorner, setupCorner } from './corner.js';
-import { wrongTotals } from './grid.js';
+import { totals } from './grid.js';
+import { copyCells } from './copy.js';
 import { reader } from './ocr.js';
 import { guessCorners, openPhoto, scan } from './scan.js';
-import { isDoubt, setupSheet, show } from './sheet.js';
+import { isDoubt, setupSheet, show, undo } from './sheet.js';
 
 const XLSX = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
 const $ = (id) => document.getElementById(id);
@@ -22,7 +24,7 @@ const sureOf = ({ sure }) => sure.reduce((a, b) => a + b, 0) / (sure.length || 1
 async function read(photo, corners, kind, note) {
   const got = await scan(photo, corners, kind, note);
   const line = (text) => [{ text, sure: 1 }];
-  return { photo, corners, kind, canvas: got.canvas, lines: got.lines, sideways: got.sideways, sure: got.sure, rows: [...got.before.map(line), ...got.table, ...got.after.map(line)] };
+  return { photo, corners, kind, canvas: got.canvas, lines: got.lines, sideways: got.sideways, sure: got.sure, title: got.before[0] ?? '', rows: [...got.before.map(line), ...got.table, ...got.after.map(line)] };
 }
 
 /** 옆으로 눕거나 거꾸로 찍힌 사진은 돌려서 다시 읽고 가장 잘 읽힌 쪽을 씀 */
@@ -61,7 +63,7 @@ function open() {
   root.classList.add('has-pages');
   $('start').hidden = true;
   $('work').hidden = $('bar').hidden = false;
-  $('count').textContent = pages.length > 1 ? `사진 ${now + 1} / ${pages.length}` : '읽은 표';
+  $('count').textContent = pages.length > 1 ? `사진 ${now + 1} / ${pages.length}` : '';
   $('prev').hidden = $('next').hidden = pages.length < 2;
   $('prev').disabled = now === 0;
   $('next').disabled = now === pages.length - 1;
@@ -71,13 +73,15 @@ function open() {
 function tell() {
   const n = pages[now].rows.flat().filter(isDoubt).length;
   $('nextDoubt').hidden = !n;
-  $('nextDoubt').textContent = `노란 칸 ${n}개 보기`;
+  $('nextDoubt').textContent = `노란 칸 ${n}개`;
   const filled = pages[now].rows.flat().filter((c) => c.text).length;
-  const [wrong] = wrongTotals(textRows(pages[now]), asNumber);
+  const sums = totals(textRows(pages[now]), asNumber);
+  const wrong = sums.find((t) => t.sum !== t.written);
   const say = [];
   if (n > 5 && n > filled * 0.25) say.push('사진이 흐려서 잘못 읽은 글자가 많아 보여요. 더 가까이서 다시 찍는 편이 빨라요.');
   if (wrong) say.push(`'${wrong.name}'을 더하면 ${wrong.sum.toLocaleString()}인데 합계는 ${wrong.written.toLocaleString()}로 읽었어요. 숫자를 확인해 주세요.`);
-  say.push(n ? `노란 칸 ${n}개는 잘못 읽었을 수 있어요. 누르면 사진에서 그 자리를 보여 줘요.` : '칸을 누르면 사진에서 그 자리를 보여 주고, 바로 고칠 수 있어요.');
+  else if (sums.length) say.push(`합계(${sums.map((t) => t.name).join('·')})는 위 숫자를 더한 값과 맞아요.`);
+  say.push(n ? `노란 칸 ${n}개는 잘못 읽었을 수 있어요. 누르면 사진에서 그 자리를 보여 주고, 맞으면 그대로 다음 칸을 누르면 돼요.` : '칸을 누르면 사진에서 그 자리를 보여 주고, 바로 고칠 수 있어요.');
   $('say').textContent = say.join(' ');
 }
 
@@ -85,15 +89,15 @@ function tell() {
 const textRows = (page) => page.rows.map((r) => { const t = r.map((c) => c.text); while (t.length > 1 && !t.at(-1)) t.pop(); return t; });
 const today = () => new Date().toLocaleDateString('sv-SE');
 
+/** 엑셀이 시트 이름에 못 쓰는 글자를 빼고 짧게 */
+const sheetName = (title) => title.replace(/[\\/:*?[\]']/g, ' ').slice(0, 24).trim();
+
 async function saveExcel({ join }) {
-  const sheets = join === 'one' ? [{ name: '표', rows: pages.flatMap((p, i) => (i ? [[''], ...textRows(p)] : textRows(p))) }] : pages.map((p, i) => ({ name: pages.length > 1 ? `사진 ${i + 1}` : '표', rows: textRows(p) }));
+  const sheets = join === 'one' ? [{ name: '표', rows: pages.flatMap((p, i) => (i ? [[''], ...textRows(p)] : textRows(p))) }] : pages.map((p, i) => ({ name: pages.length > 1 ? `${i + 1} ${sheetName(p.title) || '사진'}` : '표', rows: textRows(p) }));
   const doubt = pages.flatMap((p) => p.rows.flat()).filter(isDoubt).length;
   const blob = new Blob([await xlsx(sheets)], { type: XLSX });
-  showResult([{ name: `사진표_${today()}.xlsx`, blob, note: doubt ? `잘못 읽었을 만한 칸이 ${doubt}개 남아 있어요. 금액과 날짜는 사진과 맞춰 보세요` : '금액과 날짜는 사진과 한 번 맞춰 보세요' }]);
+  showResult([{ name: `${pages.length === 1 && pages[0].title.length > 1 ? safeName(pages[0].title.slice(0, 30)) : '사진표'}_${today()}.xlsx`, blob, note: doubt ? `잘못 읽었을 만한 칸이 ${doubt}개 남아 있어요. 금액과 날짜는 사진과 맞춰 보세요` : '금액과 날짜는 사진과 한 번 맞춰 보세요' }]);
 }
-
-/** 엑셀·구글 시트에 붙이면 칸이 나뉘는 꼴 */
-const forPaste = (rows) => rows.map((r) => r.map((t) => (/[\t\n"]/.test(t) ? `"${t.replaceAll('"', '""')}"` : t)).join('\t')).join('\n');
 
 function showText(list) {
   const text = list.map((p) => p.lines.join('\n')).join('\n\n');
@@ -101,7 +105,7 @@ function showText(list) {
 }
 
 /* ---------- 이벤트 ---------- */
-setupUi({ saved: () => { unsaved = false; } });
+setupUi({ saved: () => { unsaved = false; }, undo });
 setupCorner(toast);
 setupSheet({ toast, onChange: () => { unsaved = true; tell(); } });
 
@@ -129,8 +133,7 @@ $('save').addEventListener('click', () => {
 });
 $('copyTable').addEventListener('click', async () => {
   document.activeElement?.blur?.();
-  const done = await navigator.clipboard?.writeText(forPaste(textRows(pages[now]))).then(() => true, () => false);
-  toast(done ? '표를 복사했어요. 엑셀이나 구글 시트에 붙여 넣으세요' : '이 브라우저에서는 복사가 막혀 있어요. 엑셀로 저장해 주세요');
+  toast(await copyCells(textRows(pages[now])) ? '표를 복사했어요. 엑셀이나 구글 시트에 붙여 넣으세요' : '이 브라우저에서는 복사가 막혀 있어요. 엑셀로 저장해 주세요');
 });
 $('copyText').addEventListener('click', () => showText([pages[now]]));
 

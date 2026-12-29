@@ -18,21 +18,20 @@
     <div class="pt-top">
       <output id="count"></output>
       <button type="button" id="prev" aria-label="앞 사진">◀</button><button type="button" id="next" aria-label="다음 사진">▶</button>
+      <button type="button" id="fix">표 자리 다시 잡기</button>
       <button type="button" id="more">사진 더 넣기</button>
     </div>
     <p class="pt-say" id="say" role="status"></p>
     <div class="ph-both">
       <div class="ph-photo">
         <div id="view" class="ph-view"><canvas id="photo"></canvas><i id="spot" class="ph-spot" hidden></i></div>
-        <div class="ph-tools"><button type="button" id="fix">표 자리 다시 잡기</button></div>
-      </div>
-      <div class="ph-table">
         <div class="ph-tools" role="group" aria-label="표 고치기">
           <button type="button" id="nextDoubt">노란 칸 보기</button>
-          <button type="button" data-edit="addRow">가로줄 넣기</button><button type="button" data-edit="dropRow">가로줄 지우기</button>
-          <button type="button" data-edit="addCol">세로줄 넣기</button><button type="button" data-edit="dropCol">세로줄 지우기</button>
-          <button type="button" id="undo" disabled>되돌리기</button>
+          <button type="button" id="lines">줄 넣기·지우기</button>
+          <button type="button" id="undo" hidden>되돌리기</button>
         </div>
+      </div>
+      <div class="ph-table">
         <div class="ph-scroll"><table id="table"><tbody></tbody></table></div>
       </div>
     </div>
@@ -45,6 +44,15 @@
       <button type="button" id="save" class="pt-main">엑셀로 저장</button>
     </div>
   </div>
+
+  <dialog id="edit" aria-labelledby="editTitle">
+    <h2 class="pt-title" id="editTitle">줄 넣기·지우기</h2>
+    <div class="ph-edits">
+      <button type="button" data-edit="dropRow">가로줄 지우기</button><button type="button" data-edit="addRow">이 아래에 빈 가로줄 넣기</button>
+      <button type="button" data-edit="dropCol">세로줄 지우기</button><button type="button" data-edit="addCol">이 오른쪽에 빈 세로줄 넣기</button>
+    </div>
+    <div class="pt-actions"><button type="button" id="editCancel">취소</button></div>
+  </dialog>
 
   <dialog id="corner" class="pt-editor" aria-label="표 자리 다시 잡기">
     <div class="pt-ed-top">

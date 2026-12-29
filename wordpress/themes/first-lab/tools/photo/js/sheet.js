@@ -17,7 +17,7 @@ export function show(next) {
   page = next;
   at = null;
   past.length = 0;
-  $('undo').disabled = true;
+  $('undo').hidden = true;
   $('photo').width = page.canvas.width;
   $('photo').height = page.canvas.height;
   $('photo').getContext('2d').drawImage(page.canvas, 0, 0);
@@ -50,6 +50,8 @@ function draw() {
 function dress(td, cell) {
   td.classList.toggle('is-doubt', isDoubt(cell));
   td.classList.toggle('is-number', asNumber(cell.text) !== null);
+  td.classList.toggle('is-long', cell.text.length > 12);
+  td.classList.toggle('is-code', /^[\d\s.,:/()+-]+$/.test(cell.text)); // 전화번호·날짜는 줄을 바꾸지 않음
 }
 
 /** 사진에서 그 칸을 크게. 칸이 없으면 사진 전체 */
@@ -69,7 +71,16 @@ export function look(box) {
 const tdAt = ([r, c]) => body.rows[r]?.cells[c];
 const cellAt = ([r, c]) => page.rows[r]?.[c];
 
+/** 지울 줄을 알아보게: 가로줄은 누른 칸(비었으면 첫 글자), 세로줄은 맨 위 칸 이름 */
+export function namesOf(rows, [r, c]) {
+  const named = (cell, spare) => (cell?.text ? `'${cell.text.replace(/\s+/g, ' ').slice(0, 12)}'` : spare);
+  const head = rows.find((row) => row.filter((x) => x.text).length > 1);
+  return [named(rows[r][c].text ? rows[r][c] : rows[r].find((x) => x.text), '빈'), named(head?.[c], '이')];
+}
+
 /* ---------- 줄·칸 넣고 지우기 ---------- */
+const undo = () => { if (!past.length) return; page.rows = past.pop(); $('undo').hidden = !past.length; at = null; draw(); look(null); };
+
 const EDITS = {
   addRow: (rows, r) => rows.splice(r + 1, 0, Array.from({ length: widthOf(rows) }, blank)),
   dropRow: (rows, r) => rows.length > 1 && rows.splice(r, 1),
@@ -80,18 +91,20 @@ const EDITS = {
 function keep() {
   past.push(page.rows.map((r) => r.map((c) => ({ ...c }))));
   if (past.length > 30) past.shift();
-  $('undo').disabled = false;
+  $('undo').hidden = false;
 }
+
+export { undo };
 
 export function setupSheet({ toast, onChange }) {
   changed = onChange;
   let before = '';
-  body.addEventListener('focusin', (e) => { at = e.target.spot; before = e.target.innerText; look(cellAt(at)?.box ?? null); });
+  body.addEventListener('focusin', (e) => { at = e.target.spot; before = e.target.innerText; look(cellAt(at)?.box ?? null); e.target.scrollIntoView({ block: 'nearest', inline: 'nearest' }); });
   body.addEventListener('focusout', (e) => {
     const [cell, text] = [cellAt(e.target.spot), e.target.innerText.replace(/\n$/, '')];
-    if (!cell || text === before.replace(/\n$/, '')) return;
-    keep();
-    Object.assign(cell, { text, sure: 1 }); // 사람이 고친 칸은 맞는 것으로
+    if (!cell || (text === before.replace(/\n$/, '') && !isDoubt(cell))) return;
+    if (text !== cell.text) keep();
+    Object.assign(cell, { text, sure: 1 }); // 사람이 보거나 고친 칸은 맞는 것으로
     dress(e.target, cell);
     changed();
   });
@@ -102,19 +115,24 @@ export function setupSheet({ toast, onChange }) {
     (tdAt([r + 1, c]) ?? e.target).focus();
   });
   body.addEventListener('paste', (e) => { e.preventDefault(); e.stopPropagation(); document.execCommand('insertText', false, e.clipboardData.getData('text/plain')); });
-  for (const b of document.querySelectorAll('[data-edit]')) {
-    b.addEventListener('mousedown', (e) => e.preventDefault());
-    b.addEventListener('click', () => {
-      if (!at) { toast('먼저 표에서 칸을 하나 누르세요'); return; }
-      const spot = at;
-      document.activeElement?.blur?.();
-      keep();
-      EDITS[b.dataset.edit](page.rows, ...spot);
-      draw();
-      at = [Math.min(spot[0], page.rows.length - 1), Math.min(spot[1], widthOf(page.rows) - 1)];
-    });
-  }
-  $('undo').addEventListener('click', () => { page.rows = past.pop(); $('undo').disabled = !past.length; draw(); });
+  $('lines').addEventListener('click', () => {
+    if (!at) { toast('먼저 표에서 그 줄의 칸을 하나 누르세요'); return; }
+    const [row, col] = namesOf(page.rows, at);
+    document.querySelector('[data-edit=dropRow]').textContent = `${row} 가로줄 지우기`;
+    document.querySelector('[data-edit=dropCol]').textContent = `${col} 세로줄 지우기`;
+    $('edit').showModal();
+  });
+  $('editCancel').addEventListener('click', () => $('edit').close());
+  for (const b of document.querySelectorAll('[data-edit]')) b.addEventListener('click', () => {
+    keep();
+    EDITS[b.dataset.edit](page.rows, ...at);
+    at = null; // 고른 칸을 풀어 둠: 잇달아 눌러 다음 사람까지 지우는 일이 없게
+    $('edit').close();
+    draw();
+    look(null);
+    toast(b.dataset.edit.startsWith('drop') ? b.textContent.replace(/지우기$/, '지웠어요') : '빈 줄을 넣었어요', true);
+  });
+  $('undo').addEventListener('click', undo);
   $('nextDoubt').addEventListener('click', () => {
     const list = [...body.querySelectorAll('.is-doubt')];
     if (!list.length) return;

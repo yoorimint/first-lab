@@ -111,13 +111,14 @@ export function spaceOut(piece, { data, width }) {
     return widest;
   };
   const gaps = chars.map((ch, i) => (i && ch !== ' ' && chars[i - 1] !== ' ' ? gapBefore(i) : 0));
-  const wide = Math.max(piece.h * 0.2, middle(gaps.slice(1).filter(Boolean)) * 1.6); // 글자 사이가 원래 넓은 인쇄체는 그만큼 봐줌
-  const isNumber = (ch) => /[\d,.]/.test(ch); // 흐린 사진에서 '117,000' 이 갈라지면 안 됨
+  const wide = Math.max(piece.h * 0.2, middle(gaps.slice(1).filter(Boolean)) * 1.4); // 글자 사이가 원래 넓은 인쇄체는 그만큼 봐줌
+  // 숫자만 있는 칸의 쉼표 둘레는 띄우지 않음: 흐린 사진에서 '117,000' 이 갈라지면 안 됨. '12, 301호' 는 띄움
+  const money = !/[가-힣]/.test(piece.text);
+  const need = (a, b) => (!/[\d,.]/.test(a) || !/[\d,.]/.test(b) ? 0.7 : !/[,.]/.test(a + b) ? 0.95 : money || /[,.]/.test(b) ? 1 : 0.7);
   let text = '';
   const xs = [];
   chars.forEach((ch, i) => {
-    const mark = /[,.]/.test(chars[i - 1] ?? '') || /[,.]/.test(ch);
-    if (gaps[i] > wide && piece.sure > (isNumber(ch) && isNumber(chars[i - 1]) ? (mark ? 1 : 0.95) : 0.8)) { text += ' '; xs.push((piece.xs[i - 1] + piece.xs[i]) / 2); }
+    if (gaps[i] > wide && piece.sure > need(chars[i - 1], ch)) { text += ' '; xs.push((piece.xs[i - 1] + piece.xs[i]) / 2); }
     text += ch;
     xs.push(piece.xs[i]);
   });
@@ -217,8 +218,8 @@ export function looseTable(found) {
 const cellOf = (parts) => (parts.length ? { ...joined(parts), box: around(parts) } : { text: '', sure: 1 });
 const around = (parts) => { const x = Math.min(...parts.map((p) => p.x)); const y = Math.min(...parts.map((p) => p.y)); return { x, y, w: Math.max(...parts.map((p) => p.x + p.w)) - x, h: Math.max(...parts.map((p) => p.y + p.h)) - y }; };
 
-/** 합계 줄이 있으면 위 숫자를 더해 견줌 → 안 맞는 것만 [{ col, name, sum, written }] */
-export function wrongTotals(rows, number) {
+/** 합계 줄이 있으면 위 숫자를 더해 견줌 → [{ name, sum, written }] */
+export function totals(rows, number) {
   const sums = rows.flatMap((r, i) => (r.some((t) => /^(합계|총계|계|총합계|소계)$/.test(t.replace(/\s/g, ''))) ? [i] : []));
   if (sums.length !== 1 || sums[0] < 2) return []; // 소계가 섞인 표는 무엇을 더한 값인지 알 수 없음
   const [at] = sums;
@@ -228,6 +229,6 @@ export function wrongTotals(rows, number) {
     if (written === null || above.length < 2) return [];
     const sum = Math.round(above.reduce((a, b) => a + b, 0) * 100) / 100;
     const name = rows.slice(0, at).map((r) => r[col] ?? '').find((v) => v && number(v) === null) ?? `${col + 1}번째 세로줄`;
-    return sum === written ? [] : [{ col, name, sum, written }];
+    return [{ name, sum, written }];
   });
 }

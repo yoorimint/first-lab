@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 
 const tools = new URL('../wordpress/themes/first-lab/tools/', import.meta.url);
-const { fillGrid, looseTable, ruledGrid, spaceOut, splitWide, wrongTotals } = await import(new URL('photo/js/grid.js', tools));
+const { fillGrid, looseTable, ruledGrid, spaceOut, splitWide, totals } = await import(new URL('photo/js/grid.js', tools));
 const { findCorners, hasEdges, linesOnly, mapping, movePoint } = await import(new URL('photo/js/image.js', tools));
 const { asNumber } = await import(new URL('pdf/js/text.js', tools));
 
@@ -53,10 +53,10 @@ test('빠진 띄어쓰기는 살리되, 금액은 가르지 않음', () => {
   assert.equal(spaceOut(money, letters(money)).text, '7,000');
 });
 
-test('합계가 안 맞는 세로줄만 알림. 소계가 섞이면 판단하지 않음', () => {
+test('합계를 위 숫자와 견줌. 소계가 섞이면 판단하지 않음', () => {
   const rows = [['품목', '수량', '금액'], ['우유', '2', '5,960'], ['라면', '1', '4,100'], ['합계', '3', '10,000']];
-  assert.deepEqual(wrongTotals(rows, asNumber), [{ col: 2, name: '금액', sum: 10060, written: 10000 }]);
-  assert.deepEqual(wrongTotals([...rows.slice(0, 3), ['소계', '3', '1'], ['합계', '3', '1']], asNumber), []);
+  assert.deepEqual(totals(rows, asNumber), [{ name: '수량', sum: 3, written: 3 }, { name: '금액', sum: 10060, written: 10000 }]);
+  assert.deepEqual(totals([...rows.slice(0, 3), ['소계', '3', '1'], ['합계', '3', '1']], asNumber), []);
 });
 
 test('귀퉁이: 기울어진 표를 찾고, 네모로 폈다가 되돌아옴', () => {
@@ -78,6 +78,24 @@ test('종이를 쥔 손까지 한 덩어리로 잡힌 네모는 종이로 보지
   const real = [{ x: 50, y: 40 }, { x: 150, y: 40 }, { x: 150, y: 140 }, { x: 50, y: 140 }];
   assert.ok(hasEdges(paper, real));
   assert.ok(!hasEdges(paper, [real[0], real[1], { x: 190, y: 190 }, { x: 50, y: 150 }]));
+});
+
+test('표 복사: 칸은 나뉘고, 전화번호·날짜는 글자로', async () => {
+  const { asTable, asTabs } = await import(new URL('photo/js/copy.js', tools));
+  const rows = [['이름', '연락처', '근무'], ['김<b>', '010-1234-5678', '09-18'], ['합', '1,200', '두\n줄']];
+  assert.equal(asTabs(rows).split('\n')[1], '김<b>\t010-1234-5678\t09-18');
+  const table = asTable(rows);
+  assert.equal(table.split('mso-number-format').length - 1, 2);
+  assert.match(table, /김&lt;b(&gt;|>)/);
+  assert.match(table, /<td>1,200<\/td><td>두<br>줄<\/td>/);
+});
+
+test('지울 줄의 이름을 단추에 보여 줌', async () => {
+  const js = readFileSync(new URL('photo/js/sheet.js', tools), 'utf8');
+  const namesOf = new Function(`${js.match(/export function namesOf[\s\S]*?\n}/)[0].replace('export ', '')}; return namesOf;`)();
+  const rows = [['회원 명단', ''], ['성명', '연락처'], ['황보라', '010']].map((r) => r.map((text) => ({ text })));
+  assert.deepEqual(namesOf(rows, [2, 0]), ["'황보라'", "'성명'"]);
+  assert.match(js, /at = null; \/\/ 고른 칸을 풀어 둠/); // 12/29 방문자: 안 지워진 줄 알고 한 번 더 눌러 다음 사람까지 지움
 });
 
 test('단추와 코드가 짝이 맞음', () => {
