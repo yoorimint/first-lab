@@ -1,5 +1,5 @@
 // 여러 도구가 함께 쓰는 화면: 알림, 진행 막대, 물어보는 창, 다 만든 뒤의 저장 창 (모양은 ui.html·tool.css)
-import { canShare, isInApp, savedPlace, saveFile, shareFiles } from './output.js';
+import { canShare, isInApp, savedPlace, saveFiles, shareFiles } from './output.js';
 import { fileSize } from './ranges.js';
 
 const $ = (id) => document.getElementById(id);
@@ -109,7 +109,7 @@ export function showResult(files) {
   const asText = file.text !== undefined;
   $('doneTitle').textContent = asText ? '글자를 꺼냈어요' : '다 만들었어요';
   $('donePlace').textContent = '';
-  $('doneName').textContent = asText ? '' : file.name;
+  $('doneName').textContent = asText ? '' : files.map((f) => f.name).join('\n');
   $('doneInfo').textContent = file.note ?? fileSize(files.reduce((n, f) => n + f.blob.size, 0));
   showPreview(files);
   $('doneText').hidden = $('doneCopy').hidden = !asText;
@@ -155,7 +155,7 @@ export function setupUi(hooks) {
   on = { ...on, ...hooks };
   $('askCancel').addEventListener('click', () => $('ask').close());
   $('busy').addEventListener('cancel', (e) => e.preventDefault());
-  $('doneSave').addEventListener('click', () => { results.forEach(saveFile); saved(); });
+  $('doneSave').addEventListener('click', () => { saveFiles(results); saved(); });
   $('doneShare').addEventListener('click', async () => { if (await shareFiles(toShare(results[0]))) on.saved(); });
   $('doneCopy').addEventListener('click', async () => {
     if (!picked()) $('doneText').select();

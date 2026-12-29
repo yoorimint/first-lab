@@ -7,6 +7,9 @@ export function saveFile({ name, blob }) {
   setTimeout(() => URL.revokeObjectURL(link.href), 60000);
 }
 
+const GAP = 800; // 한꺼번에 받으면 앞의 것이 빠지는 브라우저가 있어 사이를 둠 (ms)
+export const saveFiles = (files) => files.forEach((file, i) => (i ? setTimeout(saveFile, i * GAP, file) : saveFile(file)));
+
 const asFile = ({ name, blob }) => new File([blob], name, { type: blob.type });
 const MAX_SHARE = 10; // 크롬이 한 번에 받는 파일 수
 export function canShare(files) {
@@ -20,7 +23,7 @@ export async function shareFiles(files) {
     return true;
   } catch (e) {
     if (e?.name === 'AbortError') return false;
-    files.forEach(saveFile);
+    saveFiles(files);
     return true;
   }
 }

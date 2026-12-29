@@ -10,7 +10,7 @@ import { RATE, takeVoice } from './split.js';
 
 const $ = (id) => document.getElementById(id);
 const root = document.querySelector('.pt');
-const NAMES = { mr: 'MR', guide: 'MR', voice: '목소리', song: '노래' };
+const NAMES = { mr: 'MR', guide: '가이드 MR', voice: '목소리', song: '노래' };
 const KEYS = 7; // 위아래로 옮길 수 있는 반음
 
 let desk = null;
@@ -26,20 +26,24 @@ async function take(file, name) {
   const awake = await navigator.wakeLock?.request('screen').catch(() => null); // 화면이 꺼지면 멈추므로
   const made = await busy('노래를 읽는 중', async () => {
     const read = await readSong(file);
-    progress(0, '부품을 받는 중 (처음 한 번만)');
+    progress(0, '목소리 빼는 프로그램을 받는 중\n(처음 한 번만)');
     const team = await splitter((r) => progress(r));
     try {
       const began = performance.now();
       const { left, right } = sides(read.song);
       const done = !stopped && await takeVoice(left, right, team.run, {
         into: sides(read.voice), stopped: () => stopped,
-        progress: (r) => progress(r, `목소리를 가르는 중 ${Math.round(r * 100)}%\n${remaining(r, (performance.now() - began) / 1000)}`),
+        progress: (r) => progress(r, `${name}\n목소리를 빼는 중 ${Math.round(r * 100)}%\n${remaining(r, (performance.now() - began) / 1000)}`),
       });
-      return done && read;
+      return done && !stopped && read; // 거의 끝날 때 눌러도 그만둠
     } finally { team.close(); }
   }, { stop: () => { stopped = true; $('busyText').textContent = '그만두는 중'; } });
   awake?.release();
-  if (!made) { showPlaying(); return; }
+  if (!made) {
+    showPlaying();
+    if (stopped) toast(desk ? `그만뒀어요. 앞 노래(${title})로 돌아왔어요` : '그만뒀어요');
+    return;
+  }
   desk?.close();
   desk = openDesk(made.song, made.voice);
   bars = loudness(sides(made.song), sides(made.voice));
@@ -64,11 +68,15 @@ const keyText = (n) => (n ? `${n > 0 ? '+' : '−'}${Math.abs(n)}` : '그대로'
 
 function refresh() {
   $('guideRow').hidden = kind() !== 'guide';
+  $('guideSize').textContent = `${$('guide').value}%`;
   $('key').textContent = keyText(key);
   $('keyDown').disabled = key <= -KEYS;
   $('keyUp').disabled = key >= KEYS;
   $('save').textContent = `${NAMES[kind()]} 저장하기`;
-  drawWave($('wave'), bars, sound());
+  const { voice, music } = sound();
+  drawWave($('wave'), bars, { voice, music });
+  $('voiceName').textContent = `목소리${voice ? (voice < 1 ? ' (작게)' : '') : ' (뺐음)'}`;
+  $('musicName').textContent = `반주${music ? '' : ' (뺐음)'}`;
   showPlaying();
 }
 
@@ -76,8 +84,9 @@ function showPlaying() {
   if (!desk) return;
   $('play').textContent = desk.isPlaying() ? '멈추기' : `${NAMES[kind()]} 듣기`;
   $('seek').value = desk.now();
-  $('seek').setAttribute('aria-valuetext', length(desk.now()));
-  $('clock').textContent = `${clock(desk.now()).replace(/\.\d$/, '')} / ${clock(desk.seconds).replace(/\.\d$/, '')}`;
+  const [now, all] = [desk.now(), desk.seconds].map((s) => clock(s / Number($('speed').value)).replace(/\.\d$/, '')); // 느리게 하면 그만큼 길어진 시간
+  $('seek').setAttribute('aria-valuetext', now);
+  $('clock').textContent = `${now} / ${all}`;
 }
 
 async function play() {
@@ -96,7 +105,7 @@ function askSave() {
   const now = { ...setting(), kind: kind() };
   const changed = [key && `키 ${keyText(key)}`, now.speed !== 1 && `빠르기 ${Math.round(now.speed * 100)}%`].filter(Boolean).join(', ');
   askOptions({
-    name: `${NAMES[now.kind]} 저장하기`, button: '만들기', hint: changed && `${changed}(으)로 저장해요`,
+    name: `${NAMES[now.kind]} 저장하기`, button: '만들기', hint: [changed && `${changed}(으)로 저장해요.`, '혼자 연습할 때 쓰세요. 영상에 넣어 올리려면 음반사와 작곡가의 허락이 필요해요.'].filter(Boolean).join(' '),
     fields: [
       { name: 'what', type: 'radio', label: '무엇을 저장할까요?', options: [['now', `지금 고른 소리 (${NAMES[now.kind]})`], ['both', 'MR과 목소리를 따로 (파일 2개)']], start: 'now' },
       { name: 'type', type: 'radio', label: '파일 종류', options: [['mp3', 'MP3 (작고 어디서나 열림)'], ['wav', 'WAV (편집용, 큼)']], start: 'mp3' },
@@ -115,9 +124,9 @@ function askSave() {
 async function toFile(label, as, type, changed) {
   progress(0, `${label}: 소리를 만드는 중`);
   const audio = await desk.render(as);
-  const name = safeName(`${title} ${label}${key ? ` ${keyText(key)}키` : ''}`);
+  const name = safeName(`${title} ${label}${key ? ` ${key > 0 ? '+' : ''}${key}키` : ''}${as.speed === 1 ? '' : ` 빠르기${Math.round(as.speed * 100)}`}`);
   const blob = type === 'wav' ? toWav([0, 1].map((c) => audio.getChannelData(c)), RATE) : await toMp3(audio, `${title} (${label})`, (r) => progress(r, `${label}: MP3로 바꾸는 중 ${Math.round(r * 100)}%`));
-  return { name: `${name}.${type}`, blob, note: [length(audio.duration), changed].filter(Boolean).join(', ') };
+  return { name: `${name}.${type}`, blob, note: [`길이 ${length(audio.duration)}`, changed].filter(Boolean).join(', ') };
 }
 
 /* ---------- 잇기 ---------- */

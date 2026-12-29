@@ -21,10 +21,10 @@ export function drawWave(canvas, bars, { voice, music }) {
   const wide = width / bars.length;
   const middle = height / 2;
   bars.forEach(([v, m], i) => {
-    ctx.globalAlpha = 0.2 + 0.8 * Math.min(1, voice);
+    ctx.globalAlpha = 0.4 + 0.6 * voice;
     ctx.fillStyle = '#1746b8';
     ctx.fillRect(i * wide, middle - v * middle, wide - 1, v * middle);
-    ctx.globalAlpha = 0.25 + 0.75 * music;
+    ctx.globalAlpha = 0.4 + 0.6 * music;
     ctx.fillStyle = '#8d99b0';
     ctx.fillRect(i * wide, middle, wide - 1, m * middle);
   });

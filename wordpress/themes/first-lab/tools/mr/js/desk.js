@@ -10,10 +10,15 @@ const blank = (length) => new AudioBuffer({ length, numberOfChannels: 2, sampleR
 /** AudioBuffer 의 두 쪽. 한 쪽뿐인 노래는 같은 것을 두 번 */
 export const sides = (audio) => ({ left: audio.getChannelData(0), right: audio.getChannelData(audio.numberOfChannels > 1 ? 1 : 0) });
 
+/** 못 읽은 까닭: 노래가 아닌 파일인지, 노래인데 못 여는지 */
+export const whyNot = ({ type, name }) => (/^(audio|video)\//.test(type) || /\.(mp3|m4a|wav|ogg|flac|aac|mp4|mov|webm)$/i.test(name)
+  ? '이 파일은 깨졌거나, 소리가 없거나, 이 브라우저가 못 여는 종류예요. 다른 파일을 골라 주세요'
+  : `${/^image\//.test(type) ? '이건 사진이에요' : '노래 파일이 아니에요'}. MP3, M4A, WAV 같은 파일을 골라 주세요`);
+
 /** 노래 파일 → { song, voice: 목소리를 담을 빈 자리, whole: 원래 길이(초) } */
 export async function readSong(file) {
   let audio;
-  try { audio = await new Offline(2, 1, RATE).decodeAudioData(await file.arrayBuffer()); } catch { throw new Error('소리를 읽지 못했어요. MP3, M4A, WAV 같은 노래 파일인지 봐 주세요'); }
+  try { audio = await new Offline(2, 1, RATE).decodeAudioData(await file.arrayBuffer()); } catch { throw new Error(whyNot(file)); }
   const whole = audio.duration;
   if (whole < 1) throw new Error('너무 짧은 소리예요. 노래 파일을 골라 주세요');
   if (whole > LONGEST) {

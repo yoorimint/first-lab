@@ -16,6 +16,16 @@ async function walk(browser, name, option) {
   page.on('pageerror', (e) => errors.push(e.message));
   await page.goto(url);
   await page.waitForSelector('.pt.is-ready');
+  for (const [file, says] of [['그림.jpg', '사진이에요'], ['깨진.mp3', '깨졌거나']]) {
+    await page.setInputFiles('#file', { name: file, mimeType: file.endsWith('jpg') ? 'image/jpeg' : 'audio/mpeg', buffer: Buffer.from('노래 아님') });
+    await page.waitForSelector('#toast:not([hidden])');
+    check(`${name} 잘못 넣은 ${file}`, (await page.innerText('#toast')).includes(says) && await page.isVisible('#pickFile'), await page.innerText('#toast'));
+  }
+  await page.click('#trySample');
+  await page.waitForFunction(() => /빼는 중 \d/.test(document.getElementById('busyText').textContent), null, { timeout: 60000 });
+  await page.click('#busyStop');
+  await page.waitForSelector('#toast:not([hidden])');
+  check(`${name} 그만두기`, await page.innerText('#toast') === '그만뒀어요' && await page.isVisible('#pickFile'));
   await page.click('#trySample');
   await page.waitForSelector('#work:not([hidden])', { timeout: 90000 });
   await page.screenshot({ path: path.join(dir, `${name}-work.png`) });
@@ -41,20 +51,21 @@ async function walk(browser, name, option) {
       return { seconds: audio.duration, size: Math.sqrt(side.reduce((a, v) => a + v * v, 0) / side.length) };
     }).catch(() => null);
     const [file] = await Promise.all([page.waitForEvent('download'), page.click('#doneSave')]);
+    const shown = await page.innerText('#doneName');
     const to = path.join(dir, `${name}-${file.suggestedFilename()}`);
     await file.saveAs(to);
     await page.click('#doneClose');
-    return { file: file.suggestedFilename(), bytes: fs.statSync(to).size, ...files };
+    return { shown, file: file.suggestedFilename(), bytes: fs.statSync(to).size, ...files };
   };
   const mp3 = await save('now', 'mp3');
-  check(`${name} MR 저장`, /MR.*−2키\.mp3$/.test(mp3.file) && Math.abs(mp3.seconds - 10.9) < 0.2 && mp3.size > 0.01, JSON.stringify(mp3));
+  check(`${name} MR 저장`, /MR.*-2키\.mp3$/.test(mp3.file) && Math.abs(mp3.seconds - 10.9) < 0.2 && mp3.size > 0.01, JSON.stringify(mp3));
   await page.check('[name=kind][value=voice]');
   await page.click('#keyUp');
   await page.click('#keyUp');
   const voice = await save('now', 'wav');
   check(`${name} 목소리 저장`, /목소리\.wav$/.test(voice.file) && voice.size > 0.005 && voice.size < mp3.size * 1.5, JSON.stringify(voice));
   const both = await save('both', 'mp3');
-  check(`${name} 둘 다 저장`, both.bytes > 100000, `${both.file} ${both.bytes}`);
+  check(`${name} 둘 다 저장`, both.bytes > 100000 && /MR\.mp3\n.*목소리\.mp3/.test(both.shown), JSON.stringify(both.shown));
   check(`${name} 오류 없음`, !errors.length, errors.join(' / '));
 }
 
