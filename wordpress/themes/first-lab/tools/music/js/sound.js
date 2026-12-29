@@ -1,4 +1,4 @@
-// 소리 읽기, 녹음하기, 악보 소리 내기
+// 소리 읽기, 악보 소리 내기
 import { RATE } from './listen.js';
 
 export const LONGEST = 600; // 한 번에 듣는 길이 (초)
@@ -15,30 +15,6 @@ export async function readSound(file) {
     for (let i = 0; i < length; i += 1) mono[i] += one[i] / audio.numberOfChannels;
   }
   return { sound: mono, seconds: audio.duration };
-}
-
-/* ---------- 녹음 ---------- */
-export const canRecord = () => Boolean(navigator.mediaDevices?.getUserMedia && window.MediaRecorder && (document.featurePolicy?.allowsFeature('microphone') ?? true));
-
-/** 마이크로 녹음 시작 → { stop(): 녹음 파일, cancel(), level(): 0~1 소리 크기 } */
-export async function record() {
-  let mic;
-  // 통화용 잡음 줄이기는 피아노 소리를 깎으므로 끔
-  try { mic = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } }); } catch (e) { throw new Error(e.name === 'NotAllowedError' ? '마이크를 쓰게 허락해야 녹음할 수 있어요. 휴대폰 녹음 앱으로 녹음해서 넣어도 돼요' : '마이크를 켜지 못했어요. 휴대폰 녹음 앱으로 녹음해서 넣어 주세요'); }
-  const context = new (window.AudioContext ?? window.webkitAudioContext)();
-  const meter = context.createAnalyser();
-  context.createMediaStreamSource(mic).connect(meter);
-  const wave = new Float32Array(meter.fftSize);
-  const recorder = new MediaRecorder(mic, { audioBitsPerSecond: 160000 });
-  const parts = [];
-  recorder.ondataavailable = (e) => parts.push(e.data);
-  recorder.start(1000);
-  const close = () => { mic.getTracks().forEach((t) => t.stop()); context.close(); };
-  return {
-    level() { meter.getFloatTimeDomainData(wave); return Math.min(1, 4 * wave.reduce((a, v) => Math.max(a, Math.abs(v)), 0)); },
-    stop: () => new Promise((ok) => { recorder.onstop = () => { close(); ok(new File(parts, '내 연주', { type: recorder.mimeType })); }; recorder.stop(); }),
-    cancel() { recorder.onstop = close; recorder.stop(); },
-  };
 }
 
 /* ---------- 악보 소리 ---------- */

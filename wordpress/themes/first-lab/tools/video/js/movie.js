@@ -65,12 +65,14 @@ async function mp4(expect) {
   return new Mp4OutputFormat({ fastStart: expect < FRONT_LOAD ? 'in-memory' : false });
 }
 
-/** 밝기 범위가 넓은(HDR) 영상은 보통 화면 색으로 그려서 넘김 — 그대로 넘기면 물 빠진 색이 됨 */
-function plainColors() {
+/** 장면을 보통 화면 색으로 다시 그림 (밝기 범위가 넓은 HDR 을 그대로 넘기면 물 빠진 색이 됨). over(ctx, 초, canvas) 로 그 위에 덧그림 */
+function painter(over) {
   let canvas;
   return (sample) => {
-    canvas ??= new OffscreenCanvas(sample.displayWidth, sample.displayHeight);
-    sample.draw(canvas.getContext('2d', { alpha: false }), 0, 0, canvas.width, canvas.height);
+    if (canvas?.width !== sample.displayWidth || canvas.height !== sample.displayHeight) canvas = new OffscreenCanvas(sample.displayWidth, sample.displayHeight);
+    const ctx = canvas.getContext('2d', { alpha: false });
+    sample.draw(ctx, 0, 0, canvas.width, canvas.height);
+    over?.(ctx, sample.timestamp, canvas);
     return canvas;
   };
 }
@@ -92,7 +94,7 @@ const soundPart = async (movie, keep, bits) => {
   return { codec: 'aac', ...(bits && bits < movie.sound.bits * 0.8 && { quality: new Quality({ bitrate: bits }), forceTranscode: true }) };
 };
 
-async function redraw(movie, { from, to, width, height, fps, video, audio, sound, turn }, watch) {
+async function redraw(movie, { from, to, width, height, fps, video, audio, sound, turn = 0, over }, watch) {
   if (!movie.readable) throw new Error(UNREADABLE);
   const { Quality } = await media();
   const size = await drawable({ width, height }, video);
@@ -102,7 +104,7 @@ async function redraw(movie, { from, to, width, height, fps, video, audio, sound
     from, to, type: 'video/mp4', format: await mp4(expect), audio: await soundPart(movie, sound, audio),
     video: {
       codec: 'avc', width: w, height: h, fit: 'contain', rotate: turn, quality: new Quality({ bitrate: video }), keyFrameInterval: 2, forceTranscode: true, allowTransformationMetadata: false,
-      ...(movie.fps > fps * 1.1 && { frameRate: fps }), ...(movie.hdr && { process: plainColors() }),
+      ...(movie.fps > fps * 1.1 && { frameRate: fps }), ...((movie.hdr || over) && { process: painter(over) }),
     },
   }, watch);
 }
@@ -136,6 +138,9 @@ export async function cut(movie, { from, to, exact, sound, turn = 0 }, watch) {
     video: { rotate: turn }, audio: await soundPart(movie, sound), copy: { shiftTolerance: Infinity },
   }, watch);
 }
+
+/** 장면마다 over(ctx, 초, canvas) 로 덧그린 새 영상 (자막 넣기) */
+export const paintOver = (movie, over, watch) => redraw(movie, { from: 0, to: movie.seconds, width: movie.width, height: movie.height, fps: movie.fps, video: keepBits(movie), sound: true, over }, watch);
 
 /** 소리만 꺼내기 */
 export async function takeSound(movie, { from, to, kind }, watch) {

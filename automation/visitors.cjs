@@ -18,12 +18,17 @@ if (who !== 'serve') {
   const SCREENS = { phone: devices['iPhone 13'], small: devices['Galaxy S9+'], pc: { viewport: { width: 1280, height: 800 } } };
   const people = new Map();
   // 한글을 모르는 환경이면 크롬이 한글 이름 파일을 조용히 못 넘김 (12/29 방문자 6명이 '파일을 골라도 그대로'라고 신고 → 사이트가 아니라 이 도구 탓)
-  const browser = chromium.launch({ env: { ...process.env, LC_ALL: 'C.UTF-8' } });
+  let browser = null;
+  /** 켜져 있는 브라우저. 메모리가 모자라 꺼졌으면 새로 켬 (12/29 방문자 4명이 '꺼져 있음'에 막혔음) */
+  async function opened() {
+    if (!browser?.isConnected()) browser = await chromium.launch({ env: { ...process.env, LC_ALL: 'C.UTF-8' } });
+    return browser;
+  }
 
   async function enter(name, url, screen = 'phone') {
-    await people.get(name)?.context.close();
+    await people.get(name)?.context.close().catch(() => {});
     const { defaultBrowserType, ...device } = SCREENS[screen];
-    const context = await (await browser).newContext({ ...device, deviceScaleFactor: 1, locale: 'ko-KR', acceptDownloads: true });
+    const context = await (await opened()).newContext({ ...device, deviceScaleFactor: 1, locale: 'ko-KR', acceptDownloads: true });
     const me = { context, dir: `${command}/${name}`, shots: people.get(name)?.shots ?? 0, news: [], touch: !!device.hasTouch };
     mkdirSync(me.dir, { recursive: true });
     const watch = (page) => {

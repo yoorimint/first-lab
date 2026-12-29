@@ -1,0 +1,55 @@
+<div class="pt dc alignfull" data-task="{type}">
+  <section id="start" class="pt-start" aria-label="파일 넣기">
+    <div class="pt-hello">
+      <p class="pt-ask" id="askJob">무엇을 글로 적어 드릴까요?</p>
+      <p class="pt-cut" id="why" role="alert" hidden></p>
+      <p class="dc-note" id="load">처음 한 번만 받아쓰기 프로그램 107MB를 받아요. 와이파이에서 하세요.</p>
+      <div class="pt-quick" role="group" aria-labelledby="askJob">
+        <button type="button" id="last" hidden><b>지난번 글 이어서 고치기</b><span id="lastName"></span></button>
+        <button type="button" id="pickFile"><b>녹음·영상 파일 고르기</b><span>통화, 회의, 강의, 쇼츠</span></button>
+        <button type="button" id="openMic" hidden><b>지금 녹음하기</b><span>말하면 글로 적어요</span></button>
+        <button type="button" id="trySample"><b>예시로 먼저 해 보기</b><span>20초짜리 전화 메시지</span></button>
+      </div>
+      <p class="dc-note" id="lastNote" hidden>지난번 글은 이 기기에만 두 주 동안 있어요. <button type="button" id="forget">지우기</button></p>
+      <label class="dc-tongue">어느 나라 말이에요?<select id="tongue"><option value="ko">한국어</option><option value="en">영어</option></select></label>
+      <input type="file" id="file" accept="audio/*,video/*,.m4a,.mp3,.wav,.ogg,.flac,.mp4,.mov,.webm,.mkv" hidden>
+    </div>
+    <noscript><p class="pt-say">자바스크립트를 켜야 쓸 수 있어요.</p></noscript>
+  </section>
+
+  <section id="work" class="pt-work" aria-label="듣고 고치기" hidden>
+    <div class="dc-desk">
+      <p class="dc-title" id="state" role="status"></p>
+      <div id="making"><progress id="ratio" max="1" value="0" aria-label="적은 만큼"></progress><button type="button" id="halt">여기까지만 하기</button></div>
+      <p class="dc-tip" id="left"></p>
+      <div class="dc-player" id="playerBox"><video id="player" controls playsinline preload="metadata"></video><p id="over" class="dc-over" aria-hidden="true" hidden></p></div>
+      <div class="dc-tools"><p class="dc-tip" id="tip">시각을 누르면 그 부분을 들려 드려요. 틀린 글은 눌러서 바로 고치세요. <u>점선 밑줄</u>은 잘 알아듣지 못한 말이에요. 금액과 날짜는 꼭 들어 보세요. 누가 말했는지는 나눠 적지 않아요.</p><button type="button" id="swap">같은 말 한꺼번에 바꾸기</button></div>
+      <ol class="dc-list" id="list"></ol>
+    </div>
+  </section>
+
+  <div id="bar" class="pt-bar" role="group" aria-label="저장" hidden>
+    <div id="mainBar"><button type="button" id="other">다른 파일</button><button type="button" id="copy">글 복사하기</button><button type="button" id="save" class="pt-main">저장하기</button></div>
+  </div>
+
+  <dialog id="mic" aria-labelledby="micTitle">
+    <h2 class="pt-title" id="micTitle">녹음하고 있어요</h2>
+    <p class="dc-time" id="micTime" role="timer">0:00</p>
+    <div class="dc-level" aria-hidden="true"><i id="micLevel"></i></div>
+    <p class="pt-hint">말하는 사람 가까이에 두세요. 화면이 꺼지면 녹음도 멈춰요.</p>
+    <div class="pt-actions"><button type="button" id="micDone" class="pt-main">녹음 끝, 글로 적기</button><button type="button" id="micCancel">취소</button></div>
+  </dialog>
+
+  <dialog id="burn" aria-labelledby="burnTitle">
+    <form id="burnForm" method="dialog">
+      <h2 class="pt-title" id="burnTitle">영상에 자막 넣기</h2>
+      <canvas id="burnView" class="dc-view" role="img" aria-label="자막을 넣은 모습"></canvas>
+      <div class="dc-look">
+        <label class="pt-field">모양<select name="look"><option value="edge">흰 글씨, 검은 테두리</option><option value="yellow">노란 글씨</option><option value="band">검은 띠</option></select></label>
+        <label class="pt-field">크기<select name="size"><option value="0.8">작게</option><option value="1" selected>보통</option><option value="1.3">크게</option></select></label>
+        <label class="pt-field">자리<select name="place"><option value="low">아래</option><option value="middle">가운데</option><option value="high">위</option></select></label>
+      </div>
+      <div class="pt-actions"><button type="button" id="burnCancel">취소</button><button type="submit" class="pt-main">자막 넣은 영상 만들기</button></div>
+    </form>
+  </dialog>
+{ui}</div>
