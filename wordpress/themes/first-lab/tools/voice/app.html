@@ -1,0 +1,47 @@
+<div class="pt vo alignfull" data-task="{type}">
+  <section id="start" class="pt-start" aria-label="글과 목소리">
+    <div class="pt-hello">
+      <label class="pt-ask" for="text">무엇을 읽어 드릴까요?</label>
+      <textarea id="text" rows="7" placeholder="여기에 글을 적거나 붙여 넣으세요"></textarea>
+      <p class="vo-under"><output id="size">0자</output></p>
+      <div class="vo-examples" role="group" aria-label="예시 글"><span>예시로 해 보기</span><button type="button" data-example="shorts">쇼츠 내레이션</button><button type="button" data-example="shop">매장 안내방송</button><button type="button" data-example="phone">전화 안내말</button></div>
+    </div>
+    <div class="vo-set">
+      <fieldset id="voices"><legend>누구 목소리로 할까요? <small>누르면 들려 드려요</small></legend>
+        <div class="vo-voices">
+          <label class="pt-choice"><input type="radio" name="voice" value="F1" checked><span>차분한 여자</span></label>
+          <label class="pt-choice"><input type="radio" name="voice" value="M1"><span>활기찬 남자</span></label>
+          <label class="pt-choice"><input type="radio" name="voice" value="F2"><span>밝은 여자</span></label>
+          <label class="pt-choice"><input type="radio" name="voice" value="M2"><span>묵직한 남자</span></label>
+          <label class="pt-choice"><input type="radio" name="voice" value="F3"><span>아나운서 여자</span></label>
+          <label class="pt-choice"><input type="radio" name="voice" value="M3"><span>발표하는 남자</span></label>
+          <label class="pt-choice"><input type="radio" name="voice" value="F4"><span>또렷한 여자</span></label>
+          <label class="pt-choice"><input type="radio" name="voice" value="M4"><span>부드러운 남자</span></label>
+          <label class="pt-choice"><input type="radio" name="voice" value="F5"><span>다정한 여자</span></label>
+          <label class="pt-choice"><input type="radio" name="voice" value="M5"><span>따뜻한 남자</span></label>
+        </div>
+      </fieldset>
+      <label class="pt-field vo-speed">말 빠르기<select id="speed"><option value="0.9">천천히</option><option value="1.05" selected>보통</option><option value="1.2">빠르게</option><option value="1.4">아주 빠르게</option></select></label>
+      <p class="pt-cut" id="why" role="alert" hidden></p>
+      <button type="button" id="make" class="pt-main vo-make">목소리로 만들기</button>
+      <p class="vo-note" id="load">처음 한 번만 목소리 파일 73MB를 받아요. 와이파이에서 하세요.</p>
+    </div>
+    <noscript><p class="pt-say">자바스크립트를 켜야 쓸 수 있어요.</p></noscript>
+  </section>
+
+  <section id="work" class="pt-work" aria-label="듣고 고치기" hidden>
+    <div class="vo-desk">
+      <p class="vo-title" id="state" role="status"></p>
+      <p id="making"><progress id="ratio" max="1" value="0" aria-label="만든 만큼"></progress><button type="button" id="halt">그만두기</button></p>
+      <p class="vo-tip" id="left" hidden></p>
+      <audio id="player" controls hidden></audio>
+      <label class="pt-field vo-gap" id="gapRow" hidden>문장 사이 쉬는 시간<select id="gap"><option value="0.2">짧게</option><option value="0.45" selected>보통</option><option value="0.9">길게</option></select></label>
+      <p class="vo-tip">이상하게 읽은 문장은 '고치기'를 눌러 소리 나는 대로 적어 주세요.</p>
+      <ol class="vo-list" id="list"></ol>
+    </div>
+  </section>
+
+  <div id="bar" class="pt-bar" role="group" aria-label="저장" hidden>
+    <div id="mainBar"><button type="button" id="back">글·목소리 바꾸기</button><button type="button" id="save" class="pt-main">저장하기</button></div>
+  </div>
+{ui}</div>

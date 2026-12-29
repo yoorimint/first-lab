@@ -1,0 +1,35 @@
+/* 글을 목소리로 도구. 나머지 모양은 PDF 도구의 tool.css 를 같이 씀 (pages.json 의 uses) */
+.vo .pt-ask{display:block}
+.pt.vo #text{margin:0;min-height:190px;font-size:18px;line-height:1.6;border:0;resize:vertical}
+.pt .vo-under{margin:6px 0 0;font-size:15px;text-align:right}
+.vo-examples{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:4px}
+.vo-examples span{flex:none;font-size:15px}
+.pt .vo-examples button{background:none;border-color:#fff;color:#fff}
+.vo .vo-set,.vo .vo-desk{max-width:760px;margin:0 auto;padding:20px max(14px,4vw) 26px}
+.vo-set legend small{margin-left:6px;font-size:15px;font-weight:400;color:var(--soft)}
+.vo-voices{display:grid;grid-template-columns:1fr 1fr;gap:6px 10px;margin-top:8px}
+.pt .vo-voices .pt-choice{min-height:50px;padding:6px 12px;border:1px solid var(--line);border-radius:4px}
+.vo-voices .pt-choice:has(:checked){border-color:var(--blue);box-shadow:inset 0 0 0 1px var(--blue)}
+.vo-voices .is-playing span::after{content:" (들려주는 중)";color:var(--blue);font-size:14px}
+.pt .vo-speed{margin:16px 0 18px}
+.pt .vo-make{width:100%;min-height:58px;font-size:19px}
+.pt .vo-note{margin:10px 0 0;font-size:15.5px;text-align:center}
+.pt .vo-title{margin:0 0 10px;font-size:20px;font-weight:700}
+.pt #making{display:flex;gap:12px;align-items:center;margin:0}
+.pt #left{margin:6px 0 0;color:var(--ink)}
+.pt #making progress{flex:1}
+.vo audio{display:block;width:100%;margin:0 0 14px}
+.pt .vo-tip{margin:14px 0 6px;font-size:15.5px;color:var(--soft)}
+.pt .vo-list{list-style:none;margin:0;padding:0;border-top:1px solid var(--line)}
+.pt .vo-list li{margin:0;padding:12px 0;border-bottom:1px solid var(--line)}
+.pt .vo-list p{margin:0;font-size:17px;line-height:1.55}
+.pt .vo-list .vo-said{margin-top:3px;font-size:15px;color:var(--soft)}
+.vo-row button{flex:none}
+.vo-fix .pt-field+.pt-field{margin-top:10px}
+.vo-row{display:flex;gap:8px;align-items:center;margin-top:8px}
+.vo-row span{font-size:15px;color:var(--soft)}
+.vo-list .is-waiting{color:var(--soft)}
+.vo-fix{margin-top:10px;padding:12px;background:#f2f4f8;border-radius:4px}
+@media (max-width:360px){
+  .pt .vo-voices .pt-choice{padding:6px 8px;gap:7px;font-size:15px}
+}
