@@ -1,7 +1,7 @@
 // 쪽 하나를 크게 띄워 글자·서명·형광펜·가리기 등을 얹는 창
 import { drawMarks, fitText } from './marks.js';
 import { change, now, sources } from './state.js';
-import { toCells, toLines, toRuns } from './text.js';
+import { toCells, toLines, toRuns, zoomOf } from './text.js';
 import { newId, renderPage } from './view.js';
 
 const $ = (id) => document.getElementById(id);
@@ -28,6 +28,7 @@ let tool = 'move';
 let selected = null;
 let zoom = 1;
 let view; // 화면 크기에 맞춘 viewport
+let px = 1; // PDF 길이 1이 화면에서 몇 픽셀인가
 let texts = null; // '글자 고치기'용 글자 자리
 let color = { ink: COLORS.ink[0], highlight: COLORS.highlight[0] };
 let textSize = 14;
@@ -72,6 +73,7 @@ async function layout() {
   const canvas = await renderPage(sources.get(page().src), page(), { width: Math.round(next.width * Math.min(devicePixelRatio || 1, 2)) });
   if (turnNo !== drawing) return;
   view = next;
+  px = zoomOf(view);
   const paper = $('edPaper');
   paper.style.width = `${view.width}px`;
   paper.style.height = `${view.height}px`;
@@ -106,8 +108,8 @@ function drawFrame() {
   frame.hidden = !m;
   if (!m) return;
   const [x, y] = view.convertToViewportPoint(m.cx, m.cy);
-  frame.style.width = `${m.w * view.scale}px`;
-  frame.style.height = `${m.h * view.scale}px`;
+  frame.style.width = `${m.w * px}px`;
+  frame.style.height = `${m.h * px}px`;
   frame.style.transform = `translate(${x}px,${y}px) translate(-50%,-50%) rotate(${turn() - m.angle}deg)`;
   frame.querySelector('i').hidden = m.type === 'text' && !!m.cover;
 }
@@ -186,13 +188,13 @@ function signSpot(w, h) {
   const near = marks.findLast((m) => m.type === 'text' && !m.cover);
   if (!near) return null;
   const [x, y] = view.convertToViewportPoint(near.cx, near.cy);
-  const [halfW, halfH] = [w * view.scale / 2, h * view.scale / 2];
-  const right = x + near.w * view.scale / 2 + halfW + 8;
-  return right + halfW < view.width ? [right, y] : [Math.max(halfW, Math.min(x, view.width - halfW)), Math.min(view.height - halfH, y + near.h * view.scale / 2 + halfH + 4)];
+  const [halfW, halfH] = [w * px / 2, h * px / 2];
+  const right = x + near.w * px / 2 + halfW + 8;
+  return right + halfW < view.width ? [right, y] : [Math.max(halfW, Math.min(x, view.width - halfW)), Math.min(view.height - halfH, y + near.h * px / 2 + halfH + 4)];
 }
 
 function addImage(image, extra = {}) {
-  const span = Math.min(view.width, view.height) / view.scale;
+  const span = Math.min(view.width, view.height) / px;
   const w = span * (extra.photo ? 0.35 : 0.28);
   const stage = $('edStage').getBoundingClientRect();
   const paper = $('edPaper').getBoundingClientRect();
@@ -246,9 +248,9 @@ function colorsAt(t) {
 function fixText(x, y) {
   const t = texts?.find((c) => x >= c.x - 3 && x <= c.x + c.w + 3 && y >= c.y - c.size * 1.1 && y <= c.y + c.size * 0.4);
   if (!t) return;
-  const size = t.size / view.scale;
-  const m = fitText({ type: 'text', text: t.text, size, coverW: t.w / view.scale + size * 0.15, ...colorsAt(t) });
-  [m.cx, m.cy] = view.convertToPdfPoint(t.x + (m.w * view.scale) / 2 - size * 0.05 * view.scale, t.y - t.size * 0.36);
+  const size = t.size / px;
+  const m = fitText({ type: 'text', text: t.text, size, coverW: t.w / px + size * 0.15, ...colorsAt(t) });
+  [m.cx, m.cy] = view.convertToPdfPoint(t.x + (m.w * px) / 2 - size * 0.05 * px, t.y - t.size * 0.36);
   add(m);
   setTool('move', true);
   $('edText').hidden = false;
@@ -268,7 +270,7 @@ function local(m, x, y) {
 
 const hit = (x, y) => marks.findLast((m) => {
   const [lx, ly] = local(m, x, y);
-  const slack = 10 / view.scale;
+  const slack = 10 / px;
   return Math.abs(lx) <= m.w / 2 + slack && Math.abs(ly) <= m.h / 2 + slack;
 });
 
@@ -297,7 +299,7 @@ function down(e) {
 
 function boxMark(type, x0, y0, x1, y1) {
   const [cx, cy] = view.convertToPdfPoint((x0 + x1) / 2, (y0 + y1) / 2);
-  return { type, cx, cy, w: Math.abs(x1 - x0) / view.scale, h: Math.abs(y1 - y0) / view.scale, angle: turn(), color: type === 'highlight' ? color.highlight : type === 'redact' ? undefined : color.ink, ...(type === 'box' ? { line: 1.5 } : {}) };
+  return { type, cx, cy, w: Math.abs(x1 - x0) / px, h: Math.abs(y1 - y0) / px, angle: turn(), color: type === 'highlight' ? color.highlight : type === 'redact' ? undefined : color.ink, ...(type === 'box' ? { line: 1.5 } : {}) };
 }
 
 function inkMark(points) {
@@ -488,7 +490,7 @@ export function setupEditor(say) {
   $('edPrev').addEventListener('click', () => openPage(at - 1));
   $('edNext').addEventListener('click', () => openPage(at + 1));
   $('edClose').addEventListener('click', close);
-  $('editor').addEventListener('cancel', (e) => { e.preventDefault(); close(); });
+  $('editor').addEventListener('cancel', (e) => { if (e.target !== $('editor')) return; e.preventDefault(); close(); }); // 사진 고르기를 취소한 신호도 여기까지 올라옴
   document.querySelectorAll('[data-zoom]').forEach((b) => b.addEventListener('click', async () => {
     zoom = Math.max(1, Math.min(4, zoom * +b.dataset.zoom));
     await layout();

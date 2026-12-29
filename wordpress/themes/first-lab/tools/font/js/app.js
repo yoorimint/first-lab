@@ -121,33 +121,35 @@ function finish() {
 }
 
 /* ---------- 종이 ---------- */
+const tooOdd = ({ odd }) => odd.length > TO_WRITE.length * 0.6;
+const pixelsOf = (canvas, cut = 0) => { const [width, height] = [canvas.width - cut * 2, canvas.height - cut * 2]; return { data: canvas.getContext('2d').getImageData(cut, cut, width, height).data, width, height }; };
+
+/** 사진 그대로, 그리고 책상까지 찍혔으면 종이만 펴서 읽고 나은 쪽 → { letters, pen, odd: 다시 볼 글자 } 또는 null */
+function readTurned(photo) {
+  const images = [pixelsOf(photo)];
+  const { kind, corners } = guessCorners(photo);
+  if (kind !== 'none') { const { canvas } = straighten(photo, corners, false); images.push(pixelsOf(canvas, Math.round(canvas.width * 0.015))); } // 종이 가장자리 그림자는 뺌
+  return images.map((image) => readPaper(image, TO_WRITE)).filter(Boolean)
+    .map((found) => ({ ...found, odd: TO_WRITE.filter((c) => { const { missing, odd } = check(c, found.letters[c]); return odd || missing.length; }) }))
+    .sort((a, b) => a.odd.length - b.odd.length)[0] ?? null;
+}
+
 async function takePhoto(photoFile) {
   $('paperGuide').close();
   const got = await busy('사진에서 글자를 찾는 중', async () => {
-    const photo = await openPhoto(photoFile);
-    progress(0.2);
-    const whole = { data: photo.getContext('2d').getImageData(0, 0, photo.width, photo.height).data, width: photo.width, height: photo.height };
-    const tries = [() => whole, () => { // 책상까지 찍혔으면 종이만 펴서
-      const { kind, corners } = guessCorners(photo);
-      if (kind === 'none') return null;
-      const { canvas } = straighten(photo, corners, false);
-      const cut = Math.round(canvas.width * 0.015); // 종이 가장자리 그림자
-      const [w, h] = [canvas.width - cut * 2, canvas.height - cut * 2];
-      return { data: canvas.getContext('2d').getImageData(cut, cut, w, h).data, width: w, height: h };
-    }];
-    const read = [];
-    for (const [i, get] of tries.entries()) {
-      const image = get();
-      const found = image && readPaper(image, TO_WRITE);
-      if (found) read.push({ ...found, odd: TO_WRITE.filter((c) => { const { missing, odd } = check(c, found.letters[c]); return odd || missing.length; }) });
-      progress(0.5 + i * 0.4);
+    let best = null;
+    for (const [i, turn] of [0, 1, 3, 2].entries()) { // 위에서 내려 찍으면 사진이 눕거나 뒤집혀 저장되기도 함
+      const found = readTurned(await openPhoto(photoFile, { turn }));
+      if (found && (!best || found.odd.length < best.odd.length)) best = found;
+      if (best && !tooOdd(best)) break;
+      progress((i + 1) / 4);
       await new Promise((ok) => { setTimeout(ok); });
     }
-    if (!read.length) throw new Error('28자를 찾지 못했어요. 한 줄에 7자씩 네 줄로, 글자 사이를 더 띄워서 써 주세요');
-    return read.sort((a, b) => a.odd.length - b.odd.length)[0];
+    if (!best) throw new Error('28자를 찾지 못했어요. 한 줄에 7자씩 네 줄로, 글자 사이를 더 띄워서 써 주세요');
+    return best;
   });
   if (!got) return;
-  if (got.odd.length > TO_WRITE.length * 0.6) { toast('글자를 제대로 나누지 못했어요. 28자가 차례대로 있는지, 글자끼리 붙지 않았는지 보고 다시 찍어 주세요', false, 9000); return; }
+  if (tooOdd(got)) { toast('글자를 제대로 나누지 못했어요. 28자가 차례대로 있는지, 글자끼리 붙지 않았는지 보고 다시 찍어 주세요', false, 9000); return; }
   work = { ...work, letters: { ...work.letters, ...got.letters }, pen: 'real', real: got.pen };
   stale = true;
   keep();

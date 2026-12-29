@@ -7,7 +7,7 @@ import { openCorner, setupCorner } from './corner.js';
 import { doubtOdd, totals } from './grid.js';
 import { copyCells } from './copy.js';
 import { reader } from './ocr.js';
-import { guessCorners, openPhoto, scan } from './scan.js';
+import { guessCorners, isDark, openPhoto, scan } from './scan.js';
 import { isDoubt, keep, setupSheet, show, undo } from './sheet.js';
 
 const XLSX = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
@@ -28,36 +28,51 @@ async function read(photo, corners, kind, note) {
   return { photo, corners, kind, canvas: got.canvas, lines: got.lines, sideways: got.sideways, sure: got.sure, title: got.before[0] ?? '', rows: [...got.before.map(line), ...doubtOdd(got.table, asNumber), ...got.after.map(line)] };
 }
 
-/** 옆으로 눕거나 거꾸로 찍힌 사진은 돌려서 다시 읽고 가장 잘 읽힌 쪽을 씀 */
+const UPRIGHT = 0.8; // 바로 선 사진은 흐려도 0.92 넘게, 거꾸로 선 사진은 0.73 아래로 읽힘
+
+/** 옆으로 눕거나 거꾸로 찍힌 사진, 검은 바탕 화면은 바꿔서 다시 읽고 가장 잘 읽힌 쪽을 씀 */
 async function readFile(file, note) {
-  const attempt = async (turn) => { const photo = await openPhoto(file, turn); const { corners, kind } = guessCorners(photo); return read(photo, corners, kind, note); };
-  const first = await attempt(0);
-  const doubt = first.sure.reduce((a, b) => a + b, 0) / (first.sure.length || 1) < 0.6;
-  if (!first.sideways && !doubt && first.lines.length > 2) return first;
-  let best = first;
-  for (const turn of [1, 3, 2]) { const next = await attempt(turn); if (readable(next) > readable(best) * 1.2) best = next; }
+  const attempt = async (way) => { const photo = await openPhoto(file, way); const { corners, kind } = guessCorners(photo); return read(photo, corners, kind, note); };
+  let best = await attempt({});
+  const retry = async (way) => { const next = await attempt(way); if (readable(next) > readable(best) * 1.2) best = next; };
+  const negative = isDark(best.photo);
+  if (negative) await retry({ negative });
+  const average = best.sure.reduce((a, b) => a + b, 0) / (best.sure.length || 1);
+  if (best.sideways || average < 0.6 || best.lines.length < 3) for (const turn of [1, 3, 2]) await retry({ turn, negative });
+  else if (average < UPRIGHT) await retry({ turn: 2, negative });
   return best;
+}
+
+/** 못 여는 사진이 섞여 있으면 그것만 빼고 읽음 → { read: 읽은 사진들, broken: 못 연 파일 이름들 } */
+async function readAll(list) {
+  const out = { read: [], broken: [] };
+  let why;
+  for (const [i, file] of list.entries()) {
+    try { out.read.push(await readFile(file, (r) => progress((i + r) / list.length, list.length > 1 ? `사진을 읽는 중 (${i + 1}/${list.length})` : '사진을 읽는 중'))); } catch (e) { console.warn(e); why = e; out.broken.push(file.name); }
+  }
+  if (!out.read.length) throw why;
+  return out;
 }
 
 async function take(files) {
   const list = [...files];
   if (!list.length) return;
-  const added = await busy('사진을 읽는 중', async () => {
+  const got = await busy('사진을 읽는 중', async () => {
     await reader((r) => progress(r * 0.5, '글자를 읽는 부품을 받는 중 (처음 한 번)'));
-    const out = [];
-    for (const [i, file] of list.entries()) out.push(await readFile(file, (r) => progress((i + r) / list.length, list.length > 1 ? `사진을 읽는 중 (${i + 1}/${list.length})` : '사진을 읽는 중')));
-    return out;
+    return readAll(list);
   });
-  if (!added) return;
-  const good = added.filter((p) => p.lines.length);
+  if (!got) return;
+  const good = got.read.filter((p) => p.lines.length);
   if (!good.length) { toast('사진에서 글자를 찾지 못했어요. 더 가까이서 밝게 찍어 보세요', false, 7000); return; }
-  if (job === 'text') { showText(good.map((p) => p.lines.join('\n'))); return; }
+  const blank = got.read.length - good.length;
+  const left = [got.broken.length ? `${got.broken.join(', ')}: 열 수 없는 사진이라 뺐어요` : '', blank ? `${blank}장은 글자를 찾지 못해 뺐어요` : ''].filter(Boolean).join('\n');
+  if (job === 'text') { showText(good.map((p) => p.lines.join('\n')), left); return; }
   now = pages.length;
   pages.push(...good);
   unsaved = true;
   open();
   $('work').scrollIntoView({ block: 'start' });
-  if (good.length < added.length) toast(`${added.length - good.length}장은 글자를 찾지 못해 뺐어요`, false, 7000);
+  if (left) toast(left, false, 7000);
 }
 
 /* ---------- 보기 ---------- */
@@ -101,9 +116,9 @@ async function saveExcel({ join }) {
   showResult([{ name: `${pages.length === 1 && pages[0].title.length > 1 ? safeName(pages[0].title.slice(0, 30)) : '사진표'}_${today()}.xlsx`, blob, note: doubt ? `잘못 읽었을 만한 칸이 ${doubt}개 남아 있어요. 금액과 날짜는 사진과 맞춰 보세요` : '금액과 날짜는 사진과 한 번 맞춰 보세요' }]);
 }
 
-function showText(texts) {
+function showText(texts, left = '') {
   const text = texts.join('\n\n');
-  showResult([{ name: `사진글자_${today()}.txt`, text, blob: new Blob(['\ufeff', text], { type: 'text/plain' }), note: '사진에서 읽은 글이라 틀린 곳이 있을 수 있어요. 필요한 부분만 골라서 복사해도 돼요' }]);
+  showResult([{ name: `사진글자_${today()}.txt`, text, blob: new Blob(['\ufeff', text], { type: 'text/plain' }), note: (left && `${left}. `) + '사진에서 읽은 글이라 틀린 곳이 있을 수 있어요. 필요한 부분만 골라서 복사해도 돼요' }]);
 }
 
 /* ---------- 이벤트 ---------- */

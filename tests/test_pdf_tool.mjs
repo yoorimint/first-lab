@@ -80,3 +80,38 @@ test('방문자에게 영어 오류를 그대로 보이지 않음', async () => 
   assert.equal(reason(new Error('이 문서에는 글자가 없어요')), '이 문서에는 글자가 없어요');
   assert.match(reason(new RangeError('Invalid array length')), /^처리하지 못했어요/);
 });
+
+test('쪽 순서를 바꿔 저장: 한 파일을 거꾸로·하나만 옮겨도 멈추지 않고 그 순서대로 (12/29 전체 조합 시험)', async () => {
+  const { buildPdf } = await load('build');
+  const { PDFDocument } = await (await load('libs')).pdfLib();
+  const doc = await PDFDocument.create();
+  for (let i = 1; i <= 12; i++) doc.addPage([100 + i, 200]); // 너비로 쪽을 알아봄
+  const sources = new Map([['a', { id: 'a', bytes: await doc.save(), count: 12 }]]);
+  const all = Array.from({ length: 12 }, (_, i) => i);
+  for (const order of [[...all].reverse(), [...all.slice(1), 0], [1, 0, ...all.slice(2)]]) {
+    const out = await PDFDocument.load(await buildPdf(order.map((index) => ({ src: 'a', index, rotate: 0, marks: [] })), sources));
+    assert.deepEqual(out.getPages().map((p) => p.getWidth() - 101), order);
+  }
+});
+
+test('길게 한 장: 그리기 전에 크기를 재고, 너무 길면 바로 알림', async () => {
+  const { tallSize } = await import(new URL('../wordpress/themes/first-lab/tools/pdf/js/pack.js', import.meta.url));
+  const page = { width: 900, height: 1273 };
+  assert.deepEqual(tallSize([page, page]), { width: 900, height: 2546, fit: 1 });
+  const wide = tallSize([page, { width: 1273, height: 900 }]);
+  assert.equal(wide.width, 1273, '옆으로 누운 쪽도 잘리지 않음');
+  const many = tallSize(Array(30).fill(page));
+  assert.ok(many.height <= 30000 && many.width * many.height <= 16.1e6);
+  assert.throws(() => tallSize(Array(120).fill(page)), /쪽마다 따로/);
+});
+
+test('큰 도면(UserUnit): 화면 배율은 변환 행렬에서 구함', async () => {
+  const { zoomOf } = await import(new URL('../wordpress/themes/first-lab/tools/pdf/js/text.js', import.meta.url));
+  assert.equal(zoomOf({ scale: 1.5, transform: [3, 0, 0, -3, 0, 100] }), 3, 'viewport.scale 에는 배율 2가 빠져 있음');
+  assert.equal(zoomOf({ scale: 2, transform: [0, 2, 2, 0, 0, 0] }), 2, '돌아간 쪽');
+});
+
+test('저장 이름: 점만 적어도 이름이 비지 않음', async () => {
+  const { safeName } = await import(new URL('../wordpress/themes/first-lab/tools/pdf/js/output.js', import.meta.url));
+  assert.deepEqual(['.', '..', ' _ ', '내 글씨/2026'].map(safeName), ['문서', '문서', '문서', '내_글씨_2026']);
+});

@@ -8,6 +8,13 @@ export function toGray({ data, width, height }) {
   return { data: out, width, height };
 }
 
+/** 어두운 화면을 갈무리한 사진인가: 절반 넘는 점이 어두움 */
+export function mostlyDark({ data }) {
+  let dark = 0;
+  for (const v of data) if (v < 110) dark++;
+  return dark > data.length / 2;
+}
+
 /** 둘레보다 어두운 점만 잉크로 (그늘진 사진에서도 글자·선이 남음) */
 export function inkOf({ data, width, height }, reach = Math.round(Math.max(width, height) / 60), darker = 0.86, least = 12) {
   const sum = new Float64Array((width + 1) * (height + 1));

@@ -7,7 +7,7 @@ const tools = new URL('../wordpress/themes/first-lab/tools/', import.meta.url);
 const { doubtOdd, fillGrid, looseTable, ruledGrid, spaceOut, splitWide, totals } = await import(new URL('photo/js/grid.js', tools));
 const { findCorners, hasEdges, linesOnly, mapping, movePoint } = await import(new URL('photo/js/image.js', tools));
 const { lineTable } = await import(new URL('photo/js/lines.js', tools));
-const { smooth } = await import(new URL('photo/js/image.js', tools));
+const { mostlyDark, smooth } = await import(new URL('photo/js/image.js', tools));
 const { asNumber } = await import(new URL('pdf/js/text.js', tools));
 
 /** 선 [x1, y1, x2, y2] 을 그은 그림 */
@@ -131,4 +131,15 @@ test('지울 줄의 이름을 단추에 보여 줌', async () => {
 test('단추와 코드가 짝이 맞음', () => {
   const [app, js] = ['photo/app.html', 'photo/js/sheet.js'].map((f) => readFileSync(new URL(f, tools), 'utf8'));
   for (const [, name] of app.matchAll(/data-edit="(\w+)"/g)) assert.match(js, new RegExp(`\\b${name}:`));
+});
+
+test('검은 바탕 화면을 알아봄 (흰 종이를 어두운 책상에서 찍은 사진은 아님)', () => {
+  const gray = (dark) => ({ data: Uint8Array.from({ length: 100 }, (_, i) => (i < dark ? 20 : 230)), width: 10, height: 10 });
+  assert.equal(mostlyDark(gray(85)), true);
+  assert.equal(mostlyDark(gray(40)), false);
+});
+
+test('숫자에 영문이 섞인 칸은 의심으로 표시: 35,50e', () => {
+  const cells = ['35,50e', '12,e0e', '12,000', 'A4, 80g', 'e-mail'].map((text) => ({ text, sure: 0.99 }));
+  assert.deepEqual(doubtOdd([cells], asNumber)[0].map((c) => c.sure), [0, 0, 0.99, 0.99, 0.99]);
 });

@@ -233,9 +233,9 @@ export function looseTable(found) {
 const cellOf = (parts) => (parts.length ? { ...joined(parts), box: around(parts) } : { text: '', sure: 1 });
 const around = (parts) => { const x = Math.min(...parts.map((p) => p.x)); const y = Math.min(...parts.map((p) => p.y)); return { x, y, w: Math.max(...parts.map((p) => p.x + p.w)) - x, h: Math.max(...parts.map((p) => p.y + p.h)) - y }; };
 
-/** 읽기는 자신 있게 읽었어도 말이 안 되는 숫자는 의심: ',000' 같은 꼴, 수량 × 단가가 금액과 다른 줄 */
+/** 읽기는 자신 있게 읽었어도 말이 안 되는 숫자는 의심: ',000'·'35,50e' 같은 꼴, 수량 × 단가가 금액과 다른 줄 */
 export function doubtOdd(table, number) {
-  for (const c of table.flat()) if (/^[,.]\d|\d,\d{1,2}$|\d,\d{4,}/.test(c.text) && /^[\d,.]+$/.test(c.text)) c.sure = 0;
+  for (const c of table.flat()) if ((/^[,.]\d|\d,\d{1,2}$|\d,\d{4,}/.test(c.text) && /^[\d,.]+$/.test(c.text)) || /^[\d,.a-z]*\d,[\d,]*[a-z][\da-z]*$/i.test(c.text)) c.sure = 0;
   const head = table.findIndex((r) => r.some((c) => /^수량$/.test(c.text)));
   const columns = [/^수량$/, /^단가$/, /^(금액|공급가액)$/].map((name) => table[head]?.findIndex((c) => name.test(c.text.replace(/\s/g, ''))) ?? -1);
   if (columns.includes(-1)) return table;

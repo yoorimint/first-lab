@@ -3,6 +3,7 @@ import { now, sources } from './state.js';
 import { renderPage } from './view.js';
 
 const $ = (id) => document.getElementById(id);
+const MOST_PIXELS = 16e6; // 아이폰이 그릴 수 있는 그림 크기
 let at = 0;
 let pair;
 
@@ -37,10 +38,12 @@ async function pixels(page, w, h) {
 async function show(i) {
   at = i;
   const total = Math.max(pair[0].length, pair[1].length);
-  const first = pair[0][i] ?? pair[1][i];
-  const size = await renderPage(sources.get(first.src), first, { width: Math.min(1200, $('cmpView').parentElement.clientWidth * 2) });
+  const width = Math.min(1200, $('cmpView').parentElement.clientWidth * 2);
+  const both = [];
+  for (const { [i]: page } of pair) if (page) both.push(await renderPage(sources.get(page.src), page, { width }));
   const view = $('cmpView');
-  [view.width, view.height] = [size.width, size.height];
+  const height = Math.max(...both.map((c) => c.height)); // 한쪽이 더 길어도 끝까지 보이게
+  [view.width, view.height] = [both[0].width, Math.min(height, Math.floor(MOST_PIXELS / both[0].width))];
   const ctx = view.getContext('2d');
   const out = ctx.createImageData(view.width, view.height);
   const ratio = paintDiff(await pixels(pair[0][i], view.width, view.height), await pixels(pair[1][i], view.width, view.height), out.data);

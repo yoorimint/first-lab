@@ -1,16 +1,18 @@
 // 사진 한 장 → 편 그림과 표. 순서: 귀퉁이 찾기 → 펴기 → 선 찾기 → 글자 읽기 → 칸에 넣기
 import { fillGrid, hasInk, looseTable, ruledGrid, spaceOut, textLines } from './grid.js';
-import { blobs, curlOf, faintInk, findCorners, flatSize, flatten, inkOf, linesOnly, mapping, movePoint, toGray, uncurl } from './image.js';
+import { blobs, curlOf, faintInk, findCorners, flatSize, flatten, inkOf, linesOnly, mapping, mostlyDark, movePoint, toGray, uncurl } from './image.js';
 import { findText, readText } from './ocr.js';
 
 const LONGEST = 2200;
+const SMALLEST = 16; // 글자 한 줄도 안 들어가는 크기
 const canvasOf = (w, h) => Object.assign(document.createElement('canvas'), { width: Math.round(w), height: Math.round(h) });
 const pixels = (canvas) => canvas.getContext('2d', { willReadFrequently: true }).getImageData(0, 0, canvas.width, canvas.height);
 
-/** 사진 파일 → 바로 선 그림 (너무 크면 줄임) */
-export async function openPhoto(file, turn = 0) {
+/** 사진 파일 → 바로 선 그림 (너무 크면 줄임). turn: 시계 방향 90도씩, negative: 검은 바탕 흰 글씨를 뒤집음 */
+export async function openPhoto(file, { turn = 0, negative = false } = {}) {
   let bitmap;
   try { bitmap = await createImageBitmap(file); } catch { throw new Error(/hei[cf]/i.test(file.type + file.name) ? '아이폰 전용 형식(HEIC) 사진이라 이 브라우저에서 못 열어요. 화면을 캡처해서 넣어 주세요' : '사진 파일(JPG, PNG)이 아니거나 깨졌어요'); }
+  if (Math.min(bitmap.width, bitmap.height) < SMALLEST) throw new Error('사진이 너무 작아 글자가 안 보여요. 원본 크기의 사진을 골라 주세요');
   const scale = Math.min(1, LONGEST / Math.max(bitmap.width, bitmap.height));
   const [w, h] = [bitmap.width * scale, bitmap.height * scale];
   const canvas = turn % 2 ? canvasOf(h, w) : canvasOf(w, h);
@@ -21,8 +23,16 @@ export async function openPhoto(file, turn = 0) {
   ctx.rotate((turn * Math.PI) / 2);
   ctx.drawImage(bitmap, -w / 2, -h / 2, w, h);
   bitmap.close();
+  if (negative) {
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.globalCompositeOperation = 'difference';
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.globalCompositeOperation = 'source-over';
+  }
   return canvas;
 }
+
+export const isDark = (photo) => mostlyDark(toGray(pixels(photo)));
 
 /** 표(없으면 종이)의 네 귀퉁이를 사진 크기로 */
 export function guessCorners(photo) {

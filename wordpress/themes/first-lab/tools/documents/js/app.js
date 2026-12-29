@@ -289,6 +289,12 @@ const loadImage = (src) => new Promise((ok, no) => {
   img.src = src;
 });
 
+/** 이 기기에 저장된 도장을 문서에 씀 */
+async function loadStamp() {
+  const stamp = store.stamp();
+  if (stamp && !stampImage) stampImage = await loadImage(stamp).catch(() => null);
+}
+
 async function setStamp(file) {
   try {
     const url = URL.createObjectURL(file);
@@ -362,14 +368,16 @@ $('restore').addEventListener('change', async (e) => {
   let message;
   try { message = `문서 ${store.restore(JSON.parse(await file.text()))}개를 불러왔어요`; } catch (err) { message = err instanceof SyntaxError ? '백업 파일이 아니에요' : err.message; }
   $('docs').close();
+  await loadStamp();
+  if (!doc.supplier.name) doc.supplier = { ...doc.supplier, ...store.profile() }; // 새 기기에서 되돌리면 내 정보도 바로 채움
   fillForm();
+  changed();
   toast(message);
 });
 
 /* ---------- 시작 ---------- */
 async function start() {
-  const stamp = store.stamp();
-  if (stamp) stampImage = await loadImage(stamp).catch(() => null);
+  await loadStamp();
   const draft = store.draft(PAGE_TYPE);
   showSample = !store.docs().length && !store.profile() && (!draft || (!draft.client.name && draft.items.every(isBlank)));
   $('inAppNote').hidden = !isInApp();

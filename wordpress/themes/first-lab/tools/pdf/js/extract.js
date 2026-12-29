@@ -9,15 +9,21 @@ import { canvasBlob, canvasBytes, renderPage, tick } from './view.js';
 
 const MIME = { docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', xlsx: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', pptx: 'application/vnd.openxmlformats-officedocument.presentationml.presentation' };
 const flat = (i) => ({ index: i, rotate: 0 });
+const LONG_WIDTH = 900; // 길게 한 장으로 이을 때 한 쪽의 폭(픽셀)
+
+/** 폭을 맞췄을 때 그 쪽의 크기 */
+async function sizeAt(source, i, width) {
+  const base = (await source.view.getPage(i + 1)).getViewport({ scale: 1 });
+  return { width, height: Math.round((base.height * width) / base.width) };
+}
 
 export async function toImages(source, { format, dpi, long }, progress) {
   const type = format === 'png' ? 'image/png' : 'image/jpeg';
   const files = [];
   if (long && source.count > 1) { // 카톡으로 보내기 쉽게 세로로 길게 한 장
-    const width = Math.min(1080, Math.floor(16e6 / 30000));
-    const sheets = [];
-    for (let i = 0; i < source.count; i++) { sheets.push(await renderPage(source, flat(i), { width: Math.max(width, 900) })); progress((i + 1) / source.count); }
-    return [{ name: `길게.${format}`, blob: await tall(sheets, type) }];
+    const sizes = [];
+    for (let i = 0; i < source.count; i++) sizes.push(await sizeAt(source, i, LONG_WIDTH));
+    return [{ name: `길게.${format}`, blob: await tall(sizes, (i, canvas) => renderPage(source, flat(i), { width: LONG_WIDTH, canvas }), type, progress) }];
   }
   const canvas = document.createElement('canvas');
   for (let i = 0; i < source.count; i++) {

@@ -182,6 +182,14 @@ class EasyToUse(unittest.TestCase):
             fields = re.findall(r'<(?:textarea|select|input(?![^>]*type="(?:radio|file|checkbox)"))\b', shown)
             self.assertLessEqual(len(fields), 8, app)
 
+    def test_file_picker_cancel_keeps_window_open(self):
+        """창 안에서 사진 고르기를 취소하면 그 신호(cancel)가 창까지 올라와 편집 화면이 닫히던 것."""
+        for app in self.TOOLS:
+            code = "\n".join(p.read_text() for p in (app.parent / "js").glob("*.js"))
+            for name, inner in re.findall(r'<dialog id="(\w+)"[^>]*>(.*?)</dialog>', app.read_text(), flags=re.S):
+                for line in re.findall(rf"\$\('{name}'\)\.addEventListener\('cancel'.*", code):
+                    self.assertTrue('type="file"' not in inner or "e.target" in line, f"{app}: {name}")
+
     def test_buttons_say_what_they_do(self):
         for app in self.TOOLS:
             for attrs, inner in re.findall(r"<button\b([^>]*)>(.*?)</button>", app.read_text(), flags=re.S):
