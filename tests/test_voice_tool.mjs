@@ -6,9 +6,10 @@ import zlib from 'node:zlib';
 
 const TOOLS = new URL('../wordpress/themes/first-lab/tools/', import.meta.url);
 const at = (name) => import(new URL(`voice/js/${name}.js`, TOOLS));
-const { reading } = await at('read');
+const { foreign, reading } = await at('read');
+const { guess } = await at('names');
 const { captions, toLines, toSrt } = await at('lines');
-const { joinAll, tidy } = await at('sound');
+const { joinAll, repeat, squeeze, tidy } = await at('sound');
 const { RATE, STYLE_SIZE, openVoice, noise, styleAt } = await at('speak');
 const MODEL = new URL('voice/vendor/supertonic-3.0.0/', TOOLS);
 const file = (path) => fs.readFileSync(new URL(path, MODEL));
@@ -18,6 +19,9 @@ const SAID = {
   '문의는 010-1234-5678번으로': '문의는 공일공, 일이삼사, 오육칠팔번으로',
   '02-345-6789, 1588-1234': '공이, 삼사오, 육칠팔구, 일오팔팔, 일이삼사',
   '110-234-567890': '일일공, 이삼사, 오육칠팔구공',
+  '119에 신고, 112로 전화, 국번 없이 1345번으로 문의': '일일구에 신고, 일일이로 전화, 국번 없이 일삼사오번으로 문의',
+  '119 구급대가 119명, 1200명에게 문자': '일일구 구급대가 백십구 명, 천이백 명에게 문자',
+  '네가 살래? 네 가지, 동네가 좋다': '니가 살래? 네 가지, 동네가 좋다',
   // 돈
   '1,000만 원에 월세 55만 원': '천만 원에 월세 오십오만 원',
   '1억 2,500만원, 3억5천만원, 1만 원': '일억 이천오백만원, 삼억오천만원, 만 원',
@@ -28,7 +32,10 @@ const SAID = {
   '2026-12-29': '이천이십육년 십이월 이십구일',
   '6월 10일, 10월 1일': '유월 십일, 시월 일일',
   '오전 9시~오후 6시': '오전 아홉 시부터 오후 여섯 시',
-  '09:00~18:00': '아홉 시부터 십팔 시까지',
+  '09:00~18:00': '오전 아홉 시부터 오후 여섯 시까지',
+  '상담 13:00~21:00, 13:00~21:30까지': '상담 오후 한 시부터 아홉 시까지, 오후 한 시부터 아홉 시 삼십 분까지',
+  '10:00~22:00에 엽니다': '오전 열 시부터 오후 열 시까지 엽니다',
+  '오후 2:30, 15:05, 9:00, 24:00': '오후 두 시 삼십 분, 오후 세 시 오 분, 아홉 시, 밤 열두 시',
   // 단위
   '350g, 1.5L, 100㎡': '삼백오십 그램, 일 점 오 리터, 백 제곱미터',
   '-7도, 36.5℃, 5%': '영하 칠도, 삼십육 점 오 도, 오 퍼센트',
@@ -49,6 +56,15 @@ test('숫자·단위·기호를 사람이 읽는 말로', () => {
   for (const [text, said] of Object.entries(SAID)) assert.equal(reading(text), said, text);
   for (const said of Object.values(SAID)) assert.equal(reading(said), said, `한 번 푼 말은 다시 풀어도 그대로: ${said}`);
   assert.doesNotMatch(reading('3×4=12, 0.5%p ₩5,000 $30 60km/h 12-3번지 007 1/3 99,999,999,999원'), /[\d%₩$=×/]/);
+});
+
+test('영어 이름은 읽는 법을 한 번 적으면 모든 문장에', () => {
+  const text = 'Cafe Lune입니다. AI와 PDF, iPhone 15도 됩니다. Cafe Lune에서 만나요.';
+  assert.deepEqual(foreign(text), ['Cafe Lune', 'iPhone']);
+  assert.deepEqual(foreign('AI로 MP3 만들기 350g, 5kg'), []);
+  assert.equal(reading(text, { 'Cafe Lune': '카페 룬', iPhone: ' ' }), '카페 룬입니다. 에이아이와 피디에프, iPhone 십오도 됩니다. 카페 룬에서 만나요.');
+  assert.deepEqual(['Mega Coffee', 'iPhone', 'Cafe Lune'].map(guess), ['메가 커피', '아이폰', '']);
+  assert.equal(reading('C++ (x) Lunes', { 'C++': '씨플플', Lune: '룬' }), '씨플플, x, Lunes');
 });
 
 test('문장 나누기: 빠지는 글자가 없고, 너무 길거나 짧지 않음', () => {
@@ -73,6 +89,18 @@ test('소리 잇기: 빈 곳을 자르고 크기를 맞추고, 문단 사이는 
   const { wave, spoken } = joinAll([{ wave: quiet, text: '하나', end: false }, { wave: loud, text: '둘', end: true }, { wave: loud, text: '셋', end: true }], 0.5);
   assert.ok(Math.abs(spoken[1].from - spoken[0].to - 0.5) < 0.001 && Math.abs(spoken[2].from - spoken[1].to - 1) < 0.001);
   assert.equal(spoken[2].to, wave.length / RATE, '끝에는 쉬지 않음');
+  const twice = repeat({ wave, spoken }, 2);
+  assert.ok(Math.abs(twice.spoken[3].from - wave.length / RATE - 2) < 0.001 && Math.abs(twice.spoken[5].to - twice.wave.length / RATE) < 0.001);
+  assert.deepEqual(repeat({ wave, spoken }, 1).wave, wave);
+});
+
+test('빠르게 당겨도 높이와 크기는 그대로', () => {
+  const hz = (w) => { let n = 0; for (let i = 1; i < w.length; i++) if (w[i - 1] < 0 && w[i] >= 0) n += 1; return n / (w.length / RATE); };
+  const tone = Float32Array.from({ length: RATE * 2 }, (_, i) => 0.3 * Math.sin((2 * Math.PI * 180 * i) / RATE));
+  const fast = squeeze(tone, 1.2);
+  assert.ok(Math.abs(fast.length - tone.length / 1.2) < 2 && Math.abs(hz(fast) - 180) < 4, `${hz(fast)}`);
+  assert.ok(Math.abs(fast.reduce((a, v) => a + v * v, 0) / fast.length - 0.045) < 0.004);
+  assert.equal(squeeze(tone, 1), tone);
 });
 
 test('자막: 시간이 이어지고 글자가 빠지지 않음', () => {

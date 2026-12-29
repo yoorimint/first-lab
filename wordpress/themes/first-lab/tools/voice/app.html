@@ -3,6 +3,7 @@
     <div class="pt-hello">
       <label class="pt-ask" for="text">무엇을 읽어 드릴까요?</label>
       <textarea id="text" rows="7" placeholder="여기에 글을 적거나 붙여 넣으세요"></textarea>
+      <p class="pt-cut" id="why" role="alert" hidden></p>
       <p class="vo-under"><output id="size">0자</output></p>
       <div class="vo-examples" role="group" aria-label="예시 글"><span>예시로 해 보기</span><button type="button" data-example="shorts">쇼츠 내레이션</button><button type="button" data-example="shop">매장 안내방송</button><button type="button" data-example="phone">전화 안내말</button></div>
     </div>
@@ -21,10 +22,10 @@
           <label class="pt-choice"><input type="radio" name="voice" value="M5"><span>따뜻한 남자</span></label>
         </div>
       </fieldset>
+      <fieldset id="names" class="vo-names" hidden><legend>영어 읽는 법 <small>비워 두면 영어로 읽어요</small></legend><div id="nameList"></div></fieldset>
       <label class="pt-field vo-speed">말 빠르기<select id="speed"><option value="0.9">천천히</option><option value="1.05" selected>보통</option><option value="1.2">빠르게</option><option value="1.4">아주 빠르게</option></select></label>
-      <p class="pt-cut" id="why" role="alert" hidden></p>
-      <button type="button" id="make" class="pt-main vo-make">목소리로 만들기</button>
       <p class="vo-note" id="load">처음 한 번만 목소리 파일 73MB를 받아요. 와이파이에서 하세요.</p>
+      <button type="button" id="make" class="pt-main vo-make">목소리로 만들기</button>
     </div>
     <noscript><p class="pt-say">자바스크립트를 켜야 쓸 수 있어요.</p></noscript>
   </section>

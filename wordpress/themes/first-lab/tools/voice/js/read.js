@@ -55,14 +55,20 @@ const RULES = [
   [/[ㄱ-ㅎㅏ-ㅣ]+/g, ' '],
   [/([가-힣])[~～]+(?=\s|[.!?,]|$)/g, '$1'],
   [/([.!?])\1+/g, '$1'],
+  [/(^|[^가-힣])네가(?=[\s,.!?]|$)/g, '$1니가'], // '내가'와 같은 소리라 뜻이 바뀜
   // 전화번호·사업자번호·계좌번호
   [/(^|[^\d-])(0\d{1,2})[-.) ]{1,2}(\d{3,4})[-. ](\d{4})(?![\d-])/g, (_, a, ...p) => `${a}${p.slice(0, 3).map(spell).join(', ')}`],
   [/(^|[^\d-])(1\d{3})-(\d{4})(?![\d-])/g, (_, a, b, c) => `${a}${spell(b)}, ${spell(c)}`],
+  [/(^|[^\d.,-])(11[29])(?=에|로|번(?:에|으로)|\s*(?:구급|신고|안전|상황실|소방|종합|[.!?]|$))/g, (_, a, n) => a + spell(n)], // 백십구가 아니라 일일구
+  [/(^|[^\d.,-])(1\d{2,3})(?=(?:번)?(?:에|으로|로)\s*(?:바로\s*|먼저\s*)?(?:신고|전화|연락|문의|문자|상담))/g, (_, a, n) => a + spell(n)],
   // 날짜·시각
   [/(\d{4})\s*[-./]\s*(\d{1,2})\s*[-./]\s*(\d{1,2})\.?(?!\d)/g, (all, y, m, d) => (isDate(m, d) ? `${sino(y)}년 ${month(m)} ${sino(d)}일` : all)],
   [/(\d+(?:-\d+){2,})/g, (all) => all.split('-').map(spell).join(', ')],
-  [/(\d{1,2}):(\d{2})\s*[~～-]\s*(\d{1,2}):(\d{2})/g, (_, a, b, c, d) => `${clock(a, b)}부터 ${clock(c, d)}까지`],
-  [/(\d{1,2}):(\d{2})(?!\d)/g, (all, h, m) => (Number(h) <= 24 && Number(m) < 60 ? clock(h, m) : all)],
+  [/((?:오전|오후)\s*)?(\d{1,2}):(\d{2})\s*[~～-]\s*((?:오전|오후)\s*)?(\d{1,2}):(\d{2})(?:까지|에(?![가-힣]))?/g, (_, half, a, b, half2, c, d) => {
+    const [from, to] = [half ?? (a < 12 && c > 12 ? '오전 ' : ''), half2 ?? (a > 12 && c > 12 && c < 24 ? ' ' : '')]; // 13:00~21:00 은 오후 한 시부터 아홉 시까지
+    return `${clock(a, b, from)}부터 ${clock(c, d, to).trim()}까지`;
+  }],
+  [/((?:오전|오후|새벽|아침|저녁|밤)\s*)?(\d{1,2}):(\d{2})(?!\d)/g, (all, half, h, m) => (Number(h) <= 24 && Number(m) < 60 ? clock(h, m, half) : all)],
   [/(\d+):(\d+)/g, (_, a, b) => `${sino(a)} 대 ${sino(b)}`],
   [/(\d{1,2})월(?!\s*[가-힣]*급)/g, (all, m) => (m >= 1 && m <= 12 ? month(m) : all)],
   [/(^|[^\d/])(\d{1,2})\/(\d{1,2})(?![\d/])/g, (all, a, x, y) => (Number(x) < Number(y) && Number(y) <= 10 && Number(x) <= 3 ? `${a}${sino(y)}분의 ${sino(x)}` : isDate(x, y) ? `${a}${month(x)} ${sino(y)}일` : all)],
@@ -116,6 +122,20 @@ const RULES = [
   [/^[\s,]+|[\s,]+$/g, ''],
 ];
 
-const clock = (h, m) => `${hour(h)} 시${Number(m) ? ` ${sino(m)} 분` : ''}`;
+/** 13:30 → 오후 한 시 삼십 분. half 는 앞에 이미 적힌 오전·오후 */
+const clock = (h, m, half) => {
+  const late = Number(h) > 12 && Number(h) <= 24;
+  return `${half || (Number(h) === 24 ? '밤 ' : late ? '오후 ' : '')}${hour(late ? h - 12 : h)} 시${Number(m) ? ` ${sino(m)} 분` : ''}`;
+};
 
-export const reading = (text) => RULES.reduce((said, [find, say]) => said.replace(find, say), String(text).normalize('NFC')).trim();
+const solve = (text) => RULES.reduce((said, [find, say]) => said.replace(find, say), text).trim();
+const FOREIGN = /[A-Za-z][A-Za-z'.&-]*(?:\s+[A-Za-z][A-Za-z'&-]*)*/g;
+
+/** 한글로 못 푼 영어 이름들: 'Cafe Lune에서' → ['Cafe Lune'] */
+export const foreign = (text) => [...new Set((solve(String(text).normalize('NFC')).match(FOREIGN) ?? []).map((word) => word.replace(/[.\s&'-]+$/, '')).filter((word) => /[a-z]{2}/i.test(word)))];
+
+/** names: 이름마다 읽는 법 { 'Cafe Lune': '카페 룬' } */
+export function reading(text, names = {}) {
+  const known = Object.entries(names).filter(([, say]) => say?.trim()).sort(([a], [b]) => b.length - a.length);
+  return solve(known.reduce((said, [word, say]) => said.replace(new RegExp(`(^|[^A-Za-z])${word.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/ /g, '\\s+')}(?![A-Za-z])`, 'g'), (_, before) => before + say.trim()), String(text).normalize('NFC')));
+}

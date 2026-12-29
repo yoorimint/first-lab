@@ -100,7 +100,8 @@ const COPY_ALL = '글자 복사하기';
 /** 저장 창의 글에서 손으로 고른 부분 (없으면 빈 글) */
 const picked = () => $('doneText').value.slice($('doneText').selectionStart, $('doneText').selectionEnd);
 
-export function showResult(files) {
+/** save: 이미 '저장하기'를 눌러 만든 것이면 또 누르게 하지 않고 바로 저장 */
+export function showResult(files, { save = false } = {}) {
   results = files;
   const [file] = files;
   const share = toShare(file);
@@ -125,10 +126,12 @@ export function showResult(files) {
   $('doneText').setSelectionRange(0, 0);
   $('doneText').scrollTop = 0;
   $('done').querySelector('.pt-main').focus({ preventScroll: true }); // 자판만 쓰는 사람도 바로 저장
+  if (save) { saveFiles(results); saved(); }
 }
 
 /** 사진·영상·소리 하나를 만들었으면 저장하기 전에 보여 줌. 문서는 look(첫 쪽 그림)이 있으면 그것을 */
 function showPreview(files) {
+  $('doneVideo').classList.toggle('is-sound', /^audio\//.test(files[0].blob.type)); // 소리만 있으면 검은 화면 없이 단추 줄만
   const one = files.length === 1 && !files[0].pieces ? files[0].look ?? files[0].blob : null;
   for (const [id, kind] of [['donePic', /^image\//], ['doneVideo', /^(video|audio)\//]]) {
     if ($(id).src) URL.revokeObjectURL($(id).src.split('#')[0]);

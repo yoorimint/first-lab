@@ -25,6 +25,8 @@ async function walk(browser, name, option) {
   await page.click('.vo-voices label:has([value=M2])');
   await page.waitForSelector('.vo-voices .is-playing', { timeout: 5000 }).catch(() => {});
   check(`${name} 목소리를 누르면 들려줌`, await page.isVisible('.vo-voices .is-playing'));
+  await page.fill('#text', 'Cafe Lune입니다.');
+  check(`${name} 영어 읽는 법`, (await page.innerText('#names')).includes('Cafe Lune'));
   await page.fill('#text', '내가 적던 글');
   await page.click('[data-example=phone]');
   await page.click('#toast button');
@@ -50,6 +52,7 @@ async function walk(browser, name, option) {
   await shot('3');
   await row.getByRole('button', { name: '다시 읽기' }).click();
   await page.waitForFunction(() => document.querySelector('#save').disabled === false, null, { timeout: 60000 });
+  check(`${name} 다시 읽었다고 알림`, await page.getByText('다시 읽었어요').isVisible());
   check(`${name} 한 문장 고치기`, (await row.innerText()).includes('읽는 말: 안녕하세요. 여기는 삼층 상담실입니다.'));
   await page.click('#back');
   check(`${name} 고친 글이 첫 화면에도`, (await page.inputValue('#text')).startsWith('안녕하세요. 여기는 3층 상담실입니다.\n지금은'));
@@ -61,12 +64,11 @@ async function walk(browser, name, option) {
   await page.click('#save');
   check(`${name} AI 음성 안내`, (await page.innerText('#askHint')).includes('AI 음성이라고'));
   await page.check('[name=srt]');
+  const files = [];
+  page.on('download', (d) => files.push(d));
   await page.click('#askGo');
   await page.waitForSelector('#done[open]', { timeout: 60000 });
   await shot('4');
-  const files = [];
-  page.on('download', (d) => files.push(d));
-  await page.click('#doneSave');
   await page.waitForTimeout(2500);
   for (const d of files) await d.saveAs(path.join(dir, `${name}-${d.suggestedFilename()}`));
   const names = files.map((d) => d.suggestedFilename());

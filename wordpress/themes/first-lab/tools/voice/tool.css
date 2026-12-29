@@ -10,6 +10,10 @@
 .vo-voices{display:grid;grid-template-columns:1fr 1fr;gap:6px 10px;margin-top:8px}
 .pt .vo-voices .pt-choice{min-height:50px;padding:6px 12px;border:1px solid var(--line);border-radius:4px}
 .vo-voices .pt-choice:has(:checked){border-color:var(--blue);box-shadow:inset 0 0 0 1px var(--blue)}
+.vo-names{margin:14px 0}
+.vo-names label{display:flex;gap:10px;align-items:center;margin:0 0 6px}
+.vo-names span{flex:1 1 40%;overflow-wrap:anywhere}
+.vo-names input{min-height:44px;padding:0 10px;border:1px solid var(--line);border-radius:4px;font:inherit;font-size:16px;flex:1 1 60%;min-width:0}
 .vo-voices .is-playing span::after{content:" (들려주는 중)";color:var(--blue);font-size:14px}
 .pt .vo-speed{margin:16px 0 18px}
 .pt .vo-make{width:100%;min-height:58px;font-size:19px}
@@ -25,6 +29,7 @@
 .pt .vo-list p{margin:0;font-size:17px;line-height:1.55}
 .pt .vo-list .vo-said{margin-top:3px;font-size:15px;color:var(--soft)}
 .vo-row button{flex:none}
+.vo-fix{scroll-margin-bottom:90px}
 .vo-fix .pt-field+.pt-field{margin-top:10px}
 .vo-row{display:flex;gap:8px;align-items:center;margin-top:8px}
 .vo-row span{font-size:15px;color:var(--soft)}

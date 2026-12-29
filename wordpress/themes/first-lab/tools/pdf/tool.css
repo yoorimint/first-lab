@@ -18,6 +18,7 @@
 .pt-pic{display:block;max-width:100%;max-height:44vh;margin:12px auto 0;border:1px solid #d5dae4;background:repeating-conic-gradient(#c3c9d5 0 25%,#dfe3ea 0 50%) 0 0/20px 20px}
 .pt video.pt-pic{width:auto;background:#111318}
 .pt video.pt-pic[src^=blob]{min-width:min(100%,300px)}
+.pt video.pt-pic.is-sound{width:100%;height:54px;background:none}
 .pt #busyStop{margin-top:14px}
 .pt-actions{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:16px}
 
