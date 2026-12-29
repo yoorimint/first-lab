@@ -34,7 +34,7 @@ async function take(file, name, from = 0) {
     try {
       const began = performance.now();
       const { left, right } = sides(read.song);
-      const done = !stopped && await takeVoice(left, right, team.run, {
+      const done = !stopped && await takeVoice(left, right, team.workers, {
         into: sides(read.voice), stopped: () => stopped,
         progress: (r) => progress(r, `${name}\n목소리를 빼는 중 ${Math.round(r * 100)}%\n${remaining(r, (performance.now() - began) / 1000)}`),
       });

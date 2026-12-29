@@ -3,27 +3,26 @@ import { zipLib } from '../../pdf/js/libs.js';
 
 const at = (path) => new URL(`../${path}`, import.meta.url).href;
 const once = (load) => { let p; return (...args) => (p ??= load(...args).catch((e) => { p = null; throw e; })); };
-const RUNTIME = '../photo/vendor/onnxruntime-1.31.1'; // 사진 도구와 같이 씀
-const BRAINS = 'vendor/spleeter-2stems-1.4.0';
-const SHAPE = [2, 1, 512, 1024];
-const WEIGHT = 20.5e6; // 내려받는 전체 크기 (진행 막대용)
+const MODEL = 'vendor/scnet-1.0.0';
+const WEIGHT = 9.7e6; // 내려받는 크기 (진행 막대용)
 
-/** 목소리·반주 모델을 일꾼 둘에게 맡김 → { run(크기 그림) → { voice, music }, close }. 둘이 같이 돌아 두 배쯤 빠름. 메모리를 많이 쓰므로 다 쓰면 close */
+/** 일꾼 수. 많을수록 빠르지만 하나가 메모리를 250MB 쯤 씀 */
+const crew = () => {
+  const cores = navigator.hardwareConcurrency || 2;
+  return matchMedia('(pointer: coarse)').matches ? Math.min(2, cores) : Math.min(6, cores);
+};
+
+/** 목소리를 골라내는 일꾼들 → { workers: takeVoice 에 줄 함수들, close }. 메모리를 많이 쓰므로 다 쓰면 close */
 export async function splitter(progress) {
   let got = 0;
-  const pull = async (path) => bytes(await fetch(at(path)), (n) => { got += n; progress(Math.min(1, got / WEIGHT)); });
-  const [{ gunzip }, ...packed] = await Promise.all([zipLib(), pull(`${RUNTIME}/ort.wasm.gz.bin`), pull(`${BRAINS}/voice.onnx.gz.bin`), pull(`${BRAINS}/music.onnx.gz.bin`)]);
-  const [wasm, ...brains] = await Promise.all(packed.map((p) => new Promise((ok, no) => { gunzip(p, (e, out) => (e ? no(e) : ok(out))); })));
-  const team = brains.map(hire);
+  const pull = async (path) => bytes(await fetch(at(`${MODEL}/${path}`)), (n) => { got += n; progress(Math.min(1, got / WEIGHT)); });
+  const [{ gunzip }, packed, fast, plain] = await Promise.all([zipLib(), pull('weights.gz.bin'), pull('scnet-relaxed.wasm'), pull('scnet-simd.wasm')]);
+  const weights = await new Promise((ok, no) => { gunzip(packed, (e, out) => (e ? no(e) : ok(out))); });
+  const engine = WebAssembly.validate(fast) ? fast : plain; // 새 브라우저는 더 빠른 것으로
+  const team = Array.from({ length: crew() }, hire);
   const close = () => team.forEach(({ worker }) => worker.terminate());
-  try { await Promise.all(team.map(({ send }, i) => send({ job: 'load', ort: at(`${RUNTIME}/ort.js`), wasm, brain: brains[i] }))); } catch (e) { close(); throw e; }
-  return {
-    close,
-    async run(seen) {
-      const [voice, music] = await Promise.all(team.map(({ send }) => send({ job: 'run', seen, shape: SHAPE })));
-      return { voice, music };
-    },
-  };
+  try { await Promise.all(team.map(({ send }) => send({ job: 'load', engine, weights }))); } catch (e) { close(); throw e; }
+  return { close, workers: team.map(({ send }) => (left, right, tick) => send({ job: 'run', left, right }, tick)) };
 }
 
 /** 일꾼 하나. send(일) 은 끝나면 결과를 줌 */
@@ -31,8 +30,8 @@ function hire() {
   const file = new URL('./worker.js', import.meta.url).href;
   const worker = new Worker(import.meta.resolve?.(file) ?? file, { type: 'module' });
   const fail = '이 기기에서 돌리지 못했어요. 다른 창을 닫고 다시 하거나 PC에서 해 보세요';
-  const send = (message) => new Promise((ok, no) => {
-    worker.onmessage = ({ data }) => { if (data.failed) { console.warn(data.failed); no(new Error(fail)); } else ok(data.done); };
+  const send = (message, tick) => new Promise((ok, no) => {
+    worker.onmessage = ({ data }) => { if ('part' in data) tick?.(data.part); else if (data.failed) { console.warn(data.failed); no(new Error(fail)); } else ok(data.done); };
     worker.onerror = () => no(new Error(fail));
     worker.postMessage(message);
   });

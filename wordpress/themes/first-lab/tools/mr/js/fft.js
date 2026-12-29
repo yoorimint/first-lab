@@ -32,6 +32,3 @@ export function fft(re, im, back = false) {
   }
   if (back) for (let i = 0; i < SIZE; i += 1) { re[i] /= SIZE; im[i] /= SIZE; }
 }
-
-/** 고르게 이어 붙는 창 (hann) */
-export const hann = Float32Array.from({ length: SIZE }, (_, i) => 0.5 - 0.5 * Math.cos((2 * Math.PI * i) / SIZE));
