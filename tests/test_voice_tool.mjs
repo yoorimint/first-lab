@@ -123,7 +123,7 @@ test('부품: 조각 이름과 크기가 받는 쪽과 맞음, 목소리 열 개
   const { parts, voices, letters } = JSON.parse(file('model.json'));
   const libs = fs.readFileSync(new URL('voice/js/libs.js', TOOLS), 'utf8');
   for (const [name, sizes] of Object.entries(parts)) {
-    assert.ok(libs.includes(`${name}: [${sizes.map((_, i) => i).join(', ')}]`), name);
+    assert.match(libs, new RegExp(`\\b${name}: ${sizes.length}\\b`));
     sizes.forEach((size, i) => assert.equal(file(`${name}-${i}.gz.bin`).length, size));
   }
   const wasm = fs.statSync(new URL('photo/vendor/onnxruntime-1.31.1/ort.wasm.gz.bin', TOOLS)).size;

@@ -10,7 +10,8 @@ import { hear } from './listen.js';
 import { toNotes } from './notes.js';
 import { pagesOf, toPdf, toPng } from './paper.js';
 import { arrange } from './score.js';
-import { LONGEST, canRecord, play, readSound, record } from './sound.js';
+import { canRecord, record } from './record.js';
+import { LONGEST, play, readSound } from './sound.js';
 
 const $ = (id) => document.getElementById(id);
 const root = document.querySelector('.pt');
@@ -251,7 +252,7 @@ async function filesOf(kind) {
 /* ---------- 녹음 ---------- */
 let recording = null;
 async function openMic() {
-  try { recording = await record(); } catch (e) { toast(e.message, false, 9000); return; }
+  try { recording = await record({ name: '내 연주' }); } catch (e) { toast(e.message, false, 9000); return; }
   const began = performance.now();
   $('mic').showModal();
   const tick = () => {
