@@ -1,0 +1,86 @@
+// 사진 표 도구의 계산 부분 (화면·모델 없이): 선 찾기, 칸 나누기, 귀퉁이, 합계 확인
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { test } from 'node:test';
+
+const tools = new URL('../wordpress/themes/first-lab/tools/', import.meta.url);
+const { fillGrid, looseTable, ruledGrid, spaceOut, splitWide, wrongTotals } = await import(new URL('photo/js/grid.js', tools));
+const { findCorners, hasEdges, linesOnly, mapping, movePoint } = await import(new URL('photo/js/image.js', tools));
+const { asNumber } = await import(new URL('pdf/js/text.js', tools));
+
+/** 선 [x1, y1, x2, y2] 을 그은 그림 */
+function ink(width, height, lines, thick = 2) {
+  const data = new Uint8Array(width * height);
+  for (const [x1, y1, x2, y2] of lines) for (let y = y1; y < y2 + thick; y++) for (let x = x1; x < x2 + thick; x++) data[y * width + x] = 1;
+  return { data, width, height };
+}
+const piece = (text, x, y, step = 10, h = 16) => ({ text, sure: 0.99, x, y, w: text.length * step, h, xs: [...text].map((_, i) => x + step / 2 + i * step) });
+const FRAME = [[20, 20, 380, 20], [20, 80, 380, 80], [20, 140, 380, 140], [20, 20, 20, 140], [200, 20, 200, 140], [380, 20, 380, 140]];
+const BOX = { left: 15, top: 15, right: 390, bottom: 150 };
+
+test('선이 있는 표: 줄·칸 수와 글자 자리', () => {
+  const grid = ruledGrid(ink(400, 170, FRAME), BOX);
+  assert.deepEqual([grid.rows.length - 1, grid.cols.length - 1], [2, 2]);
+  const { table } = fillGrid(grid, [piece('품목', 40, 40), piece('금액', 220, 40), piece('우유', 40, 100), piece('2,980', 220, 100)]);
+  assert.deepEqual(table.map((r) => r.map((c) => c.text)), [['품목', '금액'], ['우유', '2,980']]);
+});
+
+test("테두리와 떨어진 글자 획('ㅣ')은 표 선으로 보지 않음", () => {
+  const withStroke = ink(400, 170, [...FRAME, [100, 26, 100, 74], [100, 86, 100, 134]]);
+  const grid = ruledGrid(linesOnly(withStroke, BOX), BOX);
+  assert.equal(grid.cols.length - 1, 2);
+});
+
+test('선이 없는 영수증: 벌어진 자리에서 칸을 나눔', () => {
+  const rows = [['우유', '2,980', '5,960'], ['라면', '4,100', '4,100'], ['두부', '1,890', '5,670']];
+  const { table } = looseTable(rows.flatMap((r, i) => r.map((t, c) => piece(t, 10 + c * 120, 10 + i * 30))));
+  assert.deepEqual(table.map((r) => r.map((c) => c.text)), rows);
+});
+
+test('글자 간격이 넓은 인쇄체는 낱글자로 갈라지지 않음 (실제 영수증 TOTAL 91000)', () => {
+  const wide = piece('TOTAL', 10, 10, 30);
+  assert.deepEqual(splitWide(wide).map((p) => p.text), ['TOTAL']);
+  const two = { ...piece('TOTAL91000', 10, 10, 30), xs: [25, 55, 85, 115, 145, 245, 275, 305, 335, 365] };
+  assert.deepEqual(splitWide(two).map((p) => p.text), ['TOTAL', '91000']);
+});
+
+test('빠진 띄어쓰기는 살리되, 금액은 가르지 않음', () => {
+  const blank = { data: new Uint8Array(200 * 40), width: 200 };
+  const letters = (p) => { const data = new Uint8Array(blank.data); for (const x of p.xs) for (let y = p.y; y < p.y + p.h; y++) for (let d = -4; d <= 4; d++) data[y * 200 + x + d] = 1; return { data, width: 200 }; };
+  const words = { ...piece('회원명단', 10, 10), xs: [15, 25, 42, 52] };
+  assert.equal(spaceOut(words, letters(words)).text, '회원 명단');
+  const money = { ...piece('7,000', 10, 10), xs: [15, 25, 42, 52, 62] };
+  assert.equal(spaceOut(money, letters(money)).text, '7,000');
+});
+
+test('합계가 안 맞는 세로줄만 알림. 소계가 섞이면 판단하지 않음', () => {
+  const rows = [['품목', '수량', '금액'], ['우유', '2', '5,960'], ['라면', '1', '4,100'], ['합계', '3', '10,000']];
+  assert.deepEqual(wrongTotals(rows, asNumber), [{ col: 2, name: '금액', sum: 10060, written: 10000 }]);
+  assert.deepEqual(wrongTotals([...rows.slice(0, 3), ['소계', '3', '1'], ['합계', '3', '1']], asNumber), []);
+});
+
+test('귀퉁이: 기울어진 표를 찾고, 네모로 폈다가 되돌아옴', () => {
+  const [w, h] = [400, 300];
+  const gray = { data: new Uint8Array(w * h).fill(230), width: w, height: h };
+  const q = [{ x: 60, y: 50 }, { x: 340, y: 70 }, { x: 330, y: 250 }, { x: 50, y: 230 }];
+  q.forEach((a, i) => { const b = q[(i + 1) % 4]; for (let t = 0; t <= 600; t++) for (const [dx, dy] of [[0, 0], [1, 0], [0, 1], [1, 1]]) gray.data[Math.round(a.y + ((b.y - a.y) * t) / 600 + dy) * w + Math.round(a.x + ((b.x - a.x) * t) / 600 + dx)] = 20; });
+  const found = findCorners(gray);
+  assert.equal(found.kind, 'table');
+  found.corners.forEach((p, i) => assert.ok(Math.hypot(p.x - q[i].x, p.y - q[i].y) < 6, `${i}번 귀퉁이`));
+  const square = [{ x: 0, y: 0 }, { x: 100, y: 0 }, { x: 100, y: 50 }, { x: 0, y: 50 }];
+  const p = movePoint(mapping(q, square), q[2]);
+  assert.ok(Math.hypot(p.x - 100, p.y - 50) < 0.01);
+});
+
+test('종이를 쥔 손까지 한 덩어리로 잡힌 네모는 종이로 보지 않음', () => {
+  const paper = ink(200, 200, [[50, 40, 150, 140]], 1);
+  for (let y = 40; y <= 140; y++) for (let x = 50; x <= 150; x++) paper.data[y * 200 + x] = 1;
+  const real = [{ x: 50, y: 40 }, { x: 150, y: 40 }, { x: 150, y: 140 }, { x: 50, y: 140 }];
+  assert.ok(hasEdges(paper, real));
+  assert.ok(!hasEdges(paper, [real[0], real[1], { x: 190, y: 190 }, { x: 50, y: 150 }]));
+});
+
+test('단추와 코드가 짝이 맞음', () => {
+  const [app, js] = ['photo/app.html', 'photo/js/sheet.js'].map((f) => readFileSync(new URL(f, tools), 'utf8'));
+  for (const [, name] of app.matchAll(/data-edit="(\w+)"/g)) assert.match(js, new RegExp(`\\b${name}:`));
+});

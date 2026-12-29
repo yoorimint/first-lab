@@ -1,0 +1,32 @@
+/* 사진 표 도구. 나머지 모양은 PDF 도구의 tool.css 를 같이 씀 (pages.json 의 uses) */
+.ph [hidden]{display:none!important}
+/* 단추가 두세 개뿐이라 낮게 */
+.ph .pt-quick{grid-template-columns:repeat(auto-fit,minmax(min(100%,250px),320px));min-height:0}
+.pt .ph-paste{margin:14px 0 0;font-size:15px;color:#fff}
+.ph-both{display:grid;grid-template-columns:minmax(260px,2fr) 3fr;border-top:1px solid var(--line)}
+.ph-photo{padding:14px;background:var(--blue)}
+.ph-view{position:sticky;top:12px;overflow:hidden;height:min(62vh,560px);background:#fff}
+.ph-view canvas{position:absolute;left:0;top:0;max-width:none;transform-origin:0 0;transition:transform .18s}
+.ph-spot{position:absolute;left:0;top:0;border:3px solid var(--red);transform-origin:0 0;transition:transform .18s,width .18s,height .18s;pointer-events:none}
+.ph-tools{display:flex;flex-wrap:wrap;gap:6px}
+.ph-photo .ph-tools{margin-top:10px}
+.ph-table{min-width:0;padding:14px max(14px,3vw) 24px 14px}
+.pt .ph-tools button{padding:7px 11px;font-size:15px}
+.ph-scroll{overflow-x:auto;margin-top:10px}
+.pt .ph-scroll table{width:auto;min-width:100%;margin:0;border-collapse:collapse;font-size:16px;line-height:1.4}
+.pt .ph-scroll td{min-width:64px;height:44px;padding:8px 10px;border:1px solid var(--line);vertical-align:middle;white-space:pre-wrap;word-break:keep-all;outline:0}
+.pt .ph-scroll td[colspan]{font-weight:700}
+.pt .ph-scroll td.is-number{text-align:right;font-variant-numeric:tabular-nums}
+.pt .ph-scroll td.is-doubt{background:#fff1a8}
+.pt .ph-scroll td:focus{box-shadow:inset 0 0 0 3px var(--blue)}
+.ph-corner svg{position:absolute;inset:0;width:100%;height:100%}
+.ph-corner polygon{fill:rgb(23 70 184/.18);stroke:var(--blue);stroke-width:3;vector-effect:non-scaling-stroke}
+.pt .ph-corner button{position:absolute;width:48px;height:48px;min-height:0;margin:-24px 0 0 -24px;padding:0;border:5px solid var(--red);border-radius:50%;background:rgb(255 255 255/.25);box-shadow:0 0 0 2px #fff,inset 0 0 0 2px #fff;touch-action:none;cursor:grab}
+@media(max-width:899px){
+  .ph .pt-quick{grid-template-columns:1fr}
+  .ph-both{display:block}
+  .ph-photo{position:sticky;top:0;z-index:4;padding:8px}
+  .ph-view{position:relative;top:0;height:min(26vh,210px)}
+  .ph-photo .ph-tools{position:absolute;right:12px;bottom:12px;margin:0}
+  .ph-table{padding:12px 12px 24px}
+}

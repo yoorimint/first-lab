@@ -14,7 +14,7 @@ ROOT = Path(__file__).resolve().parent.parent
 THEME = ROOT / "wordpress" / "themes" / "first-lab"
 TOOLS = THEME / "tools"
 TOOL = TOOLS / "documents"
-APPS = {"documents": r"\.dt|#(pages|items)|post-title", "pdf": r"\.pt|#[a-z]", "hwp": r"\.(pt|hw)\b|\.hw-"}  # 도구 폴더 → tool.css 가 건드려도 되는 곳
+APPS = {"documents": r"\.dt|#(pages|items)|post-title", "pdf": r"\.pt|#[a-z]", "hwp": r"\.(pt|hw)\b|\.hw-", "photo": r"\.(pt|ph)\b|\.ph-"}  # 도구 폴더 → tool.css 가 건드려도 되는 곳
 
 
 @unittest.skipUnless(shutil.which("php"), "php 없음")
@@ -104,7 +104,7 @@ class ToolPagesTest(unittest.TestCase):
 
 class ToolFilesTest(unittest.TestCase):
     def test_calculation(self):
-        for name in ("test_documents_tool.mjs", "test_pdf_tool.mjs", "test_hwp_tool.mjs"):
+        for name in ("test_documents_tool.mjs", "test_pdf_tool.mjs", "test_hwp_tool.mjs", "test_photo_tool.mjs"):
             run = subprocess.run(["node", "--test", str(ROOT / "tests" / name)], capture_output=True, text=True)
             self.assertEqual(run.returncode, 0, run.stdout[-2000:] + run.stderr[-500:])
 

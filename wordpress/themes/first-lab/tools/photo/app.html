@@ -1,0 +1,59 @@
+<div class="pt ph alignfull" data-task="{type}">
+  <section id="start" class="pt-start" aria-label="사진 넣기">
+    <div class="pt-hello">
+      <p class="pt-ask" id="askJob">사진에서 무엇을 꺼낼까요?</p>
+      <div class="pt-quick" role="group" aria-labelledby="askJob">
+        <button type="button" data-job="table"><b>표를 엑셀로</b><span>찍어 둔 사진·캡처 고르기</span></button>
+        <button type="button" data-job="table" data-camera hidden><b>지금 찍어서 엑셀로</b><span>카메라가 바로 열려요</span></button>
+        <button type="button" data-job="text"><b>글자만 복사하기</b><span>문서·책·안내문</span></button>
+      </div>
+      <p class="ph-paste">캡처한 화면은 여기서 바로 붙여 넣어도(Ctrl+V) 돼요. 사진을 끌어다 놓아도 돼요.</p>
+      <input type="file" id="file" accept="image/*" multiple hidden>
+      <input type="file" id="camera" accept="image/*" capture="environment" hidden>
+    </div>
+    <noscript><p class="pt-say">자바스크립트를 켜야 쓸 수 있어요.</p></noscript>
+  </section>
+
+  <section id="work" class="pt-work" aria-label="읽은 표" hidden>
+    <div class="pt-top">
+      <output id="count"></output>
+      <button type="button" id="prev" aria-label="앞 사진">◀</button><button type="button" id="next" aria-label="다음 사진">▶</button>
+      <button type="button" id="more">사진 더 넣기</button>
+    </div>
+    <p class="pt-say" id="say" role="status"></p>
+    <div class="ph-both">
+      <div class="ph-photo">
+        <div id="view" class="ph-view"><canvas id="photo"></canvas><i id="spot" class="ph-spot" hidden></i></div>
+        <div class="ph-tools"><button type="button" id="fix">표 자리 다시 잡기</button></div>
+      </div>
+      <div class="ph-table">
+        <div class="ph-tools" role="group" aria-label="표 고치기">
+          <button type="button" id="nextDoubt">노란 칸 보기</button>
+          <button type="button" data-edit="addRow">가로줄 넣기</button><button type="button" data-edit="dropRow">가로줄 지우기</button>
+          <button type="button" data-edit="addCol">세로줄 넣기</button><button type="button" data-edit="dropCol">세로줄 지우기</button>
+          <button type="button" id="undo" disabled>되돌리기</button>
+        </div>
+        <div class="ph-scroll"><table id="table"><tbody></tbody></table></div>
+      </div>
+    </div>
+  </section>
+
+  <div id="bar" class="pt-bar" role="group" aria-label="할 일" hidden>
+    <div>
+      <button type="button" id="copyText">글자만</button>
+      <button type="button" id="copyTable">표 복사</button>
+      <button type="button" id="save" class="pt-main">엑셀로 저장</button>
+    </div>
+  </div>
+
+  <dialog id="corner" class="pt-editor" aria-label="표 자리 다시 잡기">
+    <div class="pt-ed-top">
+      <button type="button" id="cnTurn">옆으로 돌리기</button>
+      <button type="button" id="cnCancel">취소</button>
+      <button type="button" id="cnDone" class="pt-main">다시 읽기</button>
+    </div>
+    <div class="pt-ed-panel"><p>동그라미 네 개를 표의 네 귀퉁이로 끌어다 놓으세요.</p></div>
+    <div id="cnStage" class="pt-stage"><div id="cnPaper" class="pt-paper ph-corner"><canvas></canvas><svg preserveAspectRatio="none"><polygon></polygon></svg></div></div>
+  </dialog>
+
+{ui}</div>

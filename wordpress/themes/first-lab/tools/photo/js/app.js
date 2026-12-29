@@ -1,0 +1,144 @@
+// 화면 묶기: 사진 고르기 → 읽기 → 고치기 → 엑셀·복사
+import { xlsx } from '../../pdf/js/office.js';
+import { askOptions, busy, progress, setupUi, showResult, toast } from '../../pdf/js/ui.js';
+import { asNumber } from '../../pdf/js/text.js';
+import { openCorner, setupCorner } from './corner.js';
+import { wrongTotals } from './grid.js';
+import { reader } from './ocr.js';
+import { guessCorners, openPhoto, scan } from './scan.js';
+import { isDoubt, setupSheet, show } from './sheet.js';
+
+const XLSX = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
+const $ = (id) => document.getElementById(id);
+const root = document.querySelector('.pt');
+const pages = []; // { photo, corners, kind, canvas, rows, lines }
+let now = 0;
+let job = 'table';
+let unsaved = false;
+
+/* ---------- 읽기 ---------- */
+const sureOf = ({ sure }) => sure.reduce((a, b) => a + b, 0) / (sure.length || 1);
+
+async function read(photo, corners, kind, note) {
+  const got = await scan(photo, corners, kind, note);
+  const line = (text) => [{ text, sure: 1 }];
+  return { photo, corners, kind, canvas: got.canvas, lines: got.lines, sideways: got.sideways, sure: got.sure, rows: [...got.before.map(line), ...got.table, ...got.after.map(line)] };
+}
+
+/** 옆으로 눕거나 거꾸로 찍힌 사진은 돌려서 다시 읽고 가장 잘 읽힌 쪽을 씀 */
+async function readFile(file, note) {
+  const attempt = async (turn) => { const photo = await openPhoto(file, turn); const { corners, kind } = guessCorners(photo); return read(photo, corners, kind, note); };
+  const first = await attempt(0);
+  const others = first.sideways ? [1, 3] : first.sure.length && sureOf(first) < 0.6 ? [2] : [];
+  let best = first;
+  for (const turn of others) { const next = await attempt(turn); if (!next.sideways && (best.sideways || sureOf(next) > sureOf(best))) best = next; }
+  return best;
+}
+
+async function take(files) {
+  const list = [...files];
+  if (!list.length) return;
+  const added = await busy('사진을 읽는 중', async () => {
+    await reader((r) => progress(r * 0.5, '글자를 읽는 부품을 받는 중 (처음 한 번)'));
+    const out = [];
+    for (const [i, file] of list.entries()) out.push(await readFile(file, (r) => progress((i + r) / list.length, list.length > 1 ? `사진을 읽는 중 (${i + 1}/${list.length})` : '사진을 읽는 중')));
+    return out;
+  });
+  if (!added) return;
+  const readable = added.filter((p) => p.lines.length);
+  if (!readable.length) { toast('사진에서 글자를 찾지 못했어요. 더 가까이서 밝게 찍어 보세요', false, 7000); return; }
+  if (job === 'text') { showText(readable); return; }
+  now = pages.length;
+  pages.push(...readable);
+  unsaved = true;
+  open();
+  $('work').scrollIntoView({ block: 'start' });
+  if (readable.length < added.length) toast(`${added.length - readable.length}장은 글자를 찾지 못해 뺐어요`, false, 7000);
+}
+
+/* ---------- 보기 ---------- */
+function open() {
+  root.classList.add('has-pages');
+  $('start').hidden = true;
+  $('work').hidden = $('bar').hidden = false;
+  $('count').textContent = pages.length > 1 ? `사진 ${now + 1} / ${pages.length}` : '읽은 표';
+  $('prev').hidden = $('next').hidden = pages.length < 2;
+  $('prev').disabled = now === 0;
+  $('next').disabled = now === pages.length - 1;
+  show(pages[now]);
+}
+
+function tell() {
+  const n = pages[now].rows.flat().filter(isDoubt).length;
+  $('nextDoubt').hidden = !n;
+  $('nextDoubt').textContent = `노란 칸 ${n}개 보기`;
+  const filled = pages[now].rows.flat().filter((c) => c.text).length;
+  const [wrong] = wrongTotals(textRows(pages[now]), asNumber);
+  const say = [];
+  if (n > 5 && n > filled * 0.25) say.push('사진이 흐려서 잘못 읽은 글자가 많아 보여요. 더 가까이서 다시 찍는 편이 빨라요.');
+  if (wrong) say.push(`'${wrong.name}'을 더하면 ${wrong.sum.toLocaleString()}인데 합계는 ${wrong.written.toLocaleString()}로 읽었어요. 숫자를 확인해 주세요.`);
+  say.push(n ? `노란 칸 ${n}개는 잘못 읽었을 수 있어요. 누르면 사진에서 그 자리를 보여 줘요.` : '칸을 누르면 사진에서 그 자리를 보여 주고, 바로 고칠 수 있어요.');
+  $('say').textContent = say.join(' ');
+}
+
+/* ---------- 꺼내기 ---------- */
+const textRows = (page) => page.rows.map((r) => { const t = r.map((c) => c.text); while (t.length > 1 && !t.at(-1)) t.pop(); return t; });
+const today = () => new Date().toLocaleDateString('sv-SE');
+
+async function saveExcel({ join }) {
+  const sheets = join === 'one' ? [{ name: '표', rows: pages.flatMap((p, i) => (i ? [[''], ...textRows(p)] : textRows(p))) }] : pages.map((p, i) => ({ name: pages.length > 1 ? `사진 ${i + 1}` : '표', rows: textRows(p) }));
+  const doubt = pages.flatMap((p) => p.rows.flat()).filter(isDoubt).length;
+  const blob = new Blob([await xlsx(sheets)], { type: XLSX });
+  showResult([{ name: `사진표_${today()}.xlsx`, blob, note: doubt ? `잘못 읽었을 만한 칸이 ${doubt}개 남아 있어요. 금액과 날짜는 사진과 맞춰 보세요` : '금액과 날짜는 사진과 한 번 맞춰 보세요' }]);
+}
+
+/** 엑셀·구글 시트에 붙이면 칸이 나뉘는 꼴 */
+const forPaste = (rows) => rows.map((r) => r.map((t) => (/[\t\n"]/.test(t) ? `"${t.replaceAll('"', '""')}"` : t)).join('\t')).join('\n');
+
+function showText(list) {
+  const text = list.map((p) => p.lines.join('\n')).join('\n\n');
+  showResult([{ name: `사진글자_${today()}.txt`, text, blob: new Blob(['\ufeff', text], { type: 'text/plain' }), note: '사진에서 읽은 글이라 틀린 곳이 있을 수 있어요. 필요한 부분만 골라서 복사해도 돼요' }]);
+}
+
+/* ---------- 이벤트 ---------- */
+setupUi({ saved: () => { unsaved = false; } });
+setupCorner(toast);
+setupSheet({ toast, onChange: () => { unsaved = true; tell(); } });
+
+const touch = matchMedia('(pointer:coarse)').matches;
+for (const b of document.querySelectorAll('[data-job]')) {
+  if ('camera' in b.dataset) b.hidden = !touch;
+  b.addEventListener('click', () => { job = b.dataset.job; $('camera' in b.dataset ? 'camera' : 'file').click(); });
+}
+if (touch) document.querySelector('.ph-paste').hidden = true;
+for (const id of ['file', 'camera']) $(id).addEventListener('change', (e) => { const files = [...e.target.files]; e.target.value = ''; take(files); });
+$('more').addEventListener('click', () => { job = 'table'; $('file').click(); });
+$('prev').addEventListener('click', () => { now--; open(); });
+$('next').addEventListener('click', () => { now++; open(); });
+$('fix').addEventListener('click', () => openCorner(pages[now].photo, pages[now].corners, async (photo, corners) => {
+  const again = await busy('다시 읽는 중', () => read(photo, corners, 'table', (r) => progress(r)));
+  if (!again) return;
+  if (!again.lines.length) { toast('그 자리에서는 글자를 찾지 못했어요'); return; }
+  pages[now] = again;
+  open();
+}));
+$('save').addEventListener('click', () => {
+  document.activeElement?.blur?.();
+  if (pages.length < 2) { saveExcel({}); return; }
+  askOptions({ name: '엑셀로 저장', button: '만들기', fields: [{ type: 'radio', name: 'join', label: `사진 ${pages.length}장을 어떻게 담을까요?`, start: 'each', options: [['each', '사진마다 시트 하나씩'], ['one', '한 시트에 이어서']] }] }, saveExcel);
+});
+$('copyTable').addEventListener('click', async () => {
+  document.activeElement?.blur?.();
+  const done = await navigator.clipboard?.writeText(forPaste(textRows(pages[now]))).then(() => true, () => false);
+  toast(done ? '표를 복사했어요. 엑셀이나 구글 시트에 붙여 넣으세요' : '이 브라우저에서는 복사가 막혀 있어요. 엑셀로 저장해 주세요');
+});
+$('copyText').addEventListener('click', () => showText([pages[now]]));
+
+addEventListener('paste', (e) => { const files = [...(e.clipboardData?.files ?? [])].filter((f) => f.type.startsWith('image/')); if (files.length && !document.querySelector('.pt dialog[open]')) { e.preventDefault(); job = 'table'; take(files); } });
+const hasFiles = (e) => e.dataTransfer?.types.includes('Files');
+addEventListener('dragover', (e) => { if (hasFiles(e)) { e.preventDefault(); root.classList.add('is-over'); } });
+addEventListener('dragleave', (e) => { if (!e.relatedTarget) root.classList.remove('is-over'); });
+addEventListener('drop', (e) => { if (!hasFiles(e)) return; e.preventDefault(); root.classList.remove('is-over'); job = 'table'; take(e.dataTransfer.files); });
+addEventListener('beforeunload', (e) => { if (unsaved) e.preventDefault(); });
+root.classList.add('is-ready');
+if (location.hash) document.getElementById(location.hash.slice(1))?.scrollIntoView();
