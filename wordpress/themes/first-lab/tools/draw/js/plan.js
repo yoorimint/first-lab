@@ -62,13 +62,16 @@ export function flow(text) {
   const SAY = 34; // 화살표에 '예' 를 적을 틈
   const put = (id, x, y, t, shape, fill) => { const s = sizeOf(t, shape); const box = { id, shape, x: x - s.w / 2, y, ...s, text: t, fill }; boxes.push(box); return box; };
   const half = Math.max(0, ...steps.map((s) => sizeOf(s.text, s.ask ? 'diamond' : 'rectangle').w)) / 2;
+  /** 갈라진 길이 이어지는, 이미 있는 단계의 번호 */
+  const backOf = (i) => (steps[i].no ?? []).map((t) => steps.findIndex((s) => same(s.text, t))).find((k) => k >= 0);
   let y = 0;
   let floor = 0; // 옆 줄이 차 있는 아래쪽 끝
   const loose = []; // 옆으로 갈라져 거기서 끝나는 칸
   const main = [];
+  const targets = new Set(steps.map((_, i) => backOf(i)));
   steps.forEach((step, i) => {
     const goes = (step.no ?? []).filter((t) => !steps.some((s) => same(s.text, t)));
-    if (goes.length) y = Math.max(y, floor);
+    if (step.no || targets.has(i)) y = Math.max(y, floor); // 옆으로 나가거나 들어오는 선이 지날 줄을 비워 둠
     const end = i === 0 || i === steps.length - 1;
     const box = put(`s${i}`, 0, y, step.text, step.ask ? 'diamond' : end ? 'ellipse' : 'rectangle', step.ask ? COLORS.ask : end ? COLORS.start : COLORS.step);
     main.push(box);
@@ -77,7 +80,7 @@ export function flow(text) {
     const x = half + 124 + Math.max(0, ...goes.map((t) => sizeOf(t).w)) / 2;
     goes.forEach((t, k) => {
       const s = sizeOf(t);
-      const side = put(`s${i}n${k}`, x, k ? top : y + box.h / 2 - s.h / 2, t, 'rectangle', COLORS.side);
+      const side = put(`s${i}n${k}`, x, k ? top : Math.max(y, y + box.h / 2 - s.h / 2), t, 'rectangle', COLORS.side);
       links.push(k ? down(last, side) : { from: box.id, to: side.id, points: [[box.x + box.w, y + box.h / 2], [side.x, y + box.h / 2]], text: step.noSay, arrow: true });
       last = side;
       top = side.y + side.h + GAP;
@@ -87,13 +90,13 @@ export function flow(text) {
     y += box.h + GAP + (step.ask ? SAY : 0);
   });
   main.forEach((box, i) => { if (i) links.push({ ...down(main[i - 1], box), text: steps[i - 1].ask ? steps[i - 1].yesSay ?? '예' : '' }); });
-  // 이미 있는 단계로 돌아가는(건너뛰는) 화살표는 오른쪽 바깥으로 돌림
+  // 이미 있는 단계로 돌아가는(건너뛰는) 화살표는 오른쪽 바깥으로 돌아 그 칸 위로 들어감 (옆으로 들어가면 옆 칸을 뚫고 지나감)
   let lane = Math.max(half, ...boxes.map((b) => b.x + b.w)) + 40;
-  steps.forEach((step) => {
-    const back = (step.no ?? []).map((t) => steps.findIndex((s) => same(s.text, t))).find((k) => k >= 0);
+  steps.forEach((step, i) => {
+    const back = backOf(i);
     if (back === undefined) return;
     const [a, b] = [step.last, main[back]];
-    links.push({ from: a.id, to: b.id, points: [[a.x + a.w, a.y + a.h / 2], [lane, a.y + a.h / 2], [lane, b.y + b.h / 2], [b.x + b.w, b.y + b.h / 2]], text: a === main[steps.indexOf(step)] ? step.noSay : '', arrow: true });
+    links.push({ from: a.id, to: b.id, points: [[a.x + a.w, a.y + a.h / 2], [lane, a.y + a.h / 2], [lane, b.y - 24], [b.x + b.w / 2, b.y - 24], [b.x + b.w / 2, b.y]], text: a === main[i] ? step.noSay : '', arrow: true });
     lane += 30;
   });
   if (steps.length > LONG && lane === Math.max(half, ...boxes.map((b) => b.x + b.w)) + 40) fold(main, boxes, links);

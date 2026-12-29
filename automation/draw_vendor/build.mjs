@@ -18,6 +18,8 @@ const PATCHES = [
 ];
 // 글씨를 바꾼 뒤 칸과 폭을 다시 재는 함수를 밖에서도 쓰게 함 (안 재면 뒷글자가 잘림)
 PATCHES.push([/dist\/dev\/index\.js$/, /$(?![\s\S])/, '\nexport { redrawTextBoundingBox };\n']);
+// 길게 누르거나 오른쪽 단추를 눌러도 그쪽 차림표(일부 영어)를 안 띄움. 하는 일은 모두 우리 단추에 있음
+PATCHES.push([/dist\/dev\/index\.js$/, '__publicField(this, "handleCanvasContextMenu", (event) => {', '__publicField(this, "handleCanvasContextMenu", (event) => { event.preventDefault(); return;']);
 const done = new Set();
 const patch = {
   name: 'patch',

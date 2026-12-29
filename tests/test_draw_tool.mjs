@@ -24,6 +24,22 @@ test('순서도: 갈림길 옆 줄이 길어도 다음 갈림길과 안 겹침',
   assert.deepEqual(crossing(plan.boxes), []);
 });
 
+/** 화살표가 남의 칸을 뚫고 지나가거나 제 칸 속을 지나는 곳 */
+const pierced = ({ boxes, links }) => links.flatMap((l) => l.points.slice(1).flatMap(([x2, y2], i) => { const [x1, y1] = l.points[i]; return boxes.filter((b) => Math.min(x1, x2) < b.x + b.w - 2 && Math.max(x1, x2) > b.x + 2 && Math.min(y1, y2) < b.y + b.h - 2 && Math.max(y1, y2) > b.y + 2).map((b) => `${l.from}→${l.to} 가 ${b.text}`); }));
+test('순서도: 되돌아가고 건너뛰는 선이 다른 칸을 뚫지 않음', () => {
+  assert.deepEqual(pierced(P.flow('신청서 쓰기\n100만 원이 넘나요?\n아니요: 팀장 결재 > 결재가 났나요?\n견적서 두 곳 받기\n부장 결재\n결재가 났나요?\n아니요: 신청서 고쳐 다시 내기 > 100만 원이 넘나요?\n주문\n끝')), []);
+  let seed = 7;
+  const random = (n) => { seed = (seed * 48271) % 2147483647; return seed % n; };
+  for (let round = 0; round < 3000; round += 1) {
+    const count = 3 + random(20);
+    const name = (i) => (i % 3 === 1 ? `단계 ${i} 맞나요?` : `단계 ${i}${random(4) ? '' : ' 아주 긴 이름을 가진 일이라 여러 줄로 바뀌는 칸입니다'}`);
+    const names = Array.from({ length: count }, (_, i) => name(i));
+    const text = names.map((n, i) => { const side = Array.from({ length: random(4) }, (_, k) => `옆 ${i}-${k}`); if (random(3)) side.push(names[random(count)]); return /[?]$/.test(n) && side.length ? `${n}\n아니요: ${side.join(' > ')}` : n; }).join('\n');
+    const plan = P.flow(text);
+    assert.deepEqual([...pierced(plan), ...crossing(plan.boxes)], [], text);
+  }
+});
+
 test('긴 순서도는 여러 단으로 접어 글씨가 읽히게', () => {
   for (const text of [Array.from({ length: 40 }, (_, i) => `단계 ${i + 1}`).join('\n'), Array.from({ length: 24 }, (_, i) => (i % 5 === 3 ? `맞나요 ${i}?\n아니요: 고치기 ${i} > 알리기 ${i}` : `단계 ${i}`)).join('\n')]) {
     const plan = P.flow(text);

@@ -8,6 +8,7 @@
         <button type="button" data-plan="mind"><b>마인드맵</b><span>생각을 가지로 뻗기</span></button>
         <button type="button" data-plan="seats"><b>자리 배치도</b><span>이름을 적으면 자리 뽑기까지</span></button>
         <button type="button" id="map"><b>약도</b><span>밑그림에서 고쳐 그리기</span></button>
+        <button type="button" id="mark"><b>사진에 표시하기</b><span>화살표와 글씨 얹기</span></button>
         <button type="button" id="blank"><b>빈 종이</b><span>펜과 도형으로 마음대로</span></button>
       </div>
       <div id="mine" class="dw-mine" hidden>
@@ -27,7 +28,7 @@
       <button type="button" id="undo">되돌리기</button>
       <button type="button" id="redo">다시 하기</button>
       <button type="button" id="again" hidden>글 고치기</button>
-      <button type="button" id="save" class="pt-main">저장하기</button>
+      <button type="button" id="save" class="pt-main">저장·인쇄</button>
     </div>
     <div id="tools" class="dw-tools" role="toolbar" aria-label="그리기 도구"></div>
     <div class="dw-stage">
@@ -46,8 +47,7 @@
       <label class="pt-field">한 줄에 몇 자리<select id="cols"></select></label>
       <label class="pt-field">앞쪽에 적을 말<input type="text" id="front" value="교탁" maxlength="20" placeholder="없으면 비워 두기"></label>
       <label class="dw-tick"><input type="checkbox" id="pair"> 둘씩 붙이기</label>
-      <label class="dw-tick"><input type="checkbox" id="mix" checked> 자리 섞기</label>
     </div>
-    <div class="pt-actions"><button type="button" id="make" class="pt-main">그리기</button><button type="button" id="empty">글 비우기</button><button type="button" id="writeClose">취소</button></div>
+    <div class="pt-actions"><button type="button" id="make" class="pt-main">그리기</button><button type="button" id="inOrder" hidden>적은 순서대로</button><button type="button" id="empty">글 비우기</button><button type="button" id="writeClose">취소</button></div>
   </dialog>
 {ui}</div>

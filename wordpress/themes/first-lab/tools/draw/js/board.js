@@ -38,7 +38,7 @@ export async function makeBoard(host, { onChange }) {
   function tell(elements, state) {
     const now = elements.filter((e) => !e.isDeleted);
     const mine = now.filter((e) => state.selectedElementIds[e.id]);
-    const mark = [state.activeTool.type, state.editingTextElement?.id, mine.map((e) => e.id + e.version), E.getSceneVersion(elements)].join();
+    const mark = [state.activeTool.type, state.editingTextElement?.id, mine.map((e) => e.id + e.version), E.getSceneVersion(elements), state.currentItemBackgroundColor, state.currentItemStrokeColor, state.currentItemFontSize, thick].join();
     if (mark === last) return;
     last = mark;
     const writing = state.editingTextElement;
@@ -82,7 +82,30 @@ export async function makeBoard(host, { onChange }) {
 
   const moved = async (act) => { const before = E.getSceneVersion(alive()); act(); await new Promise((ok) => { setTimeout(ok, 60); }); return E.getSceneVersion(alive()) !== before; };
 
+  /* 손을 뗄 때: 자리표에서 칸을 다른 칸 위에 놓으면 둘이 자리를 바꾸고, 펜으로 콕 찍은 것은 동그란 점이 됨 */
+  let from = new Map(); // 누르기 전 자리
+  host.addEventListener('pointerdown', () => { from = new Map(alive().map((e) => [e.id, [e.x, e.y]])); }, true);
+  window.addEventListener('pointerup', () => { if (board.swaps) swap(); if (api.getAppState().activeTool.type === 'freedraw') setTimeout(dot, 0); }, true);
+  function swap() {
+    const mine = picked().filter((e) => e.type === 'rectangle');
+    const [a] = mine;
+    if (mine.length !== 1 || !from.has(a.id)) return;
+    const [x, y] = from.get(a.id);
+    if (Math.hypot(a.x - x, a.y - y) < 5) return;
+    const [cx, cy] = [a.x + a.width / 2, a.y + a.height / 2];
+    const b = alive().find((e) => e.type === 'rectangle' && e.id !== a.id && e.width === a.width && cx > e.x && cx < e.x + e.width && cy > e.y && cy < e.y + e.height);
+    if (!b) return;
+    const shift = new Map([[a.id, [b.x - a.x, b.y - a.y]], [b.id, [x - b.x, y - b.y]]]);
+    api.updateScene({ elements: alive().map((e) => { const by = shift.get(e.id) ?? shift.get(e.containerId); return by ? E.newElementWith(e, { x: e.x + by[0], y: e.y + by[1] }) : e; }), captureUpdate: E.CaptureUpdateAction.EVENTUALLY }); // 끈 것과 한 번에 되돌아감
+  }
+  function dot() {
+    const e = alive().at(-1);
+    if (e?.type !== 'freedraw' || from.has(e.id) || e.points.length < 2 || Math.max(e.width, e.height) * api.getAppState().zoom.value > 5) return;
+    api.updateScene({ elements: alive().map((o) => (o === e ? E.newElementWith(e, { points: [[0, 0], [0.0001, 0.0001]], pressures: [], simulatePressure: true, width: 0.0001, height: 0.0001 }) : o)), captureUpdate: E.CaptureUpdateAction.NEVER });
+  }
+
   const board = {
+    swaps: false, // 자리표: 칸끼리 자리 바꾸기
     /** 그림을 통째로 바꿈. scene 은 저장해 둔 { elements, files } */
     async show(scene, { fresh = true, neat = false } = {}) {
       const elements = E.restoreElements(scene.elements ?? [], null, { refreshDimensions: false, repairBindings: true });
@@ -137,9 +160,11 @@ export async function makeBoard(host, { onChange }) {
       const elements = alive();
       const [x1, y1, x2, y2] = E.getCommonBounds(elements);
       const turn = both ? -1 : 1;
-      api.updateScene({ elements: elements.map((e) => { const line = Boolean(e.points); const to = { x: x1 + x2 - e.x - (line ? 0 : e.width) }; if (both) to.y = y1 + y2 - e.y - (line ? 0 : e.height); if (line) to.points = e.points.map(([x, y]) => [-x, y * turn]); else if (!both) to.angle = -e.angle; return E.newElementWith(e, to); }), captureUpdate: E.CaptureUpdateAction.IMMEDIATELY });
+      api.updateScene({ elements: elements.map((e) => { const line = Boolean(e.points); const to = { x: x1 + x2 - e.x - (line ? 0 : e.width) }; if (both) to.y = y1 + y2 - e.y - (line ? 0 : e.height); if (line) to.points = e.points.map(([x, y]) => [-x, y * turn]); else if (!both) to.angle = -e.angle; to.customData = { ...e.customData, back: !e.customData?.back }; return E.newElementWith(e, to); }), captureUpdate: E.CaptureUpdateAction.IMMEDIATELY });
       board.fit();
     },
+    /** 뒤집어 놓은 그림인지 (그림에 적어 둬서 되돌리기를 해도 맞음) */
+    flipped: () => alive().some((e) => e.customData?.back),
     /** 손그림 ↔ 반듯한 모양 */
     neat(on) { api.updateScene({ elements: change(alive(), (e) => ({ roughness: on ? 0 : 1, ...(e.type === 'text' ? { fontFamily: on ? E.FONT_FAMILY.Nunito : E.FONT_FAMILY.Excalifont } : {}) })), appState: { currentItemRoughness: on ? 0 : 1, currentItemFontFamily: on ? E.FONT_FAMILY.Nunito : E.FONT_FAMILY.Excalifont }, captureUpdate: E.CaptureUpdateAction.IMMEDIATELY }); },
     remove: () => key('Delete', 'Delete'),
@@ -150,6 +175,9 @@ export async function makeBoard(host, { onChange }) {
     fill: (color) => paint((e) => (e.type === 'text' ? null : { backgroundColor: color, fillStyle: 'solid' }), { currentItemBackgroundColor: color, currentItemFillStyle: 'solid' }),
     thick(n) { thick = n; paint((e) => (e.type === 'text' ? null : { strokeWidth: e.type === 'freedraw' ? n * PEN : n }), { currentItemStrokeWidth: thickOf(api.getAppState().activeTool.type) }); },
     size: (n) => paint((e) => (e.type === 'text' ? { fontSize: n } : null), { currentItemFontSize: n }),
+    grow(by) { const now = picked().flatMap((e) => (e.type === 'text' ? [e] : alive().filter((t) => t.containerId === e.id))); if (now.length) paint((e) => (e.type === 'text' ? { fontSize: Math.max(8, Math.round(e.fontSize * by)) } : null)); else board.size(Math.max(8, Math.round(api.getAppState().currentItemFontSize * by))); },
+    /** 고른 칸이나 글씨를 고쳐 적기 시작 */
+    write: () => key('Enter', 'Enter'),
     /** 그림 파일. kind: png · svg · json */
     async file(kind, { clear = false } = {}) {
       const { elements, files } = board.scene();

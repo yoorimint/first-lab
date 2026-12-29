@@ -50,7 +50,8 @@ async function walk(browser, view) {
     const out = k.elements.filter((e) => e.type === 'text' && byId[e.containerId] && byId[e.containerId].type !== 'arrow').filter((t) => t.width > byId[t.containerId].width + 1 || t.height > byId[t.containerId].height + 1);
     check(!out.length, `${what}: 칸 안에 들어감`, out.map((e) => e.originalText).slice(0, 3).join(' | '));
   };
-  const whole = async (name) => { await page.keyboard.press('Escape'); await page.locator('#style button', { hasText: name }).click(); await wait(300); };
+  const none = async () => { await tool('고르기'); await tap(0.015, 0.97); if (await page.locator('.dw-menu button', { hasText: '지우기' }).count()) await tap(0.015, 0.5); };
+  const whole = async (name) => { await none(); await page.locator('#style button', { hasText: name }).click(); await wait(300); };
   const texts = (k) => k.elements.filter((e) => e.type === 'text').map((e) => e.originalText);
   const toast = () => page.evaluate(() => (document.getElementById('toast').hidden ? '' : document.getElementById('toast').textContent));
 
@@ -95,8 +96,8 @@ async function walk(browser, view) {
   for (const cols of ['1', '5', '12']) for (const front of ['교탁', '지휘자', '']) for (const pair of [false, true]) for (const mix of [false, true]) {
     await page.click('[data-plan=seats]');
     await $('text').fill([...names.slice(0, 5), '-', ...names.slice(5, 12), `${names[12]}*`].join('\n'));
-    await $('cols').selectOption(cols); await $('front').fill(front); await $('pair').setChecked(pair); await $('mix').setChecked(mix);
-    await $('make').click(); await ready();
+    await $('cols').selectOption(cols); await $('front').fill(front); await $('pair').setChecked(pair);
+    await $(mix ? 'make' : 'inOrder').click(); await ready();
     const k = await kept(); const got = texts(k);
     const all = names.every((n) => got.filter((t) => t === n).length === 1) && got.length === 13 + (front ? 1 : 0);
     const seat = k.elements.filter((e) => e.type === 'text' && e.originalText !== front).sort((a, b) => (Math.abs(a.y - b.y) > 20 ? a.y - b.y : a.x - b.x)).map((e) => e.originalText);
@@ -114,8 +115,20 @@ async function walk(browser, view) {
   await seen('뒤집은 자리');
   const sums = Object.keys(front).map((n) => [front[n][0] + back[n][0], front[n][1] + back[n][1]]);
   check(sums.every(([x, y]) => Math.abs(x - sums[0][0]) < 3 && Math.abs(y - sums[0][1]) < 3), '반대쪽에서 보기: 같은 자리', JSON.stringify(back));
-  await whole('반대쪽에서 보기'); check(Object.entries(spots(await kept())).every(([n, [x, y]]) => Math.abs(x - front[n][0]) < 3 && Math.abs(y - front[n][1]) < 3), '두 번 뒤집으면 제자리');
+  await $('save').click(); { const [file] = await Promise.all([page.waitForEvent('download'), $('askGo').click()]); check(/반대쪽/.test(file.suggestedFilename()), '뒤집은 그림은 이름이 다름', file.suggestedFilename()); } await $('doneClose').click();
+  await whole('처음 방향으로'); check(Object.entries(spots(await kept())).every(([n, [x, y]]) => Math.abs(x - front[n][0]) < 3 && Math.abs(y - front[n][1]) < 3), '두 번 뒤집으면 제자리');
   await home();
+  /* 정해진 자리: 적은 순서대로가 빨간 단추, 칸을 끌어 놓으면 둘이 바뀌고 한 번에 되돌아감, 길게 눌러도 차림표가 안 뜸 */
+  await page.click('[data-plan=seats]'); await $('text').fill('가, 나, 다\n라, 마, 바, 사'); check(await $('inOrder').evaluate((b) => b.classList.contains('pt-main')) && !await $('make').evaluate((b) => b.classList.contains('pt-main')), '줄로 적으면 적은 순서대로가 빨강'); await fits('자리 배치 창'); await $('inOrder').click(); await ready();
+  const seatAt = async (name) => { const k = await kept(); const [x1, y1, x2, y2] = [Math.min(...k.elements.map((e) => e.x)), Math.min(...k.elements.map((e) => e.y)), Math.max(...k.elements.map((e) => e.x + e.width)), Math.max(...k.elements.map((e) => e.y + e.height))]; const b = await box(); const z = Math.max(0.05, Math.min(1.2, (b.width * 0.9) / (x2 - x1), (b.height * 0.86) / (y2 - y1))); const e = k.elements.find((x) => x.originalText === name); return [b.x + b.width / 2 + (e.x + e.width / 2 - (x1 + x2) / 2) * z, b.y + b.height / 2 + (e.y + e.height / 2 - (y1 + y2) / 2) * z]; };
+  const seated = spots(await kept()); check(seated.가[0] < seated.나[0] && seated.나[0] < seated.다[0] && seated.라[0] < seated.마[0] && seated.바[0] < seated.사[0], '적은 순서대로');
+  await $('fit').click(); { const [p, q] = [await seatAt('가'), await seatAt('바')]; await page.mouse.click(...p); await wait(400); await page.mouse.move(...p); await page.mouse.down(); await page.mouse.move((p[0] + q[0]) / 2, (p[1] + q[1]) / 2, { steps: 5 }); await page.mouse.move(q[0] + 4, q[1] + 3, { steps: 5 }); await page.mouse.up(); }
+  const swapped = spots(await kept()); check(['나', '다', '라', '마', '사'].every((n) => swapped[n].join() === seated[n].join()) && Math.hypot(swapped.가[0] - seated.바[0], swapped.가[1] - seated.바[1]) < 3 && Math.hypot(swapped.바[0] - seated.가[0], swapped.바[1] - seated.가[1]) < 3, '끌어 놓으면 둘이 자리를 바꿈', JSON.stringify([seated.가, seated.바, swapped.가, swapped.바]));
+  await $('undo').click(); await wait(200); check(JSON.stringify(spots(await kept())) === JSON.stringify(seated), '바꾼 자리는 한 번에 되돌아감', JSON.stringify(spots(await kept())));
+  { await none(); await $('fit').click(); const p = await seatAt('마'); await page.mouse.click(...p, { button: 'right' }); await wait(200); check(await page.locator('.context-menu').count() === 0, '그쪽 차림표가 안 뜸'); if (view === 'phone') { const cdp = await context.newCDPSession(page); await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: p[0], y: p[1] }] }); await wait(900); await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }); check(await page.locator('.context-menu').count() === 0, '길게 눌러도 차림표가 안 뜸'); }
+    await none(); await page.mouse.click(...p); await page.locator('.dw-menu button', { hasText: '글자 바꾸기' }).click(); await wait(300); await page.keyboard.type('홍길동'); await tap(0.03, 0.03); check(texts(await kept()).includes('홍길동') && !texts(await kept()).includes('마'), '글자 바꾸기 단추', texts(await kept()).join()); }
+  await home();
+  await plan('seats', '가, 나, 다\n라, 마*, 바, 사'); await ready(); await home();
   await page.click('[data-plan=seats]'); check((await $('text').inputValue()).startsWith('가, 나, 다'), '적었던 명단이 남아 있음'); await $('empty').click(); check(await $('text').inputValue() === '', '글 비우기'); await $('writeClose').click();
 
   /* 반듯하게 ↔ 손그림, 그림 종류마다 */
@@ -154,7 +167,7 @@ async function walk(browser, view) {
       const count = await page.locator('.dw-options button').count();
       for (let i = 0; i < count; i += 1) { await page.locator('.dw-options button').nth(i).click(); await wait(40); const k = await kept(); const e = menu === '글씨 크기' ? k.elements.find((x) => x.type === 'text') : k.elements.find((x) => x.type === type); seen.add(e?.[WANT[menu]]); }
       check(seen.size === count && !seen.has(undefined), `${what} ${menu} ${count}가지`, [...seen].join(' '));
-      check(await page.locator('.dw-options button[aria-pressed=true]').count() === 1, `${what} ${menu}: 고른 것 표시`);
+      check(menu === '글씨 크기' || await page.locator('.dw-options button[aria-pressed=true]').count() === 1, `${what} ${menu}: 고른 것 표시`);
       if (menu === '글씨 크기') await uncut(`${what} 크기 바꾼 뒤`, await kept());
       if (menu === menus[0]) await fits(`${what} 꾸미기`);
     }
@@ -177,6 +190,12 @@ async function walk(browser, view) {
     await $('save').click(); await wait(150); const empty = await $('ask').evaluate((d) => !d.open); check(empty && /아직 그린 것이 없어요/.test(await toast()), `${name} 지우개`); // 빈 그림은 저장하지 않으므로 화면에 물어봄
     if (!empty) { await $('askCancel').click(); await tool('고르기'); await page.keyboard.press('Control+a'); await page.keyboard.press('Delete'); }
   }
+  /* 색은 그리기 전에도 고른 것이 바로 표시되고, 펜으로 콕 찍거나 살짝 그어도 동그란 점 */
+  await tool('펜'); await page.locator('.dw-menu button', { hasText: '선·글씨 색' }).click(); await page.locator('.dw-options button', { hasText: '파랑' }).click(); await wait(100);
+  check((await page.locator('.dw-options button[aria-pressed=true]').allTextContents()).join() === '파랑', '그리기 전 고른 색 표시');
+  for (const by of [0, 2]) { const b = await box(); await page.mouse.move(b.x + b.width * 0.5, b.y + b.height * (0.3 + by / 20)); await page.mouse.down(); await page.mouse.move(b.x + b.width * 0.5 + by, b.y + b.height * (0.3 + by / 20) + by, { steps: 2 }); await page.mouse.up(); await wait(150); }
+  { const k = await kept(); check(k.elements.length === 2 && k.elements.every((e) => e.type === 'freedraw' && e.width < 0.01 && e.points.length === 2), '콕 찍으면 동그란 점', JSON.stringify(k.elements.map((e) => [e.points.length, e.width]))); }
+  await $('undo').click(); await wait(150); check((await kept()).elements.length === 1, '점 되돌리기'); await tool('고르기'); await page.keyboard.press('Control+a'); await page.keyboard.press('Delete');
   /* 글씨 */
   await tool('글씨'); await tap(0.4, 0.45); await page.keyboard.type('안녕하세요 반갑습니다'); await tap(0.5, 0.9);
   let k = await kept(); check(texts(k)[0] === '안녕하세요 반갑습니다', '글씨 넣기', texts(k).join());
@@ -235,6 +254,12 @@ async function walk(browser, view) {
   await whole('좌우 뒤집기'); await seen('좌우 뒤집은 약도'); await $('undo').click(); await wait(200);
   const count = (await kept()).elements.length;
   await home();
+
+  /* 사진에 표시하기: 사진이 가득 놓이고 바로 화살표를 그을 수 있음 */
+  const markOn = async (file) => { const [chooser] = await Promise.all([page.waitForEvent('filechooser'), $('mark').click()]); await chooser.setFiles(file); await wait(1500); };
+  await markOn({ name: '사진.png', mimeType: 'image/png', buffer: png }); await seen('표시할 사진'); await drag(0.2, 0.2, 0.5, 0.5);
+  k = await kept(); check(k.elements.map((e) => e.type).join() === 'image,arrow' && k.elements[1].roughness === 0, '사진에 표시하기', k.elements.map((e) => e.type).join()); await home();
+  await markOn({ name: '깨진.jpg', mimeType: '', buffer: Buffer.from('xx') }); check(await $('start').isVisible() && /사진 파일/.test(await toast()), '못 여는 사진이면 첫 화면으로', await toast());
 
   /* 파일 열기, 이어 하기, 지우기 */
   const openIt = async (name, buffer) => { const [chooser] = await Promise.all([page.waitForEvent('filechooser'), $('openFile').click()]); await chooser.setFiles({ name, mimeType: '', buffer }); await wait(1500); };

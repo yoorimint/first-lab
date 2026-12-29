@@ -32,7 +32,7 @@ const PLANS = {
     name: '자리 배치도', label: '이름을 한 줄에 하나씩 (엑셀에서 복사해도 돼요)', again: '명단 고치기',
     hint: "앞줄에 앉힐 사람은 이름 뒤에 *, 비워 둘 자리는 '-'. 줄마다 사람 수가 다르면 앞줄부터 한 줄에 쉼표로 이어 적으세요.",
     text: ['김민준', '이서연', '박도윤', '최서윤', '정예준', '강지우', '조하준', '윤하은', '장시우', '임지유', '한지호', '오수아', '서건우', '신다은', '권우진', '황예은', '안선우', '송채원', '류현우', '전소율', '홍준서', '고은서', '문지훈', '양나은'].join('\n'),
-    run: (text) => { const { rows, middle } = readSeats(text, Number($('cols').value)); return seats($('mix').checked ? draw(rows) : rows, { front: $('front').value.trim(), pair: $('pair').checked, middle }); },
+    run: (text) => { const { rows, middle } = readSeats(text, Number($('cols').value)); return seats(shuffle ? draw(rows) : rows, { front: $('front').value.trim(), pair: $('pair').checked, middle }); },
   },
 };
 const MOST = 400; // 이보다 많은 칸은 그리다 멈춘 듯 보임
@@ -42,6 +42,7 @@ let board = null;
 let now = null; // { id, name, plan, text, options } 지금 그림이 무엇에서 나왔는지
 let ready = false; // 그림을 다 올린 뒤부터 저장
 let writing = 'flow';
+let shuffle = true; // 자리를 섞어 뽑을지, 적은 순서대로 앉힐지
 let lastText = {}; // 그림 종류마다 마지막에 적은 글
 
 async function openDesk() {
@@ -59,6 +60,7 @@ async function open(info, scene) {
   now = info;
   $('again').hidden = !info.plan;
   $('again').textContent = PLANS[info.plan]?.again ?? '글 고치기';
+  board.swaps = info.plan === 'seats';
   await board.show(await scene(), { neat: info.neat });
   ready = true;
   keep();
@@ -121,14 +123,23 @@ function openWrite(kind, text) {
   $('text').scrollTop = 0;
   if (matchMedia('(pointer:fine)').matches) { $('text').focus({ preventScroll: true }); if (text === undefined) $('text').select(); else $('text').setSelectionRange(0, 0); }
 }
-const nameMake = () => { $('make').textContent = writing === 'seats' && $('mix').checked ? '자리 뽑기' : '그리기'; };
-async function makePlan() {
+/** 자리표는 단추가 둘. 줄마다 이어 적은 명단은 자리가 정해진 것이라 '적은 순서대로'가 빨간 단추 */
+function nameMake() {
+  const seats = writing === 'seats';
+  const fixed = seats && (readSeats($('text').value, 6).middle || now?.options?.mix === false);
+  $('inOrder').hidden = !seats;
+  $('make').textContent = seats ? '섞어서 뽑기' : '그리기';
+  $('inOrder').classList.toggle('pt-main', fixed);
+  $('make').classList.toggle('pt-main', !fixed);
+}
+async function makePlan(mix) {
+  shuffle = mix;
   const text = $('text').value;
   const plan = PLANS[writing].run(text);
   if (!plan.boxes.length) { toast('적은 글이 없어요'); return; }
   if (plan.boxes.length > MOST) { toast(`한 번에 ${MOST}칸까지만 그릴 수 있어요. 나눠서 그려 주세요`); return; }
   const first = text.split('\n').map((l) => l.trim()).find(Boolean) ?? '';
-  const info = { name: writing === 'seats' ? PLANS.seats.name : `${PLANS[writing].name}: ${first.slice(0, 20)}`, plan: writing, text, ...(writing === 'seats' ? { options: { cols: $('cols').value, front: $('front').value, pair: $('pair').checked, mix: $('mix').checked } } : {}) };
+  const info = { name: writing === 'seats' ? PLANS.seats.name : `${PLANS[writing].name}: ${first.slice(0, 20)}`, plan: writing, text, ...(writing === 'seats' ? { options: { cols: $('cols').value, front: $('front').value, pair: $('pair').checked, mix: shuffle } } : {}) };
   lastText[writing] = text;
   store.put({ lastText });
   $('write').close();
@@ -162,7 +173,7 @@ const STYLES = {
   fill: { name: '칸 색', list: FILLS, dot: true, run: (v) => board.fill(v) },
   line: { name: '선·글씨 색', list: COLORS, dot: true, run: (v) => board.line(v) },
   thick: { name: '선 굵기', list: [['가늘게', 1], ['보통', 2], ['굵게', 4], ['아주 굵게', 8]], run: (v) => board.thick(v) },
-  size: { name: '글씨 크기', list: [['작게', 16], ['보통', 20], ['크게', 28], ['아주 크게', 40]], run: (v) => board.size(v) },
+  size: { name: '글씨 크기', list: [['작게', 16], ['보통', 20], ['크게', 28], ['아주 크게', 48], ['더 크게', 'up'], ['더 작게', 'down']], run: (v) => (v === 'up' ? board.grow(1.3) : v === 'down' ? board.grow(1 / 1.2) : board.size(v)) },
 };
 let shown = null; // 펼친 꾸미기
 let state = { picked: [], tool: 'selection' };
@@ -170,7 +181,7 @@ function changed(next) {
   state = next;
   for (const b of $('tools').querySelectorAll('[data-tool]')) b.setAttribute('aria-pressed', b.dataset.tool === next.tool);
   $('desk').classList.toggle('is-busy', next.writing || next.picked.length > 0 || next.tool !== 'selection');
-  $('tip').textContent = next.writing ? '글씨를 다 적었으면 빈 곳을 누르세요.' : next.picked.length ? '' : next.tool === 'selection' && now?.plan ? `칸을 더하거나 빼려면 '${$('again').textContent}', 색을 바꾸거나 옮기려면 칸을 누르세요.` : TIPS[next.tool] ?? '끌어서 그리세요.';
+  $('tip').textContent = next.writing ? '글씨를 다 적었으면 빈 곳을 누르세요.' : next.picked.length ? (board?.swaps ? '다른 칸 위로 끌어다 놓으면 둘이 자리를 바꿔요.' : '') : next.tool === 'selection' && now?.plan ? `칸을 더하거나 빼려면 '${$('again').textContent}', 색을 바꾸거나 옮기려면 칸을 누르세요.` : TIPS[next.tool] ?? '끌어서 그리세요.';
   drawStyle();
   if (ready) keep();
 }
@@ -179,7 +190,8 @@ function drawStyle() {
   const drawing = ['rectangle', 'ellipse', 'diamond', 'arrow', 'line', 'freedraw', 'text'].includes(state.tool);
   if (!has && !drawing) { // 고른 것이 없으면 그림 전체에 하는 일
     shown = null;
-    const flip = { seats: ['반대쪽에서 보기 (같은 자리)', true], map: ['좌우 뒤집기', false] }[now?.plan ?? now?.kind];
+    if (state.tool !== 'selection') { $('style').replaceChildren(make('div', { className: 'dw-menu' })); return; }
+    const flip = { seats: [board.flipped() ? '처음 방향으로 돌리기' : '반대쪽에서 보기 (같은 자리)', true], map: ['좌우 뒤집기', false] }[now?.plan ?? now?.kind];
     $('style').replaceChildren(make('div', { className: 'dw-menu' }, ...(flip ? [button(flip[0], () => board.flip(flip[1]))] : []), button(now?.neat ? '손그림처럼 바꾸기' : '반듯하게 바꾸기', () => { now.neat = !now.neat; board.neat(now.neat); keep(); drawStyle(); })));
     return;
   }
@@ -190,7 +202,7 @@ function drawStyle() {
   const keys = [...(shape ? ['fill'] : []), ...(kinds.size === 1 && kinds.has('image') ? [] : ['line']), ...(plain ? [] : ['thick']), ...(texty ? ['size'] : [])];
   if (!keys.includes(shown)) shown = null;
   const menu = keys.map((key) => { const b = button(STYLES[key].name, () => { shown = shown === key ? null : key; drawStyle(); }); b.setAttribute('aria-expanded', shown === key); return b; });
-  const acts = has ? [['똑같이 하나 더', board.copy], ['맨 앞으로', board.front], ['맨 뒤로', board.back], ['지우기', board.remove]].map(([name, run]) => button(name, () => run())) : [];
+  const acts = has ? [...(state.picked.length === 1 && (shape || texty) ? [['글자 바꾸기', board.write]] : []), ['똑같이 하나 더', board.copy], ['맨 앞으로', board.front], ['맨 뒤로', board.back], ['지우기', board.remove]].map(([name, run]) => button(name, () => run())) : [];
   const options = shown ? make('div', { className: 'dw-options' }, ...STYLES[shown].list.map(([name, value]) => {
     const b = button('', () => STYLES[shown].run(value));
     if (STYLES[shown].dot) { const dot = make('i', { className: value === 'transparent' ? 'is-none' : '' }); dot.style.background = value; b.append(dot); }
@@ -227,7 +239,7 @@ function save() {
     if (!blob) return;
     if (kind === 'print') { await print(blob); return; }
     const [end, note] = KINDS[kind];
-    const name = now.name.replace(/[\\/:*?"<>|]/g, ' ').replace(/\s+/g, ' ').trim();
+    const name = `${now.name}${now.plan === 'seats' && board.flipped() ? ' (반대쪽에서 본 것)' : ''}`.replace(/[\\/:*?"<>|]/g, ' ').replace(/\s+/g, ' ').trim();
     showResult([{ name: `${name}.${end}`, blob, note }], { save: true });
   });
 }
@@ -246,6 +258,7 @@ async function print(blob) {
 
 /* ---------- 잇기 ---------- */
 setupUi({});
+$('ask').addEventListener('change', (e) => { if (e.target.name === 'kind') $('askGo').textContent = e.target.value === 'print' ? '인쇄하기' : '저장하기'; });
 store.get('lastText').then((kept) => { lastText = kept ?? {}; });
 $('cols').replaceChildren(...Array.from({ length: 12 }, (_, i) => make('option', { value: i + 1, textContent: `${i + 1}자리` })));
 $('cols').value = '6';
@@ -253,14 +266,15 @@ drawTools();
 for (const b of root.querySelectorAll('[data-plan]')) b.addEventListener('click', () => { now = null; openWrite(b.dataset.plan); });
 $('map').addEventListener('click', () => open(fresh('약도', { kind: 'map' }), async () => ({ elements: await board.build(MAP) })));
 $('blank').addEventListener('click', () => open(fresh('내 그림'), async () => ({ elements: [] })));
-$('make').addEventListener('click', makePlan);
+$('make').addEventListener('click', () => makePlan(true));
+$('inOrder').addEventListener('click', () => makePlan(false));
+$('text').addEventListener('input', nameMake);
 $('writeClose').addEventListener('click', () => $('write').close());
 $('again').addEventListener('click', () => openWrite(now.plan, now.text));
 $('home').addEventListener('click', goHome);
 $('undo').addEventListener('click', async () => { if (!await board.undo()) toast('되돌릴 것이 없어요'); });
 $('redo').addEventListener('click', async () => { if (!await board.redo()) toast('다시 할 것이 없어요'); });
-$('mix').addEventListener('change', nameMake);
-$('empty').addEventListener('click', () => { $('text').value = ''; $('text').focus(); });
+$('empty').addEventListener('click', () => { $('text').value = ''; nameMake(); $('text').focus(); });
 $('fit').addEventListener('click', () => board.fit());
 $('smaller').addEventListener('click', () => board.zoom(1 / 1.25));
 $('bigger').addEventListener('click', () => board.zoom(1.25));
@@ -272,7 +286,17 @@ $('file').addEventListener('change', async (e) => {
   if (!file || !await openDesk()) return;
   try { const scene = await board.load(file); await open(fresh(file.name.normalize('NFC').replace(/\.[^.]+$/, '')), () => scene); } catch (err) { console.warn(err); await goHome(); toast("이 파일은 그림판 파일이 아니에요. '이어 그릴 파일'로 저장한 것을 골라 주세요", false, 8000); }
 });
-$('photo').addEventListener('change', async (e) => { const [file] = e.target.files; e.target.value = ''; if (file) await busy('사진을 넣는 중', () => addPhoto(file)); });
+$('photo').addEventListener('change', async (e) => { const [file] = e.target.files; e.target.value = '';
+  if (!file) return;
+  const marking = $('desk').hidden; // 첫 화면의 '사진에 표시하기'
+  if (marking) await open(fresh('표시한 사진', { neat: true }), async () => ({ elements: [] }));
+  await busy('사진을 넣는 중', () => addPhoto(file));
+  if (!marking) return;
+  if (!board.scene().elements.length) { await goHome(); return; } // 못 여는 사진: 까닭은 이미 알려 줌
+  board.fit();
+  board.pick('arrow');
+});
+$('mark').addEventListener('click', () => $('photo').click());
 // 그림판은 화면 어디서 누른 글쇠든 받으므로, 창이 떠 있거나 첫 화면이면 못 듣게 함. 감춰 둔 창을 여는 글쇠(S·G·?)도 막음
 for (const type of ['keydown', 'keyup', 'paste', 'copy', 'cut']) {
   window.addEventListener(type, (e) => {
