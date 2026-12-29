@@ -89,8 +89,9 @@ async function pagesOf(options) {
   const d = toPaper(now.doc, options);
   return layout(d, { measure, ...await faceOf(d) });
 }
-let drawTimer;
-const drawSoon = () => { clearTimeout(drawTimer); drawTimer = setTimeout(drawPaper, 250); };
+let drawTimer = 0;
+/** 쉬지 않고 적는 동안에도 0.25초마다 그림 */
+const drawSoon = () => { drawTimer ||= setTimeout(() => { drawTimer = 0; drawPaper(); }, 250); };
 let turnNo = 0;
 async function drawPaper() {
   if (!wide.matches && !root.classList.contains('is-looking')) return;

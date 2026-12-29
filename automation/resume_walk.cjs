@@ -115,6 +115,16 @@ const flat = (s) => s.normalize('NFC').replace(/\s/g, '');
     await mine.fill('[data-key=birth]', '980203');
     await mine.fill('[data-key=goal]', '가나상사');
     check(`${screen} 전화·생일 다듬기`, await mine.inputValue('[data-key=phone]') === '010-1234-5678' && await mine.inputValue('[data-key=birth]') === '1998.02.03');
+    if (screen === 'pc') {
+      const look = () => mine.evaluate(() => document.querySelector('#paper canvas').toDataURL());
+      await mine.waitForTimeout(600);
+      const before = await look();
+      await mine.click('[data-key=address]');
+      let during = before;
+      for (let i = 0; i < 12 && during === before; i += 1) { await mine.keyboard.type('서울', { delay: 40 }); during = await look(); } // 쉬지 않고 적음
+      check('pc 적는 동안에도 종이가 따라옴', during !== before);
+      await mine.fill('[data-key=address]', '');
+    }
     for (const [kind, file] of Object.entries(FACES)) {
       await mine.setInputFiles('#photoFile', file);
       await mine.waitForSelector('#cropBox[open]');
