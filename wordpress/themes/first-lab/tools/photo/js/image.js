@@ -1,4 +1,5 @@
 // 사진 계산: 흑백 나누기, 큰 덩어리 찾기, 기울기 펴기. 화면 없이 검사할 수 있게 배열만 다룸
+import { lineTable } from './lines.js';
 // gray = { data: Uint8Array, width, height }, mask 도 같은 꼴 (1 = 잉크)
 
 export function toGray({ data, width, height }) {
@@ -111,7 +112,9 @@ export function findCorners(gray) {
   const { width, height, data } = gray;
   const all = width * height;
   const faint = faintInk(gray);
-  // 진한 선만, 옅은 선까지, 끊긴 선도 이어서
+  const byLines = [inkOf(gray), faint].map(lineTable).filter(Boolean).sort((a, b) => b.score - a.score)[0];
+  if (byLines && isQuad(byLines.corners)) return { kind: 'table', corners: byLines.corners };
+  // 줄이 몇 개 안 되는 표: 이어진 네모로 찾음. 진한 선만, 옅은 선까지, 끊긴 선도 이어서
   const frames = [inkOf(gray), faint, thicken(faint)].flatMap((ink) => blobs(ink, Math.min(width, height)))
     .filter((b) => { const box = (b.right - b.left) * (b.bottom - b.top); return box > all * 0.06 && b.count < box * 0.45 && isQuad(b.corners) && areaOf(b.corners) > box * 0.7; })
     .sort((a, b) => areaOf(b.corners) - areaOf(a.corners));
@@ -161,6 +164,26 @@ function splitPoint(data) {
   return at;
 }
 
+/** 매끈한 곡선(4차식)으로 다듬음. 곡선에서 튀는 데가 많으면 종이가 휜 것이 아니라 글자나 무늬를 따라간 것이라 null */
+export function smooth(values) {
+  const n = values.length;
+  const at = (i) => (2 * i) / (n - 1) - 1;
+  const fit = (use) => {
+    const m = Array.from({ length: 5 }, () => new Array(6).fill(0));
+    values.forEach((v, i) => { if (!use(v, i)) return; const p = [1, at(i), at(i) ** 2, at(i) ** 3, at(i) ** 4]; for (let r = 0; r < 5; r++) { for (let c = 0; c < 5; c++) m[r][c] += p[r] * p[c]; m[r][5] += p[r] * v; } });
+    for (let c = 0; c < 5; c++) {
+      if (Math.abs(m[c][c]) < 1e-9) return null;
+      for (let r = 0; r < 5; r++) if (r !== c) { const k = m[r][c] / m[c][c]; for (let j = c; j < 6; j++) m[r][j] -= k * m[c][j]; }
+    }
+    const k = m.map((r, i) => r[5] / r[i]);
+    return values.map((_, i) => k.reduce((s, a, p) => s + a * at(i) ** p, 0));
+  };
+  if (values.filter((v) => !Number.isNaN(v)).length < n * 0.9) return null;
+  const first = fit((v) => !Number.isNaN(v));
+  const curve = first && fit((v, i) => Math.abs(v - first[i]) < 6);
+  return curve && values.filter((v, i) => Math.abs(v - curve[i]) < 3).length > n * 0.9 ? curve : null;
+}
+
 /** 책처럼 휜 종이: 표의 위아래 테두리가 곧아지게 세로로 밀 거리. 곧으면 null. → { top, bottom, up: [x마다], down: [x마다] } */
 export function curlOf(ink, box) {
   const { data, width } = ink;
@@ -175,8 +198,8 @@ export function curlOf(ink, box) {
     const near = Math.max(8, Math.round(raw.length / 50));
     return raw.map((_, i) => { const part = raw.slice(Math.max(0, i - near), i + near + 1).filter((v) => !Number.isNaN(v)).sort((a, b) => a - b); return part.length ? part[part.length >> 1] : NaN; });
   };
-  const [up, down] = [edge(table.top, 1), edge(table.bottom, -1)];
-  if ([...up, ...down].some(Number.isNaN)) return null;
+  const [up, down] = [smooth(edge(table.top, 1)), smooth(edge(table.bottom, -1))];
+  if (!up || !down) return null;
   const wave = (e) => Math.max(...e) - Math.min(...e);
   if (Math.max(wave(up), wave(down)) < 5) return null;
   const whole = (e) => Array.from({ length: width }, (_, x) => e[Math.min(e.length - 1, Math.max(0, x - table.left))]);

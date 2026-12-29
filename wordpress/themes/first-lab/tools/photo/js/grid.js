@@ -57,6 +57,9 @@ export function ruledGrid(ink, box) {
   const gaps = rows.slice(1).map((y, i) => y - rows[i]).sort((a, b) => a - b);
   const tall = lineMask(ink, false, Math.max(18, gaps[gaps.length >> 1] * 0.7)); // 'ㅣ' 같은 획은 줄 높이보다 짧아서 빠짐
   const cols = positions(tall, false, box, Math.min(0.12, 0.8 / gaps.length));
+  // 양옆 테두리가 없는 표는 표 자리의 끝을 테두리로
+  if (cols.length && cols[0] - box.left > w * 0.05) cols.unshift(box.left);
+  if (cols.length && box.right - cols.at(-1) > w * 0.05) cols.push(box.right);
   if (cols.length < 3) return null;
   // 두 칸 사이에 선이 실제로 있나 (합친 칸은 선이 없음). 굽은 종이도 되게 둘레까지 봄
   const slack = 5;
@@ -66,6 +69,10 @@ export function ruledGrid(ink, box) {
     for (let k = from; k <= to; k++) for (let d = -slack; d <= slack; d++) { const [x, y] = across ? [k, line + d] : [line + d, k]; if (x >= 0 && y >= 0 && x < mask.width && y < mask.height && mask.data[y * mask.width + x]) { hit++; break; } }
     return hit > (to - from + 1) * 0.4;
   };
+  // 맨 위아래 선이 표 너비의 절반도 안 되면 표 밖의 것 (겹쳐 놓인 다른 종이의 끝)
+  const whole = (y) => { let wide = 0; for (let c = 1; c < cols.length; c++) if (drawn(flat, true, y, cols[c - 1], cols[c])) wide += cols[c] - cols[c - 1]; return wide > (cols.at(-1) - cols[0]) * 0.5; };
+  while (rows.length > 3 && !whole(rows.at(-1))) rows.pop();
+  while (rows.length > 3 && !whole(rows[0])) rows.shift();
   const [R, C] = [rows.length - 1, cols.length - 1];
   const right = Array.from({ length: R }, (_, r) => Array.from({ length: C - 1 }, (__, c) => drawn(tall, false, cols[c + 1], rows[r], rows[r + 1])));
   const below = Array.from({ length: R - 1 }, (_, r) => Array.from({ length: C }, (__, c) => drawn(flat, true, rows[r + 1], cols[c], cols[c + 1])));
@@ -111,7 +118,7 @@ export function spaceOut(piece, { data, width }) {
     return widest;
   };
   const gaps = chars.map((ch, i) => (i && ch !== ' ' && chars[i - 1] !== ' ' ? gapBefore(i) : 0));
-  const wide = Math.max(piece.h * 0.2, middle(gaps.slice(1).filter(Boolean)) * 1.4); // 글자 사이가 원래 넓은 인쇄체는 그만큼 봐줌
+  const wide = Math.max(piece.h * 0.23, middle(gaps.slice(1).filter(Boolean)) * 1.4); // 글자 사이가 원래 넓은 인쇄체는 그만큼 봐줌
   // 숫자만 있는 칸의 쉼표 둘레는 띄우지 않음: 흐린 사진에서 '117,000' 이 갈라지면 안 됨. '12, 301호' 는 띄움
   const money = !/[가-힣]/.test(piece.text);
   const need = (a, b) => (!/[\d,.]/.test(a) || !/[\d,.]/.test(b) ? 0.7 : !/[,.]/.test(a + b) ? 0.95 : money || /[,.]/.test(b) ? 1 : 0.7);
@@ -153,12 +160,20 @@ const joined = (parts) => {
 export function fillGrid({ rows, cols, cells }, pieces) {
   const boxes = new Map(cells.map((c) => [c, []]));
   const outside = [];
-  for (const piece of pieces) for (const part of splitAt(piece, cells)) (boxes.get(part.cell) ?? outside).push(part);
+  for (const piece of pieces) {
+    const parts = splitAt(piece, cells);
+    if (parts.some((p) => boxes.has(p.cell))) for (const part of parts) (boxes.get(part.cell) ?? outside).push(part);
+    else outside.push(piece); // 표 밖의 글은 자르지 않음
+  }
   const table = Array.from({ length: rows.length - 1 }, () => Array.from({ length: cols.length - 1 }, () => ({ text: '', sure: 1 })));
   for (const [c, parts] of boxes) table[c.row][c.col] = { ...joined(parts), box: { x: c.x, y: c.y, w: c.w, h: c.h }, rowSpan: c.rowSpan, colSpan: c.colSpan };
   const middle = rows[rows.length >> 1];
-  const rest = outside.map((p) => ({ w: 1, ...p }));
-  return { table, before: textLines(rest.filter((p) => p.y < middle)), after: textLines(rest.filter((p) => p.y >= middle)) };
+  // 한쪽으로만 삐져나간 글은 옆에 놓인 다른 종이의 글자
+  const [left, right] = [cols[0], cols.at(-1)];
+  const spare = (right - left) * 0.04;
+  const rest = outside.map((p) => ({ w: 1, ...p })).filter((p) => (p.x < left - spare) === (p.x + p.w > right + spare));
+  const words = (list) => textLines(list).filter((t) => t.replace(/\s/g, '').length > 2); // 한두 자는 얼룩이나 잘린 글자
+  return { table, before: words(rest.filter((p) => p.y < middle)), after: words(rest.filter((p) => p.y >= middle)) };
 }
 
 /** 글 조각들을 보이는 줄로 묶음 (위에서부터, 왼쪽부터) */
@@ -217,6 +232,19 @@ export function looseTable(found) {
 }
 const cellOf = (parts) => (parts.length ? { ...joined(parts), box: around(parts) } : { text: '', sure: 1 });
 const around = (parts) => { const x = Math.min(...parts.map((p) => p.x)); const y = Math.min(...parts.map((p) => p.y)); return { x, y, w: Math.max(...parts.map((p) => p.x + p.w)) - x, h: Math.max(...parts.map((p) => p.y + p.h)) - y }; };
+
+/** 읽기는 자신 있게 읽었어도 말이 안 되는 숫자는 의심: ',000' 같은 꼴, 수량 × 단가가 금액과 다른 줄 */
+export function doubtOdd(table, number) {
+  for (const c of table.flat()) if (/^[,.]\d|\d,\d{1,2}$|\d,\d{4,}/.test(c.text) && /^[\d,.]+$/.test(c.text)) c.sure = 0;
+  const head = table.findIndex((r) => r.some((c) => /^수량$/.test(c.text)));
+  const columns = [/^수량$/, /^단가$/, /^(금액|공급가액)$/].map((name) => table[head]?.findIndex((c) => name.test(c.text.replace(/\s/g, ''))) ?? -1);
+  if (columns.includes(-1)) return table;
+  for (const row of table.slice(head + 1)) {
+    const [count, price, sum] = columns.map((i) => (row[i]?.text ? number(row[i].text) : null));
+    if (count !== null && price !== null && sum !== null && Math.abs(count * price - sum) >= 1) for (const i of columns) row[i].sure = 0;
+  }
+  return table;
+}
 
 /** 합계 줄이 있으면 위 숫자를 더해 견줌 → [{ name, sum, written }] */
 export function totals(rows, number) {

@@ -4,10 +4,9 @@ import { asNumber } from '../../pdf/js/text.js';
 export const DOUBT = 0.88; // 이보다 자신 없게 읽은 칸은 노랗게
 const $ = (id) => document.getElementById(id);
 const body = $('table').tBodies[0];
-let page = null; // { canvas, rows: [[{text, sure, box}]] }
+let page = null; // { canvas, rows: [[{text, sure, box}]], past: 되돌릴 옛 모습들 }
 let at = null; // 지금 고치는 칸 [줄, 칸]
 let changed = () => {};
-const past = [];
 
 export const isDoubt = (c) => !!c.text && c.sure < DOUBT;
 const blank = () => ({ text: '', sure: 1 });
@@ -16,8 +15,7 @@ const widthOf = (rows) => Math.max(1, ...rows.map((r) => r.length));
 export function show(next) {
   page = next;
   at = null;
-  past.length = 0;
-  $('undo').hidden = true;
+  $('undo').hidden = !page.past?.length;
   $('photo').width = page.canvas.width;
   $('photo').height = page.canvas.height;
   $('photo').getContext('2d').drawImage(page.canvas, 0, 0);
@@ -79,7 +77,7 @@ export function namesOf(rows, [r, c]) {
 }
 
 /* ---------- 줄·칸 넣고 지우기 ---------- */
-const undo = () => { if (!past.length) return; page.rows = past.pop(); $('undo').hidden = !past.length; at = null; draw(); look(null); };
+const undo = () => { const old = page.past?.pop(); if (old) show(Object.assign(page, old)); };
 
 const EDITS = {
   addRow: (rows, r) => rows.splice(r + 1, 0, Array.from({ length: widthOf(rows) }, blank)),
@@ -88,9 +86,10 @@ const EDITS = {
   dropCol: (rows, _, c) => widthOf(rows) > 1 && rows.forEach((row) => row.splice(c, 1)),
 };
 
-function keep() {
-  past.push(page.rows.map((r) => r.map((c) => ({ ...c }))));
-  if (past.length > 30) past.shift();
+/** 바꾸기 전 모습을 남겨 둠. 다시 읽기도 되돌릴 수 있게 사진까지 */
+export function keep() {
+  const { past = [], ...rest } = page;
+  page.past = [...past.slice(-29), { ...rest, rows: page.rows.map((r) => r.map((c) => ({ ...c }))) }];
   $('undo').hidden = false;
 }
 
@@ -99,7 +98,12 @@ export { undo };
 export function setupSheet({ toast, onChange }) {
   changed = onChange;
   let before = '';
-  body.addEventListener('focusin', (e) => { at = e.target.spot; before = e.target.innerText; look(cellAt(at)?.box ?? null); e.target.scrollIntoView({ block: 'nearest', inline: 'nearest' }); });
+  let tapped = false;
+  body.addEventListener('pointerdown', () => { tapped = true; });
+  body.addEventListener('focusin', (e) => { at = e.target.spot; before = e.target.innerText; look(cellAt(at)?.box ?? null); e.target.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+    if (!tapped) getSelection().selectAllChildren(e.target); // 단추·자판으로 옮겨 온 칸은 엑셀처럼 바로 치면 바뀜
+    tapped = false;
+  });
   body.addEventListener('focusout', (e) => {
     const [cell, text] = [cellAt(e.target.spot), e.target.innerText.replace(/\n$/, '')];
     if (!cell || (text === before.replace(/\n$/, '') && !isDoubt(cell))) return;
@@ -137,9 +141,8 @@ export function setupSheet({ toast, onChange }) {
     const list = [...body.querySelectorAll('.is-doubt')];
     if (!list.length) return;
     const now = list.findIndex((td) => at && (td.spot[0] > at[0] || (td.spot[0] === at[0] && td.spot[1] > at[1])));
-    const td = list[Math.max(0, now)];
-    td.focus({ preventScroll: true });
-    td.scrollIntoView({ block: 'center', inline: 'center' });
+    tapped = false;
+    list[Math.max(0, now)].focus({ preventScroll: true });
   });
   addEventListener('resize', () => page && look(at ? cellAt(at)?.box ?? null : null));
 }

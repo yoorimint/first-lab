@@ -4,8 +4,10 @@ import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 
 const tools = new URL('../wordpress/themes/first-lab/tools/', import.meta.url);
-const { fillGrid, looseTable, ruledGrid, spaceOut, splitWide, totals } = await import(new URL('photo/js/grid.js', tools));
+const { doubtOdd, fillGrid, looseTable, ruledGrid, spaceOut, splitWide, totals } = await import(new URL('photo/js/grid.js', tools));
 const { findCorners, hasEdges, linesOnly, mapping, movePoint } = await import(new URL('photo/js/image.js', tools));
+const { lineTable } = await import(new URL('photo/js/lines.js', tools));
+const { smooth } = await import(new URL('photo/js/image.js', tools));
 const { asNumber } = await import(new URL('pdf/js/text.js', tools));
 
 /** 선 [x1, y1, x2, y2] 을 그은 그림 */
@@ -59,6 +61,12 @@ test('합계를 위 숫자와 견줌. 소계가 섞이면 판단하지 않음', 
   assert.deepEqual(totals([...rows.slice(0, 3), ['소계', '3', '1'], ['합계', '3', '1']], asNumber), []);
 });
 
+test("말이 안 되는 금액은 자신 있게 읽었어도 의심 (12/29 방문자: 650 → '65', 89,000 → ',000' 이 흰 칸)", () => {
+  const table = [['수량', '단가', '금액'], ['120', '65', '78,000'], ['15', '7,800', '117,000'], ['1', ',000', '89,000']].map((r) => r.map((text) => ({ text, sure: 0.99 })));
+  doubtOdd(table, asNumber);
+  assert.deepEqual(table.map((r) => r.map((c) => c.sure > 0)), [[true, true, true], [false, false, false], [true, true, true], [true, false, true]]);
+});
+
 test('귀퉁이: 기울어진 표를 찾고, 네모로 폈다가 되돌아옴', () => {
   const [w, h] = [400, 300];
   const gray = { data: new Uint8Array(w * h).fill(230), width: w, height: h };
@@ -70,6 +78,28 @@ test('귀퉁이: 기울어진 표를 찾고, 네모로 폈다가 되돌아옴', 
   const square = [{ x: 0, y: 0 }, { x: 100, y: 0 }, { x: 100, y: 50 }, { x: 0, y: 50 }];
   const p = movePoint(mapping(q, square), q[2]);
   assert.ok(Math.hypot(p.x - 100, p.y - 50) < 0.01);
+});
+
+test('양옆 테두리가 없고 선이 끊겨도, 나뭇결 위에서도 표를 찾음 (12/29 운영자 전화번호표 사진)', () => {
+  const [w, h] = [400, 600];
+  const data = new Uint8Array(w * h);
+  const draw = (x1, y1, x2, y2) => { for (let t = 0; t <= 1200; t++) for (const d of [0, 1]) { const [x, y] = [Math.round(x1 + ((x2 - x1) * t) / 1200), Math.round(y1 + ((y2 - y1) * t) / 1200) + d]; if (x >= 0 && y >= 0 && x < w && y < h) data[y * w + x] = 1; } };
+  for (let i = 0; i < 14; i++) { draw(0, i * 60, 78, i * 60 - 40); draw(322, i * 60, 400, i * 60 - 40); } // 비스듬한 나뭇결
+  for (let r = 0; r <= 8; r++) { const y = 60 + r * 55; if (r === 3) { draw(80, y, 180, y + 5); draw(200, y + 6, 320, y + 12); } else draw(80, y, 320, y + 12); }
+  draw(190, 65, 190, 505);
+  const { corners } = lineTable({ data, width: w, height: h });
+  [{ x: 80, y: 60 }, { x: 320, y: 72 }, { x: 320, y: 512 }, { x: 80, y: 500 }].forEach((p, i) => assert.ok(Math.hypot(p.x - corners[i].x, p.y - corners[i].y) < 8, `${i}번 귀퉁이 ${JSON.stringify(corners[i])}`));
+});
+
+test('양옆 테두리가 없는 표도 끝까지 칸으로 봄', () => {
+  const grid = ruledGrid(ink(400, 170, FRAME.filter(([x1, , x2]) => x1 !== x2 || x1 === 200)), { left: 20, top: 15, right: 382, bottom: 150 });
+  assert.equal(grid.cols.length - 1, 2);
+});
+
+test('휨 보정은 매끈한 곡선일 때만: 글자를 따라 뚝뚝 튀면 펴지 않음 (글자가 찢어짐)', () => {
+  const curve = Array.from({ length: 300 }, (_, x) => 100 + 20 * Math.sin((x / 300) * Math.PI));
+  assert.ok(smooth(curve).every((v, x) => Math.abs(v - curve[x]) < 1));
+  assert.equal(smooth(curve.map((v, x) => (x % 100 > 60 ? v + 25 : v))), null);
 });
 
 test('종이를 쥔 손까지 한 덩어리로 잡힌 네모는 종이로 보지 않음', () => {

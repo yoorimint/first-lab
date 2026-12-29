@@ -58,20 +58,21 @@ export function straighten(photo, corners, wholePhoto) {
   return { canvas, inside };
 }
 
-/** → { canvas 편 그림, table: [[{text, sure, box}]], before·after: 표 위아래의 글줄, lines: 모든 글줄, sure: 글줄마다 자신 있는 정도, sideways: 옆으로 누운 사진 } */
+/** kind: findCorners 의 것, 또는 'picked' 손으로 고른 자리 → { canvas 편 그림, table: [[{text, sure, box}]], before·after: 표 위아래의 글줄, lines: 모든 글줄, sure: 글줄마다 자신 있는 정도, sideways: 옆으로 누운 사진 } */
 export async function scan(photo, corners, kind, progress = () => {}) {
-  const { canvas, inside } = straighten(photo, corners, kind === 'table');
+  const { canvas, inside } = straighten(photo, corners, kind === 'table' || kind === 'picked');
   const gray = toGray(pixels(canvas));
   const ink = inkOf(gray, 24);
   const lines = [ink, faintInk(gray, 24)]; // 옅은 선은 한쪽에서만 잡힘
   const gridIn = (box) => lines.map((l) => ruledGrid(linesOnly(l, box), box)).filter(Boolean).sort((p, q) => q.cells.length - p.cells.length)[0];
   let grid = gridIn(inside);
-  if (!grid && kind !== 'table') { // 종이는 폈는데 표가 그 안에 따로 있을 때
+  if (!grid && kind !== 'table' && kind !== 'picked') { // 종이는 폈는데 표가 그 안에 따로 있을 때
     const box = blobs(ink, 200).filter((b) => (b.right - b.left) * (b.bottom - b.top) > canvas.width * canvas.height * 0.06).sort((p, q) => q.count - p.count)[0];
     if (box) grid = gridIn(box);
   }
   progress(0.1);
-  const boxes = await findText(canvas);
+  const wanted = (b) => kind !== 'picked' || (b.x + b.w / 2 > inside.left && b.x + b.w / 2 < inside.right && b.y + b.h / 2 > inside.top && b.y + b.h / 2 < inside.bottom); // 손으로 고른 자리는 그 안만
+  const boxes = (await findText(canvas)).filter(wanted);
   progress(0.3);
   const pieces = (await readText(canvas, boxes, (r) => progress(0.3 + r * 0.6))).filter((p) => p.text.trim() && p.sure > 0.35).map((p) => spaceOut(p, ink));
   const allLines = textLines(pieces);
