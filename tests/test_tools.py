@@ -6,6 +6,7 @@ import json
 import re
 import shutil
 import subprocess
+import tempfile
 import unittest
 import zipfile
 from pathlib import Path
@@ -15,7 +16,7 @@ ROOT = Path(__file__).resolve().parent.parent
 THEME = ROOT / "wordpress" / "themes" / "first-lab"
 TOOLS = THEME / "tools"
 TOOL = TOOLS / "documents"
-APPS = {"documents": r"\.dt|#(pages|items)|post-title", "pdf": r"\.pt|#[a-z]", "hwp": r"\.(pt|hw)\b|\.hw-", "photo": r"\.(pt|ph)\b|\.ph-", "font": r"\.(pt|hf)\b|\.hf-", "video": r"\.(pt|vd)\b|\.vd-", "chat": r"\.(pt|kc)\b|\.kc-", "music": r"\.(pt|mu)\b|\.mu-", "mr": r"\.(pt|mr)\b|\.mr-", "voice": r"\.(pt|vo)\b|\.vo-", "excel": r"\.(pt|xl)\b|\.xl-", "dictation": r"\.(pt|dc)\b|\.dc-", "cards": r"\.(pt|cd)\b|\.cd-", "files": r"\.(pt|fr)\b|\.fr-", "ledger": r"\.(pt|lg)\b|\.lg-", "draw": r"\.(pt|dw)\b|\.dw-", "record": r"\.(pt|rc)\b|\.rc-"}  # 도구 폴더 → tool.css 가 건드려도 되는 곳
+APPS = {"documents": r"\.dt|#(pages|items)|post-title", "pdf": r"\.pt|#[a-z]", "hwp": r"\.(pt|hw)\b|\.hw-", "photo": r"\.(pt|ph)\b|\.ph-", "font": r"\.(pt|hf)\b|\.hf-", "video": r"\.(pt|vd)\b|\.vd-", "chat": r"\.(pt|kc)\b|\.kc-", "music": r"\.(pt|mu)\b|\.mu-", "mr": r"\.(pt|mr)\b|\.mr-", "voice": r"\.(pt|vo)\b|\.vo-", "excel": r"\.(pt|xl)\b|\.xl-", "dictation": r"\.(pt|dc)\b|\.dc-", "cards": r"\.(pt|cd)\b|\.cd-", "files": r"\.(pt|fr)\b|\.fr-", "ledger": r"\.(pt|lg)\b|\.lg-", "draw": r"\.(pt|dw)\b|\.dw-", "record": r"\.(pt|rc)\b|\.rc-", "send": r"\.(pt|sd)\b|\.sd-"}  # 도구 폴더 → tool.css 가 건드려도 되는 곳
 
 
 @unittest.skipUnless(shutil.which("php"), "php 없음")
@@ -120,7 +121,7 @@ class ToolPagesTest(unittest.TestCase):
 
 class ToolFilesTest(unittest.TestCase):
     def test_calculation(self):
-        for name in ("test_documents_tool.mjs", "test_pdf_tool.mjs", "test_hwp_tool.mjs", "test_photo_tool.mjs", "test_font_tool.mjs", "test_video_tool.mjs", "test_chat_tool.mjs", "test_music_tool.mjs", "test_mr_tool.mjs", "test_voice_tool.mjs", "test_excel_tool.mjs", "test_dictation_tool.mjs", "test_cards_tool.mjs", "test_files_tool.mjs", "test_ledger_tool.mjs", "test_draw_tool.mjs", "test_record_tool.mjs"):
+        for name in ("test_documents_tool.mjs", "test_pdf_tool.mjs", "test_hwp_tool.mjs", "test_photo_tool.mjs", "test_font_tool.mjs", "test_video_tool.mjs", "test_chat_tool.mjs", "test_music_tool.mjs", "test_mr_tool.mjs", "test_voice_tool.mjs", "test_excel_tool.mjs", "test_dictation_tool.mjs", "test_cards_tool.mjs", "test_files_tool.mjs", "test_ledger_tool.mjs", "test_draw_tool.mjs", "test_record_tool.mjs", "test_send_tool.mjs"):
             run = subprocess.run(["node", "--test", str(ROOT / "tests" / name)], capture_output=True, text=True)
             self.assertEqual(run.returncode, 0, run.stdout[-2000:] + run.stderr[-500:])
 
@@ -145,6 +146,13 @@ class ToolFilesTest(unittest.TestCase):
             for path in (TOOLS / app / "js").glob("*.js"):
                 js = re.sub(r"http://schemas\.openxmlformats\.org/", "", path.read_text(encoding="utf-8"))
                 self.assertNotRegex(js, r"XMLHttpRequest|sendBeacon|WebSocket|https?://", path.name)
+                if path.parent.parent.name == "send" and path.name == "link.js":
+                    self.assertEqual(js.count("fetch("), 1)
+                    self.assertIn("const HERE = '/wp-json/firstlab/v1/meet';", js)
+                    self.assertEqual(set(re.findall(r"ask\(\{ do: '(\w+)', ([^}]*)\}", js)), {("open", "room "), ("shut", "room, code "), ("join", "code, key "), ("swap", "room, side, ...(box && { box: JSON.stringify(box) ")},
+                                     "두 기기를 이어 주는 쪽지 말고는 서버로 못 보냄")
+                    self.assertNotIn("turn:", js, "파일이 남의 서버를 거쳐 가게 됨")
+                    continue
                 for call in re.findall(r"\bfetch\([^\n]*", js):
                     self.assertRegex(call, r"^fetch\(at\(", f"{path.name}: 우리 vendor 파일만 받을 수 있음")
 
@@ -228,6 +236,16 @@ class EasyToUse(unittest.TestCase):
             if "{app}" in text:
                 lead = re.sub(r"<[^>]+>", "", text.split("{app}")[0]).strip()
                 self.assertLessEqual(len(lead), 90, page)
+
+
+@unittest.skipUnless(shutil.which("php"), "php 없음")
+class MeetTest(unittest.TestCase):
+    def test_two_devices_find_each_other(self):
+        """파일 보내기: 번호는 한 번만, 10분만, 짐작은 막고, 이상한 이름으로 서버 파일을 못 건드림."""
+        with tempfile.TemporaryDirectory() as empty:
+            r = subprocess.run(["php", "-d", f"sys_temp_dir={empty}", str(ROOT / "tests/php/test_meet.php"), str(ROOT / "wordpress/mu-plugins/first-lab-meet.php")],
+                               capture_output=True, text=True)
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
 
 
 @unittest.skipUnless(shutil.which("php"), "php 없음")

@@ -1,0 +1,54 @@
+/* 두 기기 파일 보내기. 나머지 모양은 PDF 도구의 tool.css 를 같이 씀 (pages.json 의 uses) */
+.pt .sd-hello p{margin:6px 0;font-size:16px}
+.pt .sd-hello .pt-ask{display:block;margin:0 0 4px;font-size:26px;line-height:1.3;font-weight:700}
+.sd-mine{display:flex;flex-wrap:wrap;gap:20px 28px;align-items:center}
+.sd-mine>div{flex:1 1 280px}
+.sd-qr{width:220px;height:220px;background:#fff;image-rendering:pixelated}
+.sd-here{font-weight:700;white-space:nowrap}
+.pt .sd-hello .sd-or{margin:16px 0 0;font-size:20px;font-weight:700}
+.pt .sd-hello .sd-later{margin-top:18px}
+.pt .sd-later button{display:block;margin-top:8px;color:#fff;background:none;border-color:#fff}
+.pt .sd-hello .sd-code{margin:4px 0;font-size:40px;font-weight:700;letter-spacing:.04em;font-variant-numeric:tabular-nums}
+.pt .sd-hello .sd-code.is-busy{font-size:18px}
+.pt .sd-write{display:flex;flex-wrap:wrap;gap:10px}
+.pt .sd-write input{width:200px;min-height:56px;padding:6px 14px;font:inherit;font-size:28px;font-weight:700;letter-spacing:.06em;color:var(--ink);background:#fff;border:0;border-radius:4px;box-sizing:border-box}
+.pt .sd-write button{min-height:56px;padding:0 28px;font-size:18px}
+.pt .sd-hello .sd-oops{padding:10px 14px;color:#16181d;background:#fff3bf;font-weight:600}
+.pt .sd-oops:empty{display:none}
+.pt .sd-hello .sd-wait{min-height:24px;margin-top:14px;font-weight:600}
+.pt .sd-turn{margin-top:6px;color:#fff;background:none;border-color:#fff}
+.sd-stuck{padding:14px max(16px,4vw);background:#fff3bf}
+.pt .sd-stuck p{margin:0 0 6px}
+.sd-stuck b,.sd-who b{font-weight:700}
+.sd-linked{padding:16px max(16px,4vw) 24px}
+.sd-top{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.pt .sd-who{flex:1 1 220px;margin:0;font-size:18px;font-weight:700}
+.sd-who::before{content:"";display:inline-block;width:12px;height:12px;margin-right:8px;border-radius:50%;background:#2f9e44}
+.sd-linked.is-lost .sd-who::before{background:#c98a00}
+.is-over>:is(.sd-drop,.sd-note),.is-over #keep{display:none}
+.sd-drop{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;margin:14px 0;padding:22px 18px;border:2px dashed var(--line);border-radius:4px}
+.sd-drop.is-over{border-color:var(--blue);background:#eef2fc}
+.pt .sd-drop button{min-height:52px;padding:0 24px;font-size:17px}
+.sd-drop span{color:var(--soft)}
+.sd-note label{font-weight:600}
+.sd-note div{display:flex;gap:8px;margin-top:6px}
+.pt .sd-note textarea{flex:1;min-width:0;min-height:44px;padding:10px 12px;font:inherit;font-size:16px;line-height:1.4;border:1px solid var(--line);border-radius:4px;resize:vertical;box-sizing:border-box;field-sizing:content;max-height:200px}
+.pt .sd-note button{flex:none}
+.sd-got{margin-top:18px}
+.pt .sd-got button{min-height:52px;padding:0 24px;font-size:17px}
+.pt .sd-saved{margin:12px 0 0;font-weight:600}
+.pt .sd-saved:empty{display:none}
+.sd-acts{display:flex;gap:8px}
+.sd-away{position:fixed;top:0;left:-999px}
+.pt .sd-feed{margin:14px 0 0;padding:0;list-style:none}
+.pt .sd-feed li{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;margin:0;padding:12px 0;border-top:1px solid var(--line)}
+.sd-feed img{width:56px;height:56px;object-fit:cover;background:#eef0f4}
+.sd-feed .sd-what{flex:1 1 200px;min-width:0}
+.sd-feed .sd-what b{display:block;font-weight:600;overflow-wrap:anywhere}
+.sd-feed .sd-what .sd-words{white-space:pre-wrap;max-height:9em;overflow:auto;font-weight:400}
+.sd-feed small{font-size:14.5px;color:var(--soft);font-variant-numeric:tabular-nums}
+.sd-feed .sd-way{font-weight:700;color:var(--blue)}
+.sd-feed .is-mine .sd-way{color:var(--soft)}
+.sd-feed progress{display:block;width:100%;height:8px;margin-top:4px}
+@media(max-width:700px){.sd-qr{width:200px;height:200px}.pt .sd-drop button{width:100%}.sd-drop span{display:none}}
+.pt.sd [hidden]{display:none}
