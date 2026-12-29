@@ -9,6 +9,7 @@ function get_stylesheet_directory() { return $GLOBALS['THEME']; }
 function get_stylesheet_directory_uri() { return 'https://x.test/theme'; }
 function home_url( $p = '' ) { return 'https://x.test' . $p; }
 function esc_url( $u ) { return $u; }
+function esc_html( $s ) { return htmlspecialchars( $s, ENT_QUOTES ); }
 function esc_attr( $s ) { return htmlspecialchars( $s, ENT_QUOTES ); }
 function wp_strip_all_tags( $s ) { return trim( strip_tags( $s ) ); }
 function wp_json_encode( $d, $f = 0 ) { return json_encode( $d, $f ); }
@@ -52,7 +53,7 @@ $db['options']['firstlab_tool_pages']['hash'] = 'old';
 firstlab_tools_sync();
 $out['sync']['changed'] = array( $db['writes'], count( $db['posts'] ) ); // 바뀌면 고치기만, 새로 안 만듦
 $db['options']['firstlab_tool_pages']['hash'] = 'old';
-$db['posts'][1]->post_name   = 'estimate__trashed';
+$db['posts'][1]->post_name   = 'x__trashed'; // 첫 페이지를 버림
 $db['posts'][1]->post_status = 'trash';
 firstlab_tools_sync();
 $out['sync']['trashed'] = array( $db['posts'][1]->post_status, count( $db['posts'] ) ); // 관리자가 버린 것은 되살리지 않음

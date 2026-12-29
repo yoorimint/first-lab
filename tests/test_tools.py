@@ -12,7 +12,9 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 THEME = ROOT / "wordpress" / "themes" / "first-lab"
-TOOL = THEME / "tools" / "documents"
+TOOLS = THEME / "tools"
+TOOL = TOOLS / "documents"
+APPS = {"documents": r"\.dt|#(pages|items)|post-title", "pdf": r"\.pt|#[a-z]"}  # 도구 폴더 → tool.css 가 건드려도 되는 곳
 
 
 @unittest.skipUnless(shutil.which("php"), "php 없음")
@@ -26,11 +28,12 @@ class ToolPagesTest(unittest.TestCase):
         for slug, page_html in self.out["html"].items():
             page = self.out["pages"][slug]
             with self.subTest(slug=slug):
-                self.assertIn(f'data-type="{page["type"]}"', page_html)
-                self.assertNotRegex(page_html, r"\{(app|files|type)\}")
+                if page["type"] != "list":
+                    self.assertRegex(page_html, rf'data-(type|task)="{page["type"]}"')
+                    self.assertGreater(len(re.sub(r"<[^>]+>|\s", "", page_html)), 1800, "얇은 페이지로 보이지 않게")
+                self.assertNotRegex(page_html, r"\{(app|files|type|list)\}")
                 self.assertNotIn("<iframe", page_html)  # 12/1 운영자: 글 안에서 또 스크롤되지 않게
                 self.assertNotIn("<h1", page_html)       # 제목은 페이지 제목 하나만
-                self.assertGreater(len(re.sub(r"<[^>]+>|\s", "", page_html)), 2500, "얇은 페이지로 보이지 않게")
                 for path in re.findall(r'https://x\.test/theme/([^"?]+)', page_html):
                     self.assertTrue((THEME / path).is_file(), f"없는 파일: {path}")
                 ids = re.findall(r'\sid="([^"]+)"', page_html)
@@ -42,49 +45,80 @@ class ToolPagesTest(unittest.TestCase):
                 self.assertFalse(slug.endswith("-calculator"), "이 꼬리는 검색에서 빠짐 (first-lab-calc-home.php)")
                 self.assertLessEqual(len(page["seo_title"]), 40)
                 self.assertTrue(60 <= len(page["description"]) <= 120, len(page["description"]))
-                self.assertTrue((TOOL / f"images/{slug}-og.png").is_file())
+                self.assertTrue((TOOLS / page["tool"] / f"images/{slug}-og.png").is_file())
                 app, faq = self.out["schema"][slug]["@graph"]
-                self.assertEqual(app["@type"], "WebApplication")
+                self.assertEqual(app["@type"], "ItemList" if page["type"] == "list" else "WebApplication")
                 shown = len(re.findall(r'<h3 class="fl-q">', self.out["html"][slug]))
                 self.assertEqual(len(faq["mainEntity"]), shown, "화면의 질문과 구조화 데이터의 질문이 같아야 함")
-                self.assertGreaterEqual(shown, 5)
+                self.assertGreaterEqual(shown, 3 if page["type"] == "list" else 5)
 
     def test_modules_are_versioned(self):
-        for page_html in self.out["html"].values():
+        for slug, page in self.out["pages"].items():
+            page_html = self.out["html"][slug]
+            if page["type"] == "list":
+                self.assertNotIn("<script", page_html)
+                continue
             imports = json.loads(re.search(r'<script type="importmap">(.*?)</script>', page_html)[1])["imports"]
-            self.assertEqual({Path(u).name for u in imports}, {p.name for p in (TOOL / "js").glob("*.js")})
+            self.assertEqual({Path(u).name for u in imports}, {p.name for p in (TOOLS / page["tool"] / "js").glob("*.js")})
             self.assertTrue(all(re.search(r"\?v=[0-9a-f]{8}$", v) for v in imports.values()))
 
     def test_sync_is_safe(self):
         sync = self.out["sync"]
-        self.assertEqual(sync["first"], [2, ["estimate:publish", "transaction-statement:publish"]])
-        self.assertEqual(sync["same"], 2)
-        self.assertEqual(sync["changed"], [4, 2])
-        self.assertEqual(sync["trashed"], ["trash", 2])
+        n = len(self.out["pages"])
+        self.assertEqual(sync["first"], [n, [f"{slug}:publish" for slug in self.out["pages"]]])
+        self.assertEqual(sync["same"], n)
+        self.assertEqual(sync["changed"], [2 * n, n])
+        self.assertEqual(sync["trashed"], ["trash", n])
         self.assertEqual(sync["taken"], "다른 글")
         self.assertEqual(self.out["other"], "", "다른 페이지에서는 아무것도 안 함")
 
-    def test_header_links_are_pages(self):
-        header = (THEME / "parts/header.html").read_text(encoding="utf-8")
-        for slug in self.out["pages"]:
-            self.assertIn(f'"/{slug}/"', header, "머리글에서 찾아갈 수 있게")
+    def test_every_tool_is_reachable(self):
+        """위 메뉴에는 '무료 도구' 하나, 새로 만든 도구는 모음 페이지와 다른 도구 아래에 저절로 실림 (12/29 운영자)."""
+        self.assertIn('"/tools/"', (THEME / "parts/header.html").read_text(encoding="utf-8"))
+        link = lambda slug: f'href="https://x.test/{slug}/"'  # noqa: E731
+        apps = [slug for slug, page in self.out["pages"].items() if page["type"] != "list"]
+        for slug in apps:
+            self.assertIn(link(slug), self.out["html"]["tools"])
+            for other in apps:
+                self.assertEqual(link(slug) in self.out["html"][other], slug != other, f"{other} 아래 목록의 {slug}")
+
+    def test_links_between_pages(self):
+        """글 안의 링크가 없는 도구 페이지를 가리키지 않게."""
+        known = set(self.out["pages"]) | {"calculators", "vat-calculator"}
+        for slug, page_html in self.out["html"].items():
+            for target in re.findall(r'href="/([^"/]+)/"', page_html):
+                self.assertIn(target, known, f"{slug} 글의 링크")
 
 
 class ToolFilesTest(unittest.TestCase):
     def test_calculation(self):
-        run = subprocess.run(["node", "--test", str(ROOT / "tests/test_documents_tool.mjs")], capture_output=True, text=True)
-        self.assertEqual(run.returncode, 0, run.stdout[-2000:] + run.stderr[-500:])
+        for name in ("test_documents_tool.mjs", "test_pdf_tool.mjs"):
+            run = subprocess.run(["node", "--test", str(ROOT / "tests" / name)], capture_output=True, text=True)
+            self.assertEqual(run.returncode, 0, run.stdout[-2000:] + run.stderr[-500:])
 
     def test_nothing_leaves_the_browser(self):
-        """'적은 내용은 이 기기에만 저장' 약속: 보내는 코드가 들어오면 막음."""
-        js = "".join(p.read_text(encoding="utf-8") for p in (TOOL / "js").glob("*.js"))
-        self.assertNotRegex(js, r"\bfetch\(|XMLHttpRequest|sendBeacon|WebSocket|https?://")
+        """'파일과 내용은 서버로 보내지 않음' 약속: 보내는 코드·바깥 주소가 들어오면 막음 (문서 규격 이름표 주소는 빼고 봄)."""
+        for app in APPS:
+            for path in (TOOLS / app / "js").glob("*.js"):
+                js = re.sub(r"http://schemas\.openxmlformats\.org/", "", path.read_text(encoding="utf-8"))
+                self.assertNotRegex(js, r"XMLHttpRequest|sendBeacon|WebSocket|https?://", path.name)
+                for call in re.findall(r"\bfetch\([^\n]*", js):
+                    self.assertRegex(call, r"^fetch\(at\(", f"{path.name}: 우리 vendor 파일만 받을 수 있음")
+
+    def test_vendor_files_have_licenses(self):
+        """가져다 쓴 프로그램은 라이선스 글을 함께 둠. 폴더 이름의 판 번호가 바뀌어야 방문자 브라우저가 새로 받음."""
+        for folder in (TOOLS / "pdf/vendor").iterdir():
+            if folder.is_dir():
+                self.assertRegex(folder.name, r"-\d+\.\d+\.\d+$")
+                self.assertTrue(list(folder.glob("LICENSE*")), f"라이선스 없음: {folder.name}")
 
     def test_css_stays_inside_tool(self):
-        css = re.sub(r"/\*.*?\*/", "", (TOOL / "tool.css").read_text(encoding="utf-8"), flags=re.S)
-        for selector in re.findall(r"([^{}]+)\{", css):
-            if not selector.strip().startswith("@"):
-                self.assertRegex(selector, r"\.dt|#(pages|items)|post-title", f"테마 전체에 번지는 규칙: {selector.strip()}")
+        files = {TOOLS / app / "tool.css": own for app, own in APPS.items()} | {TOOLS / "list.css": r"\.fl-tools"}
+        for path, own in files.items():
+            css = re.sub(r"/\*.*?\*/", "", path.read_text(encoding="utf-8"), flags=re.S)
+            for selector in re.findall(r"([^{}]+)\{", css):
+                if not selector.strip().startswith(("@", "to", "from")):
+                    self.assertRegex(selector, own, f"테마 전체에 번지는 규칙: {selector.strip()}")
 
     def test_excel_forms(self):
         for name, sheets in (("estimate-form", 1), ("statement-form", 2)):

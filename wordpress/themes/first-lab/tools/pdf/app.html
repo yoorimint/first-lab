@@ -1,0 +1,121 @@
+<div class="pt alignfull" data-task="{type}">
+  <section id="start" class="pt-start" aria-label="파일 넣기">
+    <label class="pt-drop">
+      <input type="file" id="file" multiple accept="application/pdf,.pdf,image/*">
+      <b>PDF나 사진을 여기에 놓으세요</b>
+      <span class="pt-main">파일 고르기</span>
+      <small>여러 개를 한꺼번에 넣어도 돼요. 파일은 서버로 보내지 않고 이 기기 안에서만 처리해요.</small>
+    </label>
+    <div class="pt-menu" id="startMenu"></div>
+    <noscript><p class="pt-say">자바스크립트를 켜야 쓸 수 있어요.</p></noscript>
+  </section>
+
+  <section id="work" class="pt-work" aria-label="쪽 펼쳐 보기" hidden>
+    <div class="pt-top">
+      <output id="count">0쪽</output>
+      <label class="pt-button" for="file">파일 더 넣기</label>
+      <button type="button" id="undo" disabled>되돌리기</button>
+      <button type="button" id="reset">모두 비우기</button>
+    </div>
+    <div id="files" class="pt-files" hidden>
+      <div class="pt-files-head"><b>파일 순서</b><button type="button" id="sortFiles">이름순으로</button></div>
+      <ol id="fileList"></ol>
+    </div>
+    <p class="pt-say">쪽을 끌면 순서가 바뀌고, 누르면 골라져요. 휴대폰에서는 길게 누른 뒤 끄세요.</p>
+    <ol id="board" class="pt-board"></ol>
+  </section>
+
+  <div id="bar" class="pt-bar" role="group" aria-label="할 일" hidden>
+    <div id="barMain">
+      <button type="button" id="openMenu">기능 전체</button>
+      <button type="button" id="goPdf">PDF 저장</button>
+      <button type="button" id="goMain" class="pt-main">저장</button>
+    </div>
+    <div id="barPick" hidden>
+      <output id="pickCount"></output>
+      <button type="button" data-picked="turn">돌리기</button>
+      <button type="button" data-picked="front">◀ 앞으로</button>
+      <button type="button" data-picked="back">뒤로 ▶</button>
+      <button type="button" data-picked="copy">복제</button>
+      <button type="button" data-picked="drop">빼기</button>
+      <button type="button" data-picked="save" class="pt-main">이 쪽만 저장</button>
+      <button type="button" data-picked="more">다른 기능</button>
+      <button type="button" data-picked="none">고르기 취소</button>
+    </div>
+  </div>
+
+  <dialog id="menu" aria-labelledby="menuTitle">
+    <div class="pt-head"><h2 class="pt-title" id="menuTitle">기능 전체</h2><button type="button" id="menuClose">닫기</button></div>
+    <p class="pt-hint" id="menuHint">쪽을 먼저 골라 두면 그 쪽에만 할 수 있는 기능도 있어요.</p>
+    <div class="pt-menu" id="menuList"></div>
+  </dialog>
+
+  <dialog id="ask" aria-labelledby="askTitle">
+    <form id="askForm" method="dialog" novalidate>
+      <h2 class="pt-title" id="askTitle"></h2>
+      <p class="pt-hint" id="askHint"></p>
+      <div id="askFields" class="pt-fields"></div>
+      <div class="pt-actions"><button type="button" id="askCancel">취소</button><button type="submit" id="askGo" class="pt-main">하기</button></div>
+    </form>
+  </dialog>
+
+  <dialog id="pwBox" aria-labelledby="pwTitle">
+    <form method="dialog">
+      <h2 class="pt-title" id="pwTitle">암호가 걸린 파일이에요</h2>
+      <p class="pt-hint" id="pwName"></p>
+      <label class="pt-field">암호<input type="password" id="pwText" autocomplete="off" required></label>
+      <p class="pt-wrong" id="pwWrong" role="alert"></p>
+      <div class="pt-actions"><button type="button" id="pwCancel">이 파일 빼기</button><button type="submit" value="ok" class="pt-main">열기</button></div>
+    </form>
+  </dialog>
+
+  <dialog id="busy" aria-labelledby="busyText"><p id="busyText"></p><progress id="busyBar" max="1" value="0"></progress></dialog>
+
+  <dialog id="done" aria-labelledby="doneTitle">
+    <h2 class="pt-title" id="doneTitle">다 만들었어요</h2>
+    <p class="pt-done"><b id="doneName"></b><span id="doneInfo"></span></p>
+    <p class="pt-hint" id="doneInApp" hidden>지금 보는 앱 안에서는 저장이 안 될 수 있어요. 크롬이나 사파리에서 이 페이지를 열어 주세요.</p>
+    <div class="pt-actions"><button type="button" id="doneSave" class="pt-main">기기에 저장</button><button type="button" id="doneShare">카톡·메일로 보내기</button><button type="button" id="doneClose">이어서 고치기</button></div>
+  </dialog>
+
+  <dialog id="editor" class="pt-editor" aria-label="쪽에 쓰기">
+    <div class="pt-ed-top">
+      <button type="button" id="edPrev" aria-label="앞쪽">◀</button><output id="edNo"></output><button type="button" id="edNext" aria-label="뒤쪽">▶</button>
+      <button type="button" data-zoom="0.6667" aria-label="작게 보기">－</button><button type="button" data-zoom="1.5" aria-label="크게 보기">＋</button>
+      <button type="button" id="edUndo" disabled aria-label="되돌리기">↶<span>되돌리기</span></button>
+      <button type="button" id="edClose" class="pt-main">완료</button>
+    </div>
+    <div class="pt-ed-tools" role="group" aria-label="넣을 것">
+      <button type="button" data-tool="move">옮기기</button><button type="button" data-tool="text">글자</button><button type="button" data-tool="fix">글자 고치기</button><button type="button" data-tool="sign">서명</button><button type="button" data-tool="image">도장·사진</button><button type="button" data-tool="highlight">형광펜</button><button type="button" data-tool="redact">가리기</button><button type="button" data-tool="check">체크</button><button type="button" data-tool="ink">그리기</button><button type="button" data-tool="box">네모</button>
+      <input type="file" id="edFile" accept="image/*" tabindex="-1" aria-label="도장이나 사진 고르기">
+    </div>
+    <div class="pt-ed-panel">
+      <p id="edHint"></p>
+      <textarea id="edText" rows="2" aria-label="넣을 글자" placeholder="여기에 쓰면 쪽에 바로 보여요" hidden></textarea>
+      <span id="edColors" class="pt-colors" role="group" aria-label="색"></span>
+      <button type="button" data-size="0.87" aria-label="작게">작게</button><button type="button" data-size="1.15" aria-label="크게">크게</button>
+      <button type="button" id="edBold" aria-pressed="false">굵게</button>
+      <button type="button" id="edWhite" aria-pressed="false">흰 바탕 지우기</button>
+      <button type="button" id="edAll">모든 쪽에 넣기</button>
+      <button type="button" id="edDelete">지우기</button>
+    </div>
+    <div id="edStage" class="pt-stage"><div id="edPaper" class="pt-paper"><canvas class="pt-base"></canvas><canvas id="edOver"></canvas><div id="edFrame" class="pt-frame" hidden><i></i></div></div></div>
+  </dialog>
+
+  <dialog id="edSign" aria-labelledby="signTitle">
+    <h2 class="pt-title" id="signTitle">서명 그리기</h2>
+    <div class="pt-pad is-empty"><canvas id="signPad" aria-label="서명 그리는 곳"></canvas><span>여기에 손가락이나 마우스로 서명하세요</span></div>
+    <label class="pt-choice"><input type="checkbox" id="signKeep"><span>이 기기에 기억하기 (함께 쓰는 컴퓨터라면 켜지 마세요)</span></label>
+    <div class="pt-actions"><button type="button" id="signCancel">취소</button><button type="button" id="signClear">다시 그리기</button><button type="button" id="signDone" class="pt-main" disabled>넣기</button></div>
+    <div class="pt-actions"><button type="button" id="signOld" hidden>지난 서명 넣기</button><button type="button" id="signForget" hidden>지난 서명 지우기</button></div>
+  </dialog>
+
+  <dialog id="compare" class="pt-compare" aria-labelledby="cmpTitle">
+    <div class="pt-head"><h2 class="pt-title" id="cmpTitle">두 파일 비교</h2><button type="button" id="cmpClose">닫기</button></div>
+    <p class="pt-hint" id="cmpNames"></p>
+    <div class="pt-actions"><button type="button" id="cmpPrev">◀ 앞쪽</button><output id="cmpNo"></output><button type="button" id="cmpNext">뒤쪽 ▶</button><b id="cmpSay" role="status"></b></div>
+    <div><canvas id="cmpView"></canvas></div>
+  </dialog>
+
+  <div id="toast" class="pt-toast" role="status" hidden></div>
+</div>

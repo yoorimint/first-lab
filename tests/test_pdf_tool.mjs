@@ -1,0 +1,55 @@
+// PDF 도구의 계산 부분 (화면·라이브러리 없이): 쪽 번호, 줄·표 되짚기, 글자 인식 층, 기능 목록
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { test } from 'node:test';
+
+const base = new URL('../wordpress/themes/first-lab/tools/pdf/', import.meta.url);
+const load = (name) => import(new URL(`js/${name}.js`, base));
+const { everyN, interleave, parseGroups } = await load('ranges');
+const { asNumber, hiddenText, phrases, toGrid } = await load('text');
+
+test('쪽 번호 적기', () => {
+  assert.deepEqual(parseGroups('1-3, 5', 6), [[0, 1, 2], [4]]);
+  assert.throws(() => parseGroups('9', 6));
+  assert.throws(() => parseGroups('', 6));
+  assert.deepEqual(everyN(5, 2), [[0, 1], [2, 3], [4]]);
+});
+
+test('앞뒤 번갈아 끼우기: 뒷면이 거꾸로 스캔된 경우, 쪽 수가 다른 경우', () => {
+  assert.deepEqual(interleave([1, 2, 3], ['c', 'b', 'a'], true), [1, 'a', 2, 'b', 3, 'c']);
+  assert.deepEqual(interleave([1, 2, 3], ['a'], false), [1, 'a', 2, 3]);
+});
+
+test('엑셀 숫자: 금액은 숫자로, 전화·날짜·0으로 시작하는 번호는 글자로', () => {
+  assert.equal(asNumber('1,234,000원'), 1234000);
+  assert.equal(asNumber('-5'), -5);
+  for (const text of ['010-1234-5678', '2026.12.29', '007', '12-34', '']) assert.equal(asNumber(text), null);
+});
+
+test('표: 비어 있는 칸을 당겨 채우지 않음 (합계 줄)', () => {
+  const cell = (x, text) => ({ x, w: 40, text });
+  assert.deepEqual(toGrid([
+    [cell(0, '품목'), cell(100, '수량'), cell(200, '금액')],
+    [cell(0, '명함'), cell(100, '5'), cell(200, '90,000')],
+    [cell(0, '합계'), cell(200, '90,000')],
+  ])[2], ['합계', '', '90,000']);
+});
+
+const word = (text, x0, x1) => ({ text, bbox: { x0, x1 } });
+const line = { text: '공급받는자: 한빛상사\n', words: [word('공', 0, 10), word('급', 10, 20), word('받는자:', 20, 60), word('한빛', 70, 90), word('상사', 90, 110)], bbox: { x0: 0, x1: 110, y0: 0, y1: 20 }, baseline: { x0: 0, y0: 16, x1: 110, y1: 16 } };
+
+test('글자 인식: 쪼개진 한글을 띄어쓰기대로 붙임', () => {
+  assert.deepEqual(phrases(line), [{ text: '공급받는자:', x0: 0, x1: 60 }, { text: '한빛상사', x0: 70, x1: 110 }]);
+  const code = hiddenText([line], 1, 100);
+  assert.match(code, /^BT\n3 Tr\n/); // 보이지 않는 글자
+  assert.match(code, /1 0 0 1 0\.00 84\.00 Tm <acf5ae09bc1bb294c790003a0020> Tj/);
+});
+
+test('글에 적은 기능 수와 실제 기능 수, 페이지 대표 기능', () => {
+  const source = readFileSync(new URL('js/tasks.js', base), 'utf8');
+  const list = source.slice(source.indexOf('export const GROUPS'), source.indexOf('export const TASKS'));
+  const ids = [...list.matchAll(/^ {4}(\w+): \{/gm)].map((m) => m[1]);
+  const said = readFileSync(new URL('pdf.html', base), 'utf8') + readFileSync(new URL('pages.json', base), 'utf8');
+  for (const [, n] of said.matchAll(/(\d+)가지/g)) assert.equal(Number(n), ids.length);
+  for (const page of Object.values(JSON.parse(readFileSync(new URL('pages.json', base), 'utf8')))) assert.ok(page.type === 'all' || ids.includes(page.type), page.type);
+});

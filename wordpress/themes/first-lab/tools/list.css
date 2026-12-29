@@ -1,0 +1,10 @@
+/* 무료 도구 목록 (/tools/ 와 도구 페이지 아래). 내용: mu-plugins/first-lab-tools.php firstlab_tool_list() */
+.fl-tools{margin-block:0 24px}
+.wp-block-post-content .fl-tools .fl-tools-name{margin:0 0 4px;font-size:15px;font-weight:700;color:#5b606b}
+.wp-block-post-content .fl-tools ul{list-style:none;margin:0;padding:0;border-top:2px solid #16181d}
+.wp-block-post-content .fl-tools li{margin:0;padding:0;border-bottom:1px solid #cfd3db}
+.wp-block-post-content .fl-tools a{display:flex;flex-wrap:wrap;gap:2px 16px;align-items:baseline;padding:14px 4px;color:#16181d;text-decoration:none}
+.fl-tools b{flex:0 0 200px;font-size:18px;line-height:1.4;color:#1746b8}
+.fl-tools span{flex:1 1 260px;font-size:15px;line-height:1.5}
+.fl-tools a:hover b{text-decoration:underline}
+.fl-tools a:focus-visible{outline:3px solid #1746b8;outline-offset:2px}
