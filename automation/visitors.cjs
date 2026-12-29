@@ -2,6 +2,7 @@
 // 켜기:  node automation/visitors.cjs serve <사진 둘 폴더> &
 // 쓰기:  node automation/visitors.cjs <이름> open <주소> [phone|small|pc]   ·   tap x y   ·   type 글   ·   key Enter
 //        folder 폴더 (폴더 고르는 창이 떴을 때. 그 폴더의 복사본으로 하니 진짜 파일은 그대로)   ·   inside (고른 폴더 안이 지금 어떤지)
+//        twice x y (두 번 누르기)   ·   paste 글파일 (여러 줄 붙여 넣기)   ·   swipe x1 y1 x2 y2 (길게 누르지 않고 바로 긋기)
 //        scroll 600   ·   drag x1 y1 x2 y2   ·   files 파일1 파일2 (파일 고르는 창이 떴을 때)   ·   look
 // 명령마다 화면 사진 경로와 일어난 일(파일 창·내려받기·알림)을 알려 준다. 사람 역할과 부탁할 일: automation/visitors.md
 const http = require('node:http');
@@ -51,6 +52,8 @@ if (who !== 'serve') {
   const DO = {
     look: () => {},
     tap: (me, x, y) => (me.touch ? me.page.touchscreen.tap(+x, +y) : me.page.mouse.click(+x, +y)),
+    twice: async (me, x, y) => { if (!me.touch) { await me.page.mouse.dblclick(+x, +y); return; } await me.page.touchscreen.tap(+x, +y); await me.page.waitForTimeout(90); await me.page.touchscreen.tap(+x, +y); },
+    paste: (me, file) => me.page.keyboard.insertText(require('node:fs').readFileSync(file, 'utf8')),
     type: (me, ...words) => me.page.keyboard.type(words.join(' ')),
     key: (me, key) => me.page.keyboard.press(key),
     scroll: (me, by) => me.page.mouse.wheel(0, +by),
@@ -83,13 +86,14 @@ if (who !== 'serve') {
       }, me.folder);
       me.news.push(`폴더 '${me.folder}' 안 (${list.length}개):\n${list.join('\n')}`);
     },
-    drag: async (me, x1, y1, x2, y2) => {
+    swipe: (me, ...spots) => DO.drag(me, ...spots, 0),
+    drag: async (me, x1, y1, x2, y2, hold = 600) => {
       const { mouse } = me.page;
       if (!me.touch) { await mouse.move(+x1, +y1); await mouse.down(); await mouse.move(+x2, +y2, { steps: 12 }); await mouse.up(); return; }
       const cdp = await me.context.newCDPSession(me.page);
       const send = (type, x, y) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x, y }] });
       await send('touchStart', +x1, +y1);
-      await me.page.waitForTimeout(600); // 길게 누름
+      await me.page.waitForTimeout(hold); // 길게 누름
       for (let i = 1; i <= 12; i++) { await send('touchMove', +x1 + ((x2 - x1) * i) / 12, +y1 + ((y2 - y1) * i) / 12); await me.page.waitForTimeout(20); }
       await send('touchEnd');
     },
