@@ -38,3 +38,4 @@
   .mr-pick,.mr-tune{grid-template-columns:1fr}
 }
 .mr #busyText{overflow-wrap:anywhere}
+.mr-tip{margin:12px 0 0;font-size:15px}

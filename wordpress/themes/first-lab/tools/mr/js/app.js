@@ -3,7 +3,7 @@ import { safeName } from '../../pdf/js/output.js';
 import { askOptions, busy, progress, setupUi, showResult, toast } from '../../pdf/js/ui.js';
 import { clock, length, remaining } from '../../video/js/plan.js';
 import { LONGEST, openDesk, readSong, sides } from './desk.js';
-import { sample, splitter } from './libs.js';
+import { sample, splitter, stretcher } from './libs.js';
 import { drawWave, loudness } from './look.js';
 import { toMp3, toWav } from './save.js';
 import { RATE, takeVoice } from './split.js';
@@ -26,29 +26,33 @@ async function take(file, name, from = 0) {
   if (!file) return;
   desk?.pause();
   let stopped = false;
+  let halt;
+  const halted = new Promise((ok) => { halt = ok; });
   const awake = await navigator.wakeLock?.request('screen').catch(() => null); // 화면이 꺼지면 멈추므로
   const made = await busy('노래를 읽는 중', async () => {
     const read = await readSong(file, from);
-    progress(0, '목소리 빼는 프로그램을 받는 중\n(처음 한 번만)');
-    const team = await splitter((r) => progress(r));
+    const team = await splitter((r) => progress(r, r < 1 ? `준비하는 중 ${Math.round(r * 100)}%\n(처음 한 번만 조금 걸려요)` : '거의 준비됐어요'));
     try {
       const began = performance.now();
       const { left, right } = sides(read.song);
-      const done = !stopped && await takeVoice(left, right, team.workers, {
+      const done = !stopped && await Promise.race([halted, takeVoice(left, right, team.workers, {
         into: sides(read.voice), stopped: () => stopped,
         progress: (r) => progress(r, `${name}\n목소리를 빼는 중 ${Math.round(r * 100)}%\n${remaining(r, (performance.now() - began) / 1000)}`),
-      });
+      })]);
       return done && !stopped && read; // 거의 끝날 때 눌러도 그만둠
     } finally { team.close(); }
-  }, { stop: () => { stopped = true; $('busyText').textContent = '그만두는 중'; } });
+  }, { stop: () => { stopped = true; halt(); $('busyText').textContent = '그만두는 중'; } });
   awake?.release();
+  $('why').hidden = Boolean(made) || stopped || Boolean(desk);
   if (!made) {
+    if (!stopped && !desk) { $('why').textContent = $('toast').textContent; $('toast').hidden = true; } // 잠깐 뜨고 사라지지 않게 단추 위에 남김
     showPlaying();
     if (stopped) toast(desk ? `그만뒀어요. 앞 노래(${title})로 돌아왔어요` : '그만뒀어요');
     return;
   }
   desk?.close();
   desk = openDesk(made.song, made.voice);
+  stretcher().catch(() => {}); // 듣다가 키를 처음 바꿀 때 소리가 끊기지 않게 미리 받아 둠
   bars = loudness(sides(made.song), sides(made.voice));
   title = name;
   key = 0;
@@ -73,7 +77,7 @@ async function take(file, name, from = 0) {
 const kind = () => root.querySelector('[name=kind]:checked').value;
 const sound = () => ({ mr: { voice: 0, music: 1 }, guide: { voice: Number($('guide').value) / 100, music: 1 }, voice: { voice: 1, music: 0 }, song: { voice: 1, music: 1 } }[kind()]);
 const setting = () => ({ ...sound(), key, speed: Number($('speed').value) });
-const keyText = (n) => (n ? `${n > 0 ? '+' : '−'}${Math.abs(n)}` : '그대로');
+const keyText = (n) => (n ? `${Math.abs(n)}개 ${n > 0 ? '올림' : '낮춤'}` : '그대로');
 
 function refresh() {
   $('guideRow').hidden = kind() !== 'guide';
@@ -114,7 +118,7 @@ function askSave() {
   const now = { ...setting(), kind: kind() };
   const changed = [key && `키 ${keyText(key)}`, now.speed !== 1 && `빠르기 ${Math.round(now.speed * 100)}%`].filter(Boolean).join(', ');
   askOptions({
-    name: `${NAMES[now.kind]} 저장하기`, button: '만들기', hint: [cut, changed && `${changed}(으)로 저장해요.`, '혼자 연습할 때 쓰세요. 영상에 넣어 올리려면 음반사와 작곡가의 허락이 필요해요.'].filter(Boolean).join(' '),
+    name: `${NAMES[now.kind]} 저장하기`, button: '만들기', hint: [cut, changed && `바꾼 것: ${changed}.`, '혼자 연습할 때 쓰세요. 영상에 넣어 올리려면 음반사와 작곡가의 허락이 필요해요.'].filter(Boolean).join(' '),
     fields: [
       { name: 'what', type: 'radio', label: '무엇을 저장할까요?', options: [['now', `지금 고른 소리 (${NAMES[now.kind]})`], ['both', 'MR과 목소리를 따로 (파일 2개)']], start: 'now' },
       { name: 'type', type: 'radio', label: '파일 종류', options: [['mp3', 'MP3 (작고 어디서나 열림)'], ['wav', 'WAV (편집용, 큼)']], start: 'mp3' },

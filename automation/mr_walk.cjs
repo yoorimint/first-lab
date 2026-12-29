@@ -18,14 +18,17 @@ async function walk(browser, name, option) {
   await page.waitForSelector('.pt.is-ready');
   for (const [file, says] of [['그림.jpg', '사진이에요'], ['깨진.mp3', '깨졌거나']]) {
     await page.setInputFiles('#file', { name: file, mimeType: file.endsWith('jpg') ? 'image/jpeg' : 'audio/mpeg', buffer: Buffer.from('노래 아님') });
-    await page.waitForSelector('#toast:not([hidden])');
-    check(`${name} 잘못 넣은 ${file}`, (await page.innerText('#toast')).includes(says) && await page.isVisible('#pickFile'), await page.innerText('#toast'));
+    await page.waitForSelector('#why:not([hidden])');
+    check(`${name} 잘못 넣은 ${file}`, (await page.innerText('#why')).includes(says) && await page.isVisible('#pickFile') && !await page.isVisible('#toast'), await page.innerText('#why'));
+    await page.evaluate(() => { document.getElementById('why').hidden = true; });
   }
   await page.click('#trySample');
   await page.waitForFunction(() => /빼는 중 \d/.test(document.getElementById('busyText').textContent), null, { timeout: 60000 });
+  const pressed = Date.now();
   await page.click('#busyStop');
   await page.waitForSelector('#toast:not([hidden])');
-  check(`${name} 그만두기`, await page.innerText('#toast') === '그만뒀어요' && await page.isVisible('#pickFile'));
+  const wait = Date.now() - pressed;
+  check(`${name} 그만두기`, wait < 1500 && await page.innerText('#toast') === '그만뒀어요' && await page.isVisible('#pickFile'), `${wait}ms`);
   await page.click('#trySample');
   await page.waitForSelector('#work:not([hidden])', { timeout: 90000 });
   await page.screenshot({ path: path.join(dir, `${name}-work.png`) });
@@ -37,7 +40,7 @@ async function walk(browser, name, option) {
   await page.click('#keyDown');
   await page.waitForTimeout(1500);
   const after = await time();
-  check(`${name} 듣는 중 키 바꾸기`, before >= 1 && after > before && await page.innerText('#play') === '멈추기' && await page.innerText('#key') === '−2', `${before}초 → ${after}초`);
+  check(`${name} 듣는 중 키 바꾸기`, before >= 1 && after > before && await page.innerText('#play') === '멈추기' && await page.innerText('#key') === '2개 낮춤', `${before}초 → ${after}초`);
 
   const save = async (what, type) => {
     await page.click('#save');
@@ -45,6 +48,7 @@ async function walk(browser, name, option) {
     await page.check(`[value=${type}]`);
     await page.click('#askGo');
     await page.waitForSelector('#done[open]', { timeout: 60000 });
+    check(`${name} 저장 창에서 Enter 로 바로 저장`, await page.evaluate(() => document.activeElement.id) === 'doneSave');
     const files = await page.evaluate(async () => { // 저장 창에 있는 소리를 직접 풀어 봄
       const audio = await new OfflineAudioContext(2, 1, 44100).decodeAudioData(await (await fetch(document.getElementById('doneVideo').src)).arrayBuffer());
       const side = audio.getChannelData(0);

@@ -2,11 +2,12 @@
   <section id="start" class="pt-start" aria-label="노래 넣기">
     <div class="pt-hello">
       <p class="pt-ask" id="askJob">어떤 노래로 할까요?</p>
+      <p class="pt-cut" id="why" role="status" hidden></p>
       <div class="pt-quick" role="group" aria-labelledby="askJob">
         <button type="button" id="pickFile"><b>노래 파일 고르기</b><span>MP3, M4A, WAV, 동영상</span></button>
         <button type="button" id="trySample"><b>예시로 먼저 해 보기</b><span>11초짜리 노래</span></button>
       </div>
-      <p class="mr-note">유튜브 주소는 안 되고, 내 기기에 있는 파일만 돼요. 한 번에 10분까지예요. 4분짜리 노래면 PC에서 1분 남짓, 휴대폰에서는 몇 분 걸려요. 그동안 화면을 켜 두세요.</p>
+      <p class="mr-note">유튜브 주소는 안 돼요. 음원 사이트에서 산 MP3나 직접 녹음한 파일을 넣으세요. 한 번에 10분까지예요. 4분짜리 노래면 PC에서 1분 남짓, 휴대폰에서는 몇 분 걸려요. 그동안 화면을 켜 두세요.</p>
       <input type="file" id="file" accept="audio/*,video/*,.m4a,.mp3,.wav,.ogg,.flac" hidden>
     </div>
     <noscript><p class="pt-say">자바스크립트를 켜야 쓸 수 있어요.</p></noscript>
@@ -35,6 +36,7 @@
         <div role="group" aria-labelledby="keyName"><b id="keyName">키</b><p><button type="button" id="keyDown" aria-label="반음 내리기">−</button><output id="key">그대로</output><button type="button" id="keyUp" aria-label="반음 올리기">+</button></p></div>
         <label class="pt-field">빠르기<select id="speed"><option value="0.7">70% (연습용)</option><option value="0.8">80%</option><option value="0.9">90%</option><option value="1" selected>그대로</option><option value="1.1">110%</option><option value="1.2">120%</option></select></label>
       </div>
+      <p class="mr-tip">저장할 때 MR과 목소리를 둘 다 고를 수 있어요.</p>
     </div>
   </section>
 

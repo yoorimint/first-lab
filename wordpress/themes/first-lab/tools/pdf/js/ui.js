@@ -124,6 +124,7 @@ export function showResult(files) {
   $('done').showModal();
   $('doneText').setSelectionRange(0, 0);
   $('doneText').scrollTop = 0;
+  $('done').querySelector('.pt-main').focus({ preventScroll: true }); // 자판만 쓰는 사람도 바로 저장
 }
 
 /** 사진·영상·소리 하나를 만들었으면 저장하기 전에 보여 줌. 문서는 look(첫 쪽 그림)이 있으면 그것을 */
