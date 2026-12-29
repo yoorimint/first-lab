@@ -1,0 +1,115 @@
+<div class="dt alignfull" data-type="{type}">
+  <section id="dt-form" class="dt-form" aria-label="내용 적기">
+    <div class="dt-head">
+      <h2 class="dt-title">내용 적기</h2>
+      <div class="dt-actions">
+        <button type="button" id="openDocs">지난 문서 <b id="docCount">0</b></button>
+        <button type="button" id="newDoc">새로 쓰기</button>
+      </div>
+    </div>
+
+    <div class="dt-tabs" role="radiogroup" aria-label="문서 종류">
+      <label><input type="radio" name="type" value="quote" id="typeQuote"><span>견적서</span></label>
+      <label><input type="radio" name="type" value="statement" id="typeStatement"><span>거래명세서</span></label>
+    </div>
+
+    <fieldset>
+      <legend>받는 곳</legend>
+      <div class="dt-grid">
+        <label class="dt-wide">상호 또는 이름<input id="clientName" data-bind="client.name" list="clientList" autocomplete="off"></label>
+        <label>담당자<input id="clientPerson" data-bind="client.person" autocomplete="off" placeholder="예: 김담당 과장"></label>
+        <label>연락처<input id="clientTel" data-bind="client.tel" autocomplete="off" inputmode="tel"></label>
+        <label>사업자등록번호<input id="clientBiz" data-bind="client.bizNo" data-format="biz" inputmode="numeric" autocomplete="off"><small class="dt-warn" hidden>번호를 다시 확인해 주세요</small></label>
+        <label>주소<input id="clientAddr" data-bind="client.addr" autocomplete="off"></label>
+      </div>
+      <datalist id="clientList"></datalist>
+    </fieldset>
+
+    <fieldset>
+      <legend>품목</legend>
+      <div class="dt-segments" role="radiogroup" aria-label="부가세">
+        <label><input type="radio" name="vat" value="add" id="vatAdd"><span>부가세 별도</span></label>
+        <label><input type="radio" name="vat" value="incl" id="vatIncl"><span>부가세 포함</span></label>
+        <label><input type="radio" name="vat" value="none" id="vatNone"><span>부가세 없음</span></label>
+      </div>
+      <div id="items"></div>
+      <div class="dt-actions">
+        <button type="button" id="addItem">품목 추가</button>
+        <button type="button" id="addDiscount">할인 추가</button>
+      </div>
+      <dl class="dt-sum">
+        <div><dt>공급가액</dt><dd id="sumSupply">0원</dd></div>
+        <div><dt>세액</dt><dd id="sumTax">0원</dd></div>
+        <div class="dt-big"><dt>합계</dt><dd id="sumTotal">0원</dd></div>
+      </dl>
+    </fieldset>
+
+    <fieldset>
+      <legend>날짜와 조건</legend>
+      <div class="dt-grid">
+        <label><span id="dateLabel">날짜</span><input id="docDate" type="date" data-bind="date"></label>
+        <label>문서 번호<input id="docNo" data-bind="no" autocomplete="off"></label>
+        <label data-only="quote">유효기간 (일)<input id="validDays" data-bind="validDays" inputmode="numeric" autocomplete="off"></label>
+        <label data-only="quote">납기<input id="delivery" data-bind="delivery" autocomplete="off" placeholder="예: 발주 후 7일"></label>
+        <label data-only="quote" class="dt-wide">결제조건<input id="payment" data-bind="payment" autocomplete="off" placeholder="예: 납품 후 현금"></label>
+        <label data-only="statement">전미수금<input id="prevDue" data-bind="prevDue" data-format="money" inputmode="numeric" autocomplete="off"></label>
+        <label data-only="statement">입금액<input id="paid" data-bind="paid" data-format="money" inputmode="numeric" autocomplete="off"></label>
+        <label class="dt-wide">비고<textarea id="memo" data-bind="memo" rows="2"></textarea></label>
+        <label class="dt-wide dt-check" data-only="statement"><input type="checkbox" id="twoCopies" data-bind="twoCopies">2부로 만들기 (공급받는자용, 공급자용)</label>
+      </div>
+      <p class="dt-note" data-only="statement">거래명세서는 세금계산서가 아니에요. 세금계산서를 발급할 거래라면 따로 발급해야 해요.</p>
+    </fieldset>
+
+    <fieldset>
+      <legend>내 사업자 정보</legend>
+      <p class="dt-note">한 번 적으면 다음 문서에도 그대로 들어가요.</p>
+      <div class="dt-grid">
+        <label>상호<input id="myName" data-bind="supplier.name" autocomplete="organization"></label>
+        <label>대표자<input id="myCeo" data-bind="supplier.ceo" autocomplete="off"></label>
+        <label>사업자등록번호<input id="myBiz" data-bind="supplier.bizNo" data-format="biz" inputmode="numeric" autocomplete="off"><small class="dt-warn" hidden>번호를 다시 확인해 주세요</small></label>
+        <label>전화<input id="myTel" data-bind="supplier.tel" inputmode="tel" autocomplete="off"></label>
+        <label class="dt-wide">주소<input id="myAddr" data-bind="supplier.addr" autocomplete="off"></label>
+        <label>업태<input id="myType" data-bind="supplier.bizType" autocomplete="off"></label>
+        <label>종목<input id="myItem" data-bind="supplier.bizItem" autocomplete="off"></label>
+        <label class="dt-wide">입금계좌<input id="myBank" data-bind="supplier.bank" autocomplete="off" placeholder="은행, 계좌번호, 예금주"></label>
+      </div>
+      <div class="dt-actions">
+        <label class="dt-button">도장 사진 넣기<input type="file" id="stampFile" accept="image/png,image/jpeg,image/webp"></label>
+        <button type="button" id="stampClear" hidden>도장 빼기</button>
+      </div>
+    </fieldset>
+    <p class="dt-note" id="storageNote">적은 내용은 이 기기에만 저장되고 서버로 보내지 않아요. 브라우저 기록을 지우거나 아이폰에서 오래 안 쓰면 사라질 수 있으니, 중요한 문서는 PDF나 백업 파일로 남겨 두세요.</p>
+  </section>
+
+  <section id="dt-preview" class="dt-preview" aria-label="완성된 문서">
+    <div class="dt-follow">
+    <div class="dt-save">
+      <button type="button" class="dt-primary" data-save="pdf">PDF 저장</button>
+      <button type="button" data-save="png">사진 저장</button>
+      <button type="button" data-share="pdf" hidden>보내기</button>
+      <button type="button" id="toStatement">거래명세서로 바꾸기</button>
+    </div>
+    <p id="inAppNote" class="dt-on-desk" hidden>지금 보는 앱 안에서는 파일 저장이 안 될 수 있어요. 크롬이나 사파리에서 이 페이지를 열어 주세요.</p>
+    <p id="sampleNote" class="dt-on-desk" hidden>아래는 예시예요. 내용을 적으면 내 문서로 바뀌어요.</p>
+    <div id="pages"></div>
+    </div>
+    <noscript><p class="dt-on-desk">자바스크립트를 켜야 문서를 만들 수 있어요. 아래 엑셀 양식은 그대로 받을 수 있어요.</p></noscript>
+  </section>
+
+  <div class="dt-bar" role="group" aria-label="빠른 저장">
+    <output id="barTotal">0원</output>
+    <button type="button" id="goPreview">문서 보기</button>
+    <button type="button" class="dt-primary" data-save="pdf">PDF 저장</button>
+  </div>
+
+  <dialog id="docs" aria-labelledby="docsTitle">
+    <div class="dt-head"><h2 class="dt-title" id="docsTitle">지난 문서</h2><button type="button" id="closeDocs">닫기</button></div>
+    <input id="docSearch" type="search" placeholder="거래처, 품목, 번호로 찾기" aria-label="지난 문서 찾기">
+    <ul id="docList"></ul>
+    <div class="dt-actions">
+      <button type="button" id="backup">백업 파일 저장</button>
+      <label class="dt-button">백업 불러오기<input type="file" id="restore" accept=".json,application/json"></label>
+    </div>
+  </dialog>
+  <div id="toast" class="dt-toast" role="status" hidden><span></span><button type="button" hidden>되돌리기</button></div>
+</div>

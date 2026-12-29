@@ -219,6 +219,10 @@
 - 글 31편에 새 세율을 넣음. 검사: condition_gate.DATED_MISSING(12/30 부터, 새 세율 없이 3.3%만 말하는 글) + KNOWN_WRONG('개편안'으로 남은 문장).
 - 계산기 화면 글(wordpress/pages/freelancer-tax-calculator.html)은 전체 배포라 12/29 02시대에 올림 — 안 올리면 12/30 부터 test_calculator_notes_pass_known_wrong 이 막음.
 
-## 12/29 별도 웹 도구 시험 (퍼스트랩과 사이트·저장소 따로)
-- 운영자 '견적서 거래명세서 시험판부터 만들어봐': 파일을 이용자 기기 안에서만 처리하는 웹 도구. 하나씩 완성·시험한 뒤 다음 것(PDF 합치기·나누기 → HWP 보기·변환 → 사진 표를 엑셀로).
-- 시험판 파일 전체는 claude.ai 아티팩트 '견적서 거래명세서'에 있음 (이 저장소에는 넣지 않음). 주소·새 저장소는 운영자가 시험해 본 뒤 정함.
+## 12/29 웹 도구 (견적서·거래명세서 만들기) — 퍼스트랩에 공개
+- 운영자 '견적서 거래명세서 시험판부터 만들어봐' → '실제폰환경으로도 테스트해라' → '니가 테스트 다 하고 완성되면 사이트에 올려라, 이것만 띡 올리지 말고 seo geo aeo 생각해서 제목과 내용 풍부하게'.
+- 주소: /estimate/ (견적서), /transaction-statement/ (거래명세서). 파일은 이용자 브라우저 안에서만 처리, 서버로 안 보냄.
+- 구조: 테마 `tools/documents/` (pages.json 제목·설명, <주소>.html 설명 글, app.html·js·tool.css 도구, files 엑셀 양식) + `mu-plugins/first-lab-tools.php` (페이지 자동 생성·검색 정보). 파일만 고쳐 올리면 빠른 배포로 바뀜.
+- 엑셀 양식은 `automation/make_document_forms.py` 로 다시 만듦. 검사: tests/test_tools.py, tests/test_documents_tool.mjs.
+- 도구 화면은 글처럼 iframe 에 넣지 않음 (12/1 '계산기만 스크롤된다' 재발 방지).
+- 다음 도구 순서: PDF 합치기·나누기 → HWP 보기·변환 → 사진 표를 엑셀로. 새 도구는 tools/<이름>/ 폴더를 같은 모양으로 추가.

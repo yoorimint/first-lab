@@ -1,0 +1,89 @@
+/* 견적서·거래명세서 도구. 테마와 섞이지 않게 모두 .dt 안에서만 (화면 구조: app.html, 동작: js/) */
+.dt{--ink:#16181d;--soft:#5b606b;--line:#cfd3db;--blue:#1746b8;--red:#c4281c;
+  display:grid;grid-template-columns:minmax(0,1fr);margin-block:24px 0;background:#fff;color:var(--ink);font-size:16px;line-height:1.5;word-break:keep-all;overflow-wrap:anywhere}
+.dt,.dt *{box-sizing:border-box;min-width:0}
+.dt [hidden]{display:none!important}
+.dt .dt-title{margin:0;padding:0;border:0;font-size:22px;line-height:1.3;font-weight:700}
+
+.dt-form{padding:24px max(16px,4vw) 32px;display:grid;gap:26px;align-content:start;border-top:1px solid var(--line);scroll-margin-top:8px}
+.dt-head{display:flex;flex-wrap:wrap;gap:12px;justify-content:space-between;align-items:center}
+.dt fieldset{border:0;border-top:2px solid var(--ink);margin:0;padding:0}
+.dt legend{float:left;width:100%;font-size:19px;font-weight:700;padding:12px 0 8px}
+.dt legend+*{clear:both}
+.dt-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.dt-wide{grid-column:1/-1}
+.dt label{font-size:14px;color:var(--soft)}
+.dt input:not([type=radio],[type=checkbox],[type=file]),.dt textarea{display:block;width:100%;min-height:44px;margin:4px 0 0;padding:9px 11px;font:inherit;font-size:16px;color:var(--ink);background:#fff;border:1px solid var(--line);border-radius:4px}
+.dt textarea{resize:vertical}
+.dt input[type=file]{position:absolute;opacity:0;width:1px;height:1px}
+.dt .dt-check{display:flex;align-items:center;gap:10px;min-height:44px;color:var(--ink);font-size:16px}
+.dt-check input{width:20px;height:20px;accent-color:var(--blue)}
+.dt .dt-note{margin:0;font-size:14px;line-height:1.5;color:var(--soft);max-width:62ch}
+.dt fieldset .dt-note{margin-bottom:12px}.dt .dt-grid+.dt-note{margin:12px 0 0}
+.dt-warn{color:var(--red);font-size:13px}
+
+.dt button,.dt .dt-button{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:44px;padding:8px 14px;font:inherit;font-weight:600;font-size:15px;color:var(--ink);background:#fff;border:1px solid var(--line);border-radius:4px;cursor:pointer}
+.dt button:hover,.dt .dt-button:hover{border-color:var(--ink)}
+.dt .dt-primary{background:var(--red);border-color:var(--red);color:#fff}
+.dt .dt-primary:hover{background:#a81f15;border-color:#a81f15}
+.dt button:disabled{opacity:.55;cursor:default}
+.dt-actions{display:flex;flex-wrap:wrap;gap:8px}
+.dt-grid+.dt-actions,#items+.dt-actions{margin-top:14px}
+.dt :is(button,input,textarea):focus-visible,.dt-button:focus-within,:is(.dt-tabs,.dt-segments) label:focus-within{outline:3px solid var(--blue);outline-offset:2px}
+
+.dt-tabs,.dt-segments{position:relative;display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);border:1px solid var(--ink);border-radius:4px;overflow:hidden}
+.dt-tabs input,.dt-segments input{position:absolute;opacity:0}
+.dt-tabs span,.dt-segments span{display:grid;place-items:center;min-height:44px;padding:6px;text-align:center;font-weight:600;color:var(--ink);cursor:pointer}
+.dt-tabs span{min-height:54px;font-size:19px;font-weight:700}
+.dt-segments span{font-size:15px}
+:is(.dt-tabs,.dt-segments) label+label{border-inline-start:1px solid var(--ink)}
+:is(.dt-tabs,.dt-segments) :checked+span{background:var(--ink);color:#fff}
+
+.dt-item{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:8px;padding:14px 0;border-bottom:1px solid var(--line)}
+.dt-item label{grid-column:span 2}
+.dt-item .dt-wide{grid-column:1/-1}
+.dt-item .dt-half{grid-column:span 3}
+.dt-item output{grid-column:span 4;align-self:center;font-weight:600;font-size:17px}
+.dt-item .dt-remove{grid-column:span 2}
+.dt-discount .dt-wide input,.dt-discount output{color:var(--red)}
+.dt .dt-sum{margin:16px 0 0;display:grid;gap:4px}
+.dt-sum div{display:flex;justify-content:space-between}
+.dt-sum dt{color:var(--soft);font-weight:400}.dt-sum dd{margin:0;font-weight:600}
+.dt-sum .dt-big{border-top:1px solid var(--ink);padding-top:8px;margin-top:4px;font-size:24px}
+.dt-big :is(dt,dd){color:var(--ink);font-weight:700}
+
+.dt-preview{background:var(--blue);padding:20px max(16px,4vw) 28px;scroll-margin-top:8px}
+.dt-save{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:16px}
+.dt .dt-on-desk{margin:0 0 12px;color:#fff;font-weight:600;line-height:1.5}
+#pages{display:grid;gap:20px;justify-items:center;min-height:min(140vw,600px);align-content:start}
+#pages canvas{display:block;width:100%;max-width:794px;height:auto;background:#fff;box-shadow:6px 8px 0 rgb(0 0 0/.22)}
+.dt-bar{position:sticky;bottom:0;z-index:2;display:flex;gap:8px;align-items:center;padding:8px 16px calc(8px + env(safe-area-inset-bottom,0px));background:#fff;border-top:2px solid var(--ink)}
+.dt-bar output{flex:1;font-weight:700;font-size:18px;white-space:nowrap}
+
+.dt dialog{width:min(640px,calc(100vw - 32px));max-height:85vh;padding:20px;border:0;border-radius:6px;background:#fff;color:var(--ink)}
+.dt dialog::backdrop{background:rgb(0 0 0/.55)}
+.dt #docList{list-style:none;margin:14px 0;padding:0}
+.dt #docList li{padding:12px 0;border-top:1px solid var(--line);display:grid;gap:8px;line-height:1.5}
+.dt-line{display:flex;justify-content:space-between;gap:12px;font-weight:600}
+.dt-line span:last-child{white-space:nowrap}
+.dt-toast{position:fixed;z-index:5;left:50%;bottom:84px;transform:translateX(-50%);display:flex;gap:14px;align-items:center;width:max-content;max-width:calc(100vw - 32px);padding:10px 16px;border-radius:4px;background:var(--ink);color:#fff}
+.dt .dt-toast button{min-height:36px;background:none;color:#fff;border-color:#8b909c}
+
+@media(min-width:1000px){
+  .dt{grid-template-columns:minmax(0,11fr) minmax(0,12fr);max-width:1280px;border:1px solid var(--line)}
+  .dt-form{padding:28px 32px 40px;border-top:0}
+  .dt-preview{padding:24px 28px 40px}
+  /* 안쪽 스크롤 없이, 왼쪽을 적는 동안 문서가 따라옴 */
+  .dt-follow{position:sticky;top:16px}
+  .dt-bar{display:none}
+  .dt-toast{bottom:28px}
+}
+
+.wp-block-post-title{word-break:keep-all}
+/* 도구 위 한 줄 설명: 도구가 첫 화면에 보이게 짧고 작게 */
+.wp-block-post-content p.dt-lead{margin-top:0;font-size:17px;line-height:1.65}
+
+/* 설명 글의 예시 그림 */
+.dt-sample{margin-block:1.2em}
+.dt-sample img{display:block;width:100%;max-width:560px;height:auto;margin-inline:auto;border:1px solid #cfd3db}
+.dt-sample figcaption{margin-top:.5em;text-align:center;font-size:.85em;color:#5b606b}
