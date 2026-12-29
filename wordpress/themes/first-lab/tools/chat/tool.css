@@ -1,0 +1,39 @@
+/* 카톡 대화 정리 도구. 나머지 모양은 PDF 도구의 tool.css 를 같이 씀 (pages.json 의 uses) */
+.pt .kc-how{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;margin:14px 0 0}
+.pt .kc-how button{background:none;border-color:#fff;color:#fff}
+.kc .pt-quick{min-height:0}
+.kc-work{display:grid;grid-template-columns:minmax(270px,340px) minmax(0,1fr);align-items:start}
+.kc-pick{display:grid;gap:14px;padding:20px max(14px,2vw) 24px max(14px,4vw)}
+.pt .kc-room{display:flex;flex-direction:column;margin:0}
+.kc-room b{font-size:19px;line-height:1.35}
+.kc-room span{color:var(--soft);font-size:15px}
+.kc-topics{display:flex;flex-wrap:wrap;gap:6px}
+.kc-days div{display:grid;grid-template-columns:1fr auto;gap:6px 8px;align-items:center;margin-top:6px}
+.pt .kc-days input{width:100%;min-height:44px;padding:6px 10px;font:inherit;color:var(--ink);background:#fff;border:1px solid var(--line);border-radius:4px}
+.kc-pick details{border-top:1px solid var(--line);padding-top:4px}
+.kc-pick summary{padding:10px 0;font-weight:600;cursor:pointer}
+.kc-room-view{padding:14px max(14px,4vw) 28px max(14px,2vw);background:#e4e9f2;min-height:420px}
+.kc-list{display:flex;flex-direction:column;align-items:flex-start;gap:5px;max-width:720px;margin-top:10px}
+.kc-day,.kc-note{align-self:center;margin:12px 0 4px;font-size:14px;color:var(--soft);text-align:center}
+.kc-day{font-weight:600;color:var(--ink)}
+.kc-note{margin:4px 0}
+.kc-who{margin:8px 0 0;font-size:14px;font-weight:600;color:var(--soft)}
+.kc-row{display:flex;align-items:flex-end;gap:6px;max-width:88%}
+.kc-row time{flex:none;font-size:13px;color:var(--soft)}
+.kc-row.is-mine{align-self:flex-end;flex-direction:row-reverse}
+.pt .kc-say{display:block;min-height:0;padding:8px 12px;border:0;border-radius:10px;font-size:16px;font-weight:400;line-height:1.45;text-align:left;white-space:pre-wrap;background:#fff}
+.pt .is-mine .kc-say{background:#ffe95c}
+.pt .kc-say.is-soft{color:var(--soft)}
+.pt .kc-say.is-marked{box-shadow:0 0 0 2px var(--red)}
+.kc-say mark{padding:0;background:#ffc04d;color:inherit}
+.kc-do{display:flex;flex-wrap:wrap;gap:6px;margin:2px 0 8px}
+.kc-do.is-mine{align-self:flex-end;justify-content:flex-end}
+.pt #more{margin-top:14px;width:100%;max-width:720px}
+.pt #how ol{margin:16px 0 12px;padding-left:22px}
+.pt #how li{margin:8px 0}
+.pt #how button[aria-pressed=true]{background:var(--ink)}
+@media (max-width:760px){
+  .kc-work{display:block}
+  .kc-pick{padding:16px 14px 18px}
+  .kc-room-view{padding:12px 14px 24px}
+}

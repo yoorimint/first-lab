@@ -53,14 +53,14 @@ export function docxFile(body) {
 const column = (i) => (i < 26 ? '' : String.fromCharCode(64 + Math.floor(i / 26))) + String.fromCharCode(65 + (i % 26));
 
 const [NUMBER, LINED, LINED_NUMBER] = [1, 2, 3]; // 아래 styles.xml 의 cellXfs 차례
-/** sheets: [{ name, rows: [[글자, …], …] }] */
+/** sheets: [{ name, rows: [[글자, …], …], plain }]. plain 이면 숫자로 바꾸지 않고 적힌 그대로 (대화 글) */
 export function xlsx(sheets) {
-  const sheet = ({ rows }) => {
-    const cols = Math.max(1, ...rows.map((r) => r.length));
-    const width = (c) => Math.min(50, Math.max(9, ...rows.filter((r) => r.length > 1 && r.filter(Boolean).length > 1).flatMap((r) => (r[c] ?? '').split('\n').map((t) => [...t].reduce((n, ch) => n + (ch > '\u00ff' ? 2 : 1), 2)))));
+  const sheet = ({ rows, plain }) => {
+    const cols = rows.reduce((n, r) => Math.max(n, r.length), 1); // 줄이 십만 개여도 되게 펼치지 않음
+    const width = (c) => Math.min(50, rows.filter((r) => r.length > 1 && r.filter(Boolean).length > 1).flatMap((r) => (r[c] ?? '').split('\n').map((t) => [...t].reduce((n, ch) => n + (ch > '\u00ff' ? 2 : 1), 2))).reduce((a, b) => Math.max(a, b), 9));
     const cell = (text, c, r, line) => {
       const at = `r="${column(c)}${r + 1}"`;
-      const n = asNumber(text);
+      const n = plain ? null : asNumber(text);
       if (!text) return line ? `<c ${at} s="${LINED}"/>` : '';
       return n === null ? `<c ${at} s="${line ? LINED : 0}" t="inlineStr"><is><t xml:space="preserve">${esc(text)}</t></is></c>` : `<c ${at} s="${line ? LINED_NUMBER : NUMBER}"><v>${n}</v></c>`;
     };

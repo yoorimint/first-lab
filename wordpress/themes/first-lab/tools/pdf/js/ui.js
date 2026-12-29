@@ -126,9 +126,9 @@ export function showResult(files) {
   $('doneText').scrollTop = 0;
 }
 
-/** 사진·영상·소리 하나를 만들었으면 저장하기 전에 보여 줌 */
+/** 사진·영상·소리 하나를 만들었으면 저장하기 전에 보여 줌. 문서는 look(첫 쪽 그림)이 있으면 그것을 */
 function showPreview(files) {
-  const one = files.length === 1 && !files[0].pieces ? files[0].blob : null;
+  const one = files.length === 1 && !files[0].pieces ? files[0].look ?? files[0].blob : null;
   for (const [id, kind] of [['donePic', /^image\//], ['doneVideo', /^(video|audio)\//]]) {
     if ($(id).src) URL.revokeObjectURL($(id).src.split('#')[0]);
     $(id).hidden = !kind.test(one?.type);

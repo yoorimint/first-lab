@@ -67,7 +67,7 @@ $db['posts'][1]->post_name   = 'x__trashed'; // 첫 페이지를 버림
 $db['posts'][1]->post_status = 'trash';
 firstlab_tools_sync();
 $out['sync']['trashed'] = array( $db['posts'][1]->post_status, count( $db['posts'] ) ); // 관리자가 버린 것은 되살리지 않음
-$GLOBALS['db'] = array( 'posts' => array( 9 => (object) array( 'ID' => 9, 'post_name' => 'estimate', 'post_status' => 'publish', 'post_content' => '다른 글' ) ), 'options' => array(), 'writes' => 0 );
+$GLOBALS['db'] = array( 'posts' => array( 900 => (object) array( 'ID' => 900, 'post_name' => 'estimate', 'post_status' => 'publish', 'post_content' => '다른 글' ) ), 'options' => array(), 'writes' => 0 );
 firstlab_tools_sync();
-$out['sync']['taken'] = $GLOBALS['db']['posts'][9]->post_content; // 같은 주소의 다른 페이지를 덮어쓰지 않음
+$out['sync']['taken'] = $GLOBALS['db']['posts'][900]->post_content; // 같은 주소의 다른 페이지를 덮어쓰지 않음
 echo json_encode( $out, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES );

@@ -9,12 +9,13 @@ import subprocess
 import unittest
 import zipfile
 from pathlib import Path
+from urllib.parse import quote
 
 ROOT = Path(__file__).resolve().parent.parent
 THEME = ROOT / "wordpress" / "themes" / "first-lab"
 TOOLS = THEME / "tools"
 TOOL = TOOLS / "documents"
-APPS = {"documents": r"\.dt|#(pages|items)|post-title", "pdf": r"\.pt|#[a-z]", "hwp": r"\.(pt|hw)\b|\.hw-", "photo": r"\.(pt|ph)\b|\.ph-", "font": r"\.(pt|hf)\b|\.hf-", "video": r"\.(pt|vd)\b|\.vd-"}  # 도구 폴더 → tool.css 가 건드려도 되는 곳
+APPS = {"documents": r"\.dt|#(pages|items)|post-title", "pdf": r"\.pt|#[a-z]", "hwp": r"\.(pt|hw)\b|\.hw-", "photo": r"\.(pt|ph)\b|\.ph-", "font": r"\.(pt|hf)\b|\.hf-", "video": r"\.(pt|vd)\b|\.vd-", "chat": r"\.(pt|kc)\b|\.kc-"}  # 도구 폴더 → tool.css 가 건드려도 되는 곳
 
 
 @unittest.skipUnless(shutil.which("php"), "php 없음")
@@ -94,7 +95,7 @@ class ToolPagesTest(unittest.TestCase):
 
     def test_links_between_pages(self):
         """글 안의 링크가 없는 도구 페이지·자리를 가리키지 않게."""
-        known = set(self.out["pages"]) | {"calculators", "vat-calculator"}
+        known = set(self.out["pages"]) | {"calculators", "vat-calculator", quote("간이대지급금")}  # 뒤의 것은 공개된 글
         for slug, page_html in self.out["html"].items():
             for target, spot in re.findall(r'href="(?:/([^"/]+)/)?(?:#([^"]+))?"', page_html):
                 self.assertIn(target or slug, known, f"{slug} 글의 링크")
@@ -104,7 +105,7 @@ class ToolPagesTest(unittest.TestCase):
 
 class ToolFilesTest(unittest.TestCase):
     def test_calculation(self):
-        for name in ("test_documents_tool.mjs", "test_pdf_tool.mjs", "test_hwp_tool.mjs", "test_photo_tool.mjs", "test_font_tool.mjs", "test_video_tool.mjs"):
+        for name in ("test_documents_tool.mjs", "test_pdf_tool.mjs", "test_hwp_tool.mjs", "test_photo_tool.mjs", "test_font_tool.mjs", "test_video_tool.mjs", "test_chat_tool.mjs"):
             run = subprocess.run(["node", "--test", str(ROOT / "tests" / name)], capture_output=True, text=True)
             self.assertEqual(run.returncode, 0, run.stdout[-2000:] + run.stderr[-500:])
 
