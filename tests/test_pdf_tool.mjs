@@ -80,3 +80,16 @@ test('방문자에게 영어 오류를 그대로 보이지 않음', async () => 
   assert.equal(reason(new Error('이 문서에는 글자가 없어요')), '이 문서에는 글자가 없어요');
   assert.match(reason(new RangeError('Invalid array length')), /^처리하지 못했어요/);
 });
+
+test('쪽 순서를 바꿔 저장: 한 파일을 거꾸로·하나만 옮겨도 멈추지 않고 그 순서대로 (12/29 전체 조합 시험)', async () => {
+  const { buildPdf } = await load('build');
+  const { PDFDocument } = await (await load('libs')).pdfLib();
+  const doc = await PDFDocument.create();
+  for (let i = 1; i <= 12; i++) doc.addPage([100 + i, 200]); // 너비로 쪽을 알아봄
+  const sources = new Map([['a', { id: 'a', bytes: await doc.save(), count: 12 }]]);
+  const all = Array.from({ length: 12 }, (_, i) => i);
+  for (const order of [[...all].reverse(), [...all.slice(1), 0], [1, 0, ...all.slice(2)]]) {
+    const out = await PDFDocument.load(await buildPdf(order.map((index) => ({ src: 'a', index, rotate: 0, marks: [] })), sources));
+    assert.deepEqual(out.getPages().map((p) => p.getWidth() - 101), order);
+  }
+});

@@ -86,7 +86,7 @@ async function dropInnerLinks(page) {
 const isWhole = (pages, source) => pages.length === source.count && pages.every((p) => p.src === source.id) && new Set(pages.map((p) => p.index)).size === pages.length;
 
 async function pagesInPlace(doc, pages) {
-  const { PDFName } = await pdfLib();
+  const { PDFName, PDFNumber } = await pdfLib();
   const all = doc.getPages();
   if (pages.some((p, i) => p.index !== i)) {
     for (const page of all) { // 묶음에서 물려받던 값(용지 크기·글꼴)을 쪽에 직접 적어 둠
@@ -95,8 +95,13 @@ async function pagesInPlace(doc, pages) {
         if (value) page.node.set(PDFName.of(key), value);
       }
     }
-    for (let i = all.length - 1; i >= 0; i--) doc.removePage(i);
-    pages.forEach((p) => doc.addPage(all[p.index]));
+    // 쪽 목록을 새 순서로 바로 적음 (pdf-lib 로 다 뺐다가 다시 넣으면 둘째 쪽부터 'corrupt page tree' 로 멈춤)
+    const root = doc.catalog.Pages();
+    const rootRef = doc.catalog.get(PDFName.of('Pages'));
+    for (const page of all) page.node.set(PDFName.of('Parent'), rootRef);
+    root.set(PDFName.of('Kids'), doc.context.obj(pages.map((p) => all[p.index].ref)));
+    root.set(PDFName.of('Count'), PDFNumber.of(pages.length));
+    doc.pageCache.invalidate();
   }
   return pages.map((p) => all[p.index]);
 }
