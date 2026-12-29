@@ -1,6 +1,6 @@
 // 이력서 → A4 쪽. 자리 계산만 하고, 그리는 것은 카톡 대화 도구의 paper.js (단위 pt)
 import { PAGE, wrap } from '../../chat/js/layout.js';
-import { ageOf, careerMonths, period, spanText, tidyMonth } from './model.js';
+import { ageOf, careerMonths, period, spanText, tidyMonth, tidyPhone } from './model.js';
 
 export const COLORS = { black: '#17191e', blue: '#1746b8', green: '#1f6f43', wine: '#8c2332' };
 const INK = '#17191e';
@@ -17,6 +17,9 @@ const SIZE = 10;
 const SNUG = [1, 0.93, 0.86];
 
 export const birthLine = (birth, today) => { const age = ageOf(birth, today); return birth ? birth + (age === null ? '' : ` (만 ${age}세)`) : ''; };
+/** '한 일'이 길면 회사 줄 아래에 종이 너비로 (좁은 칸에서 잘게 꺾이지 않게) */
+export const isWideWork = (jobs) => jobs.some((j) => j.work.length > 60);
+export const contacts = (d) => [d.name, tidyPhone(d.phone), d.email].map((t) => t.trim()).filter(Boolean).join('   ');
 export const schoolName = (s, hide) => (hide ? '(블라인드)' : s.name);
 
 /** d: toPaper() 결과. measure(글, 크기, 굵게) → 너비, image: 사진 → 쪽마다 그릴 것들 */
@@ -75,11 +78,16 @@ function build(d, { measure, image = null, jpeg = null, today = new Date() }, sn
     y += 18; box(EDGE, y, ROOM, 1.2, color); y += 8;
   };
   /** 표: columns [[제목, 너비, 값, 꾸밈]] */
-  const grid = (columns, rows) => {
+  const grid = (columns, rows, under = () => '') => {
     const head = columns.map(([name, w]) => ({ text: name, w, bold: true, tint: true, center: true }));
     need(60);
     row(head);
-    for (const r of rows) row(columns.map(([, w, value, more]) => ({ text: value(r), w, ...more })), { head });
+    for (const r of rows) {
+      const more = under(r).trim();
+      if (more) need(TALL * 2 + PAD * 4);
+      row(columns.map(([, w, value, look]) => ({ text: value(r), w, ...look })), { head });
+      if (more) row([{ text: more, w: ROOM, tall: true }]);
+    }
   };
   /** 왼쪽에 날짜, 오른쪽에 굵은 이름과 설명 */
   const DAY = 116;
@@ -107,10 +115,17 @@ function build(d, { measure, image = null, jpeg = null, today = new Date() }, sn
     const facts = [['이름', d.name], ['생년월일', birthLine(d.birth, today)], ['휴대폰', d.phone], ['이메일', d.email], ['주소', d.address], ['지원 분야', d.goal], ['병역', d.army]].filter(([, v]) => v.trim());
     for (const [name, value] of facts) row([{ text: name, w: 70, bold: true, tint: true, center: true }, { text: value, w: w - 70 }], { x });
     if (image) y = Math.max(y, top + PHOTO.h);
-    if (d.schools.length) { heading('학력'); grid([['기간', 120, period, { center: true }], ['학교', 160, (s) => schoolName(s, d.hide)], ['전공', ROOM - 350, (s) => s.major], ['구분', 70, stateOf, { center: true }]], d.schools); }
-    if (d.jobs.length) { heading('경력', career); grid([['기간', 120, period, { center: true }], ['회사', 110, (j) => j.name], ['부서·직위', 90, (j) => j.role], ['한 일', ROOM - 320, (j) => j.work, { tall: true }]], d.jobs); }
+    if (d.schools.length) { heading('학력'); 
+      const hasMajor = d.schools.some((s) => s.major.trim()); // 고등학교만 적으면 전공 칸이 필요 없음
+      grid([['기간', 120, period, { center: true }], ['학교', hasMajor ? 160 : ROOM - 190, (s) => schoolName(s, d.hide)], ...(hasMajor ? [['전공', ROOM - 350, (s) => s.major]] : []), ['구분', 70, stateOf, { center: true }]], d.schools);
+    }
+    if (d.jobs.length) { heading('경력', career); 
+      if (isWideWork(d.jobs)) grid([['기간', 120, period, { center: true }], ['회사', 190, (j) => j.name], ['부서·직위', ROOM - 310, (j) => j.role]], d.jobs, (j) => j.work);
+      else grid([['기간', 120, period, { center: true }], ['회사', 110, (j) => j.name], ['부서·직위', 90, (j) => j.role], ['한 일', ROOM - 320, (j) => j.work, { tall: true }]], d.jobs);
+    }
     if (d.papers.length) { heading('자격증·어학'); grid([['취득일', 120, (p) => tidyMonth(p.date), { center: true }], ['이름', ROOM - 290, (p) => p.name], ['발급 기관·점수', 170, (p) => p.by]], d.papers); }
     if (d.others.length) { heading('교육·활동·수상'); grid([['기간', 120, period, { center: true }], ['이름', 150, (o) => o.name], ['내용', ROOM - 270, (o) => o.work, { tall: true }]], d.others); }
+    if (d.about.trim()) { heading('소개·기술'); row([{ text: d.about.trim(), w: ROOM, tall: true }]); }
   }
   function plainLook() {
     const top = y;
@@ -125,6 +140,7 @@ function build(d, { measure, image = null, jpeg = null, today = new Date() }, sn
       for (const l of lines(value, room - 58)) { text(l, EDGE + 58, y + 11, SIZE); y += TALL; }
     }
     if (image) y = Math.max(y, top + PHOTO.h);
+    if (d.about.trim()) { heading('소개·기술'); for (const l of lines(d.about.trim(), ROOM)) { need(TALL); text(l, EDGE, y + 11, SIZE); y += TALL; } }
     if (d.jobs.length) { heading('경력', career); for (const j of d.jobs) entry(period(j), j.name, j.role, j.work); }
     if (d.schools.length) { heading('학력'); for (const s of d.schools) entry(period(s), schoolName(s, d.hide), [s.major, s.state].filter(Boolean).join(' · ')); }
     if (d.papers.length) { heading('자격증·어학'); for (const p of d.papers) entry(tidyMonth(p.date), p.name, p.by); }
@@ -144,6 +160,10 @@ function build(d, { measure, image = null, jpeg = null, today = new Date() }, sn
   function essays() {
     turn();
     if (d.look === 'table') { center('자 기 소 개 서', y + 20, 21, { bold: true }); y += 46; } else { text('자기소개서', EDGE, y + 20, 20, { bold: true }); y += 34; box(EDGE, y, ROOM, 1.2, color); y += 14; }
+    if (!d.resume) { // 자기소개서만 낼 때는 누가 어디에 내는 것인지
+      for (const l of [contacts(d), d.goal.trim()].flatMap((t) => lines(t, ROOM)).filter(Boolean)) { text(l, EDGE, y + 10, SIZE, { color: SOFT }); y += 15; }
+      y += 12;
+    }
     for (const e of d.essays) {
       const asks = lines(e.ask.trim(), ROOM, 12, true).filter(Boolean);
       need(asks.length * 18 + 44);
@@ -156,8 +176,7 @@ function build(d, { measure, image = null, jpeg = null, today = new Date() }, sn
 
   if (d.resume) { turn(); if (d.look === 'table') tableLook(); else plainLook(); signature(); }
   pages.essayAt = pages.length; // 자기소개서가 시작하는 쪽
-  if (d.essays.length) essays();
-  if (!pages.length) turn();
+  if (d.essays.length || !d.resume) essays();
   if (pages.length > 1) pages.forEach((page, i) => { ops = page; center([shortName, `${i + 1} / ${pages.length}`].filter(Boolean).join('   '), PAGE.height - 26, 8.5, { color: SOFT }); });
   return pages;
 }

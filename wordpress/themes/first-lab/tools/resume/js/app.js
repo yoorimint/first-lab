@@ -6,7 +6,7 @@ import { dayOf, shelf } from '../../pdf/js/shelf.js';
 import { askOptions, busy, progress, reason, setupUi, showResult, toast } from '../../pdf/js/ui.js';
 import { drawForm } from './form.js';
 import { layout } from './layout.js';
-import { clean, isFilled, newDoc, toPaper } from './model.js';
+import { clean, doubts, hasResume, isFilled, leaks, newDoc, toPaper, usualPart } from './model.js';
 import { crop, openPhoto } from './photo.js';
 import { SAMPLE } from './sample.js';
 import { wordBody } from './word.js';
@@ -21,8 +21,9 @@ const wide = matchMedia('(min-width:1000px)');
 let all = []; // [{ id, at, doc }] 최근 것이 앞
 let now = null; // 지금 쓰는 것
 let form = null;
-const isBlank = ({ doc }) => !doc.photo && !['name', 'goal', 'birth', 'phone', 'email', 'address', 'army'].some((k) => doc[k].trim()) && !['schools', 'jobs', 'papers', 'others', 'essays'].some((k) => doc[k].some(isFilled));
-const titleOf = ({ doc }) => doc.goal.trim() || (doc.name.trim() ? `${doc.name.trim()} 이력서` : '새 이력서');
+const isBlank = ({ doc }) => !doc.photo && !['name', 'goal', 'birth', 'phone', 'email', 'address', 'army', 'about'].some((k) => doc[k].trim()) && !['schools', 'jobs', 'papers', 'others', 'essays'].some((k) => doc[k].some(isFilled));
+const kindOf = (doc) => (usualPart(doc) === 'essay' ? '자기소개서' : '이력서');
+const titleOf = ({ doc }) => doc.goal.trim() || `${doc.name.trim() || '새'} ${kindOf(doc)}`;
 let keepTimer;
 let told = false;
 const keep = async () => {
@@ -49,6 +50,7 @@ function show(item, open = 'basic') {
   $('look').textContent = '미리 보기';
   drawWhich();
   form = drawForm($('form'), now.doc, open, { change: changed, photo: () => $('photoFile').click(), opened(key) { shown = key === 'essays' ? pagesNow.essayAt : 0; drawTurn(); }, gone(back) { undo = back; toast('지웠어요', true); } });
+  drawLooks();
   drawPaper();
   root.scrollIntoView({ block: 'start' });
 }
@@ -62,6 +64,21 @@ function changed() {
 }
 
 /* ---------- 종이 ---------- */
+function drawLooks() {
+  for (const b of document.querySelectorAll('[data-look]')) b.setAttribute('aria-pressed', String(b.dataset.look === now.doc.look));
+  $('color').value = now.doc.color;
+}
+for (const b of document.querySelectorAll('[data-look]')) {
+  b.addEventListener('click', () => {
+    const { doc } = now;
+    if (doc.look === b.dataset.look) return;
+    doc.look = b.dataset.look;
+    doc.sign = document.querySelector('.rs-form [name=sign]').checked = doc.look === 'table'; // 서명 줄은 표 이력서의 관례
+    drawLooks();
+    changed();
+  });
+}
+$('color').addEventListener('change', () => { now.doc.color = $('color').value; changed(); });
 const faces = new Map(); // 사진 글 → 그림
 async function faceOf(doc) {
   if (!doc.photo) return {};
@@ -102,38 +119,47 @@ function drawTurn() {
 const TYPES = { pdf: 'application/pdf', docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' };
 const picture = (ops) => new Promise((ok) => { const canvas = document.createElement('canvas'); drawPage(ops, canvas, 200 / 72); canvas.toBlob(ok, 'image/jpeg', 0.92); });
 
-async function makeFiles({ type, part, hide, name }) {
+async function makeFiles({ type, name, ...options }) {
   const file = safeName(name);
   if (type === 'docx') {
-    const d = toPaper(now.doc, { part, hide });
+    const d = toPaper(now.doc, options);
     const { jpeg } = d.resume ? await faceOf(d) : {};
     return [{ name: `${file}.docx`, blob: new Blob([await docxFile(wordBody(d, esc, { hasPhoto: Boolean(jpeg) }), jpeg ? [jpeg] : [])], { type: TYPES.docx }), note: '워드나 한글에서 열어 고칠 수 있어요' }];
   }
-  const pages = await pagesOf({ part, hide });
+  const pages = await pagesOf(options);
   if (type === 'jpg') return Promise.all(pages.map(async (ops, i) => ({ name: pages.length > 1 ? `${file}_${i + 1}.jpg` : `${file}.jpg`, blob: await picture(ops) })));
   const blob = await makePdf(pages, name, (i) => { progress((i + 1) / pages.length); });
   return [{ name: `${file}.pdf`, blob, look: await firstLook(pages), note: `${pages.length}쪽` }];
 }
-const fileName = ({ name, goal }) => ['이력서', name.trim(), goal.trim()].filter(Boolean).join('_');
+const fileName = (doc, part) => [part === 'essay' ? '자기소개서' : '이력서', doc.name.trim(), doc.goal.trim()].filter(Boolean).join('_');
 /** 다른 기기에서 이어 쓸 파일 */
-const carry = () => showResult([{ name: `${safeName(fileName(now.doc))}.json`, blob: new Blob([JSON.stringify({ app: 'fl-resume', doc: now.doc })], { type: 'application/json' }), note: "다른 기기에서 이 페이지를 열고 '다른 기기에서 가져온 파일 열기'로 고르세요" }]);
+const carry = () => showResult([{ name: `${safeName(fileName(now.doc, usualPart(now.doc)))}.json`, blob: new Blob([JSON.stringify({ app: 'fl-resume', doc: now.doc })], { type: 'application/json' }), note: "다른 기기에서 이 페이지를 열고 '다른 기기에서 가져온 파일 열기'로 고르세요" }], { save: true });
+
 function askSave() {
   const { doc } = now;
   const essays = doc.essays.some((e) => e.text.trim());
-  const resume = !isBlank({ doc: { ...doc, essays: [] } });
-  if (!essays && !resume) { toast('아직 적은 것이 없어요. 이름부터 적어 보세요'); form.show('basic'); return; }
+  if (!essays && isBlank({ doc: { ...doc, essays: [] } })) { toast('아직 적은 것이 없어요. 이름부터 적어 보세요'); form.show('basic'); return; }
+  const both = essays && Boolean(hasResume(doc) || doc.name.trim());
+  const part = both ? doc.part || usualPart(doc) : essays ? 'essay' : 'resume';
+  const odd = doubts(doc);
+  const left = leaks(doc);
   askOptions({
     name: '어떻게 저장할까요?',
-    button: '만들기',
+    hint: odd.length ? `확인해 보세요 (그대로 저장해도 돼요)\n${odd.map((t) => `· ${t}`).join('\n')}` : '',
+    button: '저장하기',
     fields: [
-      { name: 'type', type: 'radio', label: '파일 종류', start: 'pdf', options: [['pdf', 'PDF (낼 때)'], ['docx', '워드 (표 모양, 한글에서도 고칠 때)'], ['jpg', '사진 (JPG)']] },
-      ...(essays && resume ? [{ name: 'part', type: 'radio', label: '넣을 것', start: 'all', options: [['all', '이력서와 자기소개서'], ['resume', '이력서만'], ['essay', '자기소개서만']] }] : []),
-      ...(resume ? [{ name: 'hide', type: 'check', label: '블라인드 채용용 (사진·생년월일·주소·학교 이름 빼기)', start: false }] : []),
-      { name: 'name', type: 'text', label: '파일 이름', start: fileName(doc), need: '파일 이름을 적어 주세요' },
+      { name: 'type', type: 'radio', label: '파일 종류', start: 'pdf', options: [['pdf', 'PDF (낼 때)'], ['docx', '워드 (한글에서도 열어 고칠 때)'], ['jpg', '사진 (JPG)']] },
+      ...(both ? [{ name: 'part', type: 'radio', label: '넣을 것', start: part, options: [['all', '이력서와 자기소개서'], ['resume', '이력서만'], ['essay', '자기소개서만']] }] : []),
+      { name: 'hide', type: 'check', label: '블라인드 채용용 (사진·생년월일·주소·학교 이름 빼기)', start: false },
+      ...(left.length ? [{ name: 'mask', type: 'radio', label: `글 속에 학교 이름이 있어요: ${left.join(', ')}`, start: 'yes', when: ({ hide }) => hide, options: [['yes', '○○로 가리기'], ['no', '그대로 두기']] }] : []),
+      { name: 'name', type: 'text', label: '파일 이름', start: fileName(doc, part), need: '파일 이름을 적어 주세요' },
     ],
   }, async (v) => {
-    const files = await busy('만드는 중이에요', () => makeFiles({ part: resume ? 'all' : 'essay', hide: false, ...v }));
-    if (files) showResult(files);
+    const chosen = v.part ?? part;
+    if (both) { doc.part = chosen; keepSoon(); }
+    const name = v.name === fileName(doc, part) ? fileName(doc, chosen) : v.name; // 손대지 않은 이름은 고른 것에 맞춤
+    const files = await busy('만드는 중이에요', () => makeFiles({ type: v.type, name, part: chosen, hide: v.hide, mask: v.mask !== 'no' }));
+    if (files) showResult(files, { save: true });
   });
 }
 
@@ -174,14 +200,15 @@ wide.addEventListener('change', () => { if (now) drawPaper(); });
 $('more').addEventListener('click', () => { $('removeName').textContent = titleOf(now); $('moreBox').showModal(); });
 $('moreClose').addEventListener('click', () => $('moreBox').close());
 const inMore = (id, run) => $(id).addEventListener('click', () => { $('moreBox').close(); run(); });
-inMore('copy', () => { start(structuredClone(now.doc)); now.doc.goal = ''; show(now); $('form').querySelector('[data-key=goal]').focus(); keep(); toast('복사했어요. 지원할 회사부터 바꿔 적으세요', false, 6000); });
+inMore('copy', () => { const { goal } = now.doc; start({ ...structuredClone(now.doc), goal: '' }); $('form').querySelector('[data-key=goal]').focus(); keep(); toast(goal ? `복사했어요. 글 속에 '${goal.trim()}' 이야기가 남아 있지 않은지도 보세요` : '복사했어요. 지원할 회사부터 적으세요', false, 7000); });
 inMore('carry', carry);
-inMore('fresh', () => { keep(); start(newDoc()); });
+inMore('fresh', () => { keep(); start({ ...newDoc(), look: now.doc.look, color: now.doc.color, sign: now.doc.look === 'table' }); });
 inMore('remove', () => askOptions({ name: `'${titleOf(now)}'을 지울까요?`, hint: '되돌릴 수 없어요.', button: '지우기' }, () => { all = all.filter((r) => r !== now); keep(); if (all.length) show(all[0]); else goHome(); }));
 inMore('home', () => { keep(); goHome(); });
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden' && now) keep(); });
 
 /* ---------- 첫 화면 ---------- */
+history.scrollRestoration = 'manual'; // 새로고침하면 설명 글이 아니라 '이어 쓰기'부터 보이게
 function goHome() {
   all = all.filter((r) => !isBlank(r) && !r.sample).sort((a, b) => b.at - a.at);
   now = null;

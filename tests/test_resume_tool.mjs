@@ -4,7 +4,7 @@ import { test } from 'node:test';
 
 const at = (name) => import(`../wordpress/themes/first-lab/tools/resume/js/${name}.js`);
 const [model, { COLORS, layout }, { SAMPLE }, { wordBody }, { esc }] = await Promise.all([at('model'), at('layout'), at('sample'), at('word'), import('../wordpress/themes/first-lab/tools/pdf/js/office.js')]);
-const { ageOf, blind, careerMonths, clean, isBackward, letters, newDoc, period, sorted, spanText, tidyBirth, tidyMonth, tidyPhone, toPaper } = model;
+const { ageOf, blind, careerMonths, clean, doubts, isBackward, leaks, usualPart, letters, newDoc, period, sorted, spanText, tidyBirth, tidyMonth, tidyPhone, toPaper } = model;
 const TODAY = new Date(2026, 11, 29);
 /** 화면 없이 재는 자: 한글은 크기만큼, 나머지는 절반 */
 const measure = (text, size) => [...text].reduce((n, c) => n + (c.codePointAt(0) < 128 ? 0.5 : 1), 0) * size;
@@ -72,7 +72,7 @@ test('모든 내용 × 모양 × 색 × 차례 × 서명 × 사진 × 넣을 것
       assert.ok(o.x >= 40 && o.x + (o.width ?? o.w) <= 556 && top >= 40 && bottom <= 830, `${where}: 종이 밖 ${JSON.stringify(o)}`);
     }
     const said = flat(pages.flat().filter((o) => o.op === 'text').map((o) => o.text).join(''));
-    const want = [...(d.resume ? [d.goal, ...d.jobs.flatMap((j) => [j.name, j.role, j.work]), ...d.papers.map((p) => p.name), ...d.others.map((o) => o.work), ...d.schools.map((s) => s.major)] : []), ...d.essays.flatMap((e) => [e.ask, e.text])];
+    const want = [...(d.resume ? [d.goal, ...d.jobs.flatMap((j) => [j.name, j.role, j.work]), ...d.papers.map((p) => p.name), ...d.others.map((o) => o.work), ...d.schools.map((s) => s.major), d.about] : []), ...d.essays.flatMap((e) => [e.ask, e.text])];
     if (name !== '긴것' && name !== '이상한것') for (const w of want) assert.ok(said.includes(flat(w)), `${where}: 빠짐 ${w.slice(0, 30)}`);
     else for (const w of want.filter((t) => t.length > 1000)) assert.equal(said.split('마바사').length >= flat(w).split('마바사').length, true, where);
     if (hide) assert.ok(!/한빛|1996|마포/.test(said), `${where}: 가려야 할 것이 보임`);
@@ -99,8 +99,37 @@ test('몇 줄만 넘칠 때는 줄 사이를 좁혀 한 쪽에', () => {
   assert.equal(layout(toPaper(clean(SAMPLE), { part: 'resume' }), { measure, today: TODAY }).length, 1);
 });
 
-test('블라인드는 원래 것을 건드리지 않음', () => {
-  const doc = clean(SAMPLE);
-  blind(doc);
+test('블라인드: 글 속에 남은 학교 이름을 찾아 가리고, 원래 것은 그대로', () => {
+  const doc = clean({ ...SAMPLE, essays: [{ ask: '성장 과정', text: '한빛대학교에서 배우고 한빛대 신문사에서 일했습니다. 나무고등학교 시절, 대학교 생활.', limit: '' }], jobs: [{ name: '구름대학교', work: '구름대학교 도서관 근무' }] });
+  assert.deepEqual(leaks(doc).sort(), ['구름대학교', '나무고등학교', '한빛대학교'].sort());
+  const hidden = blind(doc);
+  assert.equal(hidden.essays[0].text, '○○대학교에서 배우고 ○○대 신문사에서 일했습니다. ○○고등학교 시절, 대학교 생활.');
+  assert.deepEqual([hidden.jobs[0].name, hidden.jobs[0].work], ['구름대학교', '○○대학교 도서관 근무'], '일한 곳 이름은 둠');
+  assert.equal(blind(doc, false).essays[0].text, doc.essays[0].text);
   assert.equal(doc.schools[0].name, '한빛대학교');
+  assert.deepEqual(leaks(clean(SAMPLE)), []);
+});
+
+test('저장 전에 다시 볼 것', () => {
+  assert.deepEqual(doubts(clean(SAMPLE), TODAY), []);
+  assert.deepEqual(doubts(newDoc(), TODAY), []);
+  const bad = clean({ birth: '2030.13.45', phone: '010-12-99999999', email: 'a@@b', schools: [{ from: '2021.03', to: '2019.02', name: '나무대' }], jobs: [{ from: '2024년13월', name: '회사' }], essays: [{ ask: '지원 동기', text: '가나다', limit: '2' }] });
+  assert.deepEqual(doubts(bad, TODAY), ["생년월일 '2030.13.45'", "휴대폰 '010-12-99999999'", "이메일 'a@@b'", '학력 나무대: 끝난 달이 시작한 달보다 앞', "경력 회사의 날짜 '2024년13월'", '지원 동기: 1자 넘음']);
+  for (const phone of ['01012345678', '02-123-4567', '070-1234-5678', '+82 10-1234-5678', '1588-1234']) assert.deepEqual(doubts(clean({ phone }), TODAY), [], phone);
+  assert.deepEqual(doubts(clean({ schools: [{ from: '2019', to: '재학 중', name: 'x' }] }), TODAY), [], '해만 적거나 말로 적은 것은 됨');
+});
+
+test('자기소개서만 쓴 사람: 빈 이력서는 빼고, 이름과 지원할 곳은 넣음', () => {
+  const doc = clean({ name: '김하늘', phone: '01000000000', goal: '가나상사', essays: [{ ask: '지원 동기', text: '안녕하세요' }] });
+  assert.equal(usualPart(doc), 'essay');
+  assert.equal(usualPart(clean(SAMPLE)), 'all');
+  const said = layout(toPaper(doc), { measure, today: TODAY }).flat().map((o) => o.text ?? '').join('|');
+  assert.ok(!said.includes('이 력 서') && /김하늘\s+010-0000-0000/.test(said) && said.includes('가나상사'), said);
+  assert.ok(/김하늘[\s\S]*가나상사/.test(wordBody(toPaper(doc), esc, { today: TODAY })));
+});
+
+test("'한 일'이 길면 종이 너비로", () => {
+  const long = '가나다라마 '.repeat(20);
+  const pages = layout(toPaper(clean({ jobs: [{ from: '2020.01', name: '회사', work: long }] })), { measure, today: TODAY });
+  assert.ok(pages[0].some((o) => o.op === 'text' && o.width > 400));
 });

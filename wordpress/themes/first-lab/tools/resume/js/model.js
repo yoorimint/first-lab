@@ -3,9 +3,9 @@ export const STATES = ['졸업', '졸업 예정', '재학', '휴학', '수료', 
 export const ESSAYS = ['지원 동기', '성장 과정', '성격의 장점과 단점', '직무와 관련한 경험', '입사 후 포부'];
 
 export const newDoc = () => ({
-  goal: '', name: '', birth: '', phone: '', email: '', address: '', photo: '', army: '',
+  goal: '', name: '', birth: '', phone: '', email: '', address: '', photo: '', army: '', about: '',
   schools: [], jobs: [], papers: [], others: [], essays: [],
-  look: 'table', color: 'black', order: 'new', sign: true,
+  look: 'table', color: 'black', order: 'new', sign: true, part: '',
 });
 /** 줄마다 적는 칸 */
 export const ROWS = {
@@ -91,12 +91,62 @@ export function letters(text) {
   return { all: all.length, tight: all.filter((c) => !/\s/.test(c)).length, bytes: all.reduce((n, c) => n + (c.codePointAt(0) < 128 ? 1 : 2), 0) };
 }
 
-/** 블라인드 채용: 사진·생년월일·주소·학교 이름을 뺌 */
-export const blind = (doc) => ({ ...doc, photo: '', birth: '', address: '', schools: doc.schools.map((s) => ({ ...s, name: '' })) });
+/** 이력서로 볼 만한 것을 적었나. 이름·연락처·지원할 곳만 있으면 자기소개서만 쓰는 사람 */
+export const hasResume = (doc) => ['photo', 'birth', 'address', 'army', 'about'].some((k) => doc[k].trim()) || ['schools', 'jobs', 'papers', 'others'].some((k) => doc[k].some(isFilled));
+/** 따로 고르지 않았을 때 종이에 넣을 것 */
+export const usualPart = (doc) => (doc.essays.length && !hasResume(doc) ? 'essay' : 'all');
+
+/** 저장하기 전에 다시 볼 것들. 막지는 않음 */
+export function doubts(doc, today = new Date()) {
+  const out = [];
+  const dateOf = (text) => tidyMonth(text).match(/^\d{4}\.\d{2}/);
+  const oddDate = (text) => /^\d/.test(text.trim()) && !/^\d{4}$/.test(text.trim()) && !dateOf(text);
+  if (doc.birth.trim() && !(ageOf(doc.birth, today) >= 10)) out.push(`생년월일 '${doc.birth.trim()}'`);
+  if (doc.phone.trim() && !/^(\d{2,3}-\d{3,4}-\d{4}|\+.*|1\d{3}-?\d{4})$/.test(tidyPhone(doc.phone))) out.push(`휴대폰 '${doc.phone.trim()}'`);
+  if (doc.email.trim() && !/^[^\s@]+@[^\s@.]+(\.[^\s@.]+)+$/.test(doc.email.trim())) out.push(`이메일 '${doc.email.trim()}'`);
+  for (const [key, title] of [['schools', '학력'], ['jobs', '경력'], ['papers', '자격증'], ['others', '활동']]) {
+    for (const row of doc[key].filter(isFilled)) {
+      const name = `${title} ${row.name.trim()}`.trim();
+      const odd = [row.from, row.to, row.date].find((t) => t && oddDate(t));
+      if (odd) out.push(`${name}의 날짜 '${odd.trim()}'`);
+      else if (isBackward(row)) out.push(`${name}: 끝난 달이 시작한 달보다 앞`);
+    }
+  }
+  doc.essays.forEach((e, i) => { const over = letters(e.text).all - Number(e.limit); if (Number(e.limit) && over > 0) out.push(`${e.ask.trim() || `자기소개서 ${i + 1}번`}: ${over.toLocaleString()}자 넘음`); });
+  return out;
+}
+export const isOddRow = (row) => doubts({ ...newDoc(), jobs: [row] }).some((t) => t.includes('날짜'));
+
+/* 블라인드 채용: 사진·생년월일·주소·학교 이름을 뺌. 글 속에 적은 학교 이름은 물어보고 가림 */
+const SCHOOL = /[가-힣A-Za-z]{2,}(?:대학교|대학원|고등학교)/g;
+const namesIn = (doc) => {
+  const full = doc.schools.map((s) => s.name.trim()).filter((n) => n.length > 2);
+  return [...full, ...full.filter((n) => /..대학교$/.test(n)).map((n) => n.slice(0, -2))]; // '한빛대학교' 와 '한빛대'
+};
+/** 글을 적는 칸마다 바꿔 줌 (회사 이름은 두고) */
+const eachText = (doc, change) => ({
+  ...doc,
+  about: change(doc.about),
+  jobs: doc.jobs.map((j) => ({ ...j, work: change(j.work) })),
+  others: doc.others.map((o) => ({ ...o, name: change(o.name), work: change(o.work) })),
+  essays: doc.essays.map((e) => ({ ...e, ask: change(e.ask), text: change(e.text) })),
+});
+/** 블라인드로 뽑아도 글 속에 남는 학교 이름 */
+export function leaks(doc) {
+  const found = new Set();
+  eachText(doc, (text) => { for (const n of [...namesIn(doc).filter((name) => text.includes(name)), ...(text.match(SCHOOL) ?? [])]) found.add(n); return text; });
+  const all = [...found];
+  return all.filter((n) => !all.some((other) => other !== n && other.includes(n)));
+}
+const cover = (doc) => (text) => namesIn(doc).reduce((t, n) => t.split(n).join(`○○${n.match(/(대학교|고등학교|대학원|대)$/)?.[0] ?? ''}`), text).replace(SCHOOL, (n) => `○○${n.match(/(대학교|대학원|고등학교)$/)[0]}`);
+export function blind(doc, mask = true) {
+  const bare = { ...doc, photo: '', birth: '', address: '', schools: doc.schools.map((s) => ({ ...s, name: '' })) };
+  return mask ? eachText(bare, cover(doc)) : bare;
+}
 
 /** 종이에 넣을 것만 추림 */
-export function toPaper(doc, { part = 'all', hide = false } = {}) {
-  const d = hide ? blind(doc) : doc;
+export function toPaper(doc, { part = usualPart(doc), hide = false, mask = true } = {}) {
+  const d = hide ? blind(doc, mask) : doc;
   const resume = part !== 'essay';
   const list = (key) => (resume ? sorted(d[key], d.order) : []);
   return {

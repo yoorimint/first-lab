@@ -1,5 +1,5 @@
 // 적는 칸들. 무엇을 어떤 차례로 묻는지는 여기만 고치면 됨
-import { ESSAYS, ROWS, STATES, careerMonths, isBackward, isFilled, letters, spanText, tidyBirth, tidyMonth, tidyPhone } from './model.js';
+import { ESSAYS, ROWS, STATES, careerMonths, isBackward, isFilled, isOddRow, letters, spanText, tidyBirth, tidyMonth, tidyPhone } from './model.js';
 
 const make = (tag, props = {}, ...kids) => { const el = Object.assign(document.createElement(tag), props); el.append(...kids.filter(Boolean)); return el; };
 const MONTH = { placeholder: '2019.03', inputMode: 'decimal', tidy: tidyMonth, short: true };
@@ -15,13 +15,14 @@ const BASICS = [
   ['name', '이름', { placeholder: '홍길동', autocomplete: 'name' }], ['phone', '휴대폰', { placeholder: '010-1234-5678', inputMode: 'tel', tidy: tidyPhone, autocomplete: 'tel' }],
   ['email', '이메일', { placeholder: 'hong@example.com', inputMode: 'email', autocomplete: 'email' }], ['birth', '생년월일', { placeholder: '1995.03.02', inputMode: 'decimal', tidy: tidyBirth, autocomplete: 'bday' }],
   ['address', '주소', { placeholder: '서울 마포구', autocomplete: 'street-address' }], ['goal', '지원할 회사·분야', { placeholder: '○○전자 마케팅' }],
+  ['army', '병역 (해당하면)', { placeholder: '육군 병장 만기 제대' }],
 ];
 
 let nth = 0;
 /** 칸 하나. 고칠 때마다 change() */
 function field(row, key, label, { options, check, long, short, tidy, ...more } = {}, change) {
   const id = `rs-${nth++}`;
-  if (check) return make('label', { className: 'pt-choice rs-check' }, make('input', { type: 'checkbox', checked: row[key], onchange: (e) => { row[key] = e.target.checked; change(); } }), make('span', { textContent: label }));
+  if (check) return make('label', { className: 'pt-choice rs-check' }, make('input', { type: 'checkbox', name: key, checked: row[key], onchange: (e) => { row[key] = e.target.checked; change(); } }), make('span', { textContent: label }));
   const input = options ? make('select', {}, ...options.map((o) => make('option', { value: o, textContent: o, selected: o === row[key] }))) : make(long ? 'textarea' : 'input', { value: row[key], autocomplete: 'off', ...(long ? { rows: 3 } : { type: 'text' }), ...more });
   Object.assign(input, { id });
   input.dataset.key = key;
@@ -33,13 +34,15 @@ function field(row, key, label, { options, check, long, short, tidy, ...more } =
 /** open: 처음 펼칠 묶음, on: { change(), photo(), opened(펼친 묶음), gone(되돌리기) } */
 export function drawForm(box, doc, open, on) {
   const parts = [];
+  const blanks = {}; // 묶음마다 빈 줄 하나 놓기
+  const first = (key) => { if (blanks[key] && !doc[key].length) blanks[key](); };
   /** 접히는 묶음. count() 가 제목 옆에 적을 말 */
   const part = (key, title, count, ...kids) => {
     const said = make('small');
     const next = make('button', { type: 'button', className: 'rs-next' });
     const el = make('details', { className: 'rs-part', open: key === open }, make('summary', {}, make('b', { textContent: title }), said), make('div', { className: 'rs-in' }, ...kids, next));
     el.dataset.part = key;
-    el.addEventListener('toggle', () => { if (el.open) on.opened(key); });
+    el.addEventListener('toggle', () => { if (el.open) { on.opened(key); first(key); } });
     parts.push({ el, title, next, tell: () => { said.textContent = count(); } });
     return el;
   };
@@ -58,7 +61,7 @@ export function drawForm(box, doc, open, on) {
     const addRow = (row, index) => {
       const warn = make('p', { className: 'rs-warn', role: 'status' });
       const check = () => {
-        warn.textContent = isBackward(row) ? '끝난 달이 시작한 달보다 앞이에요' : '';
+        warn.textContent = isBackward(row) ? '끝난 달이 시작한 달보다 앞이에요' : isOddRow(row) ? '날짜를 다시 봐 주세요. 2019.03 처럼 적으면 돼요' : '';
         const to = card.querySelector('[data-key=to]');
         if (to && 'now' in row) { to.disabled = row.now; to.placeholder = row.now ? '현재' : MONTH.placeholder; if (row.now) to.value = row.to = ''; }
       };
@@ -75,9 +78,12 @@ export function drawForm(box, doc, open, on) {
       return card;
     };
     doc[key].forEach((row) => addRow(row));
-    const more = make('button', { type: 'button', className: 'rs-add', textContent: `+ ${add}`, onclick: () => { const row = ROWS[key](); doc[key].push(row); addRow(row).querySelector('input').focus(); change(); } });
+    blanks[key] = () => { const row = ROWS[key](); doc[key].push(row); return addRow(row); };
+    const more = make('button', { type: 'button', className: 'rs-add', textContent: `+ ${add}`, onclick: () => { blanks[key]().querySelector('input').focus(); change(); } });
     part(key, title, () => { const n = doc[key].filter(isFilled).length; const months = key === 'jobs' ? careerMonths(doc.jobs) : 0; return n ? `${n}개${months ? ` · 총 ${spanText(months)}` : ''}` : ''; }, list, more);
   }
+
+  part('about', '소개·기술', () => (doc.about.trim() ? '적음' : ''), field(doc, 'about', '한 줄 소개나 쓸 줄 아는 것 (안 적어도 돼요)', { long: true, placeholder: '운전면허 1종 보통, 엑셀·포토샵 가능' }, change));
 
   /* 자기소개서 */
   const essays = make('div', { className: 'rs-list' });
@@ -106,7 +112,7 @@ export function drawForm(box, doc, open, on) {
     if (index === undefined) essays.append(card); else essays.insertBefore(card, essays.children[index] ?? null);
     return card;
   };
-  const more = (ask) => { const row = { ...ROWS.essays(), ask }; doc.essays.push(row); const card = addEssay(row); card.querySelector(ask ? 'textarea' : 'input').focus(); drawChips(); change(); };
+  const more = (ask) => { const row = { ...ROWS.essays(), ask, limit: doc.essays.at(-1)?.limit ?? '' }; doc.essays.push(row); const card = addEssay(row); card.querySelector(ask ? 'textarea' : 'input').focus(); drawChips(); change(); };
   function drawChips() {
     const left = ESSAYS.filter((a) => !doc.essays.some((e) => e.ask === a));
     chips.replaceChildren(...left.map((a) => make('button', { type: 'button', textContent: `+ ${a}`, onclick: () => more(a) })), make('button', { type: 'button', textContent: '+ 문항 직접 적기', onclick: () => more('') }));
@@ -115,13 +121,9 @@ export function drawForm(box, doc, open, on) {
   drawChips();
   part('essays', '자기소개서', () => { const n = doc.essays.filter((e) => e.text.trim()).length; return n ? `${n}문항` : ''; }, essays, make('p', { className: 'pt-hint', textContent: '쓸 문항을 고르세요. 문항 글은 회사에서 준 대로 고칠 수 있어요.' }), chips);
 
-  /* 모양과 나머지 */
   const pick = (key, label, options) => make('fieldset', { className: 'rs-pick' }, make('legend', { textContent: label }), ...options.map(([value, text]) => make('button', { type: 'button', textContent: text, ariaPressed: String(doc[key] === value), onclick: (e) => { doc[key] = value; for (const b of e.target.parentElement.querySelectorAll('button')) b.setAttribute('aria-pressed', String(b === e.target)); change(); } })));
-  part('look', '종이 모양·병역', () => (doc.look === 'table' ? '표로 된 이력서' : '깔끔한 이력서'),
-    pick('look', '모양', [['table', '표 (공채·공공기관·알바)'], ['plain', '깔끔하게 (경력직·IT)']]),
-    pick('color', '제목 색', [['black', '검정'], ['blue', '파랑'], ['green', '초록'], ['wine', '자주']]),
+  part('rest', '적는 차례·서명', () => '',
     pick('order', '적는 차례', [['new', '최근 것부터'], ['old', '옛것부터']]),
-    field(doc, 'army', '병역', { placeholder: '육군 병장 만기 제대 (2016.03 ~ 2017.12)' }, change),
     field(doc, 'sign', "맨 아래 '사실과 다름없음'과 오늘 날짜 넣기", { check: true }, change));
 
   /** 다음 묶음으로 */

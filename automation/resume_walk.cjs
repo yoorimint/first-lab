@@ -52,13 +52,12 @@ const flat = (s) => s.normalize('NFC').replace(/\s/g, '');
       await page.check(`#ask input[value=${type}]`);
       if (what && await page.locator(`#ask input[value=${what}]`).count()) await page.check(`#ask input[value=${what}]`);
       if (hide && await page.locator('#ask input[name=hide]').count()) await page.check('#ask input[name=hide]');
-      await page.click('#askGo');
-      await page.waitForSelector('#done[open]');
       const files = [];
       const take = (d) => files.push(d);
       page.on('download', take);
+      await page.click('#askGo');
+      await page.waitForSelector('#done[open]');
       const count = (await page.innerText('#doneName')).split('\n').length;
-      await page.click('#doneSave');
       for (let i = 0; i < 100 && files.length < count; i += 1) await page.waitForTimeout(50);
       page.off('download', take);
       await page.click('#doneClose');
@@ -134,16 +133,17 @@ const flat = (s) => s.normalize('NFC').replace(/\s/g, '');
     check(`${screen} 사진 빼기`, await mine.locator('.rs-face img').count() === 0);
 
     await mine.click('.rs-part[open] .rs-next');
-    check(`${screen} 다음 누르면 학력`, await mine.isVisible('[data-part=schools] .rs-add'));
-    await mine.click('[data-part=schools] .rs-add');
-    await mine.fill('[data-part=schools] [data-key=from]', '201703');
+    {
+      const [bar, title] = [await mine.locator('.rs-top').boundingBox(), await mine.locator('[data-part=schools] summary').boundingBox()];
+      check(`${screen} 다음 누르면 학력 제목과 빈칸이 보임`, title.y >= bar.y + bar.height - 1 && title.y < 400 && await mine.isVisible('[data-part=schools] [data-key=name]'), `${bar.y + bar.height} ${title.y}`);
+    }
+        await mine.fill('[data-part=schools] [data-key=from]', '201703');
     await mine.fill('[data-part=schools] [data-key=to]', '201502');
     await mine.fill('[data-part=schools] [data-key=name]', '나무대학교');
     check(`${screen} 거꾸로 적은 날짜 알림`, /앞이에요/.test(await mine.innerText('[data-part=schools] .rs-warn')));
     await mine.fill('[data-part=schools] [data-key=to]', '2021.02');
     check(`${screen} 고치면 알림 사라짐`, !(await mine.locator('[data-part=schools] .rs-warn').innerText()));
     await mine.click('.rs-part[open] .rs-next');
-    await mine.click('[data-part=jobs] .rs-add');
     await mine.fill('[data-part=jobs] [data-key=from]', '2021.03');
     await mine.fill('[data-part=jobs] [data-key=name]', '다람상사');
     await mine.check('[data-part=jobs] input[type=checkbox]');
@@ -166,9 +166,13 @@ const flat = (s) => s.normalize('NFC').replace(/\s/g, '');
     for (let i = 5; i > 0; i -= 1) await mine.locator('.rs-essay').nth(i).locator('.rs-drop').click();
 
     /* 모양 단추 모두 */
-    await part(mine, 'look');
-    for (const b of await mine.locator('.rs-pick button').all()) { await b.click(); if (await b.getAttribute('aria-pressed') !== 'true') check(`${screen} 모양 고르기`, false, await b.innerText()); }
-    check(`${screen} 고른 모양은 묶음마다 하나`, await mine.locator('.rs-pick [aria-pressed=true]').count() === 3);
+    if (screen === 'phone') await mine.click('#look');
+    for (const color of ['blue', 'green', 'wine', 'black']) await mine.selectOption('#color', color);
+    await mine.click('[data-look=plain]');
+    check(`${screen} 깔끔한 모양은 서명 줄을 뺌`, await mine.getAttribute('[data-look=plain]', 'aria-pressed') === 'true' && await mine.getAttribute('[data-look=table]', 'aria-pressed') === 'false' && !(await mine.isChecked('[name=sign]')));
+    if (screen === 'phone') await mine.click('#look');
+    await part(mine, 'rest');
+    for (const b of await mine.locator('.rs-pick button').all()) { await b.click(); if (await b.getAttribute('aria-pressed') !== 'true') check(`${screen} 차례 고르기`, false, await b.innerText()); }
     if (screen === 'pc') {
       await mine.waitForTimeout(400);
       const said = () => mine.innerText('#turnNow');
@@ -181,9 +185,46 @@ const flat = (s) => s.normalize('NFC').replace(/\s/g, '');
       await mine.mouse.move(300, 400); await mine.mouse.wheel(0, 250); await mine.waitForTimeout(300);
       const { y, height } = await mine.locator('#paper canvas.is-on').boundingBox();
       check('pc 자기소개서를 펴면 그 쪽이 나오고 스크롤해도 옆에 있음', y >= 0 && y + height <= 850, `${y} ${height}`);
-      await part(mine, 'look');
+      await part(mine, 'rest');
     }
     if (screen === 'phone') { await mine.click('#look'); check('phone 미리 보기', await mine.isVisible('#paper canvas') && !(await mine.isVisible('#form'))); await mine.waitForTimeout(400); await mine.screenshot({ path: path.join(shots, 'phone-paper.png') }); await mine.click('#look'); check('phone 고치기로 돌아옴', await mine.isVisible('#form')); }
+
+    /* 저장 창: 다시 볼 것, 글 속의 학교 이름 */
+    const last = mine.locator('.rs-essay').first();
+    await part(mine, 'essays');
+    await last.locator('[data-key=text]').fill('나무대학교에서 배웠습니다');
+    await mine.click('#save');
+    check(`${screen} 넘친 글자를 저장 창에서도 알림`, /지원 동기: 3자 넘음/.test(await mine.innerText('#askHint')), await mine.innerText('#askHint'));
+    const mask = mine.locator('#askFields > *', { hasText: '글 속에 학교 이름이 있어요: 나무대학교' });
+    const before = await mask.isVisible();
+    await mine.check('#ask input[name=hide]');
+    check(`${screen} 블라인드를 켜면 글 속 학교 이름을 물음`, !before && await mask.isVisible());
+    await mine.screenshot({ path: path.join(shots, `${screen}-ask.png`) });
+    await mine.click('#askCancel');
+    for (const [answer, want] of [['yes', false], ['no', true]]) {
+      await mine.click('#save'); await mine.check('#ask input[name=hide]'); await mine.check(`#ask input[name=mask][value=${answer}]`);
+      const [d] = await Promise.all([mine.waitForEvent('download'), mine.click('#askGo')]);
+      const f = path.join(dir, `가림-${screen}-${answer}.pdf`); await d.saveAs(f); await mine.click('#doneClose');
+      check(`${screen} 학교 이름 ${want ? '그대로' : '가리기'}`, flat(execFileSync('pdftotext', ['-raw', f, '-'], { encoding: 'utf8' })).includes('나무대학교') === want);
+    }
+    await mine.click('#save'); await mine.check('#ask input[value=essay]');
+    const [only] = await Promise.all([mine.waitForEvent('download'), mine.click('#askGo')]);
+    check(`${screen} 자기소개서만이면 파일 이름도`, only.suggestedFilename().startsWith('자기소개서_이도윤'), only.suggestedFilename());
+    await mine.click('#doneClose'); await mine.click('#save');
+    check(`${screen} 고른 것을 다음에도 기억`, await mine.isChecked('#ask input[value=essay]'));
+    await mine.click('#askCancel');
+
+    /* 자기소개서만 쓰러 온 사람 */
+    const writer = await open();
+    await writer.click('#essay');
+    await writer.fill('.rs-essay [data-key=limit]', '700');
+    await writer.fill('.rs-essay [data-key=text]', '자기소개서만 씁니다');
+    await writer.click('.rs-chips >> text=성장 과정');
+    check(`${screen} 글자 수 제한은 다음 문항에도`, await writer.locator('.rs-essay').nth(1).locator('[data-key=limit]').inputValue() === '700');
+    if (screen === 'phone') await writer.click('#look');
+    await writer.waitForTimeout(500);
+    check(`${screen} 자기소개서만이면 빈 이력서가 안 끼임`, await writer.locator('#paper canvas').count() === 1 && /자기소개서/.test(await writer.locator('#which option').innerText()));
+    await writer.context().close();
 
     /* 여러 벌: 복사, 바꿔 보기, 새로고침 뒤에도 그대로, 지우기 */
     await mine.click('#more'); await mine.click('#copy');
@@ -192,13 +233,14 @@ const flat = (s) => s.normalize('NFC').replace(/\s/g, '');
     await mine.waitForTimeout(800);
     await mine.reload();
     await mine.waitForSelector('.is-ready');
+    check(`${screen} 새로고침하면 맨 위부터`, await mine.evaluate(() => scrollY) < 50);
     check(`${screen} 다시 와도 이어 쓰기`, /라마전자/.test(await mine.innerText('#last')) && /모두 2개/.test(await mine.innerText('#last')), await mine.innerText('#start'));
     await mine.screenshot({ path: path.join(shots, `${screen}-back.png`) });
     await mine.click('#last');
     await mine.selectOption('#which', { label: '가나상사' });
     check(`${screen} 앞의 것은 안 바뀜`, await mine.inputValue('[data-key=goal]') === '가나상사' && await mine.locator('.rs-essay').count() === 1);
     await mine.click('#more');
-    const [moved] = await (async () => { await mine.click('#carry'); await mine.waitForSelector('#done[open]'); const [d] = await Promise.all([mine.waitForEvent('download'), mine.click('#doneSave')]); await mine.click('#doneClose'); const f = path.join(dir, `옮길것-${screen}.json`); await d.saveAs(f); return [f]; })();
+    const [moved] = await (async () => { const [d] = await Promise.all([mine.waitForEvent('download'), mine.click('#carry')]); await mine.click('#doneClose'); const f = path.join(dir, `옮길것-${screen}.json`); await d.saveAs(f); return [f]; })();
     const other = await open();
     await other.setInputFiles('#docFile', put('딴것.json', '{"a":1}'));
     await other.waitForFunction(() => document.getElementById('toast').textContent.includes('만 열 수 있어요'));

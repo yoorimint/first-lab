@@ -24,8 +24,14 @@
     <div class="rs-desk">
       <div id="form" class="rs-form"></div>
       <div class="rs-paper" role="group" aria-label="종이에 나올 모습">
-        <div class="rs-turn" id="turn" hidden><button type="button" id="before">앞 쪽</button><span id="turnNow" role="status"></span><button type="button" id="after">다음 쪽</button></div>
-        <div id="paper" class="rs-sheets"></div>
+        <div class="rs-side">
+          <div class="rs-looks">
+            <button type="button" data-look="table">표 모양</button><button type="button" data-look="plain">깔끔한 모양</button>
+            <label><span class="rs-hide">제목 색</span><select id="color"><option value="black">제목 검정</option><option value="blue">제목 파랑</option><option value="green">제목 초록</option><option value="wine">제목 자주</option></select></label>
+            <span class="rs-turn" id="turn" hidden><button type="button" id="before">앞 쪽</button><span id="turnNow" role="status"></span><button type="button" id="after">다음 쪽</button></span>
+          </div>
+          <div id="paper" class="rs-sheets"></div>
+        </div>
       </div>
     </div>
   </section>
