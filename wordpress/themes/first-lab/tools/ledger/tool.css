@@ -1,0 +1,76 @@
+/* 가계부 도구. 나머지 모양은 PDF·엑셀 도구의 것을 같이 씀 (pages.json 의 uses) */
+.lg{--bar:#2f62d9;--pale:#b9c9ee}
+.pt .lg-note{margin:14px 0 0;font-size:15px}
+.pt .lg-note button{min-height:44px;margin-left:6px;padding:6px 12px;background:none;border-color:#fff;color:#fff}
+.lg-hide{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+.lg-month{flex:1 1 220px}
+.pt .lg-month select{max-width:320px;margin:0;font-size:19px;font-weight:700}
+.lg-said{padding:12px max(14px,4vw);background:#fff4cc}
+.pt .lg-said p{margin:0;font-size:15px;line-height:1.55}
+.pt .lg-said button,.pt .lg-said a{margin-top:8px}
+.pt .lg-said a{display:inline-flex;align-items:center;min-height:44px;font-weight:700}
+.pt-hello>.lg-said{margin-top:12px;border-radius:4px;color:var(--ink)}
+.pt .lg-twice summary{min-height:44px;padding:10px 0 0;font-size:15px;cursor:pointer}
+.pt .lg-twice ul{margin:8px 0 0;padding-left:18px;font-size:15px}
+.lg-sum{padding:18px max(14px,4vw);border-block:1px solid var(--line)}
+.pt .lg-sum p{margin:0;font-size:16px}
+.pt .lg-sum b{display:block;font-size:clamp(30px,8vw,42px);font-weight:800;line-height:1.25;letter-spacing:-.02em}
+.pt .lg-sum .lg-against{margin-top:4px;color:var(--soft)}
+.pt .lg-sum .lg-against:empty{display:none}
+.lg-desk{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:30px 40px;padding:22px max(14px,4vw) 34px}
+.pt .lg-desk .pt-title{font-size:20px}
+.pt .lg-desk .pt-hint{margin:6px 0 0}
+.lg-head{display:flex;justify-content:space-between;align-items:center;gap:8px;min-height:44px}
+
+/* 분류 막대: 길이는 가장 많이 쓴 분류에 맞춤 */
+.lg-sorts{display:grid;margin-top:8px}
+.pt .lg-sorts button{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:3px 10px;align-items:baseline;min-height:52px;padding:7px 8px;border:0;border-radius:4px;font-weight:400;font-size:16px;text-align:left}
+.pt .lg-sorts button:hover{background:#eef1f7}
+.pt .lg-sorts button[aria-pressed=true]{background:#e1e9fb;color:var(--ink)}
+.lg-sorts b{font-variant-numeric:tabular-nums}
+.lg-sorts small{color:var(--soft);font-size:14px;font-weight:400}
+.lg-sorts i{grid-column:1/-1;height:10px;width:max(2px,calc(var(--part)*100%));background:var(--bar);border-radius:0 4px 4px 0}
+.lg-sorts i~small{grid-column:1/-1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pt .lg-sorts .is-none{margin-top:6px;background:#fff4cc}
+.lg-sorts .is-none{align-content:center}
+.lg-sorts .is-none i{display:none}
+.pt .lg-sum .lg-aside{margin-top:8px;font-size:15px;line-height:1.55}
+.pt .lg-aside button{margin-top:6px}
+.pt .lg-sum .lg-aside:empty{display:none}
+
+.lg-desk>div>section+section{margin-top:30px}
+.pt .lg-find input{margin:4px 0 0}
+.pt .lg-list,.pt .lg-steady{margin:10px 0 0;padding:0;list-style:none}
+.pt .lg-list li{display:grid;grid-template-columns:52px minmax(0,1fr) auto 172px;gap:2px 12px;align-items:center;margin:0;padding:6px 0;border-top:1px solid var(--line)}
+.lg-list time{color:var(--soft);font-size:15px;font-variant-numeric:tabular-nums}
+.pt .lg-list .lg-who{display:block;min-height:44px;padding:4px 0;border:0;font-size:16px;text-align:left}
+.pt .lg-list .lg-who:hover{text-decoration:underline}
+.lg-list .lg-who small{display:block;overflow:hidden;color:var(--soft);font-size:14px;font-weight:400;text-overflow:ellipsis;white-space:nowrap}
+.lg-list b{font-variant-numeric:tabular-nums;white-space:nowrap}
+.lg-list .is-in b{color:var(--blue)}
+.lg-list .is-out b{color:var(--soft);font-weight:400;text-decoration:line-through}
+.pt .lg-list select{min-height:44px;margin:0;padding:6px 8px;font-size:15px}
+.pt #rest{width:100%;margin-top:12px}
+
+/* 달마다 쓴 돈: 보고 있는 달만 진하게 */
+.lg-months{display:flex;gap:2px;align-items:flex-end;height:190px;margin-top:14px;border-bottom:1px solid var(--line)}
+.pt .lg-months button{flex:1 1 0;flex-direction:column;justify-content:flex-end;gap:4px;height:100%;max-width:92px;padding:0 1px;border:0;background:none;color:var(--ink);font-size:14px;font-weight:400}
+.lg-months i{width:min(100%,30px);height:max(2px,calc(var(--part)*120px));background:var(--pale);border-radius:4px 4px 0 0}
+.lg-months button:hover i{background:#8aa6e6}
+.pt .lg-months button[aria-pressed=true]{background:none;color:var(--ink);font-weight:700}
+.lg-months [aria-pressed=true] i{background:var(--bar)}
+.lg-months span{order:1;padding-bottom:6px;white-space:nowrap}
+.pt .lg-steady li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:0 12px;margin:0;padding:9px 0;border-top:1px solid var(--line)}
+.lg-steady small{grid-column:1/-1;color:var(--soft);font-size:14px}
+.lg-steady .is-up{color:#b3261e}
+.lg-steady b{font-variant-numeric:tabular-nums}
+.pt #pasteText{font-size:16px;line-height:1.5}
+@media (max-width:760px){
+  .lg-desk{display:block;padding-top:16px}
+  .lg-desk>section{margin-top:30px}
+  .lg .pt-top{display:grid;grid-template-columns:1fr 1fr}
+  .lg-month{grid-column:1/-1}
+  .pt .lg-month select{max-width:none}
+  .pt .lg-list li{grid-template-columns:44px minmax(0,1fr) auto;gap:0 10px;padding:8px 0}
+  .pt .lg-list select{grid-column:2/-1;min-height:44px}
+}

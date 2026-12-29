@@ -90,6 +90,16 @@ function fieldRow(f, start) {
   return make('label', { className: 'pt-field' }, f.label, control);
 }
 
+/** 암호 걸린 파일의 암호. '이 파일 빼기'면 null */
+export function askPassword(name, wrong = '', tip = '') {
+  $('pwName').textContent = tip ? `${name}\n${tip}` : name;
+  $('pwWrong').textContent = wrong;
+  $('pwText').value = '';
+  $('pwBox').returnValue = '';
+  $('pwBox').showModal();
+  return new Promise((ok) => { $('pwBox').addEventListener('close', () => ok($('pwBox').returnValue === 'ok' ? $('pwText').value : null), { once: true }); });
+}
+
 /* ---------- 저장 창 ---------- */
 const touch = matchMedia('(pointer:coarse)').matches;
 const isPhotos = (files) => files.every((f) => /^(image|video)\//.test(f.blob.type)); // 사진첩에 들어가는 것
@@ -158,6 +168,7 @@ function saved() {
 export function setupUi(hooks) {
   on = { ...on, ...hooks };
   $('askCancel').addEventListener('click', () => $('ask').close());
+  $('pwCancel').addEventListener('click', () => $('pwBox').close(''));
   $('busy').addEventListener('cancel', (e) => e.preventDefault());
   $('doneSave').addEventListener('click', () => { saveFiles(results); saved(); });
   $('doneShare').addEventListener('click', async () => { if (await shareFiles(toShare(results[0]))) on.saved(); });

@@ -6,7 +6,7 @@ import { openEditor, setupEditor } from './editor.js';
 import { safeName } from './output.js';
 import { addSources, canUndo, change, editPages, now, onChange, orderFiles, picked, pickedIndexes, replaceAll, sources, startWith, undo } from './state.js';
 import { GROUPS, QUICK, TASKS } from './tasks.js';
-import { askOptions, busy, progress, setupUi, showResult, toast } from './ui.js';
+import { askOptions, askPassword, busy, progress, setupUi, showResult, toast } from './ui.js';
 import { NeedPassword, openImage, openPdf } from './view.js';
 
 const $ = (id) => document.getElementById(id);
@@ -19,15 +19,6 @@ let unsaved = false;
 const ANY_FILE = $('file').accept;
 const isPdf = (f) => f.type === 'application/pdf' || /\.pdf$/i.test(f.name);
 const isImage = (f) => f.type.startsWith('image/') || /\.(jpe?g|png|webp|gif|bmp|heic|avif)$/i.test(f.name);
-
-function askPassword(name, wrong) {
-  $('pwName').textContent = name;
-  $('pwWrong').textContent = wrong;
-  $('pwText').value = '';
-  $('pwBox').returnValue = '';
-  $('pwBox').showModal();
-  return new Promise((ok) => { $('pwBox').addEventListener('close', () => ok($('pwBox').returnValue === 'ok' ? $('pwText').value : null), { once: true }); });
-}
 
 async function openOne(file) {
   if (!isPdf(file)) return openImage(file);
@@ -229,7 +220,6 @@ document.querySelectorAll('[data-picked]').forEach((b) => b.addEventListener('cl
 $('file').addEventListener('change', (e) => { const list = [...e.target.files]; e.target.value = ''; takeFiles(list); });
 $('file').addEventListener('cancel', () => { waiting = null; draw(); });
 $('menuClose').addEventListener('click', () => $('menu').close());
-$('pwCancel').addEventListener('click', () => $('pwBox').close(''));
 
 let over = 0; // 끌어온 파일이 화면 위에 있을 때만 표시
 const hasFiles = (e) => e.dataTransfer?.types.includes('Files');

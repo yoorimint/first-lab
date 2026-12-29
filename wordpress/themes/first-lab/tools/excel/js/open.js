@@ -59,7 +59,7 @@ function sheetOf(XLSX, book, name, i, asText) {
 export function openBook(XLSX, bytes, name) {
   const zip = bytes[0] === 0x50 && bytes[1] === 0x4b;
   const old = bytes[0] === 0xd0 && bytes[1] === 0xcf;
-  if (old && has(bytes, 'EncryptedPackage')) return { locked: true };
+  if (old && has(bytes, 'EncryptedPackage')) return { locked: true, can: true }; // unlock.js 로 풀 수 있음
   const read = (data, options) => XLSX.read(data, { cellNF: true, cellText: true, dense: true, dateNF: 'yyyy-mm-dd', sheetStubs: bytes.length < 5e6 /* 계산값이 없는 수식 칸을 세려고 */, ...options });
   if (zip || old || (bytes[0] === 0x09 && bytes[1] <= 0x08)) {
     let book;
@@ -69,6 +69,7 @@ export function openBook(XLSX, bytes, name) {
   }
   const text = decode(bytes);
   if (/^\s*(?:<!|<html|<table|<head|<meta|<style|<\?xml)/i.test(text)) {
+    if (!/<table|<\?xml/i.test(text)) return { broken: true }; // 표가 없는 웹 문서 (보안메일 등)
     const book = read(text, { type: 'string', raw: true });
     return { kind: 'html', sheets: book.SheetNames.map((n, i) => sheetOf(XLSX, book, n, i, !/<\?xml/.test(text))) };
   }
