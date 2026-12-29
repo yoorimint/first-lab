@@ -84,7 +84,7 @@ if (who !== 'serve') {
     twice: async (me, x, y) => { if (!me.touch) { await me.page.mouse.dblclick(+x, +y); return; } await me.page.touchscreen.tap(+x, +y); await me.page.waitForTimeout(90); await me.page.touchscreen.tap(+x, +y); },
     paste: (me, file) => me.page.keyboard.insertText(require('node:fs').readFileSync(file, 'utf8')),
     type: (me, ...words) => me.page.keyboard.type(words.join(' ')),
-    key: (me, key) => me.page.keyboard.press(key),
+    key: (me, key) => (key === 'F5' ? me.page.reload() : me.page.keyboard.press(key)), // 화면 없는 브라우저는 F5 로 새로고침이 안 됨
     scroll: (me, by) => me.page.mouse.wheel(0, +by),
     files: async (me, ...files) => { if (!me.chooser) throw new Error('파일 고르는 창이 안 떠 있어요'); await me.chooser.setFiles(files); me.chooser = null; },
     folder: async (me, from) => {

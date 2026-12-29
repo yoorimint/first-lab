@@ -5,11 +5,14 @@ import { pieces } from '../../video/js/pieces.js';
 
 const FPS = 30;
 export const SIDES = { full: 1920, hd: 1280 }; // 긴 쪽
-export const canShare = () => Boolean(navigator.mediaDevices?.getDisplayMedia);
+/** 안드로이드는 단추가 있는 척만 하고 안 되니 휴대폰은 기종으로 가름 (아이패드는 맥이라고 알려 옴) */
+const onPhone = () => /Android|iPhone|iPad/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
+export const canShare = () => Boolean(navigator.mediaDevices?.getDisplayMedia) && !onPhone();
 /** 얼굴 합치기·MP4 바로 만들기가 되는 브라우저 (크롬·엣지·웨일). 아니면 브라우저의 기본 녹화기로 */
 export const canMix = () => typeof MediaStreamTrackProcessor === 'function' && typeof VideoEncoder === 'function';
 
 const stop = (...streams) => streams.forEach((s) => s?.getTracks().forEach((t) => t.stop()));
+const sleep = (ms) => new Promise((ok) => { setTimeout(ok, ms); });
 const even = (n) => Math.max(2, Math.round(n / 2) * 2);
 
 /** 마이크·카메라 → 스트림. 둘 다 안 쓰면 null */
@@ -23,7 +26,7 @@ export async function askMe({ voice, face }) {
 /** 녹화할 화면을 고르게 함 → 스트림, 취소하면 null, 누른 지 오래되어 브라우저가 창을 안 띄우면 'again' */
 export async function askScreen({ sound }) {
   try {
-    return await navigator.mediaDevices.getDisplayMedia({ video: { frameRate: FPS }, audio: sound && { echoCancellation: false, noiseSuppression: false, autoGainControl: false }, systemAudio: sound ? 'include' : 'exclude', surfaceSwitching: 'include', selfBrowserSurface: 'exclude', monitorTypeSurfaces: 'include' });
+    return await navigator.mediaDevices.getDisplayMedia({ video: { frameRate: FPS }, audio: sound && { echoCancellation: false, noiseSuppression: false, autoGainControl: false }, systemAudio: sound ? 'include' : 'exclude', windowAudio: sound ? 'system' : 'exclude', surfaceSwitching: 'include', selfBrowserSurface: 'exclude', monitorTypeSurfaces: 'include' });
   } catch (e) {
     if (e.name === 'InvalidStateError') return 'again';
     if (e.name === 'NotAllowedError' && !/system/i.test(e.message)) return null;
@@ -40,7 +43,12 @@ function mix({ screen, me }) {
   context.resume();
   const out = context.createMediaStreamDestination();
   const meter = context.createAnalyser();
-  for (const s of streams) { const node = context.createMediaStreamSource(new MediaStream(s.getAudioTracks())); node.connect(out); if (s === me) node.connect(meter); }
+  for (const s of streams) {
+    const node = context.createMediaStreamSource(new MediaStream(s.getAudioTracks()));
+    const volume = new GainNode(context, { gain: s === screen && streams.length > 1 ? 0.5 : 1 }); // 목소리가 묻히거나 둘이 겹쳐 찢어지지 않게
+    node.connect(volume).connect(out);
+    if (s === me) node.connect(meter);
+  }
   const wave = new Float32Array(meter.fftSize);
   return { track: out.stream.getAudioTracks()[0], close: () => context.close(), level() { meter.getFloatTimeDomainData(wave); return Math.min(1, 4 * wave.reduce((a, v) => Math.max(a, Math.abs(v)), 0)); } };
 }
@@ -71,6 +79,7 @@ export function watch(tick = () => performance.now()) {
     now: () => kept + (paused ? 0 : (tick() - from) / 1000),
     pause() { if (!paused) { kept = this.now(); paused = true; } },
     resume() { if (paused) { from = tick(); paused = false; } },
+    reset() { kept = 0; from = tick(); },
     get paused() { return paused; },
   };
 }
@@ -99,12 +108,13 @@ async function mixed(kit) {
   let last = -1;
   let shown = -1;
   let busy = false;
+  let ready = false; // 얼굴 첫 장이 온 뒤부터 담음 (첫 장면에 얼굴이 빠지지 않게)
   let over = false;
   let failed = null;
   /** 지금 모습 한 장. 압축이 밀리면 그 장은 건너뜀 */
   const shoot = async () => {
     const now = clock.now();
-    if (over || clock.paused || busy || !seen || now - last < 0.9 / FPS) return;
+    if (over || !ready || clock.paused || busy || !seen || now - last < 0.9 / FPS) return;
     busy = true;
     paint(ctx, canvas, seen, face, kit.corner);
     if (view && !document.hidden && now - shown > 0.15) { shown = now; view.width = Math.min(960, canvas.width); view.height = Math.round((view.width * canvas.height) / canvas.width); view.getContext('2d').drawImage(canvas, 0, 0, view.width, view.height); }
@@ -113,6 +123,10 @@ async function mixed(kit) {
   const frames = (track, take) => { const reader = new MediaStreamTrackProcessor({ track, maxBufferSize: 2 }).readable.getReader(); (async () => { for (;;) { const { value, done } = await reader.read(); if (done || over) { value?.close(); return; } take(value); } })().catch(() => {}); return reader; };
   const readers = [frames(picture, (f) => { seen?.close(); seen = f; shoot(); })];
   if (camera) readers.push(frames(camera, (f) => { face?.close(); face = f; shoot(); }));
+  for (let i = 0; camera && !face && i < 40; i++) await sleep(50);
+  clock.reset();
+  ready = true;
+  shoot();
   // 화면이 가만히 있으면 새 조각이 안 와서, 소리가 오는 박자(또는 1초)마다 한 장씩 채워 줌
   const beat = setInterval(shoot, 500);
   if (audio) {
@@ -132,7 +146,7 @@ async function mixed(kit) {
   return {
     face: Boolean(camera), size: () => box.size,
     async finish() {
-      while (busy) await new Promise((ok) => { setTimeout(ok, 10); });
+      while (busy) await sleep(10);
       if (seen && clock.now() - last > 0.05) { paint(ctx, canvas, seen, face, kit.corner); await video.add(Math.max(last + 0.01, clock.now() - 1 / FPS), 1 / FPS); }
       end();
       if (last < 0) { await output.cancel(); throw new Error('화면이 한 장도 안 들어왔어요. 창을 작게 접어 두지 말고 다시 해 주세요'); }

@@ -13,6 +13,7 @@ test('시계: 멈춘 동안은 안 가고, 두 번 눌러도 안 어긋남', () 
   t = 9000; assert.equal(clock.now(), 2); assert.equal(clock.paused, true);
   clock.resume(); clock.resume();
   t = 10500; assert.equal(clock.now(), 3.5); assert.equal(clock.paused, false);
+  clock.reset(); t = 11500; assert.equal(clock.now(), 1);
 });
 
 test('녹화 파일 조각: 지금까지의 크기를 알고, 앞쪽을 고쳐 써도 크기가 안 늘어남', async () => {
