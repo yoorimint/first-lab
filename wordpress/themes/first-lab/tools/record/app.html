@@ -1,0 +1,50 @@
+<div class="pt rc alignfull" data-task="{type}">
+  <section id="start" class="pt-start" aria-label="녹화할 것 고르기">
+    <div class="pt-hello">
+      <p class="pt-ask" id="askJob">무엇을 담을까요?</p>
+      <div class="pt-quick" role="group" aria-labelledby="askJob" id="jobs">
+        <button type="button" data-job="screen"><b>화면만</b><span>내 목소리 없이 보여 줄 때</span></button>
+        <button type="button" data-job="voice"><b>화면 + 내 목소리</b><span>말로 설명하는 사용법·강의</span></button>
+        <button type="button" data-job="face"><b>화면 + 목소리 + 얼굴</b><span>구석에 내 얼굴이 동그랗게</span></button>
+      </div>
+      <div id="noway" class="rc-noway" hidden>
+        <p><b>휴대폰 브라우저에서는 화면을 녹화할 수 없어요.</b> 휴대폰에 들어 있는 녹화 기능을 쓰세요.</p>
+        <p><b>갤럭시</b> 화면 맨 위를 두 손가락으로 쓸어내려 '화면 녹화'를 누르세요. 끝나면 갤러리에 저장돼요.</p>
+        <p><b>아이폰</b> 오른쪽 위에서 쓸어내려 동그란 '화면 기록'을 누르세요. 없으면 왼쪽 위 +를 눌러 넣으세요. 멈출 때는 화면 위 빨간 표시를 눌러요. 사진 앱에 저장돼요.</p>
+        <p>찍은 영상이 커서 안 보내지면 <a href="/video/">동영상 용량 줄이기</a>에서 줄이세요.</p>
+      </div>
+      <p id="limit" class="rc-limit">시간 제한은 없어요. 1시간을 찍어도 많아야 1.9GB이고, 문서 화면은 훨씬 작아요.</p>
+      <details id="more" class="rc-more">
+        <summary>화질·소리 고르기</summary>
+        <div>
+          <label><input type="checkbox" id="sound" checked> 컴퓨터에서 나는 소리도 담기</label>
+          <label>화질 <select id="side"><option value="1920">선명하게 (1시간에 1.9GB까지)</option><option value="1280">가볍게 (1시간에 0.9GB까지)</option></select></label>
+        </div>
+      </details>
+      <p id="kept" class="rc-kept" hidden><span id="keptName"></span> <button type="button" id="keptOpen">다시 열기</button> <button type="button" id="keptDrop">지우기</button></p>
+    </div>
+    <noscript><p class="pt-say">자바스크립트를 켜야 쓸 수 있어요.</p></noscript>
+  </section>
+
+  <section id="live" class="rc-live" aria-label="녹화 중" hidden>
+    <div class="rc-bar">
+      <p class="rc-clock"><i id="lamp" aria-hidden="true"></i><span id="state">녹화 중</span> <b id="clock">0:00</b> <small id="size"></small></p>
+      <p id="ear" class="rc-ear" hidden>내 목소리 <span class="rc-level"><i id="level"></i></span></p>
+      <p id="heard" class="rc-ear" hidden>컴퓨터 소리도 담는 중</p>
+      <div class="rc-do"><button type="button" id="finish" class="pt-main">끝내기</button><button type="button" id="hold">잠깐 멈추기</button><button type="button" id="throw">버리기</button></div>
+    </div>
+    <p id="warn" class="rc-warn" role="status" hidden><span id="warnText"></span> <button type="button" id="repick" hidden>다시 고르기</button></p>
+    <p class="pt-say rc-tip">이제 보여 줄 화면으로 가서 하던 일을 하세요. 다 되면 여기로 돌아와 '끝내기'를 누르세요.</p>
+    <canvas id="view" class="rc-view" width="960" height="540" aria-label="지금 녹화되는 모습"></canvas>
+    <div id="where" class="rc-where" role="group" aria-label="얼굴 자리" hidden><span>얼굴</span><button type="button" data-corner="left">왼쪽 아래</button><button type="button" data-corner="right">오른쪽 아래</button><button type="button" data-corner="none">숨기기</button></div>
+  </section>
+
+  <section id="cut" class="rc-cut" aria-label="확인하고 저장" hidden>
+    <h2 class="pt-title">녹화가 끝났어요</h2>
+    <video id="player" class="rc-view" controls playsinline></video>
+    <p id="range" class="rc-range"></p>
+    <p id="savedAt" class="rc-kept" role="status" hidden></p>
+    <div class="rc-do"><button type="button" id="save" class="pt-main">저장하기</button><button type="button" id="from">여기부터 쓰기</button><button type="button" id="to">여기까지 쓰기</button><button type="button" id="all" hidden>자르기 취소</button><button type="button" id="again">새로 녹화</button></div>
+    <p class="pt-say">앞뒤에 필요 없는 부분이 있으면, 영상을 그 순간에 멈추고 '여기부터 쓰기'나 '여기까지 쓰기'를 누르세요.</p>
+  </section>
+{ui}</div>

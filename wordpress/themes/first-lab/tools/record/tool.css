@@ -1,0 +1,31 @@
+/* 화면 녹화. 나머지 모양은 PDF 도구의 tool.css 를 같이 씀 (pages.json 의 uses) */
+.rc .pt-quick{grid-template-columns:repeat(3,1fr);min-height:0}
+.rc-noway{padding:14px 16px;background:#fff;color:var(--ink)}
+.pt .rc-noway p{margin:0 0 8px}
+.pt .rc-noway p:last-child{margin:0}
+.rc-more summary{padding:14px 0 6px;font-weight:600;cursor:pointer}
+.rc-more div{display:flex;flex-wrap:wrap;gap:10px 24px;align-items:center;padding:6px 0}
+.rc-more label{white-space:nowrap;display:inline-flex;gap:8px;align-items:center;min-height:44px}
+.rc-more input{width:22px;height:22px;margin:0}
+.pt .rc-more select{min-height:44px;max-width:100%;padding:6px 10px;font:inherit;font-size:16px;color:var(--ink);background:#fff;border:0;border-radius:4px}
+.pt .rc-kept{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;margin:12px 0 0}
+.rc-live,.rc-cut{padding:16px max(16px,4vw) 24px}
+.rc-bar{display:flex;flex-wrap:wrap;gap:10px 24px;align-items:center}
+.pt .rc-clock{margin:0;font-size:20px;font-variant-numeric:tabular-nums}
+.rc-clock b{font-size:30px;font-weight:700}
+.rc-noway b{font-weight:700}
+.rc-clock small{font-size:15px;color:var(--soft)}
+.rc-clock i{display:inline-block;width:14px;height:14px;margin-right:8px;border-radius:50%;background:var(--red)}
+.rc-live.is-held .rc-clock i{background:#8a8f9a}
+.pt .rc-ear{display:flex;gap:10px;align-items:center;margin:0}
+.rc-level{display:block;width:120px;height:12px;border-radius:6px;overflow:hidden;background:#e3e6ec}
+.rc-level i{display:block;height:100%;width:0;background:#2f9e44}
+.rc-do,.rc-where{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.pt .rc-limit{margin:12px 0 0;font-size:16px}
+.pt .rc-warn{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;margin:12px 0 0;padding:10px 14px;background:#fff3bf;font-weight:600}
+.pt .rc-tip{margin:12px 0}
+.rc-view{display:block;width:100%;max-height:60vh;margin:12px 0;object-fit:contain;background:#111318}
+.rc-view.is-small{width:min(100%,360px)}
+.pt .rc-range{margin:0 0 12px;font-weight:700;font-variant-numeric:tabular-nums}
+[hidden].rc-warn.rc-warn{display:none}
+@media(max-width:700px){.rc .pt-quick{grid-template-columns:1fr}.pt.rc .pt-quick button{min-height:64px}}

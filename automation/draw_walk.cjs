@@ -72,8 +72,10 @@ async function walk(browser, view) {
     if (kind === 'org' && i === 0) await page.waitForSelector('#start:not([hidden])');
     await plan(kind, text);
     await ready();
-    const k = await kept();
-    const said = (text ?? await page.evaluate(() => document.getElementById('text').value)).split(/[\n,\t]/).map((l) => l.replace(/^[\s\d.)>-]*\s*/, '').replace(/^(부서|직급|이름)$/, '').replace(/^(예|아니요): /, '').replace(/\*$/, '').trim()).flatMap((l) => l.split(' > ')).filter(Boolean);
+    const wrote = await page.evaluate(() => document.getElementById('text').value);
+    let k = await kept();
+    for (let n = 0; n < 12 && !(k.info?.plan === kind && k.info.text === wrote && k.elements.length); n++) k = await kept(); // 인터넷 너머에서는 글꼴을 받느라 늦게 저장됨
+    const said = wrote.split(/[\n,\t]/).map((l) => l.replace(/^[\s\d.)>-]*\s*/, '').replace(/^(부서|직급|이름)$/, '').replace(/^(예|아니요): /, '').replace(/\*$/, '').trim()).flatMap((l) => l.split(' > ')).filter(Boolean);
     const got = texts(k);
     const missing = said.filter((s) => !got.some((t) => t.includes(s)));
     const byId = Object.fromEntries(k.elements.map((e) => [e.id, e]));

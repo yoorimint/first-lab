@@ -3,6 +3,7 @@
 // 쓰기:  node automation/visitors.cjs <이름> open <주소> [phone|small|pc]   ·   tap x y   ·   type 글   ·   key Enter
 //        folder 폴더 (폴더 고르는 창이 떴을 때. 그 폴더의 복사본으로 하니 진짜 파일은 그대로)   ·   inside (고른 폴더 안이 지금 어떤지)
 //        twice x y (두 번 누르기)   ·   paste 글파일 (여러 줄 붙여 넣기)   ·   swipe x1 y1 x2 y2 (길게 누르지 않고 바로 긋기)
+//        share tab|window|screen|cancel (화면 고르는 창이 떴을 때. 지어낸 화면이 나옴)
 //        scroll 600   ·   drag x1 y1 x2 y2   ·   files 파일1 파일2 (파일 고르는 창이 떴을 때)   ·   look
 // 명령마다 화면 사진 경로와 일어난 일(파일 창·내려받기·알림)을 알려 준다. 사람 역할과 부탁할 일: automation/visitors.md
 const http = require('node:http');
@@ -23,7 +24,7 @@ if (who !== 'serve') {
   let browser = null;
   /** 켜져 있는 브라우저. 메모리가 모자라 꺼졌으면 새로 켬 (12/29 방문자 4명이 '꺼져 있음'에 막혔음) */
   async function opened() {
-    if (!browser?.isConnected()) browser = await chromium.launch({ env: { ...process.env, LC_ALL: 'C.UTF-8' } });
+    if (!browser?.isConnected()) browser = await chromium.launch({ env: { ...process.env, LC_ALL: 'C.UTF-8' }, args: ['--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream'] });
     return browser;
   }
 
@@ -44,9 +45,37 @@ if (who !== 'serve') {
     // 폴더 고르는 창은 화면 없는 브라우저에서 안 뜸 → 브라우저 안의 비공개 폴더를 대신 건네줌
     await context.exposeFunction('visitorFolderOpened', () => { me.news.push('폴더 고르는 창이 떴음 → folder 로 고르세요'); });
     if (!device.isMobile) await context.addInitScript(() => { window.showDirectoryPicker = () => new Promise((ok) => { window.visitorFolder = ok; window.visitorFolderOpened(); }); });
+    // 녹화할 화면을 고르는 창도 화면 없는 브라우저에서 안 뜸 → 지어낸 화면을 건네줌 (마이크·카메라는 브라우저의 가짜 장치)
+    await context.exposeFunction('visitorShareOpened', (sound) => { me.news.push(`화면 고르는 창이 떴음: [브라우저 탭 | 창 | 전체 화면]${sound ? " 아래에 '오디오도 공유' 단추가 켜져 있음" : ''} → share 로 고르세요`); });
+    if (!device.isMobile) await context.addInitScript(fakeScreen); else await context.addInitScript(() => { if (navigator.mediaDevices) navigator.mediaDevices.getDisplayMedia = undefined; });
     await context.newPage();
     people.set(name, me);
     await me.page.goto(url);
+  }
+
+  /** 페이지 안에서: 화면 고르는 창 대신. share 가 오면 1초마다 바뀌는 지어낸 화면을 줌 */
+  function fakeScreen() {
+    if (!navigator.mediaDevices) return;
+    let surface = 'browser';
+    const settings = MediaStreamTrack.prototype.getSettings;
+    MediaStreamTrack.prototype.getSettings = function () { return this.isFakeScreen ? { ...settings.call(this), displaySurface: surface } : settings.call(this); };
+    navigator.mediaDevices.getDisplayMedia = (want) => new Promise((ok, no) => {
+      window.visitorShareOpened(Boolean(want?.audio));
+      window.visitorShare = (what) => {
+        window.visitorShare = null;
+        if (what === 'cancel') { no(new DOMException('Permission denied', 'NotAllowedError')); return; }
+        surface = { tab: 'browser', window: 'window', screen: 'monitor' }[what];
+        const canvas = Object.assign(document.createElement('canvas'), { width: 1600, height: 900 });
+        const c = canvas.getContext('2d');
+        const began = Date.now();
+        const draw = () => { const n = Math.floor((Date.now() - began) / 1000); c.fillStyle = '#fff'; c.fillRect(0, 0, 1600, 900); c.fillStyle = '#0b5'; c.fillRect(0, 0, 1600, 90); c.fillStyle = '#fff'; c.font = '44px sans-serif'; c.fillText('행복시청 누리집 (지어낸 화면)', 40, 60); c.fillStyle = '#222'; c.font = '56px sans-serif'; ['1. 민원 신청 누르기', '2. 등본 고르기', '3. 주소 적기', '4. 신청하기'].forEach((t, i) => { c.fillStyle = i === n % 4 ? '#d00' : '#222'; c.fillText(t, 90, 220 + i * 130); }); c.fillText(`${n}초`, 1400, 850); };
+        draw(); setInterval(draw, 200);
+        const stream = canvas.captureStream(10);
+        stream.getVideoTracks()[0].isFakeScreen = true;
+        if (want?.audio && what !== 'window') { const a = new AudioContext(); const o = a.createOscillator(); const g = a.createGain(); g.gain.value = 0.05; const d = a.createMediaStreamDestination(); o.connect(g).connect(d); o.start(); stream.addTrack(d.stream.getAudioTracks()[0]); }
+        ok(stream);
+      };
+    });
   }
 
   const DO = {
@@ -55,7 +84,7 @@ if (who !== 'serve') {
     twice: async (me, x, y) => { if (!me.touch) { await me.page.mouse.dblclick(+x, +y); return; } await me.page.touchscreen.tap(+x, +y); await me.page.waitForTimeout(90); await me.page.touchscreen.tap(+x, +y); },
     paste: (me, file) => me.page.keyboard.insertText(require('node:fs').readFileSync(file, 'utf8')),
     type: (me, ...words) => me.page.keyboard.type(words.join(' ')),
-    key: (me, key) => me.page.keyboard.press(key),
+    key: (me, key) => (key === 'F5' ? me.page.reload() : me.page.keyboard.press(key)), // 화면 없는 브라우저는 F5 로 새로고침이 안 됨
     scroll: (me, by) => me.page.mouse.wheel(0, +by),
     files: async (me, ...files) => { if (!me.chooser) throw new Error('파일 고르는 창이 안 떠 있어요'); await me.chooser.setFiles(files); me.chooser = null; },
     folder: async (me, from) => {
@@ -77,6 +106,7 @@ if (who !== 'serve') {
         window.visitorFolder(top);
       }, [me.folder, files]);
     },
+    share: (me, what) => me.page.evaluate((w) => { if (!window.visitorShare) throw new Error('화면 고르는 창이 안 떠 있어요'); window.visitorShare(w); }, what),
     inside: async (me) => {
       const list = await me.page.evaluate(async (title) => {
         const out = [];
