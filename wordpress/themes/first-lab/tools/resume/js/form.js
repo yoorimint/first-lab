@@ -58,6 +58,7 @@ export function drawForm(box, doc, open, on) {
   /* 줄을 더해 가는 묶음 */
   for (const [key, title, add, cells] of GROUPS) {
     const list = make('div', { className: 'rs-list' });
+    const turn = make('p', { className: 'pt-hint' });
     const addRow = (row, index) => {
       const warn = make('p', { className: 'rs-warn', role: 'status' });
       const check = () => {
@@ -80,7 +81,7 @@ export function drawForm(box, doc, open, on) {
     doc[key].forEach((row) => addRow(row));
     blanks[key] = () => { const row = ROWS[key](); doc[key].push(row); return addRow(row); };
     const more = make('button', { type: 'button', className: 'rs-add', textContent: `+ ${add}`, onclick: () => { blanks[key]().querySelector('input').focus(); change(); } });
-    part(key, title, () => { const n = doc[key].filter(isFilled).length; const months = key === 'jobs' ? careerMonths(doc.jobs) : 0; return n ? `${n}개${months ? ` · 총 ${spanText(months)}` : ''}` : ''; }, list, more);
+    part(key, title, () => { const n = doc[key].filter(isFilled).length; turn.textContent = n > 1 ? `종이에는 ${doc.order === 'new' ? '최근' : '옛'} 것부터 나와요. 맨 아래 '적는 차례'에서 바꿀 수 있어요.` : ''; const months = key === 'jobs' ? careerMonths(doc.jobs) : 0; return n ? `${n}개${months ? ` · 총 ${spanText(months)}` : ''}` : ''; }, list, turn, more);
   }
 
   part('about', '소개·기술', () => (doc.about.trim() ? '적음' : ''), field(doc, 'about', '한 줄 소개나 쓸 줄 아는 것 (안 적어도 돼요)', { long: true, placeholder: '운전면허 1종 보통, 엑셀·포토샵 가능' }, change));
@@ -99,7 +100,7 @@ export function drawForm(box, doc, open, on) {
     };
     const grown = () => { tell(); change(); };
     const card = make('fieldset', { className: 'rs-row rs-essay' },
-      field(row, 'ask', '문항', { placeholder: '지원 동기를 적어 주세요' }, change), field(row, 'limit', '글자 수 제한', { placeholder: '1000', inputMode: 'numeric', short: true, tidy: (t) => t.replace(/\D/g, '') }, grown),
+      field(row, 'ask', '문항', { placeholder: '지원 동기를 적어 주세요' }, change), field(row, 'limit', '글자 수 제한', { placeholder: '예: 1000', inputMode: 'numeric', short: true, tidy: (t) => t.replace(/\D/g, '') }, grown),
       field(row, 'text', '내용', { long: true }, grown), count,
       make('button', { type: 'button', className: 'rs-drop', textContent: '지우기', onclick: () => {
         const at = doc.essays.indexOf(row);

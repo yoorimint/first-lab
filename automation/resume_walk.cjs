@@ -204,6 +204,7 @@ const flat = (s) => s.normalize('NFC').replace(/\s/g, '');
     for (const [answer, want] of [['yes', false], ['no', true]]) {
       await mine.click('#save'); await mine.check('#ask input[name=hide]'); await mine.check(`#ask input[name=mask][value=${answer}]`);
       const [d] = await Promise.all([mine.waitForEvent('download'), mine.click('#askGo')]);
+      if (!d.suggestedFilename().endsWith('_블라인드.pdf')) check(`${screen} 블라인드 파일 이름`, false, d.suggestedFilename());
       const f = path.join(dir, `가림-${screen}-${answer}.pdf`); await d.saveAs(f); await mine.click('#doneClose');
       check(`${screen} 학교 이름 ${want ? '그대로' : '가리기'}`, flat(execFileSync('pdftotext', ['-raw', f, '-'], { encoding: 'utf8' })).includes('나무대학교') === want);
     }
@@ -237,7 +238,7 @@ const flat = (s) => s.normalize('NFC').replace(/\s/g, '');
     check(`${screen} 다시 와도 이어 쓰기`, /라마전자/.test(await mine.innerText('#last')) && /모두 2개/.test(await mine.innerText('#last')), await mine.innerText('#start'));
     await mine.screenshot({ path: path.join(shots, `${screen}-back.png`) });
     await mine.click('#last');
-    await mine.selectOption('#which', { label: '가나상사' });
+    await mine.selectOption('#which', { label: '가나상사 이력서' });
     check(`${screen} 앞의 것은 안 바뀜`, await mine.inputValue('[data-key=goal]') === '가나상사' && await mine.locator('.rs-essay').count() === 1);
     await mine.click('#more');
     const [moved] = await (async () => { const [d] = await Promise.all([mine.waitForEvent('download'), mine.click('#carry')]); await mine.click('#doneClose'); const f = path.join(dir, `옮길것-${screen}.json`); await d.saveAs(f); return [f]; })();

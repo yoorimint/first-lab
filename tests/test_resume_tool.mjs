@@ -112,11 +112,11 @@ test('블라인드: 글 속에 남은 학교 이름을 찾아 가리고, 원래 
 
 test('저장 전에 다시 볼 것', () => {
   assert.deepEqual(doubts(clean(SAMPLE), TODAY), []);
-  assert.deepEqual(doubts(newDoc(), TODAY), []);
-  const bad = clean({ birth: '2030.13.45', phone: '010-12-99999999', email: 'a@@b', schools: [{ from: '2021.03', to: '2019.02', name: '나무대' }], jobs: [{ from: '2024년13월', name: '회사' }], essays: [{ ask: '지원 동기', text: '가나다', limit: '2' }] });
+  assert.deepEqual(doubts(newDoc(), TODAY), ['이름이 비어 있음']);
+  const bad = clean({ name: '가', birth: '2030.13.45', phone: '010-12-99999999', email: 'a@@b', schools: [{ from: '2021.03', to: '2019.02', name: '나무대' }], jobs: [{ from: '2024년13월', name: '회사' }], essays: [{ ask: '지원 동기', text: '가나다', limit: '2' }] });
   assert.deepEqual(doubts(bad, TODAY), ["생년월일 '2030.13.45'", "휴대폰 '010-12-99999999'", "이메일 'a@@b'", '학력 나무대: 끝난 달이 시작한 달보다 앞', "경력 회사의 날짜 '2024년13월'", '지원 동기: 1자 넘음']);
-  for (const phone of ['01012345678', '02-123-4567', '070-1234-5678', '+82 10-1234-5678', '1588-1234']) assert.deepEqual(doubts(clean({ phone }), TODAY), [], phone);
-  assert.deepEqual(doubts(clean({ schools: [{ from: '2019', to: '재학 중', name: 'x' }] }), TODAY), [], '해만 적거나 말로 적은 것은 됨');
+  for (const phone of ['01012345678', '02-123-4567', '070-1234-5678', '+82 10-1234-5678', '1588-1234']) assert.deepEqual(doubts(clean({ name: '가', phone }), TODAY), [], phone);
+  assert.deepEqual(doubts(clean({ name: '가', schools: [{ from: '2019', to: '재학 중', name: 'x' }] }), TODAY), [], '해만 적거나 말로 적은 것은 됨');
 });
 
 test('자기소개서만 쓴 사람: 빈 이력서는 빼고, 이름과 지원할 곳은 넣음', () => {

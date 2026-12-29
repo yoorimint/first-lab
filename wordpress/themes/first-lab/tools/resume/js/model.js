@@ -101,6 +101,7 @@ export function doubts(doc, today = new Date()) {
   const out = [];
   const dateOf = (text) => tidyMonth(text).match(/^\d{4}\.\d{2}/);
   const oddDate = (text) => /^\d/.test(text.trim()) && !/^\d{4}$/.test(text.trim()) && !dateOf(text);
+  if (!doc.name.trim()) out.push('이름이 비어 있음');
   if (doc.birth.trim() && !(ageOf(doc.birth, today) >= 10)) out.push(`생년월일 '${doc.birth.trim()}'`);
   if (doc.phone.trim() && !/^(\d{2,3}-\d{3,4}-\d{4}|\+.*|1\d{3}-?\d{4})$/.test(tidyPhone(doc.phone))) out.push(`휴대폰 '${doc.phone.trim()}'`);
   if (doc.email.trim() && !/^[^\s@]+@[^\s@.]+(\.[^\s@.]+)+$/.test(doc.email.trim())) out.push(`이메일 '${doc.email.trim()}'`);

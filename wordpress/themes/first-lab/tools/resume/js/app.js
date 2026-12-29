@@ -23,7 +23,7 @@ let now = null; // 지금 쓰는 것
 let form = null;
 const isBlank = ({ doc }) => !doc.photo && !['name', 'goal', 'birth', 'phone', 'email', 'address', 'army', 'about'].some((k) => doc[k].trim()) && !['schools', 'jobs', 'papers', 'others', 'essays'].some((k) => doc[k].some(isFilled));
 const kindOf = (doc) => (usualPart(doc) === 'essay' ? '자기소개서' : '이력서');
-const titleOf = ({ doc }) => doc.goal.trim() || `${doc.name.trim() || '새'} ${kindOf(doc)}`;
+const titleOf = ({ doc }) => `${doc.goal.trim() || doc.name.trim() || '새'} ${kindOf(doc)}`;
 let keepTimer;
 let told = false;
 const keep = async () => {
@@ -157,7 +157,7 @@ function askSave() {
   }, async (v) => {
     const chosen = v.part ?? part;
     if (both) { doc.part = chosen; keepSoon(); }
-    const name = v.name === fileName(doc, part) ? fileName(doc, chosen) : v.name; // 손대지 않은 이름은 고른 것에 맞춤
+    const name = (v.name === fileName(doc, part) ? fileName(doc, chosen) : v.name) + (v.hide ? '_블라인드' : ''); // 손대지 않은 이름은 고른 것에 맞춤
     const files = await busy('만드는 중이에요', () => makeFiles({ type: v.type, name, part: chosen, hide: v.hide, mask: v.mask !== 'no' }));
     if (files) showResult(files, { save: true });
   });
