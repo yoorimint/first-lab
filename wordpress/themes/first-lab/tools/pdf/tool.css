@@ -54,6 +54,7 @@ dialog .pt-menu{padding:16px 0 0}
 .pt .pt-board{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:18px 14px;margin:0;padding:20px max(14px,4vw) 28px;list-style:none;background:var(--blue);min-height:50vh;align-content:start}
 .pt .pt-card{position:relative;display:flex;flex-direction:column;margin:0;padding:0;background:#fff;border-radius:3px;box-shadow:4px 5px 0 rgb(0 0 0/.22);user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
 .pt .pt-pick{position:relative;flex:1;display:grid;place-items:center;width:100%;min-height:170px;padding:8px;border:0;border-top:6px solid var(--file,transparent);background:#fff;border-radius:3px 3px 0 0;cursor:grab;touch-action:pan-y}
+.pt .pt-pick:hover{border-color:var(--file,transparent)}
 .pt .pt-pick[aria-pressed=true]{background:#fff;color:var(--ink)}
 .pt-pick canvas{display:block;max-width:100%;max-height:230px;width:auto;height:auto;border:1px solid var(--line);pointer-events:none}
 .pt-no{position:absolute;left:6px;bottom:6px;min-width:28px;padding:2px 7px;border-radius:3px;background:var(--ink);color:#fff;font-size:14px;text-align:center}
