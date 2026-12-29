@@ -1,0 +1,66 @@
+<div class="pt xl lg alignfull" data-task="{type}">
+  <section id="start" class="pt-start" aria-label="내역 넣기">
+    <div class="pt-hello">
+      <p class="pt-ask" id="askJob">카드·통장 내역을 넣으면 가계부가 돼요</p>
+      <div class="pt-quick" role="group" aria-labelledby="askJob">
+        <button type="button" id="last" hidden><b>지난 가계부 보기</b><span id="lastName"></span></button>
+        <button type="button" id="pickFile"><b>엑셀 파일 넣기</b><span>카드사·은행에서 받은 파일, 여러 개 한꺼번에</span></button>
+        <button type="button" id="paste"><b>카드 문자 붙여 넣기</b><span>문자 여러 개를 복사해서</span></button>
+        <button type="button" id="sample"><b>예시로 먼저 보기</b><span>석 달 치 가짜 내역</span></button>
+      </div>
+      <p class="lg-note" id="lastNote" hidden>가계부는 이 브라우저에만 있어요. <button type="button" id="forget">가계부 지우기</button></p>
+    </div>
+    <noscript><p class="pt-say">자바스크립트를 켜야 쓸 수 있어요.</p></noscript>
+  </section>
+  <input type="file" id="file" multiple accept=".xlsx,.xls,.csv,.xlsm,.html,.htm,.txt,.tsv">
+
+  <section id="work" class="pt-work" aria-label="가계부" hidden>
+    <div class="pt-top">
+      <label class="lg-month"><span class="lg-hide">볼 달</span><select id="month"></select></label>
+      <button type="button" id="add">내역 더 넣기</button>
+      <button type="button" id="write">직접 적기</button>
+      <button type="button" id="more">설정</button>
+      <button type="button" id="reset">처음으로</button>
+    </div>
+    <div id="said" class="lg-said" role="status" hidden></div>
+    <div class="lg-sum">
+      <p><span id="spentName"></span><b id="spent"></b></p>
+      <p id="against" class="lg-against"></p>
+      <p id="earned" class="lg-against"></p>
+    </div>
+    <div class="lg-desk">
+      <div>
+      <section aria-labelledby="sortsTitle">
+        <h2 class="pt-title" id="sortsTitle">어디에 썼나</h2>
+        <div id="sorts" class="lg-sorts"></div>
+        <p id="aside" class="lg-aside"></p>
+      </section>
+      <section aria-labelledby="monthsTitle" id="monthsBox">
+        <h2 class="pt-title" id="monthsTitle">달마다 쓴 돈</h2>
+        <div id="months" class="lg-months"></div>
+      </section>
+      <section aria-labelledby="steadyTitle" id="steadyBox">
+        <h2 class="pt-title" id="steadyTitle">매달 나가는 돈</h2>
+        <p id="steadySay" class="pt-hint"></p>
+        <ul id="steady" class="lg-steady"></ul>
+      </section>
+      </div>
+      <section aria-labelledby="listTitle">
+        <div class="lg-head"><h2 class="pt-title" id="listTitle"></h2><button type="button" id="all" hidden>전체 보기</button></div>
+        <label class="pt-field lg-find"><span class="lg-hide">찾기</span><input type="search" id="find" placeholder="가게 이름으로 찾기" autocomplete="off"></label>
+        <p id="listSay" class="pt-hint"></p>
+        <ul id="list" class="lg-list"></ul>
+        <button type="button" id="rest" hidden>더 보기</button>
+      </section>
+    </div>
+  </section>
+
+  <dialog id="pasteBox" aria-labelledby="pasteTitle">
+    <h2 class="pt-title" id="pasteTitle">카드 문자 붙여 넣기</h2>
+    <p class="pt-hint">문자 앱에서 승인 문자를 여러 개 골라 복사한 다음 아래에 붙여 넣으세요. 홈페이지의 이용 내역 표를 긁어 붙여도 돼요.</p>
+    <label class="pt-field">붙여 넣을 곳<textarea id="pasteText" rows="8" placeholder="예: 신한카드(1234)승인 홍*동 12,000원(일시불)12/03 18:20 스타벅스"></textarea></label>
+    <div class="pt-actions"><button type="button" id="pasteGo" class="pt-main">가계부에 넣기</button><button type="button" id="pasteClose">취소</button></div>
+  </dialog>
+
+  <div id="bar" class="pt-bar" role="group" aria-label="저장" hidden><div><button type="button" id="save" class="pt-main">엑셀로 저장하기</button></div></div>
+{ui}</div>

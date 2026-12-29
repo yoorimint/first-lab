@@ -1,5 +1,5 @@
 // 화면 묶기: 할 일 고르기 → 파일 넣기 → 설정과 미리보기 → 저장
-import { askOptions, busy, reason, setupUi, showResult, toast } from '../../pdf/js/ui.js';
+import { askOptions, askPassword, busy, reason, setupUi, showResult, toast } from '../../pdf/js/ui.js';
 import { pack } from '../../pdf/js/pack.js';
 import { safeName } from '../../pdf/js/output.js';
 import { gather, unpack } from './book.js';
@@ -100,12 +100,12 @@ async function take(list) {
   const wrong = [];
   const opened = await busy('파일을 읽는 중', async () => {
     const out = [];
-    for (const file of list) { try { out.push(await openFile(file)); } catch (e) { wrong.push(reason(e)); } }
+    for (const file of list) { try { const book = await openFile(file, askPassword); if (book) out.push(book); } catch (e) { wrong.push(reason(e)); } }
     return out;
   });
   if (!opened) return;
   left = wrong; // 결과 위에 남겨 둠
-  if (!opened.length) { toast(wrong.length > 1 ? `${wrong[0]} (읽지 못한 파일 ${wrong.length}개)` : wrong[0], false, 12000); if (files.length) draw(); return; }
+  if (!opened.length) { if (wrong.length) toast(wrong.length > 1 ? `${wrong[0]} (읽지 못한 파일 ${wrong.length}개)` : wrong[0], false, 12000); if (files.length) draw(); return; }
   if (sample) { files = []; sample = false; }
   const keep = files.length > 0 && !JOBS[job].two && !JOBS[job].raw; // 파일을 더 넣어도 고쳐 둔 것은 그대로
   files.push(...opened);

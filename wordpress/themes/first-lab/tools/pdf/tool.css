@@ -101,6 +101,7 @@ dialog .pt-menu{padding:16px 0 0}
 .pt-field{display:block}
 .pt :is(.pt-field input,select,textarea){display:block;width:100%;min-height:46px;margin:6px 0 0;padding:9px 11px;font:inherit;font-size:16px;font-weight:400;color:var(--ink);background:#fff;border:1px solid var(--line);border-radius:4px}
 .pt .pt-wrong{margin:8px 0 0;color:var(--red);font-size:15px}
+#pwName{white-space:pre-line}
 #ask .pt-actions,#pwBox .pt-actions{justify-content:flex-end}
 #ask .pt-actions{position:sticky;bottom:-20px;margin:8px -20px -20px;padding:12px 20px 20px;background:#fff}
 .pt #busy{width:min(360px,calc(100vw - 48px));text-align:center}
