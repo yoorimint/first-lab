@@ -23,6 +23,7 @@
 		font-weight: 700;
 		color: color-mix(in srgb, currentColor 65%, transparent);
 	}
+	.fl-stack .fl-cell { flex: 1; min-width: 0; }
 	/* 첫 칸은 카드 제목 */
 	.fl-stack td:first-child {
 		border-top: 0;

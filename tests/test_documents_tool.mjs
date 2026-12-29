@@ -66,7 +66,7 @@ test('설명 글의 예시 금액 = 도구가 계산한 값', async () => {
     assert.ok([line.supply, line.tax, line.total].map((n) => `${c.won(n)}원`).includes(text) && quote.includes(text), text);
   }
   assert.equal(3 * c.lineAmount(item(1, 1005), 'add').tax, 300);
-  const amounts = [...quote.matchAll(/<li>([\d,]+)원 → 일금 (\S+)원정<\/li>/g)];
+  const amounts = [...quote.matchAll(/([\d,]+)원(?:은 '|: )일금 ([가-힣]+)원정/g)];
   assert.equal(amounts.length, 3);
   for (const [, n, text] of amounts) assert.equal(c.hangulAmount(c.toNumber(n)), text);
 });

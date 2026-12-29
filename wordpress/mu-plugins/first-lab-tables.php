@@ -56,10 +56,11 @@ function firstlab_stack_table( string $html ): string {
 			static function ( $row ) use ( $labels ) {
 				$i = 0;
 				return preg_replace_callback(
-					'#<td\b#',
-					static function () use ( $labels, &$i ) {
+					'#<td\b([^>]*)>(.*?)</td>#s',
+					static function ( $cell ) use ( $labels, &$i ) {
 						$label = $labels[ $i++ ] ?? '';
-						return '<td data-label="' . $label . '"';
+						// 한 덩어리로 묶지 않으면 카드에서 글과 링크가 따로 떨어져 두 칸처럼 보임 (12/29 '방법 / 보기')
+						return '<td data-label="' . $label . '"' . $cell[1] . '><div class="fl-cell">' . $cell[2] . '</div></td>';
 					},
 					$row[0]
 				);

@@ -160,6 +160,17 @@ class EasyToUse(unittest.TestCase):
             for attrs, inner in re.findall(r"<button\b([^>]*)>(.*?)</button>", app.read_text(), flags=re.S):
                 self.assertTrue(re.sub(r"<[^>]+>", "", inner).strip() or "aria-label" in attrs, f"{app}: 이름 없는 단추")
 
+    def test_written_like_a_person(self):
+        """12/29 운영자 '전문가가 적는데 초보도 찰떡같이 알아듣게, 요자가 왜 이렇게 많노' → 설명은 합니다체, 표는 견줄 숫자가 있을 때만."""
+        for page in (ROOT / "wordpress/themes/first-lab/tools").glob("*/*.html"):
+            if page.name == "app.html":
+                continue
+            text = re.sub(r"<h([23])\b.*?</h\1>", "", page.read_text())
+            plain = re.sub(r"<[^>]+>", "", text)
+            yo = [e for e in re.findall(r"[^\s]*요(?=[.\n]|$)", plain) if not e.endswith("세요")]
+            self.assertEqual(yo, [], f"{page.name}: 설명은 '~습니다'로")
+            self.assertLessEqual(text.count("<table"), 2, page.name)
+
     def test_short_lead(self):
         """도구가 첫 화면에 보이게, 위 설명은 짧게."""
         for page in (ROOT / "wordpress/themes/first-lab/tools").glob("*/*.html"):
@@ -167,6 +178,16 @@ class EasyToUse(unittest.TestCase):
             if "{app}" in text:
                 lead = re.sub(r"<[^>]+>", "", text.split("{app}")[0]).strip()
                 self.assertLessEqual(len(lead), 90, page)
+
+
+@unittest.skipUnless(shutil.which("php"), "php 없음")
+class PhoneTableTest(unittest.TestCase):
+    def test_cell_text_and_link_stay_together(self):
+        """12/29 운영자 화면: 카드로 바뀐 표에서 '사진도 함께 넣어요. / 방법 보기' 가 두 칸처럼 갈라짐."""
+        out = subprocess.run(["php", str(ROOT / "tests/php/test_tables.php"), str(ROOT / "wordpress/mu-plugins/first-lab-tables.php")],
+                             capture_output=True, text=True, check=True).stdout
+        self.assertIn('<div class="fl-cell">사진도 함께 넣어요. <a href="#m">방법 보기</a></div></td>', out)
+        self.assertEqual(out.count("<td"), out.count("fl-cell"))
 
 
 if __name__ == "__main__":
