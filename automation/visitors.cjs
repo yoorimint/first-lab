@@ -1,6 +1,7 @@
 // 방문자 시험용 브라우저: 여러 명이 각자 화면을 갖고, 사진만 보며 누른다 (코드·요소 이름은 못 씀)
 // 켜기:  node automation/visitors.cjs serve <사진 둘 폴더> &
 // 쓰기:  node automation/visitors.cjs <이름> open <주소> [phone|small|pc]   ·   tap x y   ·   type 글   ·   key Enter
+//        folder 폴더 (폴더 고르는 창이 떴을 때. 그 폴더의 복사본으로 하니 진짜 파일은 그대로)   ·   inside (고른 폴더 안이 지금 어떤지)
 //        scroll 600   ·   drag x1 y1 x2 y2   ·   files 파일1 파일2 (파일 고르는 창이 떴을 때)   ·   look
 // 명령마다 화면 사진 경로와 일어난 일(파일 창·내려받기·알림)을 알려 준다. 사람 역할과 부탁할 일: automation/visitors.md
 const http = require('node:http');
@@ -39,6 +40,9 @@ if (who !== 'serve') {
       page.on('pageerror', (error) => me.news.push(`(화면 뒤 오류: ${error.message})`));
     };
     context.on('page', watch);
+    // 폴더 고르는 창은 화면 없는 브라우저에서 안 뜸 → 브라우저 안의 비공개 폴더를 대신 건네줌
+    await context.exposeFunction('visitorFolderOpened', () => { me.news.push('폴더 고르는 창이 떴음 → folder 로 고르세요'); });
+    if (!device.isMobile) await context.addInitScript(() => { window.showDirectoryPicker = () => new Promise((ok) => { window.visitorFolder = ok; window.visitorFolderOpened(); }); });
     await context.newPage();
     people.set(name, me);
     await me.page.goto(url);
@@ -51,6 +55,34 @@ if (who !== 'serve') {
     key: (me, key) => me.page.keyboard.press(key),
     scroll: (me, by) => me.page.mouse.wheel(0, +by),
     files: async (me, ...files) => { if (!me.chooser) throw new Error('파일 고르는 창이 안 떠 있어요'); await me.chooser.setFiles(files); me.chooser = null; },
+    folder: async (me, from) => {
+      const { readdirSync, readFileSync, statSync } = require('node:fs');
+      const { basename, join } = require('node:path');
+      const files = readdirSync(from, { recursive: true }).map(String).filter((f) => statSync(join(from, f)).isFile()).map((f) => [f, readFileSync(join(from, f)).toString('base64')]);
+      me.folder = basename(from);
+      await me.page.evaluate(async ([title, list]) => {
+        if (!window.visitorFolder) throw new Error('폴더 고르는 창이 안 떠 있어요');
+        const top = await (await navigator.storage.getDirectory()).getDirectoryHandle(title, { create: true });
+        const empty = (await top.keys().next()).done; // 이미 고른 폴더면 바뀐 그대로
+        for (const [name, data] of empty ? list : []) {
+          let at = top;
+          for (const step of name.split('/').slice(0, -1)) at = await at.getDirectoryHandle(step, { create: true });
+          const out = await (await at.getFileHandle(name.split('/').at(-1), { create: true })).createWritable();
+          await out.write(Uint8Array.from(atob(data), (c) => c.charCodeAt(0)));
+          await out.close();
+        }
+        window.visitorFolder(top);
+      }, [me.folder, files]);
+    },
+    inside: async (me) => {
+      const list = await me.page.evaluate(async (title) => {
+        const out = [];
+        const go = async (dir, up) => { for await (const h of dir.values()) if (h.kind === 'file') out.push(up + h.name); else await go(h, `${up}${h.name}/`); };
+        await go(await (await navigator.storage.getDirectory()).getDirectoryHandle(title), '');
+        return out.sort();
+      }, me.folder);
+      me.news.push(`폴더 '${me.folder}' 안 (${list.length}개):\n${list.join('\n')}`);
+    },
     drag: async (me, x1, y1, x2, y2) => {
       const { mouse } = me.page;
       if (!me.touch) { await mouse.move(+x1, +y1); await mouse.down(); await mouse.move(+x2, +y2, { steps: 12 }); await mouse.up(); return; }
@@ -68,7 +100,7 @@ if (who !== 'serve') {
     const me = people.get(name);
     if (!me) return '먼저 open 으로 여세요';
     if (what !== 'open') await DO[what](me, ...rest);
-    await me.page.waitForTimeout({ open: 1500, files: 2500 }[what] ?? 900);
+    await me.page.waitForTimeout({ open: 1500, files: 2500, folder: 2500 }[what] ?? 900);
     const shot = `${me.dir}/${String(++me.shots).padStart(2, '0')}.png`;
     await me.page.screenshot({ path: shot });
     return [`화면: ${shot}`, `주소: ${me.page.url()}`, ...me.news.splice(0)].join('\n');

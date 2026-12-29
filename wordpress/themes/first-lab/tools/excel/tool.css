@@ -4,6 +4,7 @@
 .pt .xl-ready .pt-title{margin:0;color:#fff;font-size:26px}
 .pt .xl-ready p{margin:8px 0 18px;font-size:17px;max-width:36em}
 .pt .xl-ready button:not(.pt-main){background:none;border-color:#fff;color:#fff}
+.pt .xl-ready button:focus-visible{outline-color:#fff}
 .pt .xl-ready .pt-main{min-height:52px;font-size:18px}
 .xl-row{display:flex;flex-wrap:wrap;gap:6px 8px;align-items:center}
 .xl-job{display:flex;flex:1 1 260px;align-items:center;gap:10px;font-weight:600;white-space:nowrap}
