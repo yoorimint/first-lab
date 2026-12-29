@@ -8,7 +8,7 @@
   </dialog>
   <dialog id="busy" aria-labelledby="busyText"><p id="busyText"></p><progress id="busyBar" max="1" value="0"></progress></dialog>
   <dialog id="done" aria-labelledby="doneTitle">
-    <h2 class="pt-title" id="doneTitle">다 만들었어요</h2>
+    <h2 class="pt-title" id="doneTitle" tabindex="-1" autofocus>다 만들었어요</h2>
     <p class="pt-done"><b id="doneName"></b><span id="doneInfo"></span><span id="donePlace" class="pt-place" role="status"></span></p>
     <textarea id="doneText" class="pt-read" rows="9" aria-label="읽은 글자" hidden></textarea>
     <p class="pt-hint" id="doneInApp" hidden>지금 보는 앱 안에서는 저장이 안 될 수 있어요. 크롬이나 사파리에서 이 페이지를 열어 주세요.</p>

@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 
 const base = new URL('../wordpress/themes/first-lab/tools/hwp/', import.meta.url);
-const { asLine, isCut, textOf, toBlocks, toRows, toWordBody, writeSpot } = await import(new URL('js/model.js', base));
+const { asLine, findWord, isCut, textOf, toBlocks, toRows, toWordBody, writeSpot } = await import(new URL('js/model.js', base));
 const read = (name) => readFileSync(new URL(name, base), 'utf8');
 
 const cell = (row, col, x, y, more = {}) => ({ row, col, x, y, w: 100, h: 20, rowSpan: 1, colSpan: 1, cellIdx: 0, ...more });
@@ -43,13 +43,25 @@ test('글이 종이 밖으로 넘치면 알아챔', () => {
   assert.equal(isCut({ height: 1123 }, { controls: [{ y: 80, h: 900 }] }, { runs: [{ y: 1500, h: 15 }] }), true);
 });
 
+test('한 칸에 든 큰 제목과 소제목은 엑셀에서 줄을 나눔', () => {
+  const para = (text) => ({ runs: [{ text }] });
+  assert.deepEqual(toRows({ rows: 2, cols: 2, cells: [{ row: 0, col: 0, paras: [para('질환표'), para('1. 임신')] }, { row: 1, col: 0, paras: [para('가'), para('나')] }, { row: 1, col: 1, paras: [para('O10')] }] }), [['질환표', ''], ['1. 임신', ''], ['가\n나', 'O10']]);
+});
+
+test('단어 찾기: 띄어쓰기를 안 따지고, 조각이 나뉘어도 찾음', () => {
+  const runs = [{ ...run('성 명', 100, 0), charX: [0, 10, 20, 30] }, { ...run('가나', 130, 0), charX: [0, 10, 20], charStart: 3 }];
+  assert.deepEqual(findWord(runs, '성명'), [[{ x: 100, y: 0, w: 30, h: 10 }]]);
+  assert.deepEqual(findWord(runs, '명 가'), [[{ x: 120, y: 0, w: 20, h: 10 }]]);
+  assert.deepEqual(findWord(runs, '없음'), []);
+});
+
 test('PDF 에 까는 글자: 띄어쓰기는 자리만 띄움', () => {
   assert.deepEqual(asLine(run('가 나', 100, 0)).words.map((w) => [w.text, w.bbox.x0]), [['가', 100], ['나', 120]]);
 });
 
 test('화면 코드가 찾는 자리가 app.html 에 다 있음', () => {
   const page = read('app.html') + readFileSync(new URL('../pdf/ui.html', base), 'utf8');
-  for (const file of ['app', 'writer']) for (const [, id] of read(`js/${file}.js`).matchAll(/\$\('([A-Za-z]+)'\)/g)) assert.ok(page.includes(`id="${id}"`), `${file}.js → #${id}`);
+  for (const file of ['app', 'writer', 'find']) for (const [, id] of read(`js/${file}.js`).matchAll(/\$\('([A-Za-z]+)'\)/g)) assert.ok(page.includes(`id="${id}"`), `${file}.js → #${id}`);
 });
 
 test('첫 화면 단추는 8개까지, 모두 있는 기능이고 한 줄 설명이 있음', () => {

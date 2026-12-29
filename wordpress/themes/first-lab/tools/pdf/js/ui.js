@@ -29,6 +29,7 @@ export const progress = (ratio, label) => {
 export async function busy(label, fn) {
   if ($('busy').open) return undefined;
   progress(0, label);
+  $('toast').hidden = true; // 지난 안내가 다음 일을 가리지 않게
   $('busy').showModal();
   try { return await fn(); } catch (e) {
     $('busy').close();
@@ -85,6 +86,10 @@ const isPhotos = (files) => files.every((f) => f.blob.type.startsWith('image/'))
 /** 보낼 파일: 여러 장이면 zip 대신 낱개로 (받는 앱이 받을 수 있을 때) */
 const toShare = ({ pieces }) => (pieces && canShare(pieces) ? pieces : results);
 
+const COPY_ALL = '글자 복사하기';
+/** 저장 창의 글에서 손으로 고른 부분 (없으면 빈 글) */
+const picked = () => $('doneText').value.slice($('doneText').selectionStart, $('doneText').selectionEnd);
+
 export function showResult(files) {
   results = files;
   const [file] = files;
@@ -92,13 +97,13 @@ export function showResult(files) {
   const shareable = canShare(share);
   const photos = shareable && isPhotos(share);
   const asText = file.text !== undefined;
-  $('doneTitle').textContent = '다 만들었어요';
+  $('doneTitle').textContent = asText ? '글자를 꺼냈어요' : '다 만들었어요';
   $('donePlace').textContent = '';
   $('doneName').textContent = asText ? '' : file.name;
   $('doneInfo').textContent = file.note ?? fileSize(files.reduce((n, f) => n + f.blob.size, 0));
   $('doneText').hidden = $('doneCopy').hidden = !asText;
   $('doneText').value = file.text ?? '';
-  $('doneCopy').textContent = '글자 복사하기';
+  $('doneCopy').textContent = COPY_ALL;
   $('doneSave').textContent = asText ? '파일로 저장하기' : '저장하기';
   $('doneShare').hidden = asText || !shareable;
   $('doneShare').textContent = photos ? '사진첩·카톡으로 보내기' : '카톡·메일로 보내기';
@@ -106,6 +111,8 @@ export function showResult(files) {
   $('doneMore').hidden = !on.more || file.blob.type !== 'application/pdf' || file.closed;
   $('doneInApp').hidden = !isInApp();
   $('done').showModal();
+  $('doneText').setSelectionRange(0, 0);
+  $('doneText').scrollTop = 0;
 }
 
 /** 다음에 누를 단추 하나만 빨갛게 */
@@ -128,12 +135,13 @@ export function setupUi(hooks) {
   $('doneSave').addEventListener('click', () => { results.forEach(saveFile); saved(); });
   $('doneShare').addEventListener('click', async () => { if (await shareFiles(toShare(results[0]))) on.saved(); });
   $('doneCopy').addEventListener('click', async () => {
-    $('doneText').select();
-    const done = await navigator.clipboard?.writeText($('doneText').value).then(() => true, () => false) || document.execCommand('copy');
+    if (!picked()) $('doneText').select();
+    const done = await navigator.clipboard?.writeText(picked()).then(() => true, () => false) || document.execCommand('copy');
     $('doneCopy').textContent = done ? '복사했어요' : '글자를 길게 눌러 복사하세요';
     if (done) on.saved();
   });
-  $('doneText').addEventListener('input', () => { results = [{ ...results[0], blob: new Blob(['\ufeff', $('doneText').value], { type: 'text/plain' }) }]; $('doneCopy').textContent = '글자 복사하기'; });
+  $('doneText').addEventListener('select', () => { if (document.activeElement === $('doneText')) $('doneCopy').textContent = picked() === $('doneText').value ? COPY_ALL : '고른 글자만 복사하기'; });
+  $('doneText').addEventListener('input', () => { results = [{ ...results[0], blob: new Blob(['\ufeff', $('doneText').value], { type: 'text/plain' }) }]; $('doneCopy').textContent = COPY_ALL; });
   $('doneMore').addEventListener('click', () => { $('done').close(); on.more(results[0]); });
   $('doneClose').addEventListener('click', () => { $('done').close(); on.close(); });
 }

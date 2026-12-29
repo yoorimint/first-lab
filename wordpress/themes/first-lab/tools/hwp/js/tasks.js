@@ -17,8 +17,8 @@ export const TASKS = {
     save: async (v, { doc, name, progress }) => pack(`${name}_사진`, await toImages(doc, v, progress)),
   },
   word: { name: '워드로 바꾸기', hint: '표까지 옮겨서', save: async (_, { doc, name }) => [{ name: `${name}.docx`, blob: await toWord(doc), note: '글자와 표를 옮겼어요. 사진과 꾸밈은 빠지니 원본과 견줘 보세요' }] },
-  excel: { name: '엑셀로 바꾸기', hint: '문서 속 표만', save: async (_, { doc, name }) => [{ name: `${name}.xlsx`, blob: await toExcel(doc), note: '표마다 시트 하나로 옮겼어요' }] },
-  txt: { name: '글자 복사하기', hint: '내용만 붙여 넣기', async save(_, { doc, name }) { const text = plainText(doc); if (!text) throw new Error('이 문서에는 글자가 없어요'); return [{ name: `${name}.txt`, text, blob: new Blob(['\ufeff', text], { type: 'text/plain' }), note: '아래 글자를 복사해서 붙여 넣으세요' }]; } },
+  excel: { name: '엑셀로 바꾸기', hint: '문서 속 표만', save: async (_, { doc, name }) => [{ name: `${name}.xlsx`, blob: await toExcel(doc), note: '표마다 시트 하나예요. 붙어 있는 표는 한 시트에 이어서 넣었어요' }] },
+  txt: { name: '글자 복사하기', hint: '내용만 붙여 넣기', async save(_, { doc, name }) { const text = plainText(doc); if (!text) throw new Error('이 문서에는 글자가 없어요'); return [{ name: `${name}.txt`, text, blob: new Blob(['\ufeff', text], { type: 'text/plain' }), note: '한꺼번에 복사하거나, 필요한 부분만 골라서 복사하세요' }]; } },
   hwp: {
     name: '한글 파일로 받기', hint: 'HWP↔HWPX 바꾸기',
     fields: [{ type: 'radio', name: 'type', label: '어떤 한글 파일로 받을까요?', start: 'hwpx', options: [['hwpx', 'HWPX: 요즘 관공서에서 받는 새 형식'], ['hwp', 'HWP: 예전부터 쓰던 형식']] }],

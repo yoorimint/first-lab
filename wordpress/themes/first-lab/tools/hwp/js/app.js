@@ -3,6 +3,7 @@ import { safeName } from '../../pdf/js/output.js';
 import { askOptions, busy, progress, setupUi, showResult, toast } from '../../pdf/js/ui.js';
 import { drawPage, printDoc } from './convert.js';
 import { openHwp } from './engine.js';
+import { clearFind, find } from './find.js';
 import { QUICK, TASKS } from './tasks.js';
 import { openWriter, setupWriter } from './writer.js';
 
@@ -51,14 +52,15 @@ function draw() {
   $('start').hidden = true;
   $('work').hidden = $('bar').hidden = false;
   $('count').textContent = `${name} (${count}쪽)`;
-  $('say').textContent = '쪽을 누르면 크게 보면서 빈칸에 쓸 수 있어요.';
+  clearFind();
+  $('findWord').value = '';
   sight.disconnect();
   $('sheets').replaceChildren(...Array.from({ length: count }, (_, i) => {
     const li = document.createElement('li');
     const { width, height } = JSON.parse(doc.getPageInfo(i));
     li.page = i;
     li.innerHTML = `<button type="button" aria-label="${i + 1}쪽 크게 보고 쓰기"><canvas style="aspect-ratio:${width}/${height}"></canvas></button>`;
-    li.firstChild.addEventListener('click', () => openWriter(doc, i));
+    li.firstChild.addEventListener('click', (e) => { const r = li.getBoundingClientRect(); openWriter(doc, i, e.detail ? { x: (e.clientX - r.left) / r.width, y: (e.clientY - r.top) / r.height } : undefined); });
     sight.observe(li);
     return li;
   }));
@@ -94,8 +96,10 @@ setupWriter({ toast, done: (changed, warning) => {
   if (!changed) return;
   unsaved = true;
   draw();
-  toast(warning || '다 썼으면 아래 "PDF로 바꾸기"를 누르세요', false, warning ? 9000 : undefined);
+  toast(warning || '다 썼으면 받을 형식을 고르세요. 보통은 PDF면 돼요', false, warning ? 9000 : undefined);
 }  });
+$('findForm').addEventListener('submit', (e) => { e.preventDefault(); find(doc, $('findWord').value); });
+$('findWord').addEventListener('input', () => { $('findGo').textContent = '찾기'; if (!$('findWord').value) clearFind(); });
 $('goMain').addEventListener('click', () => run('pdf'));
 $('goWrite').addEventListener('click', () => run('write'));
 $('file').addEventListener('change', (e) => { const [file] = e.target.files; e.target.value = ''; takeFile(file); });

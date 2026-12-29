@@ -19,7 +19,11 @@
       <label class="pt-button" for="file">다른 파일 열기</label>
     </div>
     <div class="pt-todo"><b id="todoTitle">이 파일로 할 일</b><div id="todoList" role="group" aria-labelledby="todoTitle"></div></div>
-    <p class="pt-say" id="say"></p>
+    <form id="findForm" class="hw-find" role="search">
+      <input type="search" id="findWord" enterkeyhint="search" aria-label="찾을 단어" placeholder="이 문서에서 단어 찾기" autocomplete="off">
+      <button type="submit" id="findGo">찾기</button><output id="findNo"></output>
+      <p class="pt-say">쪽을 누르면 크게 보고 빈칸에 쓸 수 있어요.</p>
+    </form>
     <ol id="sheets" class="hw-sheets"></ol>
   </section>
 
@@ -35,10 +39,10 @@
       <button type="button" id="wrPrev" aria-label="앞쪽">◀</button><output id="wrNo"></output><button type="button" id="wrNext" aria-label="뒤쪽">▶</button>
       <button type="button" id="wrSmall" aria-label="작게 보기">－</button><button type="button" id="wrBig" aria-label="크게 보기">＋</button>
       <button type="button" id="wrUndo" disabled aria-label="되돌리기">↶<span>되돌리기</span></button>
-      <button type="button" id="wrClose" class="pt-main">완료</button>
+      <button type="button" id="wrClose" class="pt-main">닫기</button>
     </div>
     <div class="pt-ed-panel">
-      <p id="wrHint">글자를 쓸 빈칸을 누르세요. □ 는 누르면 ☑ 로 바뀌어요.</p>
+      <p id="wrHint"></p>
       <input type="text" id="wrText" aria-label="넣을 글자" placeholder="여기에 쓰면 문서에 바로 들어가요" autocomplete="off" hidden>
       <button type="button" id="wrBack" hidden>앞 글자 지우기</button>
       <button type="button" id="wrLine" hidden>줄 바꾸기</button>

@@ -52,24 +52,30 @@ export function docxFile(body) {
 
 const column = (i) => (i < 26 ? '' : String.fromCharCode(64 + Math.floor(i / 26))) + String.fromCharCode(65 + (i % 26));
 
+const [NUMBER, LINED, LINED_NUMBER] = [1, 2, 3]; // 아래 styles.xml 의 cellXfs 차례
 /** sheets: [{ name, rows: [[글자, …], …] }] */
 export function xlsx(sheets) {
   const sheet = ({ rows }) => {
     const cols = Math.max(1, ...rows.map((r) => r.length));
-    const width = (c) => Math.min(50, Math.max(9, ...rows.filter((r) => r.length > 1 && r.filter(Boolean).length > 1).map((r) => [...(r[c] ?? '')].reduce((n, ch) => n + (ch > '\u00ff' ? 2 : 1), 2))));
-    const cell = (text, c, r) => {
-      if (!text) return '';
+    const width = (c) => Math.min(50, Math.max(9, ...rows.filter((r) => r.length > 1 && r.filter(Boolean).length > 1).flatMap((r) => (r[c] ?? '').split('\n').map((t) => [...t].reduce((n, ch) => n + (ch > '\u00ff' ? 2 : 1), 2)))));
+    const cell = (text, c, r, line) => {
+      const at = `r="${column(c)}${r + 1}"`;
       const n = asNumber(text);
-      return n === null ? `<c r="${column(c)}${r + 1}" t="inlineStr"><is><t xml:space="preserve">${esc(text)}</t></is></c>` : `<c r="${column(c)}${r + 1}" s="1"><v>${n}</v></c>`;
+      if (!text) return line ? `<c ${at} s="${LINED}"/>` : '';
+      return n === null ? `<c ${at} s="${line ? LINED : 0}" t="inlineStr"><is><t xml:space="preserve">${esc(text)}</t></is></c>` : `<c ${at} s="${line ? LINED_NUMBER : NUMBER}"><v>${n}</v></c>`;
     };
-    return `${XML}<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><cols>${Array.from({ length: cols }, (_, c) => `<col min="${c + 1}" max="${c + 1}" width="${width(c)}" customWidth="1"/>`).join('')}</cols><sheetData>${rows.map((row, r) => `<row r="${r + 1}">${row.map((t, c) => cell(t, c, r)).join('')}</row>`).join('')}</sheetData></worksheet>`;
+    const line = (row, r) => { // 두 칸 넘게 찬 줄은 표로 보고 선을 그음 (제목 줄에는 안 그음)
+      const lined = row.filter(Boolean).length > 1;
+      return `<row r="${r + 1}">${Array.from({ length: lined ? cols : row.length }, (_, c) => cell(row[c] ?? '', c, r, lined)).join('')}</row>`;
+    };
+    return `${XML}<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><cols>${Array.from({ length: cols }, (_, c) => `<col min="${c + 1}" max="${c + 1}" width="${width(c)}" customWidth="1"/>`).join('')}</cols><sheetData>${rows.map(line).join('')}</sheetData></worksheet>`;
   };
   return zip({
     '[Content_Types].xml': types([['xl/workbook.xml', 'spreadsheetml.sheet.main'], ['xl/styles.xml', 'spreadsheetml.styles'], ...sheets.map((_, i) => [`xl/worksheets/sheet${i + 1}.xml`, 'spreadsheetml.worksheet'])]),
     '_rels/.rels': rels([['officeDocument', 'xl/workbook.xml']]),
     'xl/workbook.xml': `${XML}<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="${OD}"><sheets>${sheets.map((s, i) => `<sheet name="${esc(s.name)}" sheetId="${i + 1}" r:id="rId${i + 1}"/>`).join('')}</sheets></workbook>`,
     'xl/_rels/workbook.xml.rels': rels([...sheets.map((_, i) => ['worksheet', `worksheets/sheet${i + 1}.xml`]), ['styles', 'styles.xml']]),
-    'xl/styles.xml': `${XML}<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><fonts count="1"><font><sz val="11"/><name val="맑은 고딕"/></font></fonts><fills count="2"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill></fills><borders count="1"><border/></borders><cellStyleXfs count="1"><xf/></cellStyleXfs><cellXfs count="2"><xf xfId="0"/><xf xfId="0" numFmtId="3" applyNumberFormat="1"/></cellXfs></styleSheet>`,
+    'xl/styles.xml': `${XML}<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><fonts count="1"><font><sz val="11"/><name val="맑은 고딕"/></font></fonts><fills count="2"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill></fills><borders count="2"><border/><border>${['left', 'right', 'top', 'bottom'].map((side) => `<${side} style="thin"><color rgb="FF888888"/></${side}>`).join('')}</border></borders><cellStyleXfs count="1"><xf/></cellStyleXfs><cellXfs count="4"><xf xfId="0"/><xf xfId="0" numFmtId="3" applyNumberFormat="1"/><xf xfId="0" borderId="1" applyBorder="1" applyAlignment="1"><alignment vertical="center" wrapText="1"/></xf><xf xfId="0" numFmtId="3" borderId="1" applyNumberFormat="1" applyBorder="1"/></cellXfs></styleSheet>`,
     ...Object.fromEntries(sheets.map((s, i) => [`xl/worksheets/sheet${i + 1}.xml`, sheet(s)])),
   });
 }

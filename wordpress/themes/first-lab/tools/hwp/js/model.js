@@ -62,12 +62,41 @@ function widthsOf({ cols, cells }) {
   return Array.from({ length: cols }, (_, i) => Math.max(1, edge[i + 1] - edge[i]));
 }
 
-/** 표 → 줄마다 [칸 글자, …]. 글자가 하나도 없는 줄·열은 뺌 */
+/** 표 → 줄마다 [칸 글자, …]. 글자가 하나도 없는 줄·열은 빼고, 한 칸만 찬 줄은 문단마다 한 줄로 (큰 제목 + 소제목) */
 export function toRows({ rows, cols, cells }) {
   const grid = Array.from({ length: rows }, () => new Array(cols).fill(''));
-  for (const c of cells) if (grid[c.row]) grid[c.row][c.col] = c.paras.map(textOf).map((t) => t.trim()).filter(Boolean).join(' ');
+  for (const c of cells) if (grid[c.row]) grid[c.row][c.col] = c.paras.map((p) => textOf(p).trim()).filter(Boolean).join('\n');
   const used = Array.from({ length: cols }, (_, i) => grid.some((r) => r[i]));
-  return grid.filter((r) => r.some(Boolean)).map((r) => r.filter((_, i) => used[i]));
+  return grid.map((r) => r.filter((_, i) => used[i])).flatMap((r) => {
+    const filled = r.filter(Boolean);
+    return filled.length > 1 ? [r] : filled.flatMap((t) => t.split('\n').map((text) => r.map((v) => (v ? text : ''))));
+  });
+}
+
+/** 단어 찾기: 띄어쓰기·대소문자는 안 따짐 ('성 명' = '성명'). 찾은 곳마다 칠할 네모들 (줄이 바뀌면 여럿) */
+export function findWord(runs, word) {
+  const flat = (t) => t.replace(/\s/g, '').toLowerCase();
+  const want = flat(word);
+  if (!want) return [];
+  const paras = new Map();
+  for (const r of runs) {
+    const key = `${r.secIdx}/${r.parentParaIdx}/${r.paraIdx}/${JSON.stringify(r.cellPath)}`;
+    const letters = [...r.text].map((ch, i) => ({ ch: flat(ch), x: r.x + r.charX[i], right: r.x + (r.charX[i + 1] ?? r.w), y: r.y, h: r.h })).filter((c) => c.ch);
+    paras.set(key, [...(paras.get(key) ?? []), ...letters]);
+  }
+  const found = [];
+  for (const letters of paras.values()) {
+    const text = letters.map((c) => c.ch[0]).join('');
+    for (let at = text.indexOf(want); at >= 0; at = text.indexOf(want, at + want.length)) {
+      const boxes = [];
+      for (const c of letters.slice(at, at + want.length)) {
+        const last = boxes.at(-1);
+        if (last && Math.abs(last.y - c.y) < c.h / 2) last.w = c.right - last.x; else boxes.push({ x: c.x, y: c.y, w: c.right - c.x, h: c.h });
+      }
+      found.push(boxes);
+    }
+  }
+  return found;
 }
 
 const px = (v) => Math.round(v * 15); // 화면 1px = 15/20pt
