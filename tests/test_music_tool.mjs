@@ -7,12 +7,12 @@ import zlib from 'node:zlib';
 const TOOLS = new URL('../wordpress/themes/first-lab/tools/', import.meta.url);
 const at = (name) => import(new URL(`music/js/${name}.js`, TOOLS));
 const { RATE, hear, model } = await at('listen');
-const { toNotes } = await at('notes');
+const { fillTune, toNotes } = await at('notes');
 const { METERS, chords, findBeats } = await at('beat');
 const { arrange, cut, toScore } = await at('score');
 const { findKey, keyCode, keyName, moveKey, nameOf, spell } = await at('key');
 const { toAbc } = await at('abc');
-const { build, keyChoices } = await at('edit');
+const { build, keyChoices, newNote, rewrite } = await at('edit');
 const { played, toMidi, toMusicXml } = await at('files');
 
 /** 'C5:1 D5:.5' 같은 줄 여러 개 → 사람이 친 것처럼 조금 흔들린 음. 흔들림은 늘 같음 */
@@ -54,6 +54,31 @@ test('소리에서 음을 찾음 (모델까지 실제로 돌림)', async () => {
   assert.equal(await hear(sound, run, { stopped: () => true }), null);
 });
 
+test('가락이 빈 자리에 들렸던 음은 되살리고, 가락이 있으면 그대로', () => {
+  const n = (start, pitch, more = {}) => ({ start, pitch, end: start + 0.4, power: 0.8, chance: 0.9, onset: 0.9, ...more });
+  const tune = [n(0, 76), n(0.5, 48), n(0.5, 64), n(1, 77)];
+  const weak = n(0.5, 76, { chance: 0.25, onset: 0.6 });
+  assert.equal(fillTune(tune, [weak]).filter((x) => x === weak).length, 1);
+  assert.equal(fillTune([...tune, n(0.5, 79)], [weak]).length, 5, '이미 가락이 있음');
+  assert.equal(fillTune(tune, [{ ...weak, chance: 0.1 }]).length, 4);
+  assert.equal(fillTune(tune, [{ ...weak, pitch: 88 }]).length, 4, '앞뒤와 너무 멂');
+});
+
+test('첫 음을 일찍 치거나 앞뒤에 기척이 섞여도 가짜 마디가 안 생김', () => {
+  const early = MINUET.map((n) => (n.beat === 0 ? { ...n, start: n.start - 0.09 } : n));
+  assert.equal(toScore(arrange(early)).lead, 0);
+  const noisy = [...MINUET, { id: 900, pitch: 86, start: MINUET.at(-1).start + 4, end: MINUET.at(-1).start + 4.2, power: 0.2 }];
+  assert.ok(!arrange(noisy).events.some((e) => e.id === 900));
+});
+
+test('음표 길이를 바꿨다 돌아오면 처음 악보 그대로', () => {
+  const plain = arrange(MINUET);
+  const at = (speed) => rewrite(MINUET, { meter: null, speed });
+  assert.deepEqual(at(1).events, plain.events);
+  assert.deepEqual(at(2).events.map((e) => e.at), plain.events.map((e) => e.at * 2));
+  assert.ok(at(0.5).tempo < plain.tempo * 0.6);
+});
+
 test('박자표와 첫 박을 찾음: 4/4, 3/4, 6/8 못갖춘마디', () => {
   const star = arrange(STAR);
   assert.equal(star.meter, '4/4');
@@ -74,6 +99,16 @@ test('사람이 고른 박자표·빠르기를 따름', () => {
   assert.ok(slow.tempo > 45 && slow.tempo < 63, `${slow.tempo}`);
 });
 
+test('느린 동요를 8분음표로, 빠른 곡을 긴 음표로만 적지 않음', () => {
+  const joy = ['B4:1 B4:1 C5:1 D5:1 D5:1 C5:1 B4:1 A4:1 G4:1 G4:1 A4:1 B4:1 B4:1.5 A4:.5 A4:2 B4:1 B4:1 C5:1 D5:1 D5:1 C5:1 B4:1 A4:1 G4:1 G4:1 A4:1 B4:1 A4:1.5 G4:.5 G4:2', 'G3+B3+D4:4 G3+B3+D4:4 G3+B3+D4:4 G3+B3+D4:2 D3+F#3+A3:2 G3+B3+D4:4 G3+B3+D4:4 G3+B3+D4:4 D3+F#3+A3:2 G3+B3+D4:2'];
+  for (const bpm of [88, 100, 112, 124]) {
+    const { meter, tempo, key } = arrange(perform(joy, bpm));
+    assert.equal(meter, '4/4');
+    assert.ok(Math.abs(tempo / bpm - 1) < 0.15, `${bpm} → ${tempo}`);
+    assert.equal(keyCode(key), 'G');
+  }
+});
+
 test('양손과 조', () => {
   const minuet = arrange(MINUET);
   assert.ok(minuet.twoHands);
@@ -88,7 +123,7 @@ test('검은 건반은 조에 맞는 이름으로', () => {
   assert.deepEqual([name(63, 'Eb'), name(63, 'Am'), name(68, 'Am'), name(66, 'C'), name(70, 'C'), name(61, 'A')], ['미♭', '레♯', '솔♯', '파♯', '시♭', '도♯']);
   assert.deepEqual([keyName(key('Eb')), keyName(key('F#m')), keyCode(key('F#m')), key('F#m').signs, key('Eb').signs], ['내림마장조', '올림바단조', 'F#m', 3, -3]);
   assert.deepEqual(spell(71, moveKey(key('C'), 1)), { letter: 'C', sharp: -1, octave: 5 }, '내림라장조의 도♭');
-  assert.equal(keyChoices(key('C'))[0][1], '다장조 (녹음 그대로)');
+  assert.equal(keyChoices(key('C'))[0][1], '다장조 (원래)');
 });
 
 test('마디마다 길이가 딱 맞고 이어진 음이 안 사라짐', () => {
@@ -119,6 +154,9 @@ test('고치기: 반음, 손 바꾸기, 지우기, 조옮김, 가락만. 박자�
   assert.equal(all({}).find((x) => x.id === 6).side, 1);
   assert.equal(all({ move: 2 }).find((x) => x.id === 5).pitch, 82);
   assert.equal(all({}, arrange(STAR, { meter: '3/4' })).find((x) => x.id === 5).pitch, 80);
+  const extra = newNote(found, { id: 900, pitch: 60, at: 14, left: true }); // 사람이 넣은 음
+  assert.ok(Math.abs(extra.start - (0.5 + 3.5 * (60 / 108))) < 0.1, `${extra.start}`);
+  assert.equal(arrange([...STAR, extra]).events.find((e) => e.id === 900).at, 14);
   const tune = build(found, { ...plain, part: 'tune' }, new Map());
   assert.equal(tune.staves.length, 1);
   assert.ok(tune.staves[0].bars.flat().every((e) => e.notes.length <= 1));

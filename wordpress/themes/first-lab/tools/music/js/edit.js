@@ -1,7 +1,7 @@
 // 찾아낸 음에 사람이 고친 것을 입혀 악보로. 고친 것은 음 번호(id)로 기억해서 박자를 바꿔도 남음
 import { METERS } from './beat.js';
 import { keyName, moveKey } from './key.js';
-import { toScore } from './score.js';
+import { arrange, toScore } from './score.js';
 
 /** choice: { shift: 마디 시작 옮김(박), move: 조옮김(반음), part: 'all'|'right'|'tune' }, edits: Map(id → { pitch, left, gone }) */
 export function build(found, choice, edits) {
@@ -21,5 +21,21 @@ export function build(found, choice, edits) {
   return toScore({ meter: found.meter, tempo: found.tempo, events, twoHands, key: moveKey(found.key, choice.move) });
 }
 
+/** 사람이 넣은 음. 박자를 다시 셀 때도 남도록 그 자리의 시각(초)을 둘레 음에서 어림함 */
+export function newNote(found, { id, pitch, at, left }) {
+  const { beat } = METERS[found.meter];
+  const cell = 60 / found.tempo / beat;
+  const near = found.events.reduce((a, b) => (Math.abs(b.at - at) < Math.abs(a.at - at) ? b : a));
+  const start = Math.max(0, near.start + (at - near.at) * cell);
+  return { id, pitch, at, left, ring: beat, start, end: start + beat * cell, power: 0.5, added: true };
+}
+
+/** 고른 박자표·음표 길이로 다시 적음. 두 배는 칸만 늘리면 되고, 절반은 16분음표가 겹치지 않게 다시 셈 */
+export function rewrite(notes, { meter, speed }) {
+  const plain = arrange(notes, { meter });
+  if (speed === 2) return { ...plain, tempo: plain.tempo * 2, events: plain.events.map((e) => ({ ...e, at: e.at * 2, ring: e.ring * 2 })) };
+  return speed === 1 ? plain : arrange(notes, { meter: plain.meter, around: plain.tempo * speed });
+}
+
 /** 고를 수 있는 조 [[옮길 반음, 이름]]. 원래 조가 맨 앞 */
-export const keyChoices = (key) => [0, 1, 2, 3, 4, 5, 6, -5, -4, -3, -2, -1].map((by) => [by, `${keyName(moveKey(key, by))}${by ? (by > 0 ? ` (${by} 올림)` : ` (${-by} 내림)`) : ' (녹음 그대로)'}`]);
+export const keyChoices = (key) => [0, 1, 2, 3, 4, 5, 6, -5, -4, -3, -2, -1].map((by) => [by, `${keyName(moveKey(key, by))} ${by ? `${by > 0 ? '↑' : '↓'}${Math.abs(by)}` : '(원래)'}`]);

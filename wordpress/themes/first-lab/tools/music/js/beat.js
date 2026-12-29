@@ -15,7 +15,7 @@ function make(size, beat, of) {
   return { size, beat, hit: spots.map(([c]) => Math.log(c)), miss: spots.map(([c]) => Math.log(1 - c)), weight: spots.map(([, w]) => w) };
 }
 
-const TOGETHER = 0.05; // 이만큼 안에 시작하면 같이 친 음 (초)
+const TOGETHER = 0.07; // 이만큼 안에 시작하면 같이 친 음 (초)
 const [SLOWEST, FASTEST, TEMPOS] = [38, 190, 72]; // 1분에 몇 박
 const STEP = Math.log(FASTEST / SLOWEST) / (TEMPOS - 1);
 const USUAL = Math.log(104);
@@ -104,12 +104,29 @@ export function follow(list, name, { around = null } = {}) {
   path.reverse();
   let place = path[0][0] % size;
   const places = path.map(([, step], k) => { if (k) place += step; return place; });
+  if (places.length > 1 && places[0] % 2 && places[1] - places[0] > 1) places[0] += 1; // 첫 음을 조금 일찍 친 것을 16분음표 못갖춘마디로 적지 않음
   return { name, score: total, places, tempos: path.map(([q]) => SLOWEST * Math.exp(Math.floor(q / size) * STEP)) };
 }
 
 /** 박자표까지 고름. meter 를 주면 그 박자표로만 */
 export function findBeats(list, { meter = null, around = null } = {}) {
   if (!list.length) return null;
+  const first = bestOf(list, meter, around);
+  const other = around ? null : easierTempo(first);
+  return other ? bestOf(list, meter, other) : first;
+}
+
+/** 너무 잘게 적혔거나(느린 박에 16분음표는 없음) 너무 길게 적혔으면(빠른 박에 8분음표가 없음) 읽기 쉬운 빠르기 */
+function easierTempo({ name, places, tempos }) {
+  if (METERS[name].beat !== 4) return null;
+  const tempo = [...tempos].sort((a, b) => a - b)[tempos.length >> 1];
+  const share = (test) => places.filter((p) => test(p % 4)).length / places.length;
+  if (tempo < 67 && share((p) => p % 2 === 1) < 0.12) return tempo * 2;
+  if (tempo > 145 && share((p) => p !== 0) < 0.2) return tempo / 2;
+  return null;
+}
+
+function bestOf(list, meter, around) {
   const tries = (meter ? [meter] : Object.keys(METERS)).map((name) => follow(list, name, { around }));
   return { ...tries.reduce((a, b) => (b.score > a.score ? b : a)), scores: Object.fromEntries(tries.map((t) => [t.name, t.score])) };
 }

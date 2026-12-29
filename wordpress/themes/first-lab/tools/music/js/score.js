@@ -6,7 +6,7 @@ import { findKey } from './key.js';
 
 /** 음마다 자리를 정함 → { meter, tempo, events: [{ id, pitch, at, len, left }], … }. 고치기는 이 목록에서 함 */
 export function arrange(notes, options = {}) {
-  const list = chords(notes);
+  const list = chords(trim([...notes].sort((a, b) => a.start - b.start)));
   const found = findBeats(list, options);
   if (!found) return null;
   const { places } = found;
@@ -19,6 +19,16 @@ export function arrange(notes, options = {}) {
   const kept = [...once.values()];
   const middle = [...found.tempos].sort((a, b) => a - b)[found.tempos.length >> 1];
   return { meter: found.name, size, tempo: Math.round(middle), twoHands: Boolean(left), key: findKey(kept.map((e) => ({ pitch: e.pitch, at: e.at, len: e.ring }))), events: kept, scores: found.scores };
+}
+
+/** 앞뒤에 홀로 떨어진 약한 소리(건반 뚜껑, 기척)는 악보에 안 적음. 사람이 넣은 음은 손대지 않음 */
+function trim(notes) {
+  const list = [...notes];
+  const usual = list.map((n) => n.power).sort((a, b) => a - b)[list.length >> 1];
+  const stray = (n, gap) => !n.added && gap > 1.2 && n.power < usual * 0.6;
+  while (list.length > 4 && stray(list.at(-1), list.at(-1).start - list.at(-2).start)) list.pop();
+  while (list.length > 4 && stray(list[0], list[1].start - list[0].start)) list.shift();
+  return list;
 }
 
 /** 초 → 칸. 친 자리 사이는 고르게 나눔 */

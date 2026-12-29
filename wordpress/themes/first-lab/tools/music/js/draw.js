@@ -7,11 +7,12 @@ const FONTS = { vocalfont: 'sans-serif 13', tempofont: 'serif 15', measurefont: 
 /** into 안에 줄마다 svg 하나씩. → 음표들 [{ entry, side, box }] (entry 는 score 의 한 칸, box 는 그림) */
 export async function draw(score, into, { width, names = false, onPick } = {}) {
   const ABCJS = await drawer();
-  const abc = toAbc(score, { names, width: (width - 90) / 9.5 });
+  const abc = toAbc(score, { names, width: (width - 90) / (names ? 11 : 9.5) });
   const [tune] = ABCJS.renderAbc(into, abc, {
     staffwidth: width, paddingleft: 4, paddingright: 4, paddingtop: 4, paddingbottom: 4, add_classes: true, oneSvgPerLine: true, format: FONTS,
     ...(onPick && { clickListener: (el) => { const hit = marks.find((m) => m.el === el); if (hit) onPick(hit); }, selectTypes: ['note'], selectionColor: 'currentColor' }),
   });
+  for (const svg of into.querySelectorAll('svg')) fit(svg, width + 8);
   const queues = score.staves.map((s) => s.bars.flat());
   const marks = [];
   for (const line of tune.lines) {
@@ -20,4 +21,15 @@ export async function draw(score, into, { width, names = false, onPick } = {}) {
     });
   }
   return marks;
+}
+
+/** 좁은 화면에 음표가 많아 넘치면 그 줄만 줄임 (abcjs 는 넘친 만큼 잘라 버림) */
+function fit(svg, most) {
+  const { x, width } = svg.getBBox();
+  const right = Math.ceil(x + width) + 2;
+  if (right <= most) return;
+  const height = Number(svg.getAttribute('height'));
+  svg.setAttribute('viewBox', `0 0 ${right} ${height}`);
+  svg.setAttribute('width', most);
+  svg.setAttribute('height', (height * most) / right);
 }

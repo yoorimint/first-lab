@@ -29,14 +29,30 @@ export function toNotes({ note, onset, frames }, sure = SURE) {
   const loudest = (t) => tops.subarray(Math.max(0, t - 3), t + 4).reduce((a, b) => Math.max(a, b), 0);
 
   const out = [];
+  const doubtful = []; // 아깝게 떨어진 음
   for (let key = 0; key < KEYS; key += 1) {
-    const played = peaks((t) => onset[t * KEYS + key], frames).map((t) => ({ t, chance: isPlayed(clues(t, key, loudest)) })).filter(({ chance }) => chance > sure);
-    played.forEach(({ t, chance }, i) => {
-      const end = ringEnd((k) => note[k * KEYS + key], t, played[i + 1]?.t ?? frames);
-      out.push({ pitch: key + LOWEST, start: t / SECOND, end: end / SECOND, power: onset[t * KEYS + key] * most(note, t, t + 16, key), chance });
+    const heard = peaks((t) => onset[t * KEYS + key], frames).map((t) => ({ t, chance: isPlayed(clues(t, key, loudest)) }));
+    const played = heard.filter(({ chance }) => chance > sure);
+    heard.forEach(({ t, chance }) => {
+      const end = ringEnd((k) => note[k * KEYS + key], t, played.find((p) => p.t > t)?.t ?? frames);
+      (chance > sure ? out : doubtful).push({ pitch: key + LOWEST, start: t / SECOND, end: end / SECOND, power: onset[t * KEYS + key] * most(note, t, t + 16, key), chance, onset: onset[t * KEYS + key] });
     });
   }
-  return dropOvertones(out.sort((a, b) => a.start - b.start || a.pitch - b.pitch));
+  return fillTune(dropOvertones(out.sort(byStart)), doubtful);
+}
+const byStart = (a, b) => a.start - b.start || a.pitch - b.pitch;
+
+/** 가락(맨 위 음)이 빈 자리에 들렸던 음이 있으면 되살림. 앞뒤 가락과 높이가 비슷할 때만 */
+export function fillTune(notes, doubtful) {
+  const tops = notes.filter((n) => !notes.some((m) => m.pitch > n.pitch && Math.abs(m.start - n.start) < 0.06));
+  const back = doubtful.filter((n) => {
+    if (n.chance < 0.2 || n.onset < 0.5) return false;
+    if (notes.some((m) => m.pitch >= n.pitch - 9 && Math.abs(m.start - n.start) < 0.3)) return false; // 이미 가락이 있음
+    const near = tops.filter((m) => Math.abs(m.start - n.start) < 1.6 && m.pitch > n.pitch - 12);
+    const sides = [near.filter((m) => m.start < n.start).at(-1), near.find((m) => m.start > n.start)];
+    return sides.every((m) => m && Math.abs(m.pitch - n.pitch) <= 5);
+  });
+  return back.length ? [...notes, ...back].sort(byStart) : notes;
 }
 
 /** 같이 친 음에서 홀로 높이 떨어져 있고 딱 배음 자리이면, 아주 뚜렷할 때만 남김 */

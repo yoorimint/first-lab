@@ -19,23 +19,26 @@
       <button type="button" id="playSheet">악보 소리 듣기</button>
       <label class="pt-choice"><input type="checkbox" id="names">계이름 적기</label>
     </div>
-    <details class="mu-fix" id="fix"><summary>박자·조 바꾸기</summary><div>
-      <label class="pt-field">박자<select id="meter"><option>4/4</option><option>3/4</option><option>6/8</option></select></label>
-      <label class="pt-field">조<select id="key"></select></label>
-      <label class="pt-field">적을 음<select id="part"><option value="all">양손 모두</option><option value="right">오른손만</option><option value="tune">가락만 (맨 위 한 음)</option></select></label>
-      <div role="group" aria-label="마디 시작"><b>마디 시작</b><p><button type="button" data-shift="1">한 박 앞으로</button><button type="button" data-shift="-1">한 박 뒤로</button></p></div>
-      <div role="group" aria-label="음표 길이"><b>음표 길이</b><p><button type="button" data-speed="2">두 배로 길게</button><button type="button" data-speed="0.5">절반으로 짧게</button></p></div>
-    </div></details>
-    <p class="mu-tip" id="tip">틀린 음표는 눌러서 고칠 수 있어요.</p>
+    <details class="mu-fix" id="fix"><summary>박자·조 바꾸기</summary>
+      <p>음은 맞는데 읽기 어려우면 박자와 음표 길이부터 바꿔 보세요. 되돌리기로 언제든 돌아와요.</p>
+      <div>
+        <label class="pt-field">박자<select id="meter"><option>4/4</option><option>3/4</option><option>6/8</option></select></label>
+        <label class="pt-field">음표 길이<select id="speed"><option value="1">그대로</option><option value="2">두 배로 길게</option><option value="0.5">절반으로 짧게</option></select></label>
+        <label class="pt-field">마디 시작<select id="shift"><option value="0">그대로</option><option value="1">한 박 앞으로</option><option value="2">두 박 앞으로</option><option value="-1">한 박 뒤로</option></select></label>
+        <label class="pt-field mu-wide">조옮김 (음 높이도 바뀜)<select id="key"></select></label>
+        <label class="pt-field">적을 음<select id="part"><option value="all">양손 모두</option><option value="right">오른손만</option><option value="tune">가락만 (맨 위 한 음)</option></select></label>
+      </div>
+    </details>
+    <p class="mu-tip" id="tip">틀린 음표는 눌러서 고쳐요. 빠진 음은 쉼표를 눌러 넣어요.</p>
     <div id="sheet" class="mu-sheet"></div>
   </section>
 
   <div id="bar" class="pt-bar" role="group" aria-label="악보" hidden>
     <div id="noteBar" class="mu-one" role="group" aria-label="고른 음표" hidden>
-      <span id="noteNames" class="mu-names"></span>
-      <button type="button" data-edit="up">반음 위로</button><button type="button" data-edit="down">반음 아래로</button><button type="button" data-edit="hand">왼손으로</button><button type="button" data-edit="drop">지우기</button><button type="button" id="noteClose">닫기</button>
+      <div class="mu-names"><span id="noteNames"></span><button type="button" id="noteClose">닫기</button></div>
+      <button type="button" data-edit="1">반음 ↑</button><button type="button" data-edit="-1">반음 ↓</button><button type="button" data-edit="12">옥타브 ↑</button><button type="button" data-edit="-12">옥타브 ↓</button><button type="button" data-edit="hand">왼손으로</button><button type="button" data-edit="add">음 하나 더</button><button type="button" data-edit="drop">지우기</button><button type="button" data-undo>되돌리기</button>
     </div>
-    <div id="mainBar"><output id="info"></output><button type="button" id="other">다른 녹음</button><button type="button" id="save" class="pt-main">악보 저장하기</button></div>
+    <div id="mainBar"><output id="info"></output><button type="button" data-undo hidden>되돌리기</button><button type="button" id="other">다른 녹음</button><button type="button" id="save" class="pt-main">악보 저장하기</button></div>
   </div>
 
   <dialog id="mic" aria-labelledby="micTitle">

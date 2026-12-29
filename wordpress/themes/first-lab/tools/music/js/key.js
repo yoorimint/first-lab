@@ -2,6 +2,8 @@
 const MAJOR = [5, 2, 3.5, 2, 4.5, 4, 2, 4.5, 2, 3.5, 1.5, 4];
 const MINOR = [5, 2, 3.5, 4.5, 2, 4, 2, 4.5, 3.5, 2, 1.5, 4];
 export const LETTERS = ['F', 'C', 'G', 'D', 'A', 'E', 'B']; // 5도씩 올라가는 차례
+const LOW = 1.5; // 가장 낮은 음은 화음의 뿌리일 때가 많아 더 셈
+const ENDING = 0.05; // 대개 으뜸음으로 끝남
 const DO = { C: '도', D: '레', E: '미', F: '파', G: '솔', A: '라', B: '시' };
 
 /** 조 하나. line: 으뜸음이 도(0)에서 5도로 몇 번 떨어졌는지, signs: 올림표(+)·내림표(-) 개수 */
@@ -14,15 +16,15 @@ function keyOf(tonic, minor) {
 /** 오래 울린 음일수록 크게 쳐서 가장 어울리는 조를 고름. notes: [{ pitch, len }] */
 export function findKey(notes) {
   const sum = new Array(12).fill(0);
-  const lows = new Map(); // 자리마다 가장 낮은 음은 화음의 뿌리일 때가 많아 한 번 더 셈
+  const lows = new Map(); // 자리마다 가장 낮은 음
   for (const n of notes) if ((lows.get(n.at)?.pitch ?? 60) > n.pitch) lows.set(n.at, n);
-  for (const n of [...notes, ...lows.values()]) sum[n.pitch % 12] += Math.sqrt(n.len);
+  for (const n of notes) sum[n.pitch % 12] += Math.sqrt(n.len) * (lows.get(n.at) === n ? LOW : 1);
   const last = notes.length ? Math.max(...notes.map((n) => n.at)) : 0;
   const ending = notes.filter((n) => n.at === last).map((n) => n.pitch).sort((a, b) => a - b)[0] % 12;
   let best = null;
   for (const minor of [false, true]) {
     for (let tonic = 0; tonic < 12; tonic += 1) {
-      const fit = alike(sum, (i) => (minor ? MINOR : MAJOR)[(i - tonic + 12) % 12]) + (tonic === ending ? 0.1 : 0); // 대개 으뜸음으로 끝남
+      const fit = alike(sum, (i) => (minor ? MINOR : MAJOR)[(i - tonic + 12) % 12]) + (tonic === ending ? ENDING : 0);
       if (!best || fit > best.fit) best = { ...keyOf(tonic, minor), fit };
     }
   }

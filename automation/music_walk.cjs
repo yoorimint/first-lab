@@ -25,15 +25,35 @@ async function walk(browser, name, option) {
 
   await heads.nth(1).click({ force: true });
   const before = await page.innerText('#noteNames');
-  await page.click('[data-edit=up]');
+  await page.click('[data-edit="1"]');
   const after = await page.innerText('#noteNames');
   await page.click('#toast button').catch(() => {});
-  await page.click('[data-edit=down]');
+  await page.click('[data-edit="-1"]');
   await page.click('[data-edit=drop]');
   const dropped = await heads.count();
   await page.click('#toast button'); // 되돌리기
   check(`${name} 음표 고치기`, before === '레♯' && after === '미' && dropped === count - 1 && await heads.count() === count, `${before} → ${after}, 지우면 ${dropped}음`);
   if (await page.isVisible('#noteClose')) await page.click('#noteClose');
+  await page.locator('#sheet .abcjs-rest').first().click({ force: true }); // 쉼표에 음 넣기
+  await page.click('[data-edit=add]');
+  await page.click('[data-edit="-12"]');
+  await page.screenshot({ path: path.join(dir, `${name}-add.png`) });
+  const added = await heads.count();
+  await page.click('[data-edit=drop]');
+  check(`${name} 음 넣기`, added === count + 1 && await heads.count() === count, `${added}음`);
+  if (await page.isVisible('#noteClose')) await page.click('#noteClose');
+
+  const bars = () => page.locator('#info').textContent();
+  const plain = await bars();
+  await page.click('#fix summary');
+  await page.selectOption('#speed', '2');
+  const longer = await bars();
+  await page.selectOption('#meter', '3/4');
+  await page.click('#mainBar [data-undo]');
+  await page.keyboard.press('Control+z');
+  check(`${name} 되돌리기`, longer !== plain && await bars() === plain && await page.inputValue('#speed') === '1', `${plain} → ${longer} → ${await bars()}`);
+  await page.screenshot({ path: path.join(dir, `${name}-fix.png`) });
+  await page.click('#fix summary');
 
   await page.check('#names');
   for (const id of ['playSheet', 'playMine']) {

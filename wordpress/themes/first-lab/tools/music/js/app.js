@@ -2,7 +2,7 @@
 import { safeName } from '../../pdf/js/output.js';
 import { askOptions, busy, progress, setupUi, showResult, toast } from '../../pdf/js/ui.js';
 import { draw } from './draw.js';
-import { build, keyChoices } from './edit.js';
+import { build, keyChoices, newNote, rewrite } from './edit.js';
 import { played, secondsPerCell, toMidi, toMusicXml } from './files.js';
 import { nameOf, spell } from './key.js';
 import { listener, sample } from './libs.js';
@@ -16,19 +16,19 @@ const $ = (id) => document.getElementById(id);
 const root = document.querySelector('.pt');
 const make = (tag, props = {}, ...kids) => { const el = Object.assign(document.createElement(tag), props); el.append(...kids); return el; };
 const clock = (sec) => `${Math.floor(sec / 60)}:${String(Math.floor(sec % 60)).padStart(2, '0')}`;
-const START = { shift: 0, move: 0, part: 'all' };
+const START = { meter: null, speed: 1, shift: 0, move: 0, part: 'all' }; // meter 가 없으면 스스로 찾음
 
-let notes = []; // 녹음에서 찾은 음 (고치지 않음)
+let notes = []; // 녹음에서 찾은 음 + 사람이 넣은 음
 let found = null; // arrange() 의 결과
 let title = '';
 let choice = { ...START };
 let edits = new Map();
 let score = null;
 let marks = []; // 화면에 그린 음표
-let picked = null; // { ids: [고른 자리의 음 번호], id }
+let picked = null; // { ids: [고른 자리의 음 번호], id, at: 칸, side: 0 오른손 1 왼손 }
 let mine = null; // 내 녹음 소리
 let player = null; // 지금 나는 소리 { cell(), stop() }
-let undo = () => {};
+let past = []; // 되돌릴 앞 상태들
 
 /* ---------- 듣고 악보로 ---------- */
 async function take(file, name) {
@@ -53,9 +53,9 @@ async function take(file, name) {
   stopSound();
   if (mine) URL.revokeObjectURL(mine.src);
   mine = new Audio(URL.createObjectURL(file));
-  $('part').value = 'all';
+  past = [];
+  picked = null;
   $('fix').open = false;
-  fillChoices();
   $('start').hidden = true;
   for (const id of ['work', 'bar']) $(id).hidden = false;
   await refresh();
@@ -64,66 +64,105 @@ async function take(file, name) {
 }
 
 function fillChoices() {
-  $('meter').value = found.meter;
-  $('key').replaceChildren(...keyChoices(found.key).map(([by, text]) => make('option', { value: by, textContent: text, selected: by === choice.move })));
+  $('key').replaceChildren(...keyChoices(found.key).map(([by, text]) => make('option', { value: by, textContent: text })));
+  for (const [id, value] of Object.entries({ ...choice, key: choice.move, meter: found.meter })) if ($(id)) $(id).value = value;
 }
 
 /* ---------- 그리기 ---------- */
 async function refresh() {
-  score = build(found, choice, edits);
-  if (!score) { toast('남은 음이 없어요'); return; }
+  const next = build(found, choice, edits);
+  if (!next) { undo(); toast('마지막 음은 지울 수 없어요'); return; }
+  score = next;
+  fillChoices();
   const width = Math.min(940, $('sheet').clientWidth - 16);
   marks = await draw(score, $('sheet'), { width, names: $('names').checked, onPick: pick });
   $('info').textContent = `${score.staves[0].bars.length}마디`;
+  for (const b of root.querySelectorAll('[data-undo]')) b.hidden = !past.length;
+  $('info').hidden = past.length > 0;
   showPicked();
 }
 
 /** 되돌릴 수 있게 바꿈 */
 function change(what, message) {
-  const old = { choice, edits, found };
-  undo = () => { ({ choice, edits, found } = old); fillChoices(); $('part').value = choice.part; refresh(); };
+  stopSound();
+  past.push({ choice, edits, found, notes });
   what();
   refresh();
   if (message) toast(message, true);
 }
 
-function rearrange(options, message) {
-  const next = arrange(notes, options);
-  change(() => { found = { ...next, key: found.key }; choice = { ...choice, shift: 0 }; fillChoices(); }, message);
+function undo() {
+  if (!past.length) return;
+  stopSound();
+  ({ choice, edits, found, notes } = past.pop());
+  refresh();
+}
+
+/** 위쪽 고르는 칸이 바뀜. 박자표와 음표 길이는 처음 찾은 음에서 다시 셈 */
+function choose(name, value) {
+  picked = null;
+  change(() => {
+    choice = { ...choice, [name]: value };
+    if (name === 'meter') choice.shift = 0;
+    if (name === 'meter' || name === 'speed') found = { ...rewrite(notes, choice), key: found.key };
+  });
 }
 
 /* ---------- 음표 고치기 ---------- */
-function pick({ entry }) {
-  if (!entry.notes.length) return;
+function pick({ entry, side }) {
   stopSound();
   const ids = entry.notes.map((n) => n.id);
-  picked = { ids, id: ids.at(-1) };
+  picked = { ids, id: ids.at(-1), at: entry.at, side };
   showPicked();
 }
 
 function showPicked() {
-  const all = score.staves.flatMap((s, side) => s.bars.flat().flatMap((e) => e.notes.map((n) => ({ ...n, side }))));
-  const own = picked?.ids.map((id) => all.find((n) => n.id === id)).filter(Boolean) ?? [];
-  if (!own.length) picked = null; else if (!own.some((n) => n.id === picked.id)) picked.id = own.at(-1).id;
-  for (const m of marks) m.box?.classList.toggle('is-picked', Boolean(picked) && m.entry.notes.some((n) => picked.ids.includes(n.id)));
+  const own = picked ? score.staves.flatMap((s) => s.bars.flat().flatMap((e) => e.notes)).filter((n) => picked.ids.includes(n.id)) : [];
+  if (picked?.ids.length && !own.length) picked = null; // 고른 음을 지웠거나 되돌림
+  if (own.length && !own.some((n) => n.id === picked.id)) picked.id = own.at(-1).id;
+  for (const m of marks) m.box?.classList.toggle('is-picked', isPicked(m));
   $('noteBar').hidden = !picked;
   $('mainBar').hidden = Boolean(picked);
   if (!picked) return;
-  $('noteNames').replaceChildren(...own.map((n) => {
-    const b = make('button', { type: 'button', textContent: nameOf(spell(n.pitch, score.key)), onclick: () => { picked.id = n.id; showPicked(); } });
-    b.setAttribute('aria-pressed', n.id === picked.id);
-    return b;
-  }));
-  root.querySelector('[data-edit=hand]').textContent = own.find((n) => n.id === picked.id).left ? '오른손으로' : '왼손으로';
-  root.querySelector('[data-edit=hand]').hidden = choice.part !== 'all';
+  const one = own.find((n) => n.id === picked.id);
+  $('noteNames').replaceChildren(...(one ? own.map(nameButton) : ['쉼표']));
+  for (const b of root.querySelectorAll('[data-edit]')) b.hidden = !one && b.dataset.edit !== 'add';
+  const [hand, add] = ['hand', 'add'].map((kind) => root.querySelector(`[data-edit=${kind}]`));
+  hand.textContent = one?.left ? '오른손으로' : '왼손으로';
+  if (choice.part !== 'all') hand.hidden = true;
+  add.textContent = one ? '음 하나 더' : '여기에 음 넣기';
+}
+const isPicked = (m) => Boolean(picked) && (picked.ids.length ? m.entry.notes.some((n) => picked.ids.includes(n.id)) : m.side === picked.side && m.entry.at === picked.at);
+
+function nameButton(n) {
+  const b = make('button', { type: 'button', textContent: nameOf(spell(n.pitch, score.key)), onclick: () => { picked.id = n.id; showPicked(); } });
+  b.setAttribute('aria-pressed', n.id === picked.id);
+  return b;
 }
 
 function edit(kind) {
+  if (kind === 'add') { addNote(); return; }
   const { id } = picked;
   const base = { ...found.events.find((e) => e.id === id), ...edits.get(id) };
-  const step = { up: 1, down: -1 }[kind];
-  const fixed = step ? { pitch: base.pitch + step } : kind === 'hand' ? { left: !base.left } : { gone: true };
+  const by = Number(kind);
+  const fixed = by ? { pitch: Math.min(108, Math.max(21, base.pitch + by)) } : kind === 'hand' ? { left: !base.left } : { gone: true };
   change(() => { edits = new Map(edits).set(id, { ...edits.get(id), ...fixed }); }, kind === 'drop' ? '음표를 지웠어요' : null);
+}
+
+/** 쉼표 자리에는 바로 앞 음과 같은 높이로, 음표 자리에는 고른 음보다 3도 위에 */
+function addNote() {
+  const row = marks.filter((m) => m.side === picked.side);
+  const here = score.staves.flatMap((s) => s.bars.flat().flatMap((e) => e.notes)).find((n) => n.id === picked.id);
+  const before = row.filter((m) => m.entry.at < picked.at && m.entry.notes.length).at(-1) ?? row.find((m) => m.entry.notes.length);
+  const pitch = (here ? here.pitch + 4 : before?.entry.notes.at(-1).pitch ?? (picked.side ? 48 : 72)) - choice.move;
+  const at = picked.at - choice.shift * score.beat;
+  const added = newNote(found, { id: Math.max(...notes.map((n) => n.id)) + 1, pitch, at, left: picked.side === 1 });
+  change(() => {
+    notes = [...notes, added];
+    found = { ...found, events: [...found.events, added] };
+    edits = new Map(edits).set(added.id, { left: added.left });
+    picked = { ...picked, ids: here ? [...picked.ids, added.id] : [added.id], id: added.id };
+  }, here ? null : '음을 넣었어요. 위아래 단추로 높이를 맞추세요');
 }
 
 /* ---------- 듣기 ---------- */
@@ -137,7 +176,7 @@ function stopSound() {
 }
 
 /** 고른 음표가 있으면 거기부터 */
-const startCell = () => (picked ? marks.find((m) => m.entry.notes.some((n) => picked.ids.includes(n.id))).entry.at : Math.min(...marks.map((m) => m.entry.at)));
+const startCell = () => marks.find(isPicked)?.entry.at ?? Math.min(...marks.map((m) => m.entry.at));
 
 function listenMine() {
   const beat = score.beat * choice.shift;
@@ -234,7 +273,7 @@ async function finishMic() {
 /* ---------- 잇기 ---------- */
 const nameOfFile = (file) => file.name.replace(/\.\w{1,5}$/, '');
 
-setupUi({ undo: () => undo() });
+setupUi({ undo });
 $('openMic').hidden = !canRecord();
 $('openMic').addEventListener('click', openMic);
 $('micDone').addEventListener('click', finishMic);
@@ -247,11 +286,9 @@ $('trySample').addEventListener('click', async () => { const file = await sample
 $('playMine').addEventListener('click', () => toggleSound('playMine', listenMine, '녹음 멈추기'));
 $('playSheet').addEventListener('click', () => toggleSound('playSheet', listenSheet, '소리 멈추기'));
 $('names').addEventListener('change', refresh);
-$('meter').addEventListener('change', (e) => { stopSound(); rearrange({ meter: e.target.value }); });
-$('key').addEventListener('change', (e) => { stopSound(); change(() => { choice = { ...choice, move: Number(e.target.value) }; }); });
-$('part').addEventListener('change', (e) => { stopSound(); picked = null; change(() => { choice = { ...choice, part: e.target.value }; }); });
-for (const b of root.querySelectorAll('[data-shift]')) b.addEventListener('click', () => { stopSound(); change(() => { choice = { ...choice, shift: choice.shift + Number(b.dataset.shift) }; }); });
-for (const b of root.querySelectorAll('[data-speed]')) b.addEventListener('click', () => { stopSound(); rearrange({ meter: found.meter, around: found.tempo * Number(b.dataset.speed) }); });
+for (const [id, name] of [['meter', 'meter'], ['speed', 'speed'], ['shift', 'shift'], ['key', 'move'], ['part', 'part']]) $(id).addEventListener('change', ({ target: { value } }) => choose(name, Number.isNaN(Number(value)) ? value : Number(value)));
+for (const b of root.querySelectorAll('[data-undo]')) b.addEventListener('click', undo);
+addEventListener('keydown', (e) => { if ((e.ctrlKey || e.metaKey) && e.key === 'z' && score && !e.target.closest('dialog,input[type=text]')) { e.preventDefault(); undo(); } });
 for (const b of root.querySelectorAll('[data-edit]')) b.addEventListener('click', () => edit(b.dataset.edit));
 $('noteClose').addEventListener('click', () => { picked = null; showPicked(); });
 $('save').addEventListener('click', askSave);

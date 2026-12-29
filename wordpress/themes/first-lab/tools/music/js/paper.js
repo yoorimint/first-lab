@@ -5,19 +5,29 @@ import { draw } from './draw.js';
 const A4 = { width: 595.28, height: 841.89 };
 const DOTS = 250 / 72; // 1pt 를 몇 점으로 (250dpi)
 const [SIDE, TOP] = [36, 40]; // 여백 (pt)
-const WIDE = 900; // 악보 한 줄의 너비 (그림 단위)
+const WIDTHS = [640, 760, 900]; // 악보 한 줄의 너비 (그림 단위). 작을수록 음표가 크게 인쇄됨
+const [TITLE, BETWEEN] = [42, 6]; // 제목 높이, 줄 사이 (pt)
 const SHADES = 16;
 
-/** 쪽마다 캔버스. title 은 첫 쪽 위에 크게 */
+/** 쪽마다 캔버스. title 은 첫 쪽 위에 크게. 짧은 곡은 한 쪽에 들어가는 가장 큰 크기로 */
 export async function pagesOf(score, { title, names }) {
-  const box = Object.assign(document.createElement('div'), { style: `position:absolute;left:-9999px;width:${WIDE + 8}px;color:#000` });
+  const long = score.staves[0].bars.length > 40;
+  for (const width of WIDTHS.slice(long ? -1 : 0)) {
+    const lines = await linesOf(score, width, names);
+    if (width === WIDTHS.at(-1) || roomOf(lines, title) <= A4.height - TOP) return layOut(lines, title);
+  }
+}
+
+async function linesOf(score, width, names) {
+  const box = Object.assign(document.createElement('div'), { style: `position:absolute;left:-9999px;width:${width + 8}px;color:#000` });
   document.body.append(box);
   try {
-    await draw(score, box, { width: WIDE, names });
-    const lines = await Promise.all([...box.querySelectorAll('svg')].map(toImage));
-    return layOut(lines, title);
+    await draw(score, box, { width, names });
+    return await Promise.all([...box.querySelectorAll('svg')].map(toImage));
   } finally { box.remove(); }
 }
+const scaleOf = ([{ width }]) => (A4.width - SIDE * 2) / width;
+const roomOf = (lines, title) => TOP + (title ? TITLE : 0) + lines.reduce((a, l) => a + l.height * scaleOf(lines) + BETWEEN, 0);
 
 function toImage(svg) {
   const [width, height] = [Number(svg.getAttribute('width')), Number(svg.getAttribute('height'))];
@@ -34,7 +44,7 @@ function toImage(svg) {
 }
 
 function layOut(lines, title) {
-  const scale = (A4.width - SIDE * 2) / (WIDE + 8);
+  const scale = scaleOf(lines);
   const pages = [];
   let ctx;
   let y;
@@ -54,12 +64,12 @@ function layOut(lines, title) {
     let size = 24;
     do { ctx.font = `700 ${size}px "IBM Plex Sans KR","Noto Sans KR","Malgun Gothic",sans-serif`; size -= 1; } while (size > 9 && ctx.measureText(title).width > A4.width - SIDE * 2);
     ctx.fillText(title, A4.width / 2, y + 22);
-    y += 42;
+    y += TITLE;
   }
   for (const { image, width, height } of lines) {
     if (y + height * scale > A4.height - TOP && y > TOP) open();
     ctx.drawImage(image, SIDE, y, width * scale, height * scale);
-    y += height * scale + 6;
+    y += height * scale + BETWEEN;
   }
   if (pages.length > 1) pages.forEach((p, i) => { const c = p.getContext('2d'); c.font = '10px sans-serif'; c.fillText(`${i + 1}/${pages.length}`, A4.width / 2, A4.height - 20); });
   return pages;
