@@ -1,38 +1,16 @@
 // 글자 인식기 (PaddleOCR 한국어 모델을 브라우저에서 돌림). 사진은 밖으로 나가지 않음
-import { zipLib } from '../../pdf/js/libs.js';
+import { engine } from './engine.js';
 
 const at = (path) => new URL(`../vendor/${path}`, import.meta.url).href;
-const FILES = [['onnxruntime-1.31.1/ort.wasm.gz.bin', 3.8e6], ['paddleocr-5.0.0/find.onnx.gz.bin', 0.83e6], ['paddleocr-5.0.0/read-korean.onnx.gz.bin', 4.3e6]];
+const FIND = ['photo/vendor/paddleocr-5.0.0/find.onnx.gz.bin', 0.83e6];
+const READ = ['photo/vendor/paddleocr-5.0.0/read-korean.onnx.gz.bin', 4.3e6];
 const HIGH = 48; // 모델이 받는 글줄 높이
 let loading;
 
 /** 부품은 처음 한 번만 받음 (약 9MB) */
 export function reader(progress = () => {}) {
   loading ??= (async () => {
-    const got = FILES.map(() => 0);
-    const all = FILES.reduce((n, [, size]) => n + size, 0);
-    const [ort, { gunzip }, letters, ...packed] = await Promise.all([
-      import(at('onnxruntime-1.31.1/ort.js')), zipLib(), fetch(at('paddleocr-5.0.0/korean.txt')).then((r) => r.text()),
-      ...FILES.map(async ([path], i) => {
-        const response = await fetch(at(path));
-        if (!response.ok) throw new Error('Failed to fetch');
-        const parts = [];
-        for (const stream = response.body.getReader(); ;) {
-          const { done, value } = await stream.read();
-          if (done) break;
-          parts.push(value);
-          got[i] += value.length;
-          progress(Math.min(1, got.reduce((a, b) => a + b) / all));
-        }
-        return new Uint8Array(await new Blob(parts).arrayBuffer());
-      }),
-    ]);
-    const [wasm, find, read] = await Promise.all(packed.map((p) => new Promise((ok, no) => { gunzip(p, (e, out) => (e ? no(e) : ok(out))); })));
-    Object.assign(ort.env.wasm, { wasmBinary: wasm, numThreads: 1, proxy: true }); // 따로 돌려서 화면이 멈추지 않게
-    ort.env.logLevel = 'error';
-    const option = { executionProviders: ['wasm'], graphOptimizationLevel: 'all' };
-    const finder = await ort.InferenceSession.create(find, option);
-    const teller = await ort.InferenceSession.create(read, option);
+    const [{ ort, sessions: [finder, teller] }, letters] = await Promise.all([engine([FIND, READ], progress), fetch(at('paddleocr-5.0.0/korean.txt')).then((r) => r.text())]);
     return { ort, finder, teller, letters: ['', ...letters.replace(/\n$/, '').split('\n'), ' '] };
   })().catch((e) => { loading = null; throw e; });
   return loading;
