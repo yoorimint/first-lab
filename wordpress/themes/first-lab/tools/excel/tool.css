@@ -1,0 +1,52 @@
+/* 엑셀 도구. 나머지 모양은 PDF 도구의 tool.css 를 같이 씀 (pages.json 의 uses) */
+.xl .pt-quick{min-height:0}
+.xl-ready{padding:26px max(14px,4vw) 30px;background:var(--blue);color:#fff}
+.pt .xl-ready .pt-title{margin:0;color:#fff;font-size:26px}
+.pt .xl-ready p{margin:8px 0 18px;font-size:17px;max-width:36em}
+.pt .xl-ready button:not(.pt-main){background:none;border-color:#fff;color:#fff}
+.pt .xl-ready .pt-main{min-height:52px;font-size:18px}
+.xl-row{display:flex;flex-wrap:wrap;gap:6px 8px;align-items:center}
+.xl-job{display:flex;flex:1 1 260px;align-items:center;gap:10px;font-weight:600;white-space:nowrap}
+.pt .xl-job select{margin:0;font-weight:600}
+.xl-side{display:grid;grid-template-columns:minmax(290px,370px) minmax(0,1fr);border-top:1px solid var(--line)}
+.xl-set{grid-area:1/1;padding:16px max(14px,1.6vw) 24px max(14px,4vw);border-right:1px solid var(--line)}
+.xl-look{grid-area:1/2;min-width:0;padding:16px max(14px,4vw) 28px max(14px,1.6vw)}
+.pt .xl-files{margin:0;padding:0;list-style:none}
+.pt .xl-files li{margin:0;padding:10px 0;border-bottom:1px solid var(--line)}
+.xl-files li>b{display:block;margin-bottom:4px}
+.xl-files .xl-row span{color:var(--soft);font-size:15px}
+.pt .xl-files .xl-row select{width:auto;max-width:100%;min-height:44px;margin:0;padding:6px 8px;font-size:15px}
+.pt .xl-small{padding:6px 10px;font-size:14px;font-weight:400}
+.xl-options{display:grid;gap:16px;margin-top:16px}
+.pt .xl-options fieldset{min-width:0;margin:0;padding:0;border:0}
+.xl-options small{color:var(--soft);font-size:14px}
+.xl-chips div{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.pt .xl-chips button{font-weight:400}
+.pt .xl-chips button[aria-pressed=true]{background:var(--blue);border-color:var(--blue)}
+.xl-columns{border-top:1px solid var(--line)}
+.xl-columns summary{padding:12px 0;font-weight:600;cursor:pointer}
+.pt .xl-columns ol{display:grid;gap:6px;margin:12px 0 0;padding:0;list-style:none}
+.pt .xl-columns li{display:flex;align-items:center;gap:8px;margin:0}
+.pt .xl-columns li input[type=checkbox]{flex:none;width:22px;height:22px;margin:0;accent-color:var(--blue)}
+.pt .xl-columns li input[type=text]{flex:1;min-width:0;min-height:44px;padding:6px 10px;font:inherit;color:var(--ink);background:#fff;border:1px solid var(--line);border-radius:4px}
+.pt .xl-sum{margin:0 0 10px;font-size:19px;font-weight:700;line-height:1.4}
+.xl-scroll{overflow:auto;max-height:64vh;border:1px solid var(--line);background:#fff}
+.pt .xl-scroll table{width:auto;min-width:100%;margin:0;border-collapse:separate;border-spacing:0;font-size:15px;line-height:1.4}
+.pt .xl-scroll :is(th,td){max-width:260px;padding:7px 10px;border:0;border-right:1px solid var(--line);border-bottom:1px solid var(--line);text-align:left;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;background:#fff;color:var(--ink)}
+.pt .xl-scroll thead th{position:sticky;top:0;background:#e8edf8;font-weight:700}
+.pt .xl-scroll td.is-number{text-align:right;font-variant-numeric:tabular-nums}
+.pt .xl-scroll td.is-marked{background:#fff1a8}
+.xl-scroll del{color:var(--red);font-size:14px}
+.pt .xl-more{margin:8px 0 0;color:var(--soft);font-size:15px}
+.pt #headBox{width:min(860px,calc(100vw - 24px))}
+.xl #headBox .xl-scroll{max-height:46vh;margin:14px 0}
+.xl #headBox tr{cursor:pointer}
+.pt #headBox tr.is-picked :is(td,th){background:#cfdcfa}
+.pt .xl-next{display:grid;gap:8px;margin-top:14px}
+@media (max-width:760px){
+  .xl-side{display:block}
+  .xl-set{padding:8px 14px 18px;border-right:0}
+  .xl-look{padding:14px 14px 18px;border-bottom:1px solid var(--line)}
+  .xl-look .xl-scroll{max-height:44vh}
+  .xl-job{flex-basis:100%}
+}

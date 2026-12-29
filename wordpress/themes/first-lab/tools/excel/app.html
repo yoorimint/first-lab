@@ -1,0 +1,66 @@
+<div class="pt xl alignfull" data-task="{type}">
+  <section id="start" class="pt-start" aria-label="파일 넣기">
+    <div class="pt-hello">
+      <p class="pt-ask" id="askJob">엑셀로 무엇을 할까요?</p>
+      <div class="pt-quick" role="group" aria-labelledby="askJob">
+        <button type="button" data-job="join"><b>여러 파일을 한 표로</b><span>지점별·월별 파일 합치기</span></button>
+        <button type="button" data-job="split"><b>한 표를 나누기</b><span>담당자·지점별로 따로</span></button>
+        <button type="button" data-job="lookup"><b>다른 표에서 찾아 넣기</b><span>VLOOKUP 없이 두 표 잇기</span></button>
+        <button type="button" data-job="dedupe"><b>겹친 줄 지우기</b><span>같은 번호·이름 한 번만</span></button>
+        <button type="button" data-job="compare"><b>두 파일 견주기</b><span>달라진 칸을 노랗게</span></button>
+        <button type="button" data-job="tidy"><b>표 깔끔하게 정리</b><span>전화번호·날짜 모양 맞추기</span></button>
+        <button type="button" data-job="gather"><b>한 파일에 시트로 모으기</b><span>색과 차트는 그대로</span></button>
+        <button type="button" data-job="convert"><b>CSV·XLS 바꾸기</b><span>깨진 한글도 바로 열기</span></button>
+      </div>
+      <label class="pt-drop">
+        <input type="file" id="file" multiple accept=".xlsx,.xls,.xlsm,.xlsb,.csv,.tsv,.txt,.ods,.html,.htm,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel,text/csv">
+        <span class="pt-button">파일부터 열기</span>
+        <small>엑셀 파일을 여기로 끌어다 놓아도 돼요</small>
+      </label>
+    </div>
+    <noscript><p class="pt-say">자바스크립트를 켜야 쓸 수 있어요.</p></noscript>
+  </section>
+
+  <section id="ready" class="xl-ready" aria-labelledby="readyTitle" hidden>
+    <h2 class="pt-title" id="readyTitle"></h2>
+    <p id="readyHow"></p>
+    <div class="xl-row"><button type="button" id="choose" class="pt-main">엑셀 파일 고르기</button><button type="button" id="sample">예시로 해 보기</button><button type="button" id="other">다른 일 고르기</button></div>
+  </section>
+
+  <section id="work" class="pt-work" aria-label="표 만들기" hidden>
+    <div class="pt-top">
+      <label class="xl-job">하는 일<select id="job"></select></label>
+      <button type="button" id="add">파일 더 넣기</button>
+      <button type="button" id="reset">처음으로</button>
+    </div>
+    <div class="xl-side">
+      <div class="xl-look">
+        <p class="xl-sum" id="sum" role="status"></p>
+        <div id="notes"></div>
+        <div class="xl-scroll" id="scroll" tabindex="0" aria-label="결과 미리보기"><table id="table"></table></div>
+        <p class="xl-more" id="rest"></p>
+      </div>
+      <div class="xl-set">
+        <ol id="files" class="xl-files" aria-label="넣은 파일"></ol>
+        <div id="options" class="xl-options"></div>
+      </div>
+    </div>
+  </section>
+
+  <div id="bar" class="pt-bar" role="group" aria-label="저장" hidden>
+    <div><button type="button" id="chain">다른 일도 하기</button><button type="button" id="save" class="pt-main">엑셀로 저장하기</button></div>
+  </div>
+
+  <dialog id="headBox" aria-labelledby="headTitle">
+    <h2 class="pt-title" id="headTitle">열 이름이 적힌 줄을 눌러 주세요</h2>
+    <div class="xl-scroll"><table id="headTable"></table></div>
+    <label class="pt-field">열 이름이 몇 줄인가요?<select id="headLines"><option value="1">한 줄</option><option value="2">두 줄 (위아래로 나뉜 제목)</option><option value="3">세 줄</option></select></label>
+    <div class="pt-actions"><button type="button" id="headNone">열 이름이 없어요</button><button type="button" id="headCancel">취소</button><button type="button" id="headDone" class="pt-main">이 줄로 하기</button></div>
+  </dialog>
+
+  <dialog id="next" aria-labelledby="nextTitle">
+    <h2 class="pt-title" id="nextTitle">이 결과로 무엇을 할까요?</h2>
+    <div class="xl-next" id="nextList"></div>
+    <div class="pt-actions"><button type="button" id="nextCancel">취소</button></div>
+  </dialog>
+{ui}</div>
