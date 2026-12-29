@@ -35,7 +35,7 @@
       <p id="tip" class="dw-tip" role="status"></p>
       <div class="dw-zoom" role="group" aria-label="보는 크기"><button type="button" id="smaller">작게</button><button type="button" id="fit">화면에 맞추기</button><button type="button" id="bigger">크게</button></div>
     </div>
-    <div id="style" class="dw-style" role="group" aria-label="고른 것 꾸미기"></div>
+    <div id="style" class="dw-style" role="group" aria-label="꾸미기"></div>
   </section>
 
   <dialog id="write" class="dw-write" aria-labelledby="writeTitle">
@@ -44,11 +44,10 @@
     <label class="pt-field"><span id="writeLabel"></span><textarea id="text" rows="10" spellcheck="false"></textarea></label>
     <div id="seatBox" class="dw-seat" hidden>
       <label class="pt-field">한 줄에 몇 자리<select id="cols"></select></label>
-      <label class="pt-field">앞쪽 표시<select id="front"><option>교탁</option><option>칠판</option><option>무대</option><option>출입문</option><option value="">없음</option></select></label>
+      <label class="pt-field">앞쪽에 적을 말<input type="text" id="front" value="교탁" maxlength="20" placeholder="없으면 비워 두기"></label>
       <label class="dw-tick"><input type="checkbox" id="pair"> 둘씩 붙이기</label>
       <label class="dw-tick"><input type="checkbox" id="mix" checked> 자리 섞기</label>
-      <label class="dw-tick dw-long"><input type="checkbox" id="turn"> 앞에 선 사람이 보는 방향으로</label>
     </div>
-    <div class="pt-actions"><button type="button" id="make" class="pt-main">그리기</button><button type="button" id="writeClose">취소</button></div>
+    <div class="pt-actions"><button type="button" id="make" class="pt-main">그리기</button><button type="button" id="empty">글 비우기</button><button type="button" id="writeClose">취소</button></div>
   </dialog>
 {ui}</div>

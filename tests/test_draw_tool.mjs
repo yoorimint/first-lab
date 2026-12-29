@@ -13,6 +13,8 @@ const arrows = ({ boxes, links }) => { const name = Object.fromEntries(boxes.map
 test('순서도: 갈림길은 옆으로, 앞 단계 이름이면 되돌아감', () => {
   const plan = P.flow('1. 주문 받기\n2. 재고가 있나요?\n아니요: 연락하기 > 환불하기\n3. 주소가 맞나요?\n예: 포장하기\n아니오: 주문 받기\n보내기');
   assert.deepEqual(arrows(plan), ['연락하기→환불하기', '재고가 있나요?(아니요)→연락하기', '재고가 있나요?(예)→주소가 맞나요?', '주문 받기→재고가 있나요?', '주소가 맞나요?(아니오)→주문 받기', '주소가 맞나요?(예)→포장하기', '포장하기→보내기'].sort());
+  assert.deepEqual(plan.loose, ['환불하기'], '갈라져 끝나는 곳을 앎');
+  assert.deepEqual(P.flow('가?\n아니요: 나 > 다\n라\n다').loose, [], '뒤 단계로 이어지면 끊긴 것이 아님');
   assert.deepEqual(plan.boxes.filter((b) => b.shape === 'diamond').map((b) => b.text), ['재고가 있나요?', '주소가 맞나요?']);
   assert.deepEqual(crossing(plan.boxes), []);
 });
@@ -20,6 +22,16 @@ test('순서도: 갈림길은 옆으로, 앞 단계 이름이면 되돌아감', 
 test('순서도: 갈림길 옆 줄이 길어도 다음 갈림길과 안 겹침', () => {
   const plan = P.flow('시작\n하나?\n아니요: ㄱ > ㄴ > ㄷ > ㄹ\n둘?\n아니요: ㅁ > ㅂ\n셋?\n아니요: ㅅ\n끝');
   assert.deepEqual(crossing(plan.boxes), []);
+});
+
+test('긴 순서도는 여러 단으로 접어 글씨가 읽히게', () => {
+  for (const text of [Array.from({ length: 40 }, (_, i) => `단계 ${i + 1}`).join('\n'), Array.from({ length: 24 }, (_, i) => (i % 5 === 3 ? `맞나요 ${i}?\n아니요: 고치기 ${i} > 알리기 ${i}` : `단계 ${i}`)).join('\n')]) {
+    const plan = P.flow(text);
+    assert.deepEqual(crossing(plan.boxes), []);
+    const [w, h] = [Math.max(...plan.boxes.map((b) => b.x + b.w)) - Math.min(...plan.boxes.map((b) => b.x)), Math.max(...plan.boxes.map((b) => b.y + b.h))];
+    assert.ok(h < 1700 && w < 1700, `${w}×${h}`);
+    for (const l of plan.links) { const to = plan.boxes.find((b) => b.id === l.to); const [x, y] = l.points.at(-1); assert.ok(x >= to.x - 1 && x <= to.x + to.w + 1 && y >= to.y - 1 && y <= to.y + to.h + 1, `${to.text} 에 안 닿음`); }
+  }
 });
 
 test('들여 쓴 글: 빈칸·탭·붙임표 어느 것이든 같은 나무', () => {
@@ -30,7 +42,7 @@ test('들여 쓴 글: 빈칸·탭·붙임표 어느 것이든 같은 나무', ()
 
 test('엑셀에서 복사한 명단: 부서로 묶고, 첫 줄은 맨 위, 합친 칸은 윗줄 부서', () => {
   const shape = (nodes) => nodes.map((n) => [n.text, shape(n.kids)]);
-  const want = [['대표이사 한상우', [['영업부', [['부장 김태훈', []], ['대리 이수진', []]]], ['관리부', [['부장 오은영', []]]]]]];
+  const want = [['대표이사 한상우', [['영업부\n부장 김태훈', [['대리 이수진', []]]], ['관리부', [['부장 오은영', []]]]]]];
   assert.deepEqual(shape(P.readTree('부서\t직급\t이름\n대표이사\t한상우\n영업부\t부장\t김태훈\n영업부\t대리\t이수진\n관리부\t부장\t오은영')), want);
   assert.deepEqual(shape(P.readTree('대표이사\t한상우\n영업부\t부장\t김태훈\n\t대리\t이수진\n관리부\t부장\t오은영')), want, '합친 칸');
   assert.equal(P.readTree('영업부\t부장\t김태훈\n관리부\t부장\t오은영').length, 2, '대표가 없으면 부서들만');
@@ -49,21 +61,27 @@ test('조직도·마인드맵: 모두 들어가고 겹치지 않음', () => {
   assert.equal(new Set(heads.map((b) => b.y)).size, 1, '대표 바로 아래는 옆으로 나란히');
 });
 
-test('자리: 정해 둔 자리와 빈 자리는 그대로, 나머지는 모두 한 번씩, 고르게', () => {
-  const names = P.readNames('1. 가*\n2. 나\n-\n3) 다, 라\t마');
-  assert.deepEqual(names, ['가*', '나', '-', '다', '라', '마']);
+test('자리: 빈 자리는 그대로, 별표는 앞줄, 나머지는 모두 한 번씩, 고르게', () => {
+  const { rows, middle } = P.readSeats('1. 가\n2. 나\n-\n3) 다\n라\n마*', 3);
+  assert.deepEqual([rows, middle], [[['가', '나', '-'], ['다', '라', '마*']], false]);
   const seen = new Map();
   for (let i = 0; i < 4000; i += 1) {
-    const out = P.draw(names);
-    assert.equal(out[0], '가*'); assert.equal(out[2], '-');
-    assert.deepEqual([...out].sort(), [...names].sort());
-    seen.set(out[1], (seen.get(out[1]) ?? 0) + 1);
+    const out = P.draw(rows);
+    assert.equal(out[0][2], '-');
+    assert.ok(out[0].includes('마*'), '별표는 앞줄');
+    assert.deepEqual(out.flat().sort(), rows.flat().sort());
+    const mate = out[0].find((n) => !['마*', '-'].includes(n)); seen.set(mate, (seen.get(mate) ?? 0) + 1);
   }
-  for (const n of seen.values()) assert.ok(n > 850 && n < 1150, `고르지 않음 ${n}`);
-  const [here, there] = [false, true].map((turn) => P.seats(names, { cols: 3, turn }).boxes);
-  const spot = (boxes, text) => boxes.find((b) => b.text === text);
-  assert.ok(spot(here, '가').x < spot(here, '나').x && spot(there, '가').x > spot(there, '나').x, '좌우가 바뀜');
-  assert.ok(spot(here, '교탁').y < spot(here, '가').y && spot(there, '교탁').y > spot(there, '가').y, '앞뒤가 바뀜');
+  for (const n of ['가', '나', '다', '라']) assert.ok(seen.get(n) > 850 && seen.get(n) < 1150, `고르지 않음 ${n} ${seen.get(n)}`);
+  assert.deepEqual(P.draw([['가*', '나*'], ['다*', '라']]).flat().sort(), ['가*', '나*', '다*', '라'], '별표가 앞줄보다 많아도 빠지지 않음');
+});
+
+test('자리: 줄마다 사람 수가 다르면 가운데로, 엑셀 번호 열은 뺌', () => {
+  const { rows, middle } = P.readSeats('가, 나\n다, 라, 마', 6);
+  assert.deepEqual([rows, middle], [[['가', '나'], ['다', '라', '마']], true]);
+  const box = Object.fromEntries(P.seats(rows, { middle }).boxes.map((b) => [b.text, b.x + b.w / 2]));
+  assert.ok(Math.abs((box.가 + box.나) / 2 - box.라) < 1 && Math.abs(box.교탁 - box.라) < 1);
+  assert.deepEqual(P.readSeats('1\t김하나\n2\t이두리', 6).rows, [['김하나', '이두리']]);
 });
 
 test('넣는 그림과 약도: 빈 것 없음', () => {

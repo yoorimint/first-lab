@@ -8,11 +8,11 @@ function bones({ boxes = [], links = [] }) {
   const shapes = boxes.map((b) => (b.shape === 'text'
     ? { type: 'text', id: b.id, x: b.x, y: b.y, text: b.text, fontSize: b.size ?? 20, strokeColor: b.line ?? INK }
     : { type: b.shape, id: b.id, x: b.x, y: b.y, width: b.w, height: b.h, angle: b.angle ?? 0, backgroundColor: b.fill ?? 'transparent', strokeColor: b.line ?? INK, fillStyle: 'solid', strokeWidth: b.thick ?? 2, roughness: 1, roundness: b.shape === 'rectangle' && !b.sharp ? { type: 3 } : null, groupIds: b.group ? [b.group] : [], ...(b.text ? { label: { text: b.text, fontSize: b.size ?? 20, strokeColor: INK } } : {}) }));
-  const lines = links.map(({ from, to, points, text, arrow, color, curve }) => {
+  const lines = links.map(({ from, to, points, text, arrow, color, curve, thick }) => {
     const [[x, y]] = points;
     const moved = points.map(([a, b]) => [a - x, b - y]);
     const [xs, ys] = [moved.map((p) => p[0]), moved.map((p) => p[1])];
-    return { type: 'arrow', x, y, points: moved, width: Math.max(...xs) - Math.min(...xs), height: Math.max(...ys) - Math.min(...ys), strokeColor: color ?? INK, strokeWidth: 2, roughness: 1, startArrowhead: null, endArrowhead: arrow ? 'arrow' : null, roundness: curve ? { type: 2 } : null, ...(from ? { start: { id: from } } : {}), ...(to ? { end: { id: to } } : {}), ...(text ? { label: { text, fontSize: 18 } } : {}) };
+    return { type: 'arrow', x, y, points: moved, width: Math.max(...xs) - Math.min(...xs), height: Math.max(...ys) - Math.min(...ys), strokeColor: color ?? INK, strokeWidth: thick ?? 2, roughness: 1, startArrowhead: null, endArrowhead: arrow ? 'arrow' : null, roundness: curve ? { type: 2 } : null, ...(from ? { start: { id: from } } : {}), ...(to ? { end: { id: to } } : {}), ...(text ? { label: { text, fontSize: 18 } } : {}) };
   });
   return [...shapes, ...lines]; // 화살표가 길·칸 밑에 깔리지 않게 나중에
 }
@@ -34,21 +34,39 @@ export async function makeBoard(host, { onChange }) {
   const alive = () => api.getSceneElements();
   const picked = () => { const ids = api.getAppState().selectedElementIds; return alive().filter((e) => ids[e.id]); };
   let last = '';
+  let opened = null; // 글씨를 고치려고 연 것
   function tell(elements, state) {
     const now = elements.filter((e) => !e.isDeleted);
     const mine = now.filter((e) => state.selectedElementIds[e.id]);
     const mark = [state.activeTool.type, state.editingTextElement?.id, mine.map((e) => e.id + e.version), E.getSceneVersion(elements)].join();
     if (mark === last) return;
     last = mark;
-    onChange({ picked: mine, tool: state.activeTool.type, count: now.length, writing: Boolean(state.editingTextElement) });
+    const writing = state.editingTextElement;
+    if (writing && writing.id !== opened) { opened = writing.id; if (writing.originalText) setTimeout(() => host.querySelector('textarea')?.select(), 60); } // 두 번 누르면 낱말 하나가 아니라 글 전체를 골라 바로 바꿔 적게
+    if (!writing) opened = null;
+    const [first] = mine;
+    const text = mine.find((e) => e.type === 'text') ?? now.find((e) => e.type === 'text' && mine.some((m) => m.id === e.containerId));
+    const next = { backgroundColor: state.currentItemBackgroundColor, strokeColor: state.currentItemStrokeColor, strokeWidth: thick, fontSize: state.currentItemFontSize };
+    onChange({ picked: mine, tool: state.activeTool.type, count: now.length, writing: Boolean(writing), style: { ...look(first ?? next), size: (text ?? next).fontSize } });
   }
+  /** 요소들을 patch 대로 바꾼 새 목록. 글씨 크기·글꼴이 바뀌면 폭을 다시 재고 칸도 넓힘 (안 재면 뒷글자가 잘림) */
+  const change = (elements, patch) => {
+    const touched = [];
+    const out = elements.map((e) => { const to = patch(e); if (!to) return { ...e }; const made = { ...E.newElementWith(e, to) }; if (e.type === 'text' && ('fontSize' in to || 'fontFamily' in to)) touched.push(made); return made; });
+    const byId = new Map(out.map((e) => [e.id, e]));
+    for (const text of touched) E.redrawTextBoundingBox(text, byId.get(text.containerId) ?? null, byId, false);
+    return out;
+  };
   /** 고른 것과 그 안의 글씨를 바꿈. 고른 것이 없으면 다음에 그릴 것의 모양만 */
   const paint = (patch, defaults) => {
     const mine = picked();
     const ids = new Set(mine.flatMap((e) => [e.id, ...(e.boundElements ?? []).filter((b) => b.type === 'text').map((b) => b.id)]));
-    const elements = alive().map((e) => { const change = ids.has(e.id) && patch(e); return change ? E.newElementWith(e, change) : e; });
-    api.updateScene({ ...(mine.length ? { elements } : {}), appState: defaults, captureUpdate: E.CaptureUpdateAction.IMMEDIATELY });
+    api.updateScene({ ...(mine.length ? { elements: change(alive(), (e) => ids.has(e.id) && patch(e)) } : {}), appState: defaults, captureUpdate: E.CaptureUpdateAction.IMMEDIATELY });
   };
+  const PEN = 0.3; // 펜은 같은 굵기라도 도형 선보다 몇 배 굵게 나와서 맞춰 줌
+  let thick = 2;
+  const thickOf = (type) => (type === 'freedraw' ? thick * PEN : thick);
+  const look = (e) => ({ fill: e.backgroundColor, line: e.strokeColor, thick: e.type === 'freedraw' ? e.strokeWidth / PEN : e.strokeWidth, size: e.fontSize });
   /** 그림판이 아는 단축키를 대신 눌러 줌 (그쪽 단추는 감춰 두어서). ctrl 은 맥에서 command */
   const key = (name, code, { ctrl = false, shift = false } = {}) => { document.activeElement?.blur(); document.dispatchEvent(new KeyboardEvent('keydown', { key: name, code, ctrlKey: ctrl, metaKey: ctrl && /Mac|iP/.test(navigator.platform), shiftKey: shift, bubbles: true, cancelable: true })); };
   const fonts = (elements) => Promise.all([document.fonts.load('20px Excalifont', 'A가'), ...[...new Set(elements.filter((e) => e.type === 'text').map((e) => e.text))].map((t) => document.fonts.load('20px Xiaolai', t))]).catch(() => {});
@@ -62,22 +80,25 @@ export async function makeBoard(host, { onChange }) {
     }
   };
 
+  const moved = async (act) => { const before = E.getSceneVersion(alive()); act(); await new Promise((ok) => { setTimeout(ok, 60); }); return E.getSceneVersion(alive()) !== before; };
+
   const board = {
     /** 그림을 통째로 바꿈. scene 은 저장해 둔 { elements, files } */
-    async show(scene, { fresh = true } = {}) {
+    async show(scene, { fresh = true, neat = false } = {}) {
       const elements = E.restoreElements(scene.elements ?? [], null, { refreshDimensions: false, repairBindings: true });
-      if (fresh) api.resetScene();
+      if (fresh) { api.resetScene(); thick = 2; }
       if (scene.files) api.addFiles(Object.values(scene.files));
-      api.updateScene({ elements, appState: { selectedElementIds: {}, viewBackgroundColor: '#ffffff' }, captureUpdate: fresh ? E.CaptureUpdateAction.NEVER : E.CaptureUpdateAction.IMMEDIATELY });
+      api.updateScene({ elements, appState: { selectedElementIds: {}, viewBackgroundColor: '#ffffff', currentItemRoughness: neat ? 0 : 1, currentItemFontFamily: neat ? E.FONT_FAMILY.Nunito : E.FONT_FAMILY.Excalifont, ...(fresh ? { currentItemStrokeColor: INK, currentItemBackgroundColor: 'transparent', currentItemFillStyle: 'solid', currentItemFontSize: 20, currentItemStrokeWidth: 2 } : {}) }, captureUpdate: fresh ? E.CaptureUpdateAction.NEVER : E.CaptureUpdateAction.IMMEDIATELY });
       if (fresh) api.history.clear();
       board.pick('selection');
       await Promise.all([fonts(elements), settled()]);
       board.fit();
     },
     /** 글에서 셈한 자리를 그림으로 → 저장해 둘 수 있는 요소들. 글꼴을 받은 뒤에 해야 글자 폭이 맞음 */
-    async build(plan) {
+    async build(plan, neat = false) {
       await fonts([...plan.boxes, ...plan.links].filter((b) => b.text).map((b) => ({ type: 'text', text: b.text })));
-      return E.convertToExcalidrawElements(bones(plan), { regenerateIds: true });
+      const font = neat ? { fontFamily: E.FONT_FAMILY.Nunito } : { fontFamily: E.FONT_FAMILY.Excalifont };
+      return E.convertToExcalidrawElements(bones(plan).map((b) => ({ ...b, ...(b.type === 'text' ? font : {}), roughness: neat ? 0 : 1, ...(b.label ? { label: { ...b.label, ...font } } : {}) })), { regenerateIds: true });
     },
     /** 사진 (canvas) 을 화면 가운데에 */
     async addPhoto(canvas) {
@@ -89,7 +110,7 @@ export async function makeBoard(host, { onChange }) {
       board.drop(E.convertToExcalidrawElements([{ type: 'image', fileId: id, status: 'saved', x: 0, y: 0, width: canvas.width * scale, height: canvas.height * scale }]));
     },
     /** 작은 그림을 화면 가운데에 */
-    add: async (plan) => board.drop(await board.build(plan)),
+    add: async (plan) => board.drop(await board.build(plan, api.getAppState().currentItemRoughness === 0)),
     /** 보고 있는 화면 가운데에 더하고 골라 둠 */
     drop(made) {
       const [x1, y1, x2, y2] = E.getCommonBounds(made);
@@ -99,23 +120,36 @@ export async function makeBoard(host, { onChange }) {
       api.updateScene({ elements: [...api.getSceneElementsIncludingDeleted(), ...placed], appState: { selectedElementIds: Object.fromEntries(placed.filter((e) => !e.containerId).map((e) => [e.id, true])) }, captureUpdate: E.CaptureUpdateAction.IMMEDIATELY });
       board.pick('selection');
     },
-    pick: (type) => api.setActiveTool({ type }),
+    pick(type) { api.updateScene({ appState: { currentItemStrokeWidth: thickOf(type) } }); api.setActiveTool({ type }); },
     scene: () => ({ elements: alive(), files: api.getFiles() }),
-    fit() { // 빈 종이에 맞추라고 하면 그림판이 멈춤
-      if (alive().length) api.scrollToContent(alive(), { fitToViewport: true, viewportZoomFactor: 0.86, maxZoom: 1.2, animate: false });
-      else api.updateScene({ appState: { zoom: { value: 1 }, scrollX: 0, scrollY: 0 } });
+    fit() { // 그림판의 scrollToContent 는 0.1 씩 끊어 작게 맞추고, 빈 종이에서는 멈춤
+      const { width, height } = api.getAppState();
+      const [x1, y1, x2, y2] = alive().length ? E.getCommonBounds(alive()) : [0, 0, width, height];
+      const value = alive().length ? Math.max(0.05, Math.min(1.2, (width * 0.9) / (x2 - x1 || 1), (height * 0.86) / (y2 - y1 || 1))) : 1;
+      api.updateScene({ appState: { zoom: { value }, scrollX: width / 2 / value - (x1 + x2) / 2, scrollY: height / 2 / value - (y1 + y2) / 2 } });
     },
     zoom(by) { const s = api.getAppState(); const value = Math.min(4, Math.max(0.1, s.zoom.value * by)); const [cx, cy] = [s.width / 2, s.height / 2]; api.updateScene({ appState: { zoom: { value }, scrollX: s.scrollX + cx / value - cx / s.zoom.value, scrollY: s.scrollY + cy / value - cy / s.zoom.value } }); },
-    undo: () => key('z', 'KeyZ', { ctrl: true }),
-    redo: () => key('Z', 'KeyZ', { ctrl: true, shift: true }),
+    /** 되돌렸으면 true, 되돌릴 것이 없으면 false */
+    undo: () => moved(() => key('z', 'KeyZ', { ctrl: true })),
+    redo: () => moved(() => key('Z', 'KeyZ', { ctrl: true, shift: true })),
+    /** 다른 쪽에서 본 그림: 칸의 자리만 옮기고 글씨는 바로 둠. both 면 앞뒤까지 (맞은편에 선 사람), 아니면 좌우만 */
+    flip(both) {
+      const elements = alive();
+      const [x1, y1, x2, y2] = E.getCommonBounds(elements);
+      const turn = both ? -1 : 1;
+      api.updateScene({ elements: elements.map((e) => { const line = Boolean(e.points); const to = { x: x1 + x2 - e.x - (line ? 0 : e.width) }; if (both) to.y = y1 + y2 - e.y - (line ? 0 : e.height); if (line) to.points = e.points.map(([x, y]) => [-x, y * turn]); else if (!both) to.angle = -e.angle; return E.newElementWith(e, to); }), captureUpdate: E.CaptureUpdateAction.IMMEDIATELY });
+      board.fit();
+    },
+    /** 손그림 ↔ 반듯한 모양 */
+    neat(on) { api.updateScene({ elements: change(alive(), (e) => ({ roughness: on ? 0 : 1, ...(e.type === 'text' ? { fontFamily: on ? E.FONT_FAMILY.Nunito : E.FONT_FAMILY.Excalifont } : {}) })), appState: { currentItemRoughness: on ? 0 : 1, currentItemFontFamily: on ? E.FONT_FAMILY.Nunito : E.FONT_FAMILY.Excalifont }, captureUpdate: E.CaptureUpdateAction.IMMEDIATELY }); },
     remove: () => key('Delete', 'Delete'),
     copy: () => key('d', 'KeyD', { ctrl: true }),
     front: () => key(']', 'BracketRight', { ctrl: true, shift: true }),
     back: () => key('[', 'BracketLeft', { ctrl: true, shift: true }),
     line: (color) => paint((e) => ({ strokeColor: color }), { currentItemStrokeColor: color }),
     fill: (color) => paint((e) => (e.type === 'text' ? null : { backgroundColor: color, fillStyle: 'solid' }), { currentItemBackgroundColor: color, currentItemFillStyle: 'solid' }),
-    thick: (n) => paint((e) => (e.type === 'text' ? null : { strokeWidth: n }), { currentItemStrokeWidth: n }),
-    size(n) { paint((e) => (e.type === 'text' ? { fontSize: n } : null), { currentItemFontSize: n }); const s = E.restoreElements(alive(), null, { refreshDimensions: true, repairBindings: false }); if (picked().length) api.updateScene({ elements: s, captureUpdate: E.CaptureUpdateAction.IMMEDIATELY }); },
+    thick(n) { thick = n; paint((e) => (e.type === 'text' ? null : { strokeWidth: e.type === 'freedraw' ? n * PEN : n }), { currentItemStrokeWidth: thickOf(api.getAppState().activeTool.type) }); },
+    size: (n) => paint((e) => (e.type === 'text' ? { fontSize: n } : null), { currentItemFontSize: n }),
     /** 그림 파일. kind: png · svg · json */
     async file(kind, { clear = false } = {}) {
       const { elements, files } = board.scene();

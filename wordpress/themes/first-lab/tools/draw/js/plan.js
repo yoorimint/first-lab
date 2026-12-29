@@ -64,6 +64,7 @@ export function flow(text) {
   const half = Math.max(0, ...steps.map((s) => sizeOf(s.text, s.ask ? 'diamond' : 'rectangle').w)) / 2;
   let y = 0;
   let floor = 0; // 옆 줄이 차 있는 아래쪽 끝
+  const loose = []; // 옆으로 갈라져 거기서 끝나는 칸
   const main = [];
   steps.forEach((step, i) => {
     const goes = (step.no ?? []).filter((t) => !steps.some((s) => same(s.text, t)));
@@ -82,7 +83,7 @@ export function flow(text) {
       top = side.y + side.h + GAP;
     });
     step.last = last;
-    if (goes.length) floor = top;
+    if (goes.length) { floor = top; if ((step.no ?? []).length === goes.length) loose.push(goes.at(-1)); }
     y += box.h + GAP + (step.ask ? SAY : 0);
   });
   main.forEach((box, i) => { if (i) links.push({ ...down(main[i - 1], box), text: steps[i - 1].ask ? steps[i - 1].yesSay ?? '예' : '' }); });
@@ -95,7 +96,43 @@ export function flow(text) {
     links.push({ from: a.id, to: b.id, points: [[a.x + a.w, a.y + a.h / 2], [lane, a.y + a.h / 2], [lane, b.y + b.h / 2], [b.x + b.w, b.y + b.h / 2]], text: a === main[steps.indexOf(step)] ? step.noSay : '', arrow: true });
     lane += 30;
   });
-  return { boxes, links };
+  if (steps.length > LONG && lane === Math.max(half, ...boxes.map((b) => b.x + b.w)) + 40) fold(main, boxes, links);
+  return { boxes, links, loose };
+}
+const LONG = 14; // 단계가 이보다 많으면 한 줄로는 글씨가 안 읽힘
+/** 긴 순서도를 신문처럼 여러 단으로 접음 (되돌아가는 화살표가 없을 때만. 있으면 단을 가로질러 엉킴) */
+function fold(main, boxes, links) {
+  const columns = Math.ceil(Math.sqrt(main.length / 9));
+  const tall = Math.max(...boxes.map((b) => b.y + b.h)) / columns;
+  const all = [...boxes];
+  let shift = 0;
+  let start = 0;
+  main.forEach((box, i) => {
+    if (!i || box.y + box.h - start < tall + 70 || all.some((b) => !main.includes(b) && b.y < box.y && b.y + b.h > box.y - 20)) return;
+    const before = all.filter((b) => b.y >= start && b.y < box.y).map((b) => b.x + b.w);
+    const left = Math.min(...all.filter((b) => b.y >= box.y).map((b) => b.x));
+    const right = Math.max(...before) + 45;
+    main[i].cut = { right, dx: right + 45 - left, dy: box.y };
+    start = box.y;
+    shift += 1;
+  });
+  if (!shift) return;
+  // 뒤 단부터 옮겨야 앞에서 잰 자리가 안 흐트러짐
+  const cuts = main.filter((b) => b.cut).map((b) => ({ at: b.cut.dy, box: b, ...b.cut }));
+  let dx = 0;
+  const moves = cuts.map((c) => { dx += c.dx; return { ...c, total: dx }; });
+  const moveOf = (y) => moves.filter((m) => y >= m.at).at(-1);
+  const joins = new Map(moves.map((m, k) => [m.box.id, { x: m.right + (moves[k - 1]?.total ?? 0) }]));
+  const spots = new Map(all.map((b) => [b.id, moveOf(b.y)]));
+  for (const l of links) { const m = spots.get(l.from); if (m) l.points = l.points.map(([x, y]) => [x + m.total, y - m.at]); }
+  for (const b of all) { const m = spots.get(b.id); if (m) { b.x += m.total; b.y -= m.at; } delete b.cut; }
+  for (const l of links) {
+    const join = joins.get(l.to);
+    if (!join) continue;
+    const to = all.find((b) => b.id === l.to);
+    const [[x, y]] = l.points;
+    l.points = [[x, y], [x, y + 28], [join.x, y + 28], [join.x, -36], [to.x + to.w / 2, -36], [to.x + to.w / 2, to.y]];
+  }
 }
 const down = (a, b) => ({ from: a.id, to: b.id, points: [[a.x + a.w / 2, a.y + a.h], [b.x + b.w / 2, b.y]], arrow: true });
 
@@ -120,6 +157,14 @@ export function readTree(text) {
 const HEAD = /^(부서|소속|본부|팀|직급|직위|직책|이름|성명|성함|이름\(직급\))명?$/;
 const BOSS = /대표|사장|회장|원장|교장|센터장|관장|총장|소장|점장|담임목사/;
 /** 엑셀에서 복사한 명단: 앞 열은 묶음(부서), 마지막 두 열은 한 사람(직급 이름). 합친 칸이라 빈 묶음은 윗줄 것. 첫 줄이 대표·원장이면 맨 위 사람 */
+const CHIEF = /^(본부장|부장|팀장|실장|센터장|소장|지점장|점장|파트장|부서장)(?=\s|$)/;
+/** 부서의 첫 사람이 부장·팀장이면 부서 칸에 함께 적음 (부서원과 나란히 매달리지 않게) */
+function lead(groups) {
+  for (const g of groups) {
+    lead(g.kids);
+    if (g.group && g.kids.length > 1 && CHIEF.test(g.kids[0].text) && !g.kids[0].group) g.text += `\n${g.kids.shift().text}`;
+  }
+}
 function readTable(lines) {
   let rows = lines.map((l) => l.split('\t').map((c) => c.trim()));
   if (rows[0].filter((c) => HEAD.test(c)).length > 1) rows = rows.slice(1);
@@ -138,6 +183,7 @@ function readTable(lines) {
     const who = row.slice(depth).filter(Boolean).join(' ');
     if (who) kids.push(node(who));
   }
+  lead(top);
   return boss ? [boss] : top;
 }
 /** 맨 위가 여럿이면 하나로 묶음 */
@@ -231,27 +277,39 @@ export function mind(text) {
 
 /* ---------- 자리 배치도 ---------- */
 const EMPTY = /^[-–—]$/;
-const PINNED = /\s*\*$/;
-/** 이름들을 한 줄에 cols 자리씩. front: 앞에 적을 말, pair: 둘씩 붙임, turn: 앞에 선 사람이 보는 쪽으로 돌림. 빈 자리는 '-' */
-export function seats(names, { cols = 6, front = '교탁', pair = false, turn = false } = {}) {
+const FRONT = /\s*[*＊]$/;
+/** 앞줄부터 한 줄씩 자리에 놓음. front: 앞에 적을 말, pair: 둘씩 붙임, middle: 사람 수가 다른 줄을 가운데로. 빈 자리는 '-' */
+export function seats(rows, { front = '교탁', pair = false, middle = false } = {}) {
   const [W, H, GAP] = [120, 64, 22];
   const near = (c) => (pair ? Math.floor(c / 2) * (GAP + 22) : c * GAP);
-  const width = (cols - 1) * W + near(cols - 1) + W;
+  const long = (n) => (n - 1) * W + near(n - 1) + W;
+  const width = Math.max(220, ...rows.map((r) => long(r.length)));
   const boxes = front ? [{ id: 'front', shape: 'rectangle', x: width / 2 - 110, y: -110, w: 220, h: 56, text: front, fill: COLORS.ask }] : [];
-  names.forEach((name, i) => {
-    const [r, c] = [Math.floor(i / cols), i % cols];
+  rows.forEach((row, r) => row.forEach((name, c) => {
     if (EMPTY.test(name)) return;
-    boxes.push({ id: `n${i}`, shape: 'rectangle', x: c * W + near(c), y: r * (H + 26), w: W, h: H, text: name.replace(PINNED, ''), fill: COLORS.head });
-  });
-  if (turn) for (const b of boxes) { b.x = width - b.x - b.w; b.y = -b.y - b.h; }
+    boxes.push({ id: `n${r}-${c}`, shape: 'rectangle', x: c * W + near(c) + (middle ? (width - long(row.length)) / 2 : 0), y: r * (H + 26), w: W, h: H, text: name.replace(FRONT, ''), fill: COLORS.head });
+  }));
   return { boxes, links: [] };
 }
-/** 이름 글 → 이름들. 줄·쉼표·탭으로 나누고 '1. ' 같은 번호를 뺌 */
-export const readNames = (text) => text.split(/[\n,，\t;]+/).map((n) => n.replace(/^\s*\d{1,3}\s*[.)번]\s*/, '').trim()).filter(Boolean);
-/** 자리 뽑기: 고르게 섞되 빈 자리('-')와 '이름*' 은 적은 자리에 그대로 */
-export function draw(names, random = () => crypto.getRandomValues(new Uint32Array(1))[0] / 2 ** 32) {
-  const out = [...names];
-  const loose = names.flatMap((n, i) => (EMPTY.test(n) || PINNED.test(n) ? [] : [i]));
-  for (let i = loose.length - 1; i > 0; i -= 1) { const k = Math.floor(random() * (i + 1)); [out[loose[i]], out[loose[k]]] = [out[loose[k]], out[loose[i]]]; }
-  return out;
+/** 이름 글 → 줄마다의 이름들. 쉼표·탭으로 나누고 번호를 뺌 */
+const readNames = (text) => text.split('\n').map((line) => line.split(/[,，\t;]+/).map((n) => n.replace(/^\s*\d{1,3}\s*(?:[.)번]\s*|$)/, '').trim()).filter(Boolean)).filter((row) => row.length);
+/** 이름 글 → { rows: 앞줄부터 한 줄씩, middle }. 두 줄 넘게 적었고 한 줄에 여럿이면 적은 줄 그대로, 아니면 cols 자리씩 끊음 */
+export function readSeats(text, cols) {
+  const rows = readNames(text);
+  if (rows.length > 1 && rows.some((r) => r.length > 1)) return { rows, middle: true };
+  const names = rows.flat();
+  return { rows: Array.from({ length: Math.ceil(names.length / cols) }, (_, r) => names.slice(r * cols, (r + 1) * cols)), middle: false };
+}
+/** 자리 뽑기: 고르게 섞되 빈 자리('-')는 그대로 두고, '이름*' 은 앞줄부터 앉힘 */
+export function draw(rows, random = () => crypto.getRandomValues(new Uint32Array(1))[0] / 2 ** 32) {
+  const mix = (list) => { const out = [...list]; for (let i = out.length - 1; i > 0; i -= 1) { const k = Math.floor(random() * (i + 1)); [out[i], out[k]] = [out[k], out[i]]; } return out; };
+  const people = rows.flat().filter((n) => !EMPTY.test(n));
+  const first = mix(people.filter((n) => FRONT.test(n)));
+  const rest = mix(people.filter((n) => !FRONT.test(n)));
+  return rows.map((row) => {
+    const free = row.filter((n) => !EMPTY.test(n)).length;
+    const heads = first.splice(0, free);
+    const line = mix([...heads, ...rest.splice(0, free - heads.length)]);
+    return row.map((n) => (EMPTY.test(n) ? n : line.shift()));
+  });
 }

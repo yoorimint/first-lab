@@ -20,6 +20,8 @@ html.dw-lock,html.dw-lock body{overflow:hidden}
 .dw-stage{position:relative;min-height:0}
 .dw-board{position:absolute;inset:36px 0 58px;isolation:isolate}
 .pt.dw .pt-toast{z-index:99999}
+.dw-lock .pt.dw .pt-toast{top:126px;bottom:auto}
+.pt .dw-write .pt-actions{position:sticky;bottom:-1px;padding:8px 0;background:#fff}
 .dw-board .excalidraw{--zIndex-layerUI:1}
 .dw-board .layer-ui__wrapper,.dw-board .App-menu,.dw-board .App-bottom-bar,.dw-board .App-toolbar-content,.dw-board .HintViewer,.dw-board .mobile-misc-tools-container,.dw-board .Island.App-toolbar,.dw-board .layer-ui__wrapper *,.dw-board .App-bottom-bar *{visibility:hidden!important;pointer-events:none!important}
 .pt .dw-tip{position:absolute;z-index:1;left:0;right:0;top:6px;margin:0;padding:0 12px;color:var(--soft);font-size:15px;text-align:center;pointer-events:none}
@@ -29,21 +31,31 @@ html.dw-lock,html.dw-lock body{overflow:hidden}
 .dw-menu,.dw-options{display:flex;flex-wrap:wrap;gap:4px;justify-content:center}
 .dw-options{margin-bottom:6px;padding-bottom:6px;border-bottom:1px solid var(--line)}
 .pt .dw-style button{min-height:44px;padding:4px 10px;font-size:15px}
-.pt .dw-style button[aria-expanded=true]{background:#e1e9fb;border-color:var(--blue);color:var(--ink)}
+.pt .dw-style button[aria-expanded=true],.pt .dw-style button[aria-pressed=true]{background:#e1e9fb;border-color:var(--blue);color:var(--ink)}
 .dw-options i{width:20px;height:20px;margin-right:6px;border:1px solid #868e96;border-radius:50%}
 .dw-options .is-none{background:linear-gradient(135deg,#fff 46%,#e03131 46%,#e03131 54%,#fff 54%)!important}
 .pt .dw-write textarea{font-size:16px;line-height:1.6;white-space:pre;overflow:auto}
 .dw-seat{display:grid;grid-template-columns:1fr 1fr;gap:4px 12px;margin-top:10px}
 .dw-seat[hidden]{display:none}
 .dw-tick{display:flex;align-items:center;gap:8px;min-height:44px;font-size:16px}
-.dw-long{grid-column:1/-1}
 .dw-tick input{width:22px;height:22px}
 @media (max-width:760px){
   .dw-board{inset:0}
+  .is-busy .dw-zoom{display:none}
+  .dw-lock .pt.dw .pt-toast{top:166px}
+  .pt .dw-write textarea{max-height:38vh}
+  .pt .dw-style button{padding:4px 8px;font-size:14px;letter-spacing:-.03em}
   .pt .dw-tip{font-size:14px;line-height:1.4}
   .pt .dw-top button{flex:1 1 auto;padding:4px 2px;font-size:14px;letter-spacing:-.05em;white-space:nowrap}
   .dw-top{gap:4px;padding:5px 6px}
   .dw-tools{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:2px;padding:4px}
   .pt .dw-tools button{min-width:0;min-height:46px;padding:2px 0;font-size:13px;letter-spacing:-.04em}
   .pt .dw-tools i{font-size:17px}
+}
+.dw-paper{display:none}
+@media print{
+  html.dw-print body>*{display:none!important}
+  html.dw-print body>.dw-paper{display:block!important}
+  html.dw-print,html.dw-print body{overflow:visible;margin:0;padding:0;background:#fff}
+  .dw-paper img{display:block;margin:0 auto;max-width:100%;max-height:calc(100vh - 2px);width:100%;object-fit:contain}
 }

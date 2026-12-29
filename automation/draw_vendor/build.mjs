@@ -16,6 +16,8 @@ const PATCHES = [
   // 글꼴을 바깥(esm.sh)에서 받지 않음: 우리 폴더에만 있음
   [/chunk-.*\.js$/, /"ASSETS_FALLBACK_URL", `https:\/\/esm\.sh\/[^\n]*\);/, '"ASSETS_FALLBACK_URL", window.EXCALIDRAW_ASSET_PATH);'],
 ];
+// 글씨를 바꾼 뒤 칸과 폭을 다시 재는 함수를 밖에서도 쓰게 함 (안 재면 뒷글자가 잘림)
+PATCHES.push([/dist\/dev\/index\.js$/, /$(?![\s\S])/, '\nexport { redrawTextBoundingBox };\n']);
 const done = new Set();
 const patch = {
   name: 'patch',

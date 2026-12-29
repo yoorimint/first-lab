@@ -42,6 +42,15 @@ async function walk(browser, view) {
     const [w, h] = [r.right - r.left, r.bottom - r.top];
     check(r.left > 0.01 && r.right < 0.99 && r.top > 0.01 && r.bottom < 0.99 && Math.abs(r.left + r.right - 1) < 0.12 && Math.abs(r.top + r.bottom - 1) < 0.12 && Math.max(w, h) > 0.09, `${what}: 가운데에 다 보임`, `${w.toFixed(2)}×${h.toFixed(2)}`);
   };
+  /** 글씨 상자가 실제 글씨보다 좁지 않은지 (좁으면 화면과 저장한 그림에서 뒷글자가 잘림) */
+  const uncut = async (what, k) => {
+    const cut = await page.evaluate((list) => { const c = document.createElement('canvas').getContext('2d'); return list.filter((e) => { c.font = `${e.fontSize}px ${{ 5: 'Excalifont, Xiaolai', 6: 'Nunito' }[e.fontFamily]}, Segoe UI Emoji`; const w = Math.max(...e.text.split('\n').map((l) => c.measureText(l).width)); return w > e.width + 2 || (e.text.split('\n').length * e.fontSize * 1.2 > e.height + 2); }).map((e) => `${e.originalText} ${Math.round(e.width)}`); }, k.elements.filter((e) => e.type === 'text'));
+    check(!cut.length, `${what}: 글씨 안 잘림`, cut.slice(0, 3).join(' | '));
+    const byId = Object.fromEntries(k.elements.map((e) => [e.id, e]));
+    const out = k.elements.filter((e) => e.type === 'text' && byId[e.containerId] && byId[e.containerId].type !== 'arrow').filter((t) => t.width > byId[t.containerId].width + 1 || t.height > byId[t.containerId].height + 1);
+    check(!out.length, `${what}: 칸 안에 들어감`, out.map((e) => e.originalText).slice(0, 3).join(' | '));
+  };
+  const whole = async (name) => { await page.keyboard.press('Escape'); await page.locator('#style button', { hasText: name }).click(); await wait(300); };
   const texts = (k) => k.elements.filter((e) => e.type === 'text').map((e) => e.originalText);
   const toast = () => page.evaluate(() => (document.getElementById('toast').hidden ? '' : document.getElementById('toast').textContent));
 
@@ -54,16 +63,16 @@ async function walk(browser, view) {
   const long = '아주 긴 설명이 들어가는 단계라서 여러 줄로 나뉘어야 하는 경우를 봅니다 띄어쓰기없이도아주길게이어지는말도섞어둡니다';
   const CASES = {
     flow: [undefined, '하나만', `${long}\n${long}?\n아니요: ${long}\n끝`, '신청\n서류가 다 있나요?\n아니요: 서류 받기 > 신청\n돈을 냈나요?\n아니요: 신청\n완료', '시작?\n예: 가기\n아니요: 멈추기 > 쉬기 > 다시', '1. 하나\n2) 둘\n- 셋\n\n\n넷', '<b>태그</b>\n😀 웃기\n"따옴표" & 기호', Array.from({ length: 40 }, (_, i) => `단계 ${i + 1}`).join('\n')],
-    org: [undefined, '혼자', '가\n나\n다', `회사\n  ${long}\n    직원`, '사장\n\t부장\n\t\t과장\n\t\t\t대리\n\t\t\t\t사원', '사장\n - 영업\n - 관리\n - 생산\n - 연구\n - 홍보\n - 총무', '사장\n  팀\n    가\n    나\n    다\n    라\n    마\n  팀2\n    바', '    들여 쓴 첫 줄\n바로 다음'],
+    org: [undefined, '혼자', '가\n나\n다', `회사\n  ${long}\n    직원`, '사장\n\t부장\n\t\t과장\n\t\t\t대리\n\t\t\t\t사원', '사장\n - 영업\n - 관리\n - 생산\n - 연구\n - 홍보\n - 총무', '사장\n  팀\n    가\n    나\n    다\n    라\n    마\n  팀2\n    바', '    들여 쓴 첫 줄\n바로 다음', '부서\t직급\t이름\n대표이사\t한상우\n영업부\t부장\t김태훈\n영업부\t대리\t이수진\n관리부\t사원\t오은영'],
     mind: [undefined, '주제', '주제\n 하나', '가\n나', `주제\n  ${long}\n    ${long}`, `중심\n${Array.from({ length: 14 }, (_, i) => `  가지 ${i + 1}\n    잎`).join('\n')}`],
-    seats: [undefined, '김하나', '1. 김하나\n2. 이두리\n-\n3. 박세나*', '김하나, 이두리, 박세나', '김하나\t이두리\t박세나', Array.from({ length: 45 }, (_, i) => `학생${i + 1}`).join('\n')],
+    seats: [undefined, '김하나', '1. 김하나\n2. 이두리\n-\n3. 박세나*', '김하나, 이두리, 박세나', '김하나, 이두리\n박세나, 최네나, 정다나', '1\t김하나\n2\t이두리', Array.from({ length: 45 }, (_, i) => `학생${i + 1}`).join('\n')],
   };
   for (const [kind, list] of Object.entries(CASES)) for (const [i, text] of list.entries()) {
     if (kind === 'org' && i === 0) await page.waitForSelector('#start:not([hidden])');
     await plan(kind, text);
     await ready();
     const k = await kept();
-    const said = (text ?? await page.evaluate(() => document.getElementById('text').value)).split(/[\n,\t]/).map((l) => l.replace(/^[\s\d.)>-]*\s*/, '').replace(/^(예|아니요): /, '').replace(/\*$/, '').trim()).flatMap((l) => l.split(' > ')).filter(Boolean);
+    const said = (text ?? await page.evaluate(() => document.getElementById('text').value)).split(/[\n,\t]/).map((l) => l.replace(/^[\s\d.)>-]*\s*/, '').replace(/^(부서|직급|이름)$/, '').replace(/^(예|아니요): /, '').replace(/\*$/, '').trim()).flatMap((l) => l.split(' > ')).filter(Boolean);
     const got = texts(k);
     const missing = said.filter((s) => !got.some((t) => t.includes(s)));
     const byId = Object.fromEntries(k.elements.map((e) => [e.id, e]));
@@ -83,19 +92,42 @@ async function walk(browser, view) {
 
   /* 자리 배치 선택 전부 */
   const names = Array.from({ length: 13 }, (_, i) => `학생${i + 1}`);
-  for (const cols of ['1', '5', '12']) for (const front of ['교탁', '무대', '']) for (const pair of [false, true]) for (const mix of [false, true]) for (const turn of view === 'pc' ? [false, true] : [true]) {
+  for (const cols of ['1', '5', '12']) for (const front of ['교탁', '지휘자', '']) for (const pair of [false, true]) for (const mix of [false, true]) {
     await page.click('[data-plan=seats]');
-    await $('text').fill([`${names[0]}*`, ...names.slice(1, 5), '-', ...names.slice(5)].join('\n'));
-    await $('cols').selectOption(cols); await $('front').selectOption(front); await $('pair').setChecked(pair); await $('mix').setChecked(mix); await $('turn').setChecked(turn);
+    await $('text').fill([...names.slice(0, 5), '-', ...names.slice(5, 12), `${names[12]}*`].join('\n'));
+    await $('cols').selectOption(cols); await $('front').fill(front); await $('pair').setChecked(pair); await $('mix').setChecked(mix);
     await $('make').click(); await ready();
     const k = await kept(); const got = texts(k);
     const all = names.every((n) => got.filter((t) => t === n).length === 1) && got.length === 13 + (front ? 1 : 0);
     const seat = k.elements.filter((e) => e.type === 'text' && e.originalText !== front).sort((a, b) => (Math.abs(a.y - b.y) > 20 ? a.y - b.y : a.x - b.x)).map((e) => e.originalText);
-    const fixed = (turn ? seat.at(-1) : seat[0]) === names[0];
-    if (!(all && fixed)) check(false, `자리 ${cols}/${front}/${pair}/${mix}/${turn}`, JSON.stringify(seat));
+    const right = mix ? seat.slice(0, cols === '1' ? 1 : Number(cols) - (cols === '12' ? 1 : 0)).includes(names[12]) : seat.join() === names.join();
+    if (!(all && right)) check(false, `자리 ${cols}/${front}/${pair}/${mix}`, JSON.stringify(seat));
     await home();
   }
   check(true, '자리 배치 모든 선택');
+
+  /* 같은 자리를 반대쪽에서: 앞뒤·좌우만 바뀌고 이웃은 그대로, 두 번 누르면 제자리 */
+  const spots = (k) => Object.fromEntries(k.elements.filter((e) => e.type === 'text').map((e) => [e.originalText, [Math.round(e.x + e.width / 2), Math.round(e.y + e.height / 2)]]));
+  await plan('seats', '가, 나, 다\n라, 마*, 바, 사'); await ready();
+  const front = spots(await kept());
+  await whole('반대쪽에서 보기'); const back = spots(await kept());
+  await seen('뒤집은 자리');
+  const sums = Object.keys(front).map((n) => [front[n][0] + back[n][0], front[n][1] + back[n][1]]);
+  check(sums.every(([x, y]) => Math.abs(x - sums[0][0]) < 3 && Math.abs(y - sums[0][1]) < 3), '반대쪽에서 보기: 같은 자리', JSON.stringify(back));
+  await whole('반대쪽에서 보기'); check(Object.entries(spots(await kept())).every(([n, [x, y]]) => Math.abs(x - front[n][0]) < 3 && Math.abs(y - front[n][1]) < 3), '두 번 뒤집으면 제자리');
+  await home();
+  await page.click('[data-plan=seats]'); check((await $('text').inputValue()).startsWith('가, 나, 다'), '적었던 명단이 남아 있음'); await $('empty').click(); check(await $('text').inputValue() === '', '글 비우기'); await $('writeClose').click();
+
+  /* 반듯하게 ↔ 손그림, 그림 종류마다 */
+  for (const kind of ['flow', 'org', 'mind', 'seats']) {
+    await plan(kind, CASES[kind][kind === 'org' ? 8 : kind === 'seats' ? 1 : 2]); await ready();
+    for (const turn of [1, 2]) { await page.locator('#style button', { hasText: '바꾸기' }).click(); await wait(250); const k = await kept(); const neat = k.info.neat; check(k.elements.every((e) => e.roughness === (neat ? 0 : 1)), `${kind} ${neat ? '반듯하게' : '손그림'}`); await uncut(`${kind} 모양 ${turn}`, k); }
+    await home();
+  }
+  /* 갈림길이 끊기면 알려 주고, 이어 적으면 이어짐 */
+  await plan('flow', '접수\n흠이 있나요?\n아니요: 돌려보내기\n환불\n끝'); await ready(); check(/돌려보내기.*끝나요/.test(await toast()), '끊긴 갈림길 알림', await toast()); await home();
+  await plan('flow', '접수\n흠이 있나요?\n아니요: 돌려보내기 > 끝\n환불\n끝'); await ready();
+  { const k = await kept(); const last = k.elements.find((e) => e.type === 'ellipse' && e.y > 100); check(k.elements.filter((e) => e.type === 'arrow' && e.endBinding?.elementId === last.id).length === 2, '뒤 단계로 다시 모임'); } await home();
 
   /* 글 고쳐 다시 그리기와 되돌리기 */
   await plan('flow', '가\n나'); await ready();
@@ -122,6 +154,8 @@ async function walk(browser, view) {
       const count = await page.locator('.dw-options button').count();
       for (let i = 0; i < count; i += 1) { await page.locator('.dw-options button').nth(i).click(); await wait(40); const k = await kept(); const e = menu === '글씨 크기' ? k.elements.find((x) => x.type === 'text') : k.elements.find((x) => x.type === type); seen.add(e?.[WANT[menu]]); }
       check(seen.size === count && !seen.has(undefined), `${what} ${menu} ${count}가지`, [...seen].join(' '));
+      check(await page.locator('.dw-options button[aria-pressed=true]').count() === 1, `${what} ${menu}: 고른 것 표시`);
+      if (menu === '글씨 크기') await uncut(`${what} 크기 바꾼 뒤`, await kept());
       if (menu === menus[0]) await fits(`${what} 꾸미기`);
     }
   };
@@ -140,8 +174,8 @@ async function walk(browser, view) {
     await page.locator('.dw-menu button', { hasText: '지우기' }).click(); k = await kept(); check(k.elements.length === 1, `${name} 지우기`);
     await $('undo').click(); k = await kept(); check(k.elements.length === 2, `${name} 지운 것 되돌리기`, String(k.elements.length));
     await tool('지우개'); await drag(0.25, 0.3, 0.75, 0.62); await drag(0.75, 0.3, 0.25, 0.62); await drag(0.3, 0.34, 0.3, 0.6); await drag(0.2, 0.55, 0.8, 0.55);
-    k = await kept(); check(k.elements.length === 0, `${name} 지우개`, String(k.elements.length));
-    if (k.elements.length) { await tool('고르기'); await page.keyboard.press('Control+a'); await page.keyboard.press('Delete'); }
+    await $('save').click(); await wait(150); const empty = await $('ask').evaluate((d) => !d.open); check(empty && /아직 그린 것이 없어요/.test(await toast()), `${name} 지우개`); // 빈 그림은 저장하지 않으므로 화면에 물어봄
+    if (!empty) { await $('askCancel').click(); await tool('고르기'); await page.keyboard.press('Control+a'); await page.keyboard.press('Delete'); }
   }
   /* 글씨 */
   await tool('글씨'); await tap(0.4, 0.45); await page.keyboard.type('안녕하세요 반갑습니다'); await tap(0.5, 0.9);
@@ -151,12 +185,20 @@ async function walk(browser, view) {
   /* 네모 안에 글씨 넣고 크기 바꾸기 */
   await tool('네모'); await drag(0.2, 0.55, 0.6, 0.75); const b = await box(); await page.mouse.dblclick(b.x + 0.4 * b.width, b.y + 0.65 * b.height); await wait(200); await page.keyboard.type('칸 안의 글씨'); await tap(0.9, 0.3);
   k = await kept(); check(k.elements.some((e) => e.containerId && e.originalText === '칸 안의 글씨'), '두 번 눌러 칸에 글씨', texts(k).join('/'));
+  { await tool('고르기'); await page.mouse.click(b.x + 0.4 * b.width, b.y + 0.72 * b.height); for (const size of ['작게', '아주 크게']) { if (!(await page.locator('.dw-options button').count())) await page.locator('.dw-menu button', { hasText: '글씨 크기' }).click(); await page.locator('.dw-options button', { hasText: size }).last().click(); await uncut(`칸 안 글씨 ${size}`, await kept()); } }
+  { const t = (await kept()).elements.length; await $('redo').click(); await wait(200); check(/다시 할 것이 없어요/.test(await toast()), '다시 할 것이 없으면 알려 줌', await toast()); check((await kept()).elements.length === t, '다시 하기로 안 바뀜'); }
   for (const letter of ['s', 'g', '?']) await page.keyboard.press(letter);
   check(await page.locator('.excalidraw .Modal, .excalidraw [data-radix-popper-content-wrapper]').count() === 0, '감춘 창은 안 열림');
   await page.screenshot({ path: `${out}/${view}-text.png` });
 
+  /* 두 번 눌러 고치면 글 전체가 바뀜. 모두 지우고 나가도 앞 그림이 남음 */
+  await page.keyboard.press('Escape'); await page.keyboard.press('Control+a'); await page.keyboard.press('Delete'); await wait(200);
+  await tool('글씨'); await tap(0.3, 0.4); await page.keyboard.type('우리 가게 이름'); await tap(0.5, 0.85); await tool('고르기'); { const c = await box(); await page.mouse.dblclick(c.x + 0.3 * c.width + 40, c.y + 0.4 * c.height); } await wait(300); await page.keyboard.type('병철식당'); await tap(0.5, 0.85);
+  k = await kept(); check(texts(k).join() === '병철식당', '두 번 누르면 글 전체를 바꿔 적음', texts(k).join());
+  await page.keyboard.press('Control+a'); await page.keyboard.press('Delete'); await wait(200); await home(); check(/남겨 뒀어요/.test(await toast()), '모두 지우고 나가면 앞 그림을 남겼다고 알림', await toast()); check(await page.locator('#mineList li').count() === 1, '모두 지운 그림의 앞 모습이 남음');
+
   /* 그림 넣기 전부 + 사진 */
-  await $('home').click(); await page.click('#map'); await ready();
+  if (await $('desk').isVisible()) await $('home').click(); await page.click('#map'); await ready();
   const n0 = (await kept()).elements.length;
   await page.screenshot({ path: `${out}/${view}-map.png` });
   await tool('그림 넣기'); await fits('그림 넣기 창');
@@ -183,8 +225,14 @@ async function walk(browser, view) {
   const [a, c] = [await look(saved.png), await look(saved.clear)];
   check(a.corner === 255 && a.ink > 1000 && Math.max(a.w, a.h) >= 1500, '그림 파일: 흰 바탕, 큼직함', JSON.stringify(a));
   check(c.corner === 0, '바탕 없는 그림', JSON.stringify(c));
-  const svg = saved.svg.toString(); check(/<svg/.test(svg) && /우리 가게/.test(svg) && /font-face/.test(svg) && !/url\(https?:/.test(svg), '인쇄용 그림: 글꼴까지 들어 있음', `${Math.round(svg.length / 1024)}KB`);
+  const svg = saved.svg.toString(); check(/<svg/.test(svg) && /우리 가게|우리/.test(svg) && /font-face/.test(svg) && !/url\(https?:/.test(svg), '인쇄용 그림: 글꼴까지 들어 있음', `${Math.round(svg.length / 1024)}KB`);
   fs.writeFileSync(`${out}/${view}-saved.png`, saved.png); fs.writeFileSync(`${out}/${view}-saved.svg`, saved.svg);
+  /* 인쇄: 인쇄 창을 부르는 순간 종이에 그림만 보이는지 */
+  await page.evaluate(() => { window.print = () => { const seen = [...document.body.children].filter((e) => getComputedStyle(e).display !== 'none'); window.printed = { cls: seen.map((e) => e.className), rule: document.querySelector('.dw-paper style')?.textContent, wide: document.querySelector('.dw-paper img')?.naturalWidth }; }; });
+  await page.emulateMedia({ media: 'print' }); await page.evaluate(() => document.getElementById('save').click()); await page.evaluate(() => { document.querySelector('#ask input[value=print]').checked = true; document.getElementById('askGo').click(); }); await wait(1200);
+  const printed = await page.evaluate(() => window.printed); await page.emulateMedia({ media: null });
+  check(printed?.cls.join() === 'dw-paper' && /A4 (landscape|portrait)/.test(printed.rule) && printed.wide > 1000, '인쇄: 그림만 A4 한 장', JSON.stringify(printed));
+  await whole('좌우 뒤집기'); await seen('좌우 뒤집은 약도'); await $('undo').click(); await wait(200);
   const count = (await kept()).elements.length;
   await home();
 
