@@ -15,15 +15,16 @@ export const whyNot = ({ type, name }) => (/^(audio|video)\//.test(type) || /\.(
   ? '이 파일은 깨졌거나, 소리가 없거나, 이 브라우저가 못 여는 종류예요. 다른 파일을 골라 주세요'
   : `${/^image\//.test(type) ? '이건 사진이에요' : '노래 파일이 아니에요'}. MP3, M4A, WAV 같은 파일을 골라 주세요`);
 
-/** 노래 파일 → { song, voice: 목소리를 담을 빈 자리, whole: 원래 길이(초) } */
-export async function readSong(file) {
+/** 노래 파일의 from 초부터 길어도 LONGEST 초 → { song, voice: 목소리를 담을 빈 자리, whole: 원래 길이(초) } */
+export async function readSong(file, from = 0) {
   let audio;
   try { audio = await new Offline(2, 1, RATE).decodeAudioData(await file.arrayBuffer()); } catch { throw new Error(whyNot(file)); }
   const whole = audio.duration;
   if (whole < 1) throw new Error('너무 짧은 소리예요. 노래 파일을 골라 주세요');
   if (whole > LONGEST) {
-    const cut = blank(LONGEST * RATE);
-    Object.values(sides(audio)).forEach((side, c) => cut.copyToChannel(side.subarray(0, cut.length), c));
+    const start = from * RATE;
+    const cut = blank(Math.min(LONGEST * RATE, audio.length - start));
+    Object.values(sides(audio)).forEach((side, c) => cut.copyToChannel(side.subarray(start, start + cut.length), c));
     audio = cut;
   }
   return { song: audio, voice: blank(audio.length), whole };

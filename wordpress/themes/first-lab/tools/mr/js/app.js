@@ -16,16 +16,19 @@ const KEYS = 7; // 위아래로 옮길 수 있는 반음
 let desk = null;
 let bars = [];
 let title = '';
+let cut = ''; // 길어서 나눠 했으면 그 안내. 화면·저장 창·완료 창에 계속 보임
+let rest = null; // 남은 부분을 할 일
 let key = 0;
 
 /* ---------- 가르기 ---------- */
-async function take(file, name) {
+/** from: 긴 노래의 몇 초부터 */
+async function take(file, name, from = 0) {
   if (!file) return;
   desk?.pause();
   let stopped = false;
   const awake = await navigator.wakeLock?.request('screen').catch(() => null); // 화면이 꺼지면 멈추므로
   const made = await busy('노래를 읽는 중', async () => {
-    const read = await readSong(file);
+    const read = await readSong(file, from);
     progress(0, '목소리 빼는 프로그램을 받는 중\n(처음 한 번만)');
     const team = await splitter((r) => progress(r));
     try {
@@ -52,12 +55,18 @@ async function take(file, name) {
   $('speed').value = '1';
   root.querySelector('[name=kind][value=mr]').checked = true;
   $('songName').textContent = name;
+  const to = from + desk.seconds;
+  const left = made.whole - to;
+  cut = made.whole > LONGEST ? `전체 ${length(made.whole)} 중 ${clock(from).slice(0, -2)}~${clock(to).slice(0, -2)} 부분이에요.${left > 1 ? ` 남은 ${length(left)}는 따로 해야 해요.` : ''}` : '';
+  rest = left > 1 ? () => take(file, `${name.replace(/ \(\d+\)$/, '')} (${to / LONGEST + 1})`, to) : null;
+  $('cut').hidden = !cut;
+  $('cutText').textContent = cut;
+  $('rest').hidden = !rest;
   $('seek').max = desk.seconds;
   $('start').hidden = true;
   for (const id of ['work', 'bar']) $(id).hidden = false;
   refresh();
   $('work').scrollIntoView({ block: 'start' });
-  if (made.whole > LONGEST + 1) toast(`길어서 앞의 ${LONGEST / 60}분만 했어요`, false, 7000);
 }
 
 /* ---------- 듣고 맞추기 ---------- */
@@ -105,7 +114,7 @@ function askSave() {
   const now = { ...setting(), kind: kind() };
   const changed = [key && `키 ${keyText(key)}`, now.speed !== 1 && `빠르기 ${Math.round(now.speed * 100)}%`].filter(Boolean).join(', ');
   askOptions({
-    name: `${NAMES[now.kind]} 저장하기`, button: '만들기', hint: [changed && `${changed}(으)로 저장해요.`, '혼자 연습할 때 쓰세요. 영상에 넣어 올리려면 음반사와 작곡가의 허락이 필요해요.'].filter(Boolean).join(' '),
+    name: `${NAMES[now.kind]} 저장하기`, button: '만들기', hint: [cut, changed && `${changed}(으)로 저장해요.`, '혼자 연습할 때 쓰세요. 영상에 넣어 올리려면 음반사와 작곡가의 허락이 필요해요.'].filter(Boolean).join(' '),
     fields: [
       { name: 'what', type: 'radio', label: '무엇을 저장할까요?', options: [['now', `지금 고른 소리 (${NAMES[now.kind]})`], ['both', 'MR과 목소리를 따로 (파일 2개)']], start: 'now' },
       { name: 'type', type: 'radio', label: '파일 종류', options: [['mp3', 'MP3 (작고 어디서나 열림)'], ['wav', 'WAV (편집용, 큼)']], start: 'mp3' },
@@ -126,7 +135,7 @@ async function toFile(label, as, type, changed) {
   const audio = await desk.render(as);
   const name = safeName(`${title} ${label}${key ? ` ${key > 0 ? '+' : ''}${key}키` : ''}${as.speed === 1 ? '' : ` 빠르기${Math.round(as.speed * 100)}`}`);
   const blob = type === 'wav' ? toWav([0, 1].map((c) => audio.getChannelData(c)), RATE) : await toMp3(audio, `${title} (${label})`, (r) => progress(r, `${label}: MP3로 바꾸는 중 ${Math.round(r * 100)}%`));
-  return { name: `${name}.${type}`, blob, note: [`길이 ${length(audio.duration)}`, changed].filter(Boolean).join(', ') };
+  return { name: `${name}.${type}`, blob, note: [[`길이 ${length(audio.duration)}`, changed].filter(Boolean).join(', '), cut].filter(Boolean).join('. ') };
 }
 
 /* ---------- 잇기 ---------- */
@@ -137,6 +146,7 @@ $('pickFile').addEventListener('click', () => $('file').click());
 $('other').addEventListener('click', () => { desk.pause(); showPlaying(); $('file').click(); });
 $('file').addEventListener('change', (e) => { const [file] = e.target.files; e.target.value = ''; if (file) take(file, nameOfFile(file)); });
 $('trySample').addEventListener('click', async () => { const file = await sample().catch((e) => { toast(e.message); return null; }); take(file, 'Slow Motion Dream'); });
+$('rest').addEventListener('click', () => rest());
 $('play').addEventListener('click', () => { if (desk.isPlaying()) { desk.pause(); showPlaying(); } else play(); });
 $('seek').addEventListener('input', (e) => { const on = desk.isPlaying(); desk.pause(); desk.seek(Number(e.target.value)); if (on) play(); else showPlaying(); });
 $('kinds').addEventListener('change', () => { desk.level(sound()); refresh(); });
