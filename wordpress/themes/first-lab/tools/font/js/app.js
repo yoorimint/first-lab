@@ -205,7 +205,7 @@ function openLetters(odd = [], read = false) {
 }
 
 const HOW_TO_USE = touch
-  ? '컴퓨터로 보내 설치하면 한글·워드에서 쓸 수 있어요. 휴대폰 전체 글씨를 바꾸는 파일은 아니에요. 카톡이나 인스타그램에는 \'이 글을 사진으로 저장\'이 쉬워요'
+  ? '컴퓨터로 보내 설치하면 한글·워드에서 쓸 수 있어요. 아이폰은 카카오톡 글씨체로도 쓸 수 있어요(방법은 아래 설명). 갤럭시에서는 \'이 글을 사진으로 저장\'이 쉬워요'
   : '받은 파일을 두 번 누르고 \'설치\'를 누르세요. 한글·워드를 껐다 켜면 글꼴 목록에 나와요';
 const fontFile = () => ({ name: `${safeName(work.name)}.ttf`, blob: new Blob([file], { type: 'font/ttf' }), note: HOW_TO_USE });
 
