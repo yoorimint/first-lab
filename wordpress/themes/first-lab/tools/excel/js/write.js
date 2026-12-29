@@ -55,7 +55,7 @@ function cellXml(cell, at, styles, paint) {
   if (typeof cell === 'boolean') return `<c r="${at}" t="b"${paint ? ` s="${styles.of(paint)}"` : ''}><v>${cell ? 1 : 0}</v></c>`;
   if (typeof cell === 'object') return `<c r="${at}" s="${styles.of(paint, cell.z)}"><v>${cell.v}</v></c>`;
   const s = styles.of(paint, undefined, cell.includes('\n'));
-  return `<c r="${at}"${s ? ` s="${s}"` : ''} t="inlineStr"><is><t xml:space="preserve">${esc(cell.slice(0, 32767))}</t></is></c>`;
+  return `<c r="${at}"${s ? ` s="${s}"` : ''} t="inlineStr"><is><t xml:space="preserve">${esc(cell.slice(0, 32767).replace(/_x[\da-f]{4}_/gi, '_x005F$&'))}</t></is></c>`;
 }
 
 /** 시트 하나. head: 첫 줄이 제목(고정·거르기 단추), merges: 병합 자리 */

@@ -1,6 +1,7 @@
 // 엑셀 파일의 시트를 색·글꼴·병합·그림·차트까지 그대로 다른 파일로 옮김 (xlsx 안의 XML 을 직접 이음)
 import { esc, zip } from '../../pdf/js/office.js';
 import { zipLib } from '../../pdf/js/libs.js';
+import { fixColors, themeColors } from './theme.js';
 import { MAIN, OFFICE, PACK, sheetNames, XML } from './write.js';
 
 const attr = (tag, name) => new RegExp(`\\s${name}\\s*=\\s*"([^"]*)"`).exec(tag)?.[1];
@@ -99,10 +100,13 @@ export async function gather(books) {
   const defined = [];
   let tables = 0;
   let lost = 0; // 값만 남긴 수식
+  const look = JSON.stringify(themeColors(books[0].book.read(books[0].book.theme ?? '')));
   for (const [n, { book, picks }] of books.entries()) {
     const dir = `xl/b${n + 1}/`;
     const move = (path) => dir + path.replace(/^xl\//, '');
-    const style = pool.add(book.styles);
+    const colors = themeColors(book.read(book.theme ?? ''));
+    const paint = Object.keys(colors).length && JSON.stringify(colors) !== look ? (xml) => fixColors(xml, colors) : (xml) => xml; // 색 묶음은 첫 파일 것만 담음
+    const style = pool.add(paint(book.styles));
     const texts = kids(book.strings, 'sst').filter((si) => /^<si[\s>/]/.test(si));
     const placed = new Map();
     const textAt = (old) => { if (!placed.has(old)) placed.set(old, strings.push(texts[old] ?? '<si><t/></si>') - 1); return placed.get(old); }; // 쓰는 글만 담음: 옮기지 않는 시트의 글이 파일에 남지 않게
@@ -162,12 +166,13 @@ export async function gather(books) {
         kept.push(target !== null && /Target="\//.test(raw) ? raw.replace(/Target="\/([^"]*)"/, (_, t) => `Target="/${move(t)}"`) : raw);
         if (target !== null) carry(target);
       }
-      if (/\/worksheets\//.test(path) || book.sheets.some((s) => s.path === path)) body = sheetXml(body);
+      if (/\/worksheets\//.test(path) || book.sheets.some((s) => s.path === path)) body = sheetXml(paint(body));
       else if (/<table\s/.test(body) && /\/tables\//.test(path)) {
         tables += 1;
         const id = tables;
         body = body.replace(/<table\s[^>]*>/, (tag) => tag.replace(/\sid="\d+"/, ` id="${id}"`).replace(/\s(name|displayName)="([^"]*)"/g, (_, k, v) => ` ${k}="${n ? `${v}_${id}` : v}"`)).replace(/(DxfId|dxfId)="(\d+)"/g, (_, k, v) => `${k}="${Number(v) + style.dxf}"`).replace(/<(calculatedColumnFormula|totalsRowFormula)[^>]*>[\s\S]*?<\/\1>/g, '');
       } else if (/\/charts\//.test(path) && xml) body = body.replace(/<((?:\w+:)?f)>([^<]*)<\/\1>/g, (all, tag, f) => { const moved = formula(f); return moved === null ? all : `<${tag}>${moved}</${tag}>`; });
+      if (xml && /\/(?:charts|drawings)\//.test(path)) body = paint(body);
       for (const id of gone) if (xml) body = body.replace(new RegExp(`<[\\w:]+\\s[^>]*r:id="${id}"[^>]*/>`, 'g'), '');
       out[move(path)] = typeof body === 'string' ? strToU8(body) : body;
       if (kept.length) out[relsOf(move(path))] = `${XML}<Relationships xmlns="${PACK}/relationships">${kept.join('')}</Relationships>`;

@@ -41,7 +41,7 @@ function sheetOf(XLSX, book, name, i, asText) {
   let empty = 0;
   const grid = Array.from(ws?.['!data'] ?? [], (row) => Array.from(row ?? [], (c) => {
     if (!c) return null;
-    if (c.v === undefined || c.v === null) { if (c.f) empty += 1; return null; }
+    if (c.t === 'z' || c.v === undefined || c.v === null) { if (c.f) empty += 1; return null; }
     if (c.t === 'e') return c.w ?? '#오류';
     if (c.t === 'b') return Boolean(c.v);
     if (c.t !== 'n') return asText ? { text: String(c.v) } : String(c.v).replace(/\r\n?/g, '\n');
@@ -49,7 +49,7 @@ function sheetOf(XLSX, book, name, i, asText) {
     if (z === 'General') return c.v;
     const d = XLSX.SSF.is_date(z);
     const korean = /^m\/d\/yy|\[\$-F800\]/i.test(z) ? 'yyyy-mm-dd' : z; // 미국식으로 적힌 기본 날짜 모양
-    return { v: c.v, z: korean, w: (korean === z ? c.w ?? String(c.v) : XLSX.SSF.format(korean, c.v)).trim(), ...(d ? { d } : {}) };
+    return { v: c.v, z: korean, w: (korean === z ? c.w ?? String(c.v) : XLSX.SSF.format(korean, c.v)).trim().replace(d && Number.isInteger(c.v) ? / 0{1,2}:00(:00)?$/ : /$^/, ''), ...(d ? { d } : {}) };
   }));
   while (grid.length && grid.at(-1).every((c) => c === null || c === '')) grid.pop();
   return { name, hidden: Boolean(book.Workbook?.Sheets?.[i]?.Hidden), grid, merges: (ws?.['!merges'] ?? []).filter(({ s }) => s.r < grid.length).map(({ s, e }) => [s.r, s.c, e.r, e.c]), empty };
@@ -60,10 +60,10 @@ export function openBook(XLSX, bytes, name) {
   const zip = bytes[0] === 0x50 && bytes[1] === 0x4b;
   const old = bytes[0] === 0xd0 && bytes[1] === 0xcf;
   if (old && has(bytes, 'EncryptedPackage')) return { locked: true };
-  const read = (data, options) => XLSX.read(data, { cellNF: true, cellText: true, dense: true, dateNF: 'yyyy-mm-dd', ...options });
+  const read = (data, options) => XLSX.read(data, { cellNF: true, cellText: true, dense: true, dateNF: 'yyyy-mm-dd', sheetStubs: bytes.length < 5e6 /* 계산값이 없는 수식 칸을 세려고 */, ...options });
   if (zip || old || (bytes[0] === 0x09 && bytes[1] <= 0x08)) {
     let book;
-    try { book = read(bytes, { type: 'array' }); } catch (e) { if (/password|encrypt/i.test(e.message)) return { locked: true }; throw e; }
+    try { book = read(bytes, { type: 'array' }); } catch (e) { if (/password|encrypt/i.test(e.message)) return { locked: true }; return { damaged: true }; }
     if (!book.SheetNames.length) return { broken: true };
     return { kind: zip && book.bookType !== 'xlsb' && book.bookType !== 'ods' ? 'xlsx' : 'xls', sheets: book.SheetNames.map((n, i) => sheetOf(XLSX, book, n, i)) };
   }

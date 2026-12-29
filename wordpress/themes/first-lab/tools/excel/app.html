@@ -24,7 +24,7 @@
   <section id="ready" class="xl-ready" aria-labelledby="readyTitle" hidden>
     <h2 class="pt-title" id="readyTitle"></h2>
     <p id="readyHow"></p>
-    <div class="xl-row"><button type="button" id="choose" class="pt-main">엑셀 파일 고르기</button><button type="button" id="sample">예시로 해 보기</button><button type="button" id="other">다른 일 고르기</button></div>
+    <div class="xl-row"><button type="button" id="choose" class="pt-main">파일 고르기 (엑셀·CSV)</button><button type="button" id="sample">예시로 해 보기</button><button type="button" id="other">다른 일 고르기</button></div>
   </section>
 
   <section id="work" class="pt-work" aria-label="표 만들기" hidden>
@@ -38,7 +38,9 @@
         <p class="xl-sum" id="sum" role="status"></p>
         <div id="notes"></div>
         <div class="xl-scroll" id="scroll" tabindex="0" aria-label="결과 미리보기"><table id="table"></table></div>
+        <p class="xl-total" id="totals"></p>
         <p class="xl-more" id="rest"></p>
+        <div id="dropped" hidden><h2 class="xl-sub" id="droppedTitle"></h2><div class="xl-scroll" tabindex="0" aria-label="지운 줄"><table id="droppedTable"></table></div></div>
       </div>
       <div class="xl-set">
         <ol id="files" class="xl-files" aria-label="넣은 파일"></ol>

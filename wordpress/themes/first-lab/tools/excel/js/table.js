@@ -1,5 +1,5 @@
 // 시트 → 표: 제목 줄 찾기, 병합된 칸 채우기, 빈 줄·합계 줄 빼기
-import { isBlank, textOf } from './cells.js';
+import { isBlank, isDate, numberOf, textOf } from './cells.js';
 
 const LOOK = 30; // 제목 줄은 이 안에 있다고 봄
 export const letter = (c) => (c < 26 ? '' : letter(Math.floor(c / 26) - 1)) + String.fromCharCode(65 + (c % 26));
@@ -19,6 +19,18 @@ function filled(grid, merges, from, to, down) {
 const filledCount = (row) => row.reduce((n, c) => n + (isBlank(c) ? 0 : 1), 0);
 const wordy = (row) => row.every((c) => isBlank(c) || (typeof c === 'string' && !/^[\d,.\s%-]+$/.test(c)));
 
+/** '지점, 2024, 2025, 2026'이나 '이름, 1월 1일, 1월 2일'처럼 글자 뒤에 연도·날짜·차례가 이어지는 제목 줄 */
+function runs(row) {
+  const cells = row.filter((c) => !isBlank(c));
+  const from = cells.findIndex((c) => numberOf(c) !== null);
+  if (from < 1) return false;
+  const rest = cells.slice(from);
+  const values = rest.map(numberOf);
+  if (rest.length < 2 || values.includes(null)) return false;
+  const kind = rest.every(isDate) || values.every((v) => Number.isInteger(v) && v >= 1950 && v <= 2100) || (values.length > 3 && values[0] === 1);
+  return kind && values.every((v, i) => !i || (v > values[i - 1] && (rest.every(isDate) || v === values[i - 1] + 1)));
+}
+
 /** 제목 줄 → { row, lines }. 못 찾으면 row -1 (제목 없는 표) */
 export function findHead({ grid, merges }) {
   const top = filled(grid, merges, 0, Math.min(LOOK, grid.length));
@@ -27,10 +39,10 @@ export function findHead({ grid, merges }) {
   const need = Math.max(Math.min(2, width), Math.ceil(width * 0.6));
   for (let r = 0; r < top.length; r++) {
     const row = top[r];
-    if (!need || filledCount(row) < need || !wordy(row)) continue;
+    if (!need || filledCount(row) < need || !(wordy(row) || (runs(row) && !(top[r + 1] && runs(top[r + 1]))))) continue;
     const names = row.filter((c) => !isBlank(c)).map(same);
     const wide = merges.some(([r1, c1, r2, c2]) => r1 === r && c2 > c1 && r2 === r);
-    if (new Set(names).size < (wide ? 2 : names.length * 0.7)) continue; // 한 칸으로 넓힌 큰 제목
+    if (new Set(names).size < (wide ? 2 : names.length * 0.5)) continue; // 한 칸으로 넓힌 큰 제목
     if (grid.length > 1 && r === grid.length - 1) continue;
     const under = top[r + 1];
     return { row: r, lines: wide && under && wordy(under) && filledCount(under) >= need ? 2 : 1 };

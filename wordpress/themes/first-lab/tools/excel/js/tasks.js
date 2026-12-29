@@ -10,29 +10,43 @@ const uniq = (list) => [...new Set(list)];
 const ALIKE = ['이름 성명 성함', '전화번호 연락처 휴대폰 핸드폰 휴대전화 전화 휴대폰번호 핸드폰번호', '주소 거주지 배송지 배송지주소', '날짜 일자 거래일 거래일자 거래날짜', '금액 합계금액 총금액', '수량 개수 갯수', '비고 메모 참고', '상품명 품명 제품명 품목 품목명', '거래처 거래처명 상호 상호명 업체명 업체', '생년월일 생일', '이메일 메일 e-mail email 이메일주소', '단가 가격', '부서 부서명 소속'].map((words) => words.split(' '));
 const meaning = (name) => ALIKE.findIndex((words) => words.includes(same(name)));
 
-/** 같은 뜻인데 이름만 다른 열 → [{ from, to }]. 한 표에 둘 다 있으면 다른 열로 봄 */
+/** 같은 내용으로 보이는데 이름만 다른 열 → [{ from, to }]. 뜻이 같은 말이거나 '판매금액'·'금액'처럼 한쪽이 다른 쪽에 들어 있을 때. 한 표에 둘 다 있으면 다른 열로 봄 */
 export function alike(tables) {
   const names = uniq(tables.flatMap((t) => t.cols.map(same)));
   const label = (key) => tables.flatMap((t) => t.cols).find((c) => same(c) === key);
   const out = [];
+  const keys = tables.map((t) => new Set(t.cols.map(same)));
+  const used = new Set();
   for (const [i, a] of names.entries()) {
-    const b = names.slice(0, i).find((n) => meaning(n) >= 0 && meaning(n) === meaning(a));
-    if (b && !tables.some((t) => { const keys = t.cols.map(same); return keys.includes(a) && keys.includes(b); })) out.push({ from: label(a), to: label(b) });
+    const free = names.slice(0, i).filter((n) => !used.has(n) && !keys.some((k) => k.has(a) && k.has(n)));
+    const b = free.find((n) => meaning(n) >= 0 && meaning(n) === meaning(a)) ?? free.find((n) => Math.min(a.length, n.length) > 1 && (a.includes(n) || n.includes(a)));
+    if (b) { used.add(a); out.push({ from: label(a), to: label(b) }); }
   }
   return out;
 }
 
-/** tables: [{ name, cols, rows }], source: 어느 파일인지 적는 열 이름(없으면 안 적음), rename: { 원래 이름: 새 이름 } */
-export function join(tables, { source = '', rename = {} } = {}) {
+/** { 원래 이름: 새 이름 } → 이름을 바꿔 주는 함수 */
+export function renamer(rename = {}) {
   const to = new Map(Object.entries(rename).map(([from, name]) => [same(from), name]));
-  const name = (c) => to.get(same(c)) ?? c;
-  const cols = source ? [source] : [];
+  return (c) => to.get(same(c)) ?? c;
+}
+
+/** tables: [{ name, cols, rows }], source: 어느 파일인지 적는 열 이름(없으면 안 적음), rename: { 원래 이름: 새 이름 }. 이름이 같아지면 한 열로 모음 */
+export function join(tables, { source = '', rename } = {}) {
+  const name = renamer(rename);
+  const cols = source ? [name(source)] : [];
   const place = new Map(cols.map((c, i) => [same(c), i]));
-  const spots = tables.map((t) => t.cols.map((c) => {
-    const key = same(name(c));
-    if (!place.has(key)) { place.set(key, cols.length); cols.push(name(c)); }
-    return place.get(key);
-  }));
+  const spots = tables.map((t) => {
+    const taken = []; // [자리, 이 표의 열 번호]
+    return t.cols.map((c, n) => {
+      let title = name(c);
+      const clash = (p) => p === 0 && source ? true : taken.some(([q, m]) => q === p && t.rows.some((r) => !isBlank(r[m]) && !isBlank(r[n]))); // 한 줄에 값이 둘 다 있으면 합칠 수 없음
+      for (let k = 2; place.has(same(title)) && clash(place.get(same(title))); k++) title = `${name(c)} (${k})`;
+      if (!place.has(same(title))) { place.set(same(title), cols.length); cols.push(title); }
+      taken.push([place.get(same(title)), n]);
+      return place.get(same(title));
+    });
+  });
   const rows = [];
   for (const [i, t] of tables.entries()) {
     for (const row of t.rows) {
@@ -89,7 +103,8 @@ export function dedupe({ cols, rows }, { by, last = false }) {
   const drop = new Set();
   let groups = 0;
   for (const list of seen.values()) if (list.length > 1) { groups += 1; (last ? list.slice(0, -1) : list.slice(1)).forEach((i) => drop.add(i)); }
-  return { cols, rows: rows.filter((_, i) => !drop.has(i)), dropped: rows.filter((_, i) => drop.has(i)), groups };
+  const differ = cols.filter((_, c) => !by.includes(c) && [...seen.values()].some((list) => list.length > 1 && new Set(list.map((i) => keyOf(rows[i][c]))).size > 1)); // 겹친 줄끼리 내용이 다른 열
+  return { cols, rows: rows.filter((_, i) => !drop.has(i)), dropped: rows.filter((_, i) => drop.has(i)), groups, differ };
 }
 
 /** 겹치는지 볼 열: 번호·전화번호·이메일 같은 이름. 같은 값이 원래 여러 번 나오는 표(주문 목록의 고객 번호 따위)이거나 그런 열이 없으면 모든 열 */
@@ -126,42 +141,49 @@ export function lookup(a, b, { on: [left, right], take }) {
   const have = new Set(a.cols.map(same));
   const cols = [...a.cols, ...take.map((c) => (have.has(same(b.cols[c])) ? `${b.cols[c]} (가져옴)` : b.cols[c]))];
   const marks = new Map();
-  let missed = 0;
+  const absent = new Map(); // 못 찾은 값 → 줄 수
   let doubled = 0;
   const rows = a.rows.map((row, i) => {
     const k = keyOf(row[left]);
     const hit = k ? found.get(k) : undefined;
-    if (!hit) { missed += 1; marks.set(i, [left, ...take.map((_, n) => a.cols.length + n)]); }
+    if (!hit) { const t = textOf(row[left]).trim(); absent.set(t, (absent.get(t) ?? 0) + 1); marks.set(i, [left, ...take.map((_, n) => a.cols.length + n)]); }
     if (many.has(k)) doubled += 1;
     return [...a.cols.map((_, c) => row[c] ?? null), ...take.map((c) => hit?.[c] ?? null)];
   });
-  return { cols, rows, marks, missed, doubled };
+  return { cols, rows, marks, absent, missed: marks.size, doubled };
 }
 
 /** 앞(예전)과 뒤(새) 표에서 달라진 줄. on: 줄을 맞추는 열 짝 */
 export function compare(a, b, { on: [left, right] }) {
   const pair = b.cols.map((c, j) => (j === right ? left : a.cols.findIndex((x) => same(x) === same(c))));
   const group = (t, c) => { const m = new Map(); t.rows.forEach((row, i) => { const k = keyOf(row[c]); if (!m.has(k)) m.set(k, []); m.get(k).push(i); }); return m; };
-  const before = group(a, left);
+  const spots = group(a, left);
   const count = { 새로생김: 0, 바뀜: 0, 없어짐: 0, 그대로: 0 };
   const rows = [];
   const marks = new Map();
+  const title = b.cols.findIndex((c, j) => j !== right && /이름|성명|명$|품목|제목/.test(c)); // 무엇이 바뀌었는지 알아볼 이름
   const changes = [];
+  const was = new Map(); // 견준 값·열 이름 → 예전 값
   const used = new Set();
   const put = (state, cells, marked) => { if (marked) marks.set(rows.length, marked); rows.push([state, ...cells]); };
   for (const row of b.rows) {
-    const old = before.get(keyOf(row[right]))?.find((i) => !used.has(i));
+    const old = spots.get(keyOf(row[right]))?.find((i) => !used.has(i));
     if (old === undefined) { count.새로생김 += 1; put('새로 생김', row, 'all'); continue; }
     used.add(old);
-    const was = a.rows[old];
-    const diff = pair.flatMap((i, j) => (i >= 0 && keyOf(was[i]) !== keyOf(row[j]) ? [[i, j]] : []));
+    const past = a.rows[old];
+    const diff = pair.flatMap((i, j) => (i >= 0 && keyOf(past[i]) !== keyOf(row[j]) ? [[i, j]] : []));
     if (!diff.length) { count.그대로 += 1; put('', row); continue; }
     count.바뀜 += 1;
     put('바뀜', row, [0, ...diff.map(([, j]) => j + 1)]);
-    for (const [i, j] of diff) changes.push([row[right], b.cols[j], was[i], row[j]]);
+    for (const [i, j] of diff) {
+      const [x, y] = [numberOf(past[i]), numberOf(row[j])];
+      was.set(`${textOf(row[right])}\u0001${b.cols[j]}`, past[i]);
+      changes.push([row[right], ...(title >= 0 ? [row[title]] : []), b.cols[j], past[i], row[j], x === null || y === null ? null : isDate(row[j]) ? null : Number((y - x).toPrecision(12))]);
+    }
   }
   a.rows.forEach((row, i) => { if (!used.has(i)) { count.없어짐 += 1; put('없어짐', pair.map((x) => (x >= 0 ? row[x] ?? null : null)), 'all'); } });
-  return { cols: ['달라진 점', ...b.cols], rows, marks, count, changes: { cols: [b.cols[right], '바뀐 열', '예전 값', '새 값'], rows: changes } };
+  const again = spots.size < a.rows.length || group(b, right).size < b.rows.length; // 같은 값이 여러 줄이면 짝이 어긋날 수 있음
+  return { cols: ['달라진 점', ...b.cols], rows, marks, count, was, again, changes: { cols: [b.cols[right], ...(title >= 0 ? [b.cols[title]] : []), '바뀐 열', '예전 값', '새 값', '차이'], rows: changes } };
 }
 
 /* ---------- 정리 ---------- */
@@ -205,6 +227,10 @@ export function tidy({ cols, rows }, use) {
     }
     return cell;
   }));
+  if (use.includes('number')) plan.forEach((kinds, c) => { // 한 열에 30,000 과 30000 이 섞이지 않게
+    const form = kinds.includes('number') && out.map((r) => r[c]).find((v) => v?.z?.startsWith('#,##0'))?.z;
+    if (form) for (const r of out) if (Number.isInteger(r[c])) r[c] = { v: r[c], z: '#,##0', w: r[c].toLocaleString('ko-KR') };
+  });
   return { cols, rows: out, marks, count };
 }
 export const FIXES = Object.entries(FIX).map(([key, { label }]) => [key, label]);

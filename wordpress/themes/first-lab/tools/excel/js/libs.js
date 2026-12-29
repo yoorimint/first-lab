@@ -24,13 +24,14 @@ export async function openFile(file) {
   const turn = queue.then(() => ask({ reader: at('vendor/sheetjs-0.20.3/xlsx.js'), opener: url('js/open.js'), bytes, name }));
   queue = turn.catch(() => {});
   const book = await turn;
-  if (book.locked) throw new Error(`'${name}'은 암호가 걸려 있어요. 엑셀에서 암호를 지우고 저장한 뒤 넣어 주세요 (파일 > 정보 > 통합 문서 보호)`);
-  if (book.broken) throw new Error(`'${name}'은 엑셀이나 CSV 파일이 아니에요`);
+  if (book.locked) throw new Error(`'${name}' 파일에 암호가 걸려 있어요. 엑셀에서 암호를 지우고 저장한 뒤 넣어 주세요 (파일 > 정보 > 통합 문서 보호)`);
+  if (book.damaged) throw new Error(`'${name}' 파일이 깨져서 열지 못했어요. 다시 받거나 엑셀에서 열어 저장한 뒤 넣어 주세요`);
+  if (book.broken) throw new Error(`'${name}' 파일은 엑셀이나 CSV가 아니라서 뺐어요`);
   for (const sheet of book.sheets) {
     if (book.kind === 'csv' || book.kind === 'html') sheet.grid = sheet.grid.map((row) => row.map((c) => (c && typeof c === 'object' && 'text' in c ? cellOf(c.text) : c)));
     sheet.head = findHead(sheet);
   }
   const sheets = book.sheets.filter((s) => s.grid.length);
-  if (!sheets.length) throw new Error(`'${name}'에는 적힌 내용이 없어요`);
+  if (!sheets.length) throw new Error(`'${name}' 파일에는 적힌 내용이 없어서 뺐어요`);
   return { name, kind: book.kind, bytes, sheets };
 }

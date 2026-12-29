@@ -37,6 +37,10 @@
 .pt .xl-scroll td.is-number{text-align:right;font-variant-numeric:tabular-nums}
 .pt .xl-scroll td.is-marked{background:#fff1a8}
 .xl-scroll del{color:var(--red);font-size:14px}
+.pt .xl-total{margin:10px 0 0;font-size:16px;font-weight:600}
+.pt .xl-sub{margin:22px 0 8px;padding:0;border:0;font-size:17px;font-weight:700}
+.xl-scroll thead th[title]{cursor:pointer}
+.pt .xl-scroll td input{width:100%;min-width:190px;min-height:44px;padding:6px 10px;font:inherit;color:var(--ink);background:#fff;border:1px solid var(--line);border-radius:4px}
 .pt .xl-more{margin:8px 0 0;color:var(--soft);font-size:15px}
 .pt #headBox{width:min(860px,calc(100vw - 24px))}
 .xl #headBox .xl-scroll{max-height:46vh;margin:14px 0}

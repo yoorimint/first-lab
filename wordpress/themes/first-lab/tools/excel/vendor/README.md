@@ -7,3 +7,5 @@
 
 만든 법: 읽는 데 쓰는 `read, utils, SSF` 만 남김.
 `echo "export { read, utils, SSF } from './xlsx.mjs'" > in.mjs && esbuild in.mjs --bundle --format=esm --minify --target=es2020 --external:fs --external:stream --outfile=xlsx.js`
+
+고친 곳 한 군데: `raw_unescapexml` 의 `String.fromCharCode` → `String.fromCodePoint`. 이모지가 `&#128578;` 로 적힌 파일에서 글자가 사라졌음 (tests/test_excel_tool.mjs 에 검사 있음).

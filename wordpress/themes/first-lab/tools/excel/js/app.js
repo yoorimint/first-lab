@@ -1,20 +1,19 @@
 // 화면 묶기: 할 일 고르기 → 파일 넣기 → 설정과 미리보기 → 저장
-import { busy, reason, setupUi, showResult, toast } from '../../pdf/js/ui.js';
+import { askOptions, busy, reason, setupUi, showResult, toast } from '../../pdf/js/ui.js';
 import { pack } from '../../pdf/js/pack.js';
 import { safeName } from '../../pdf/js/output.js';
 import { gather, unpack } from './book.js';
-import { textOf, numberOf, isDate } from './cells.js';
-import { JOBS, arrange, num, stem } from './jobs.js';
+import { isDate, numberOf, textOf } from './cells.js';
+import { JOBS, SOURCE, arrange, num, stem, totals } from './jobs.js';
 import { openFile } from './libs.js';
+import { button, chips, choice, head, keepFocus, line, make, radio, tick } from './parts.js';
 import { SAMPLES } from './sample.js';
-import { FIXES } from './tasks.js';
-import { findHead, letter, same, toTable } from './table.js';
+import { FIXES, renamer } from './tasks.js';
+import { findHead, same, toTable } from './table.js';
 import { sheetNames, toCsv, toXlsx } from './write.js';
 
 const $ = (id) => document.getElementById(id);
 const root = document.querySelector('.pt');
-const make = (tag, props = {}, ...kids) => { const el = Object.assign(document.createElement(tag), props); el.append(...kids); return el; };
-const button = (text, onclick, className = '') => make('button', { type: 'button', textContent: text, onclick, className });
 const XLSX_TYPE = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
 const LOOK = 60; // 미리보기 줄 수
 const MEMORY = 'fl-excel-settings'; // 다음 달에 같은 모양의 파일을 넣으면 그대로 쓰게
@@ -27,6 +26,7 @@ let two = [0, 1]; // 두 표짜리 일에서 고른 표
 let result = null;
 let made = false; // 저장하지 않은 결과가 있는지
 let sample = false;
+let left = []; // 읽지 못해 뺀 파일 안내
 let undo = () => {};
 
 /* ---------- 넣은 표 ---------- */
@@ -42,14 +42,22 @@ const every = () => files.flatMap((file) => file.sheets.map((sheet) => ({ file, 
 
 function parts() {
   if (JOBS[job].two) { const all = every(); return two.map((i) => all[i]).filter(Boolean).map(({ sheet, name }) => ({ name, sheet, ...tableOf(sheet) })); }
-  return files.flatMap((file) => chosen(file).map((sheet) => ({ name: file.pick === 'all' && files.length === 1 ? sheet.name : file.pick === 'all' ? nameOf(file, sheet) : stem(file.name), sheet, ...tableOf(sheet) }))).filter((p) => p.rows.length || files.length === 1);
+  const list = files.flatMap((file) => chosen(file).map((sheet) => ({ name: file.pick === 'all' && files.length === 1 ? sheet.name : file.pick === 'all' ? nameOf(file, sheet) : stem(file.name), sheet, ...tableOf(sheet) })));
+  const used = list.filter((p) => p.rows.length);
+  return (used.length ? used : list.slice(0, 1)).map((p, i, all) => { const n = all.slice(0, i).filter((q) => q.name === p.name).length; return n ? { ...p, name: `${p.name} (${n + 1})` } : p; }); // 이름이 같은 파일 가르기
+}
+
+/** 내용이 있는 첫 시트. 웹페이지로 된 파일은 조회 조건 같은 작은 표가 앞에 있어 가장 긴 표 */
+function mainSheet({ kind, sheets }) {
+  const sizes = sheets.map((s) => (s.hidden ? -1 : tableOf(s).rows.length));
+  return Math.max(0, kind === 'html' ? sizes.indexOf(Math.max(...sizes)) : sizes.findIndex((n) => n > 0));
 }
 
 /** 시트가 여러 장일 때 무엇을 쓸지: 합치기에 파일이 하나면 모든 시트 */
 function pickSheets() {
-  for (const file of files) if (file.pick === undefined || file.auto) { file.auto = true; file.pick = job === 'join' && files.length === 1 && file.sheets.length > 1 ? 'all' : Math.max(0, file.sheets.findIndex((s) => !s.hidden)); }
+  for (const file of files) if (file.pick === undefined || file.auto) { file.auto = true; file.pick = job === 'join' && files.length === 1 && file.sheets.length > 1 ? 'all' : mainSheet(file); }
   const all = every();
-  const firsts = files.map((f) => all.findIndex((x) => x.file === f));
+  const firsts = files.map((f) => all.findIndex((x) => x.sheet === f.sheets[mainSheet(f)]));
   two = files.length > 1 ? firsts.slice(0, 2) : [0, 1];
 }
 
@@ -96,16 +104,17 @@ async function take(list) {
     return out;
   });
   if (!opened) return;
-  if (wrong.length) toast(wrong.length > 1 ? `${wrong[0]} (읽지 못한 파일 ${wrong.length}개)` : wrong[0], false, 12000);
-  if (!opened.length) return;
+  left = wrong; // 결과 위에 남겨 둠
+  if (!opened.length) { toast(wrong.length > 1 ? `${wrong[0]} (읽지 못한 파일 ${wrong.length}개)` : wrong[0], false, 12000); if (files.length) draw(); return; }
   if (sample) { files = []; sample = false; }
+  const keep = files.length > 0 && !JOBS[job].two && !JOBS[job].raw; // 파일을 더 넣어도 고쳐 둔 것은 그대로
   files.push(...opened);
-  open();
+  open({ keep });
 }
 
-function open(useMemory) {
+function open({ keep = false, useMemory = true } = {}) {
   pickSheets();
-  begin(useMemory);
+  if (!keep) begin(useMemory);
   $('start').hidden = $('ready').hidden = true;
   $('work').hidden = $('bar').hidden = false;
   $('job').value = job;
@@ -117,11 +126,12 @@ function open(useMemory) {
 function useSample() {
   sample = true;
   files = SAMPLES[job]().map((f) => ({ ...f, sheets: f.sheets.map((s) => ({ ...s, head: findHead(s) })) }));
-  open(false);
+  open({ useMemory: false });
 }
 
 function home() {
   files = [];
+  left = [];
   made = sample = false;
   $('start').hidden = false;
   for (const id of ['ready', 'work', 'bar']) $(id).hidden = true;
@@ -139,33 +149,37 @@ function choose(name) {
 
 /* ---------- 그리기 ---------- */
 function draw() {
-  drawFiles();
-  drawOptions();
-  drawResult();
+  keepFocus([$('files'), $('options'), $('notes')], $('scroll'), () => {
+    drawResult();
+    drawFiles();
+    drawOptions();
+  });
 }
 const change = (next) => { Object.assign(set, next); made = true; draw(); };
 const arrangeBy = (next) => { Object.assign(finish, next); made = true; draw(); };
 
-const choice = (label, list, value, onchange) => {
-  const select = make('select', { onchange: () => onchange(select.value) }, ...list.map(([v, text]) => make('option', { value: v, textContent: text })));
-  select.value = String(value);
-  return make('label', { className: 'pt-field' }, label, select);
-};
-const tick = (label, checked, onchange, note = '') => {
-  const input = make('input', { type: 'checkbox', checked, onchange: () => onchange(input.checked) });
-  return make('label', { className: 'pt-choice' }, input, make('span', {}, label, ...(note ? [make('small', { textContent: note })] : [])));
-};
-const radio = (name, label, list, value, onchange) => make('fieldset', {}, make('legend', { textContent: label }), ...list.map(([v, text]) => make('label', { className: 'pt-choice' }, make('input', { type: 'radio', name, value: v, checked: v === value, onchange: () => onchange(v) }), make('span', { textContent: text }))));
-const chips = (label, cols, on, onchange) => make('fieldset', { className: 'xl-chips' }, make('legend', { textContent: label }), make('div', {}, ...cols.map((c) => {
-  const yes = on.some((x) => same(x) === same(c));
-  const chip = button(c, () => onchange(yes ? on.filter((x) => same(x) !== same(c)) : [...on, c]));
-  chip.setAttribute('aria-pressed', yes);
-  return chip;
-})));
+/** 열 이름 바꾸기. 다른 열과 같아지면 한 열로 모임 */
+function setName(from, to) {
+  if (from === to) return;
+  const before = { set, finish };
+  const merged = result.base.cols.some((c) => same(c) === same(to) && same(c) !== same(from));
+  const now = renamer(set.rename);
+  const names = [...new Set([SOURCE, ...(JOBS[job].two ? work(parts()).table.cols : parts().flatMap((p) => p.cols))])];
+  const swap = (c) => (same(c ?? '') === same(from) ? to : c);
+  set = { ...set, rename: { ...set.rename, ...Object.fromEntries(names.filter((c) => same(now(c)) === same(from)).map((c) => [c, to])) }, ...(job === 'split' ? { by: swap(set.by) } : job === 'dedupe' ? { by: set.by.map(swap) } : {}) };
+  finish = { order: finish.order.map(swap), hide: finish.hide.map(swap), sort: finish.sort && { ...finish.sort, col: swap(finish.sort.col) } };
+  made = true;
+  draw();
+  if (merged && result.base.cols.filter((c) => same(c) === same(to)).length === 1 && !result.base.cols.some((c) => c.startsWith(`${to} (`))) {
+    undo = () => { ({ set, finish } = before); draw(); };
+    toast(`'${to}' 열에 합쳤어요`, true);
+  }
+}
 
 function headButton(sheet) {
-  const { row, lines } = sheet.head;
-  return button(row < 0 ? '열 이름 없음' : `열 이름: ${row + 1}${lines > 1 ? `~${row + lines}` : ''}번째 줄`, () => openHead(sheet), 'xl-small');
+  const it = button(sheet.head.row < 0 ? '열 이름 없음' : '열 이름 줄 고치기', () => openHead(sheet), 'xl-small');
+  if (sheet.head.row >= 0) it.title = `지금은 ${sheet.head.row + 1}번째 줄을 열 이름으로 읽어요`;
+  return it;
 }
 
 function drawFiles() {
@@ -189,7 +203,7 @@ function drawFiles() {
     if (!JOBS[job].raw && sheets.length === 1) tools.push(headButton(sheets[0]));
     if (files.length > 1) {
       if (i) tools.push(button('위로', () => { files.splice(i - 1, 0, ...files.splice(i, 1)); draw(); }, 'xl-small'));
-      tools.push(button('빼기', () => { files.splice(i, 1); pickSheets(); begin(); draw(); }, 'xl-small'));
+      tools.push(button('빼기', () => { files.splice(i, 1); pickSheets(); if (JOBS[job].two) begin(); draw(); }, 'xl-small'));
     }
     return make('li', {}, make('b', { textContent: file.name }), make('div', { className: 'xl-row' }, make('span', { textContent: lines || `시트 ${file.sheets.length}장` }), ...tools));
   }));
@@ -206,7 +220,6 @@ function drawOptions() {
     const sheets = files.length === 1 && files[0].sheets.length > 1;
     box.append(choice('무엇이 같은 줄끼리 모을까요?', [...cols.map((c) => [c, c]), ['*every', '몇 줄마다 나누기'], ...(sheets ? [['*sheets', '시트마다 파일 하나씩']] : [])], set.sheets ? '*sheets' : set.every ? '*every' : cols.find((c) => same(c) === same(set.by)) ?? cols[0], (v) => change({ every: v === '*every' ? 100 : 0, sheets: v === '*sheets', ...(v[0] === '*' ? {} : { by: v }) })));
     if (set.every) { const input = make('input', { type: 'number', min: 1, value: set.every, inputMode: 'numeric', onchange: () => change({ every: Math.max(1, Math.floor(Number(input.value)) || 100) }) }); box.append(make('label', { className: 'pt-field' }, '몇 줄씩', input)); }
-    if (!set.sheets) box.append(radio('form', '어떻게 저장할까요?', [['sheets', '한 파일에 시트로 나눠서'], ['files', '파일을 따로따로 (압축 파일로)']], set.form, (form) => change({ form })));
   }
   if (job === 'lookup') {
     const [a, b] = list;
@@ -217,8 +230,7 @@ function drawOptions() {
     box.append(choice('같은 줄인지 무엇으로 알아볼까요?', b.cols.map((c) => [c, c]), b.cols.find((c) => same(c) === same(set.right)), (right) => change({ right, left: a.cols.find((c) => same(c) === same(right)) ?? set.left })), tick('달라진 줄만 보기', set.only, (only) => change({ only })));
   }
   if (job === 'dedupe') {
-    const { cols } = list.length > 1 ? JOBS.join.run(list, set).table : list[0];
-    box.append(chips('무엇이 같으면 겹친 줄인가요?', cols.filter((c) => c !== '파일' || list.length < 2), set.by, (by) => change({ by })), radio('last', '겹치면 어느 줄을 남길까요?', [['first', '먼저 나온 줄'], ['last', '나중에 나온 줄']], set.last ? 'last' : 'first', (v) => change({ last: v === 'last' })));
+    box.append(chips('무엇이 같으면 겹친 줄인가요?', work(list).table.cols.filter((c) => c !== SOURCE || list.length < 2), set.by, (by) => change({ by })), radio('last', '겹치면 어느 줄을 남길까요?', [['first', '먼저 나온 줄'], ['last', '나중에 나온 줄']], set.last ? 'last' : 'first', (v) => change({ last: v === 'last' })));
   }
   if (job === 'tidy') {
     const { count } = work(list).table;
@@ -229,79 +241,121 @@ function drawOptions() {
   if (list.length > 1 && !JOBS[job].two) box.append(tick('어느 파일에서 왔는지 적기', Boolean(set.source), (source) => change({ source })));
   const totals = list.reduce((n, p) => n + p.totals, 0);
   if (totals || set.keepTotals) box.append(tick('합계 줄은 빼기', !set.keepTotals, (off) => change({ keepTotals: !off }), totals ? ` ${num(totals)}줄 뺐어요` : ''));
-  const more = columnBox(list);
-  if (more) { more.open = Boolean(open); box.append(more); }
+  if (!result.base) return;
+  if (job !== 'split') box.append(sortBox());
+  const more = columnBox();
+  more.open = Boolean(open);
+  box.append(more);
 }
 
-/** 열 차례·이름·숨기기·정렬 */
-function columnBox(list) {
-  const { table } = work(list);
-  const names = arrange(table, { order: finish.order }).cols;
+/** 열에 든 것에 맞는 말로: 가나다순, 작은 것부터, 오래된 날부터 */
+function sortWords(table, c) {
+  const some = table.rows.slice(0, 200).map((r) => r[c]).filter((v) => textOf(v).trim());
+  if (some.length && some.every(isDate)) return ['오래된 날부터', '최근 날부터'];
+  return some.filter((v) => numberOf(v) !== null).length > some.length / 2 ? ['작은 것부터', '큰 것부터'] : ['가나다순', '가나다 거꾸로'];
+}
+function sortBox() {
+  const list = result.base.cols.flatMap((c, i) => sortWords(result.base, i).map((word, n) => [`${n ? '-' : '+'}${c}`, `${c}: ${word}`]));
+  return choice('줄 순서', [['', '원래 순서대로'], ...list], finish.sort ? `${finish.sort.down ? '-' : '+'}${finish.sort.col}` : '', (v) => arrangeBy({ sort: v ? { col: v.slice(1), down: v[0] === '-' } : null }));
+}
+
+/** 열 이름·차례·숨기기 */
+function columnBox() {
+  const names = arrange(result.base, { order: finish.order }).cols;
   const hidden = (c) => finish.hide.some((h) => same(h) === same(c));
   const rows = names.map((c, i) => {
     const up = button('▲', () => { const order = [...names]; order.splice(i - 1, 0, ...order.splice(i, 1)); arrangeBy({ order }); }, 'xl-small');
     up.disabled = !i;
     up.setAttribute('aria-label', `${c} 앞으로`);
-    const name = make('input', { type: 'text', value: finish.names?.[c] ?? c, ariaLabel: `${c} 열 이름`, onchange: () => arrangeBy({ names: { ...finish.names, [c]: name.value.trim() || c } }) });
+    const name = make('input', { type: 'text', value: c, ariaLabel: `${c} 열 이름`, onchange: () => { const to = name.value.trim(); if (to) setName(c, to); else name.value = c; } });
     const show = make('input', { type: 'checkbox', checked: !hidden(c), ariaLabel: `${c} 넣기`, onchange: () => arrangeBy({ hide: show.checked ? finish.hide.filter((h) => same(h) !== same(c)) : [...finish.hide, c] }) });
     return make('li', {}, show, name, up);
   });
-  const sort = make('div', { className: 'xl-sort' }, choice('줄 순서', [['', '원래 순서대로'], ...names.flatMap((c) => [[`+${c}`, `${c} 작은 것부터 (가나다)`], [`-${c}`, `${c} 큰 것부터`]])], finish.sort ? `${finish.sort.down ? '-' : '+'}${finish.sort.col}` : '', (v) => arrangeBy({ sort: v ? { col: v.slice(1), down: v[0] === '-' } : null })));
-  return make('details', { className: 'xl-columns' }, make('summary', { textContent: '열 이름·차례·정렬 바꾸기' }), sort, make('ol', {}, ...rows));
+  return make('details', { className: 'xl-columns' }, make('summary', { textContent: '열 이름·차례 바꾸기' }), make('p', { className: 'pt-hint', textContent: '이름을 다른 열과 똑같이 적으면 한 열로 합쳐져요. 체크를 끄면 그 열은 빠져요.' }), make('ol', {}, ...rows));
 }
 
-/** 설정대로 만든 결과 → { table, pieces, extra, say, notes, was, plainMarks } */
+/** 설정대로 만든 결과 → { base: 열 이름까지 바꾼 표, table: 보여 줄 표, pieces, extra, say, notes, was } */
 function compute() {
   const list = parts();
   if (JOBS[job].two && list.length < 2) return { say: `'${JOBS[job].two[1]}'가 될 파일을 하나 더 넣어 주세요.`, notes: [] };
   if (JOBS[job].raw) return raw();
-  if (set.sheets) return { ...raw(), say: `시트 ${files[0].sheets.length}장을 파일로 하나씩 나눠요. 색과 차트는 그대로예요.` };
+  if (set.sheets) { const got = raw(); return { ...got, say: `시트 ${got.list.length}장을 파일로 하나씩 나눠요. 색과 차트는 그대로예요.` }; }
   const got = work(list);
-  const named = (t) => ({ ...t, cols: t.cols.map((c) => finish.names?.[c] ?? c) });
-  const table = arrange(got.table, finish);
+  const base = JOBS[job].two && set.rename ? { ...got.table, cols: distinct(got.table.cols.map(renamer(set.rename))) } : got.table;
   const notes = [...(got.notes ?? [])];
   const empty = list.reduce((n, p) => n + p.sheet.empty, 0);
   if (empty) notes.push({ text: `수식의 계산값이 저장되지 않은 칸이 ${num(empty)}개 있어 빈칸으로 나와요. 엑셀에서 그 파일을 열어 저장한 뒤 다시 넣으면 채워져요.` });
-  if (job === 'join' && list.length === 1) notes.unshift({ text: '파일이 하나뿐이에요. 합칠 파일을 더 넣어 주세요.', button: '파일 더 넣기', click: () => $('file').click() });
+  const bare = JOBS[job].two ? [] : files.filter((f) => chosen(f).every((s) => !tableOf(s).rows.length));
+  if (bare.length && files.length > 1) notes.push({ text: `제목 줄 아래에 내용이 없어서 뺀 파일: ${bare.map((f) => f.name).join(', ')}` });
+  if (job === 'join' && list.length === 1) notes.unshift({ text: '합칠 표가 하나뿐이에요. 합칠 파일을 더 넣어 주세요.', button: '파일 더 넣기', click: () => $('file').click() });
   if (recalled) notes.unshift({ text: '지난번에 저장할 때 쓴 설정을 그대로 썼어요.', button: '처음 설정으로', click: () => { begin(false); draw(); } });
-  return { ...got, table: named(table), raw: table, pieces: got.pieces?.map((p) => named(arrange(p, finish))), notes, was: got.was && !finish.hide.length && !finish.order.length ? got.was : undefined };
+  const plain = !finish.hide.length && !finish.order.length && !set.rename;
+  return { ...got, base, table: arrange(base, finish), pieces: got.pieces?.map((p) => arrange(p, finish)), notes, was: plain ? got.was : undefined };
 }
+/** 두 표짜리 일에서 이름이 같아진 열은 번호를 붙여 가름 */
+const distinct = (names) => names.map((c, i) => { const n = names.slice(0, i).filter((x) => same(x) === same(c)).length; return n ? `${c} (${n + 1})` : c; });
 
 function raw() {
   const kinds = files.flatMap((f) => f.sheets.filter((s) => !s.hidden).map((s) => ({ file: f, sheet: s })));
-  const names = sheetNames(kinds.map(({ file, sheet }) => (file.sheets.length > 1 && files.length > 1 ? `${stem(file.name)} ${sheet.name}` : files.length > 1 ? stem(file.name) : sheet.name)));
+  const names = sheetNames(kinds.map(({ file, sheet }) => ((job === 'gather' && sheet.title) || (file.sheets.length > 1 && files.length > 1 ? `${stem(file.name)} ${sheet.name}` : files.length > 1 ? stem(file.name) : sheet.name))));
+  const hidden = files.reduce((n, f) => n + f.sheets.filter((s) => s.hidden).length, 0);
   const rough = files.filter((f) => f.kind !== 'xlsx' && f.kind !== 'made').length;
   return {
-    list: kinds.map((k, i) => ({ ...k, name: names[i] })),
+    list: kinds.map((k, i) => ({ ...k, name: names[i], retitle: job === 'gather' ? (to) => { k.sheet.title = to; draw(); } : null })),
     say: job === 'gather' ? `파일 ${num(files.length)}개의 시트 ${num(kinds.length)}장을 한 파일에 모아요.` : job === 'convert' ? `파일 ${num(files.length)}개를 ${set.type === 'csv' ? 'CSV' : '엑셀(XLSX)'}로 바꿔요.` : '',
-    notes: job === 'gather' && rough ? [{ text: `XLS·CSV 파일 ${num(rough)}개는 색과 차트를 옮길 수 없어 내용만 담아요.` }] : [],
+    notes: [
+      ...(job !== 'convert' && rough ? [{ text: `XLS·CSV 파일 ${num(rough)}개는 색과 차트를 옮길 수 없어 내용만 담아요.` }] : []),
+      ...(hidden ? [{ text: `숨긴 시트 ${num(hidden)}장은 빼고 담아요.` }] : []),
+    ],
   };
 }
 
 function drawResult() {
   try { result = compute(); } catch (e) { console.warn(e); result = { say: reason(e), notes: [], broken: true }; }
+  result.notes.unshift(...left.map((text) => ({ text, button: '확인', click: () => { left = left.filter((x) => x !== text); draw(); } })));
   const { table, pieces, list } = result;
   $('sum').textContent = `${sample ? '예시예요. ' : ''}${result.say}`;
   $('notes').replaceChildren(...result.notes.map((n) => make('p', { className: 'pt-cut' }, make('span', { textContent: n.text }), ...(n.button ? [' ', button(n.button, () => (n.click ? n.click() : change(n.act)))] : []))));
   $('scroll').hidden = !(table || list);
   $('table').replaceChildren();
-  $('rest').textContent = '';
+  $('rest').textContent = $('totals').textContent = '';
+  $('dropped').hidden = true;
   $('save').disabled = result.broken || !(table?.rows.length || list?.length) || (job === 'lookup' && !set.take.length) || (job === 'join' && parts().length < 2);
-  $('save').textContent = pieces && set.form === 'files' ? `파일 ${num(pieces.length)}개로 저장하기` : job === 'convert' && set.type === 'csv' ? 'CSV로 저장하기' : '엑셀로 저장하기';
+  $('save').textContent = pieces ? '나눠서 저장하기' : set.sheets ? '파일로 나눠 저장하기' : job === 'convert' && set.type === 'csv' ? 'CSV로 저장하기' : '엑셀로 저장하기';
   $('chain').hidden = !table;
   $('add').textContent = sample ? '내 파일 넣기' : '파일 더 넣기';
   if (pieces) drawPieces(pieces);
   else if (table) drawTable(table);
-  else if (list) $('table').append(head(['시트 이름', '원래 파일', '줄 수']), make('tbody', {}, ...list.slice(0, LOOK).map(({ name, file, sheet }) => make('tr', {}, ...[name, file.name, num(sheet.grid.length)].map((t) => make('td', { textContent: t }))))));
+  else if (list?.length === 1 && job === 'convert') $('table').append(make('tbody', {}, ...list[0].sheet.grid.slice(0, LOOK).map((row) => line(row.map(textOf))))); // 글자가 안 깨졌는지 보게
+  else if (list) drawSheets(list);
 }
-const head = (cols) => make('thead', {}, make('tr', {}, ...cols.map((c) => make('th', { textContent: c, scope: 'col' }))));
+
+function drawSheets(list) {
+  const title = ({ name, retitle }) => (retitle ? make('input', { type: 'text', value: name, maxLength: 31, ariaLabel: `${name} 시트 이름`, onchange: (e) => retitle(e.target.value.trim()) }) : name);
+  const first = ({ sheet }) => sheet.grid.slice(sheet.head.row + 1).map((r) => r.map(textOf).filter(Boolean)).find((r) => r.length)?.slice(0, 5).join(' · ') ?? '';
+  $('table').append(head(['시트 이름', '원래 파일', '첫 줄 내용']), make('tbody', {}, ...list.map((item) => line([title(item), item.file.name, first(item)]))));
+}
 
 function drawPieces(pieces) {
-  $('table').append(head([set.every ? '차례' : set.by, '줄 수', '첫 줄 내용']), make('tbody', {}, ...pieces.slice(0, 200).map((p) => make('tr', {}, make('td', { textContent: p.name }), make('td', { className: 'is-number', textContent: num(p.rows.length) }), make('td', { textContent: p.rows[0].map(textOf).filter(Boolean).slice(0, 5).join(' · ') })))));
+  const body = pieces.slice(0, 200).map((p) => line([p.name, num(p.rows.length), p.rows[0].map(textOf).filter(Boolean).slice(0, 5).join(' · ')]));
+  for (const tr of body) tr.children[1].className = 'is-number';
+  $('table').append(head([set.every ? '차례' : set.by, '줄 수', '첫 줄 내용']), make('tbody', {}, ...body));
+}
+
+/** 제목을 누를 때마다 차례대로 → 거꾸로 → 원래대로 */
+function sortHead(cols) {
+  const it = head(cols);
+  [...it.querySelectorAll('th')].forEach((th, c) => {
+    const now = finish.sort && same(finish.sort.col) === same(cols[c]) ? finish.sort : null;
+    if (now) { th.append(now.down ? ' ▼' : ' ▲'); th.setAttribute('aria-sort', now.down ? 'descending' : 'ascending'); }
+    th.title = '누르면 이 열 차례로 놓아요';
+    th.onclick = () => arrangeBy({ sort: now?.down ? null : { col: cols[c], down: Boolean(now) } });
+  });
+  return it;
 }
 
 function drawTable(table) {
-  $('table').append(head(table.cols), make('tbody', {}, ...table.rows.slice(0, LOOK).map((row, r) => {
+  $('table').append(sortHead(table.cols), make('tbody', {}, ...table.rows.slice(0, LOOK).map((row, r) => {
     const marks = table.marks?.get(r);
     return make('tr', {}, ...table.cols.map((_, c) => {
       const cell = row[c];
@@ -314,6 +368,14 @@ function drawTable(table) {
     }));
   })));
   if (table.rows.length > LOOK) $('rest').textContent = `앞의 ${LOOK}줄만 보여 드려요. 저장하면 ${num(table.rows.length)}줄이 모두 들어가요.`;
+  const sums = job === 'compare' ? [] : totals(table).slice(0, 5);
+  if (sums.length) $('totals').textContent = `모두 더하면 ${sums.map(([name, n]) => `${name} ${n.toLocaleString('ko-KR')}`).join(', ')}`;
+  const gone = result.show && result.extra[0];
+  $('dropped').hidden = !gone;
+  if (gone) {
+    $('droppedTitle').textContent = `지운 줄 ${num(gone.rows.length)}개 (저장하면 '지운 줄' 시트에도 담겨요)`;
+    $('droppedTable').replaceChildren(head(gone.cols), make('tbody', {}, ...gone.rows.slice(0, LOOK).map((row) => line(gone.cols.map((_, c) => textOf(row[c]))))));
+  }
 }
 
 /* ---------- 제목 줄 고르기 ---------- */
@@ -387,6 +449,7 @@ async function build() {
     return out.length === 1 ? out : pack(`바꾼파일_${day}`, apart(out));
   }
   const { table, pieces, extra = [] } = result;
+  const also = extra.map((e) => `'${e.name}' 시트도 있어요`).join(', ');
   const name = clean(files.length === 1 && !JOBS[job].two ? `${stem(files[0].name)}_${JOBS[job].file}` : `${JOBS[job].file}_${day}`);
   if (pieces && set.form === 'files') {
     const out = [];
@@ -394,15 +457,25 @@ async function build() {
     return pack(name, apart(out));
   }
   const sheets = pieces ?? [{ name: JOBS[job].file, ...table, marks: result.plainMarks ? undefined : table.marks }, ...extra];
-  return [{ ...xlsxFile(name, await toXlsx(sheets)), note: pieces ? `시트 ${num(pieces.length)}장` : `${num(table.rows.length)}줄` }];
+  return [{ ...xlsxFile(name, await toXlsx(sheets)), note: pieces ? `시트 ${num(pieces.length)}장` : `${num(table.rows.length)}줄${also ? `. ${also}` : ''}` }];
 }
 
-async function save() {
-  const files_ = await busy('파일을 만드는 중', async () => { await new Promise((ok) => { setTimeout(ok, 30); }); return build(); });
-  if (!files_) return;
+function save() {
+  if (!result.pieces) { store(); return; }
+  askOptions({
+    name: `${num(result.pieces.length)}개로 나눠 저장하기`,
+    hint: '남에게 보낼 파일이면 따로따로 저장하세요. 한 파일에 담으면 받는 사람이 다른 시트도 볼 수 있어요.',
+    button: '저장하기',
+    fields: [{ name: 'form', type: 'radio', label: '어떻게 나눌까요?', start: set.form, options: [['sheets', '한 파일에 시트로 나누기'], ['files', `파일 ${num(result.pieces.length)}개로 따로따로 (압축 파일 하나로 받아요)`]] }],
+  }, ({ form }) => { set.form = form; store(); });
+}
+
+async function store() {
+  const out = await busy('파일을 만드는 중', async () => { await new Promise((ok) => { setTimeout(ok, 30); }); return build(); });
+  if (!out) return;
   remember();
   made = false;
-  showResult(files_, { save: true });
+  showResult(out, { save: true });
 }
 
 /* ---------- 이어서 하기 ---------- */
