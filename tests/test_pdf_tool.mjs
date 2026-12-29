@@ -69,3 +69,13 @@ test('첫 화면: 자주 하는 일 8개까지, 실제 있는 기능만, 단추�
   for (const [, id, hint] of quick) { assert.match(source, new RegExp(`^ {4}${id}: \\{`, 'm')); assert.ok(hint.length <= 14, hint); }
   for (const [, label] of source.matchAll(/button: '([^']+)'/g)) assert.doesNotMatch(label, /저장/); // '저장하기'는 마지막 창에서 한 번만
 });
+
+test('방문자에게 영어 오류를 그대로 보이지 않음', async () => {
+  globalThis.document ??= { querySelector: () => null, getElementById: () => null };
+  globalThis.matchMedia ??= () => ({ matches: false });
+  const { reason } = await load('ui');
+  assert.match(reason({ name: 'NotReadableError', message: 'The requested file could not be read' }), /기기에 저장한 뒤/);
+  assert.match(reason(new TypeError('Failed to fetch')), /인터넷/);
+  assert.equal(reason(new Error('이 문서에는 글자가 없어요')), '이 문서에는 글자가 없어요');
+  assert.match(reason(new RangeError('Invalid array length')), /^처리하지 못했어요/);
+});

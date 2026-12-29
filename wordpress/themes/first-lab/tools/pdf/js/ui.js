@@ -25,6 +25,13 @@ export const progress = (ratio, label) => {
   if (label) $('busyText').textContent = label;
 };
 
+/** 우리말로 적은 오류는 그대로, 브라우저가 낸 영어 오류는 할 일로 바꿔 보여 줌 */
+export function reason({ name, message = '' }) {
+  if (/Importing a module|dynamically imported|Failed to fetch/i.test(message)) return '필요한 부품을 받지 못했어요. 인터넷 연결을 보고 다시 해 주세요';
+  if (name === 'NotReadableError' || name === 'NotFoundError') return '파일을 읽지 못했어요. 파일을 기기에 저장한 뒤 다시 골라 주세요';
+  return /[가-힣]/.test(message) ? message : '처리하지 못했어요. 다시 해 보고, 그래도 안 되면 다른 파일로 해 주세요';
+}
+
 /** 오래 걸리는 일. 두 번 눌러도 한 번만, 실패하면 까닭을 알림 */
 export async function busy(label, fn) {
   if ($('busy').open) return undefined;
@@ -33,7 +40,7 @@ export async function busy(label, fn) {
   $('busy').showModal();
   try { return await fn(); } catch (e) {
     $('busy').close();
-    toast(/Importing a module|dynamically imported|Failed to fetch/i.test(e.message) ? '필요한 부품을 받지 못했어요. 인터넷 연결을 보고 다시 해 주세요' : e.message || '처리하지 못했어요', false, 9000); // 왜 안 됐는지는 읽을 틈을 줌
+    toast(reason(e), false, 9000); // 왜 안 됐는지는 읽을 틈을 줌
     console.warn(e); // 원인 찾기용
     return undefined;
   } finally { if ($('busy').open) $('busy').close(); }
