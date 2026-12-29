@@ -1,0 +1,38 @@
+/* 노래 목소리 빼기 도구. 나머지 모양은 PDF 도구의 tool.css 를 같이 씀 (pages.json 의 uses) */
+.mr .pt-quick{grid-template-columns:repeat(2,1fr);min-height:0;max-width:720px}
+.pt .mr-note{margin:14px 0 0;font-size:15px}
+.mr-desk{max-width:760px;margin:0 auto;padding:18px max(14px,4vw) 28px}
+.pt .mr-title{margin:0 0 10px;font-size:19px;font-weight:700;overflow-wrap:anywhere}
+.mr-wave{position:relative}
+.mr-wave canvas{display:block;width:100%;height:96px;background:#f2f4f8;border-radius:3px}
+.mr-wave input{position:absolute;inset:0;width:100%;height:100%;margin:0;background:none;cursor:pointer;appearance:none;-webkit-appearance:none}
+.mr-wave input::-webkit-slider-runnable-track{height:100%;background:none}
+.mr-wave input::-webkit-slider-thumb{-webkit-appearance:none;width:4px;height:96px;background:var(--red);border:0;border-radius:0}
+.mr-wave input::-moz-range-track{height:100%;background:none}
+.mr-wave input::-moz-range-thumb{width:4px;height:96px;background:var(--red);border:0;border-radius:0}
+.pt .mr-legend{display:flex;gap:14px;margin:6px 0 14px;font-size:15px;color:var(--soft)}
+.mr-legend i{display:inline-block;width:12px;height:12px;margin-right:5px}
+.mr-legend .is-voice{background:var(--blue)}
+.mr-legend .is-music{background:#b9c2d3}
+.mr-legend output{margin-left:auto;font-variant-numeric:tabular-nums}
+.pt .mr-play{width:100%;min-height:56px;font-size:18px;font-weight:700;background:var(--blue);border-color:var(--blue);color:#fff}
+.pt .mr-pick{margin:20px 0 0;padding:0;border:0;display:grid;grid-template-columns:1fr 1fr;gap:6px 14px}
+.mr-pick legend{padding:0 0 4px;font-weight:600}
+.pt .mr-guide{margin-top:10px}
+.mr-guide input{width:100%;accent-color:var(--blue)}
+.mr-tune{display:grid;grid-template-columns:1fr 1fr;gap:14px 22px;margin-top:20px}
+.mr-tune b{font-size:15px;font-weight:600}
+.pt .mr-tune p{display:flex;align-items:center;gap:6px;margin:6px 0 0}
+.mr-tune p button{min-width:48px;font-size:20px;font-weight:700}
+.mr-tune output{flex:1;text-align:center;font-weight:700;white-space:nowrap}
+.pt .mr-tune select{width:100%}
+/* 저장 창: 소리는 재생 막대만 */
+.pt.mr #doneVideo{width:100%;height:54px;background:none}
+@media (max-width:640px){
+  .mr .pt-quick{grid-template-columns:1fr}
+  .pt.mr .pt-quick button{min-height:70px}
+  .mr-pick,.mr-tune{gap:4px 10px}
+}
+@media (max-width:360px){
+  .mr-pick,.mr-tune{grid-template-columns:1fr}
+}
