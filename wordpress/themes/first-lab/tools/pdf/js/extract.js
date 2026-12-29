@@ -4,6 +4,7 @@ import { loadLib, saveLib } from './build.js';
 import { contentBox, pageView, tone } from './effects.js';
 import { docx, pptx, xlsx } from './office.js';
 import { hiddenText, lineText, toLines, toParagraphs, toRuns, toTable } from './text.js';
+import { tall } from './pack.js';
 import { canvasBlob, canvasBytes, renderPage, tick } from './view.js';
 
 const MIME = { docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', xlsx: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', pptx: 'application/vnd.openxmlformats-officedocument.presentationml.presentation' };
@@ -15,18 +16,8 @@ export async function toImages(source, { format, dpi, long }, progress) {
   if (long && source.count > 1) { // 카톡으로 보내기 쉽게 세로로 길게 한 장
     const width = Math.min(1080, Math.floor(16e6 / 30000));
     const sheets = [];
-    let height = 0;
-    for (let i = 0; i < source.count; i++) { sheets.push(await renderPage(source, flat(i), { width: Math.max(width, 900) })); height += sheets.at(-1).height; progress((i + 1) / source.count); }
-    const fit = Math.min(1, 30000 / height, Math.sqrt(16e6 / (sheets[0].width * height)));
-    if (fit < 0.4) throw new Error('쪽이 많아 한 장으로 이으면 글자가 안 보여요. 쪽마다 따로 저장해 주세요');
-    const all = document.createElement('canvas');
-    [all.width, all.height] = [Math.round(sheets[0].width * fit), Math.round(height * fit)];
-    const ctx = all.getContext('2d');
-    ctx.fillStyle = '#fff';
-    ctx.fillRect(0, 0, all.width, all.height);
-    let y = 0;
-    for (const s of sheets) { ctx.drawImage(s, 0, y, s.width * fit, s.height * fit); y += s.height * fit; }
-    return [{ name: `길게.${format}`, blob: await canvasBlob(all, type, 0.9) }];
+    for (let i = 0; i < source.count; i++) { sheets.push(await renderPage(source, flat(i), { width: Math.max(width, 900) })); progress((i + 1) / source.count); }
+    return [{ name: `길게.${format}`, blob: await tall(sheets, type) }];
   }
   const canvas = document.createElement('canvas');
   for (let i = 0; i < source.count; i++) {

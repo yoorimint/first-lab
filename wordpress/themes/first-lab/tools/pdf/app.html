@@ -53,15 +53,6 @@
     <div class="pt-menu" id="menuList"></div>
   </dialog>
 
-  <dialog id="ask" aria-labelledby="askTitle">
-    <form id="askForm" method="dialog" novalidate>
-      <h2 class="pt-title" id="askTitle"></h2>
-      <p class="pt-hint" id="askHint"></p>
-      <div id="askFields" class="pt-fields"></div>
-      <div class="pt-actions"><button type="button" id="askCancel">취소</button><button type="submit" id="askGo" class="pt-main">하기</button></div>
-    </form>
-  </dialog>
-
   <dialog id="pwBox" aria-labelledby="pwTitle">
     <form method="dialog">
       <h2 class="pt-title" id="pwTitle">암호가 걸린 파일이에요</h2>
@@ -70,16 +61,6 @@
       <p class="pt-wrong" id="pwWrong" role="alert"></p>
       <div class="pt-actions"><button type="button" id="pwCancel">이 파일 빼기</button><button type="submit" value="ok" class="pt-main">열기</button></div>
     </form>
-  </dialog>
-
-  <dialog id="busy" aria-labelledby="busyText"><p id="busyText"></p><progress id="busyBar" max="1" value="0"></progress></dialog>
-
-  <dialog id="done" aria-labelledby="doneTitle">
-    <h2 class="pt-title" id="doneTitle">다 만들었어요</h2>
-    <p class="pt-done"><b id="doneName"></b><span id="doneInfo"></span><strong id="donePlace" role="status"></strong></p>
-    <textarea id="doneText" class="pt-read" rows="9" aria-label="읽은 글자" hidden></textarea>
-    <p class="pt-hint" id="doneInApp" hidden>지금 보는 앱 안에서는 저장이 안 될 수 있어요. 크롬이나 사파리에서 이 페이지를 열어 주세요.</p>
-    <div class="pt-actions"><button type="button" id="doneCopy" class="pt-main">글자 복사하기</button><button type="button" id="doneSave" class="pt-main">저장하기</button><button type="button" id="doneShare">카톡·메일로 보내기</button><button type="button" id="doneMore">이 파일로 더 하기</button><button type="button" id="doneClose">닫기</button></div>
   </dialog>
 
   <dialog id="editor" class="pt-editor" aria-label="쪽에 쓰기">
@@ -121,5 +102,4 @@
     <div><canvas id="cmpView"></canvas></div>
   </dialog>
 
-  <div id="toast" class="pt-toast" role="status" hidden></div>
-</div>
+{ui}</div>

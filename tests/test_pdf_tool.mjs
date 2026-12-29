@@ -58,7 +58,7 @@ test('저장한 뒤: 어디 있는지 알려 주고, 만든 파일로 이어서 
   const { savedPlace } = await import('../wordpress/themes/first-lab/tools/pdf/js/output.js');
   assert.match(savedPlace('Mozilla/5.0 (iPhone; CPU iPhone OS 18_0)'), /파일 앱/);
   assert.match(savedPlace('Mozilla/5.0 (Windows NT 10.0)'), /폴더/);
-  const app = readFileSync(new URL('app.html', base), 'utf8');
+  const app = readFileSync(new URL('ui.html', base), 'utf8');
   for (const id of ['donePlace', 'doneMore', 'doneClose', 'doneShare', 'doneCopy']) assert.match(app, new RegExp(`id="${id}"`));
 });
 

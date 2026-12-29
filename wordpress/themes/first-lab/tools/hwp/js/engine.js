@@ -1,0 +1,70 @@
+// 한글 문서 부품(rhwp) 불러오기와 파일 열기
+import { zipLib } from '../../pdf/js/libs.js';
+
+const at = (path) => new URL(`../vendor/rhwp-0.8.7/${path}`, import.meta.url).href;
+const pen = document.createElement('canvas').getContext('2d');
+let loading;
+
+/** 부품은 처음 파일을 열 때 한 번만 받음 (약 4.4MB) */
+export function engine(progress = () => {}) {
+  loading ??= (async () => {
+    globalThis.measureTextWidth = (font, text) => { if (pen.font !== font) pen.font = font; return pen.measureText(text).width; }; // 부품이 글자 폭을 물을 때 씀
+    const [lib, response, { gunzipSync }] = await Promise.all([import(at('rhwp.js')), fetch(at('rhwp.wasm.gz.bin')), zipLib()]);
+    if (!response.ok) throw new Error('Failed to fetch');
+    await lib.default({ module_or_path: gunzipSync(await received(response, progress)) });
+    return lib;
+  })().catch((e) => { loading = null; throw e; });
+  return loading;
+}
+
+async function received(response, progress) {
+  const total = Number(response.headers.get('content-length')) || 4.4e6;
+  const reader = response.body.getReader();
+  const parts = [];
+  let size = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    parts.push(value);
+    size += value.length;
+    progress(Math.min(1, size / total));
+  }
+  return new Uint8Array(await new Blob(parts).arrayBuffer());
+}
+
+/** 문서에 나온 글자만큼 대신 쓸 글꼴을 받음 (윈도우에는 바탕·맑은 고딕이 있음). 늦으면 기다리지 않고 기기 글꼴로 */
+async function loadFonts(text) {
+  if (/Windows/.test(navigator.userAgent) || !document.fonts) return;
+  const letters = [...new Set(text)].join('');
+  const fonts = ['16px "Nanum Myeongjo"', 'bold 16px "Nanum Myeongjo"', '16px "Noto Sans KR"', 'bold 16px "Noto Sans KR"'];
+  await Promise.race([Promise.all(fonts.map((f) => document.fonts.load(f, letters).catch(() => {}))), new Promise((ok) => { setTimeout(ok, 6000); })]);
+}
+
+export const plainText = (doc) => JSON.parse(doc.getTextFileText()).replace(/\r\n/g, '\n').trim();
+
+/** 이름이 아니라 내용의 첫 글자로 가림 (카톡·드라이브에서 받은 파일은 확장자가 없기도 함) */
+export function wrongFile(bytes) {
+  const head = String.fromCharCode(...bytes.subarray(0, 64));
+  if (/^(\xd0\xcf\x11\xe0|PK\x03\x04|HWP Document File)/.test(head) || head.includes('<?xml')) return '';
+  if (head.includes('%PDF')) return 'PDF 파일이에요. 무료 도구의 PDF 편집에서 열어 주세요';
+  return '한글 파일(HWP, HWPX)이 아니에요. 다른 파일을 골라 주세요';
+}
+
+export async function openHwp(bytes, progress) {
+  const wrong = wrongFile(bytes);
+  if (wrong) throw new Error(wrong);
+  const { HwpDocument } = await engine(progress);
+  const open = () => {
+    try { return new HwpDocument(bytes); } catch (e) { throw new Error(why(String(e))); }
+  };
+  const first = open();
+  await loadFonts(plainText(first));
+  first.free();
+  return open(); // 글꼴이 준비된 뒤 다시 열어야 줄 폭이 맞음
+}
+
+function why(message) {
+  if (/암호|password|encrypt/i.test(message)) return '암호가 걸린 한글 파일이에요. 한글에서 암호를 푼 뒤 다시 넣어 주세요';
+  if (/UNSUPPORTED_FILE_FORMAT|지원하지 않는/.test(message)) return '한글 파일(HWP, HWPX)이 아니거나 너무 오래된 형식이에요';
+  return '이 파일은 열지 못했어요. 파일이 깨졌거나 아직 지원하지 않는 내용이 있어요';
+}

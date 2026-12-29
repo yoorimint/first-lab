@@ -7,21 +7,13 @@ import { compress, compressTo } from './compress.js';
 import { addNumbers, addWatermark, cleanInfo, contentBox, cropMargins, fitA4, flattenForm, halve, manyUp, toPictures } from './effects.js';
 import { innerImages, readable, readScan, toExcel, toImages, toSlides, toText, toWord } from './extract.js';
 import { qpdf } from './libs.js';
-import { zip } from './office.js';
+import { pack } from './pack.js';
 import { everyN, fileSize, groupName, interleave, parseGroups } from './ranges.js';
 import { change, insertSource, now, picked, pickedIndexes, sources } from './state.js';
 import { blankSource, openPdf, renderPage } from './view.js';
 
 const PDF = 'application/pdf';
 const pdfFile = (name, bytes) => ({ name: `${name}.pdf`, blob: new Blob([bytes], { type: PDF }) });
-
-/** 여러 파일이면 zip 하나로. 낱개(pieces)도 같이 돌려줘서 휴대폰에서는 사진첩·카톡으로 바로 보냄 */
-async function pack(name, files) {
-  if (files.length === 1) return [{ name: `${name}_${files[0].name}`, blob: files[0].blob }];
-  const entries = {};
-  for (const f of files) entries[f.name] = new Uint8Array(await f.blob.arrayBuffer());
-  return [{ name: `${name}.zip`, blob: new Blob([await zip(entries)], { type: 'application/zip' }), note: `파일 ${files.length}개를 한 묶음(zip)으로 담았어요`, pieces: files }];
-}
 
 const radio = (name, label, options, start = options[0][0]) => ({ type: 'radio', name, label, options, start });
 const check = (name, label, start = false) => ({ type: 'check', name, label, start });

@@ -3,48 +3,17 @@ import { setupBoard, drawBoard, nudge } from './board.js';
 import { buildPdf } from './build.js';
 import { openCompare, setupCompare } from './compare.js';
 import { openEditor, setupEditor } from './editor.js';
-import { canShare, isInApp, safeName, savedPlace, saveFile, shareFiles } from './output.js';
-import { fileSize } from './ranges.js';
+import { safeName } from './output.js';
 import { addSources, canUndo, change, editPages, now, onChange, orderFiles, picked, pickedIndexes, replaceAll, sources, startWith, undo } from './state.js';
 import { GROUPS, QUICK, TASKS } from './tasks.js';
+import { askOptions, busy, progress, setupUi, showResult, toast } from './ui.js';
 import { NeedPassword, openImage, openPdf } from './view.js';
 
 const $ = (id) => document.getElementById(id);
 const root = document.querySelector('.pt');
 let job = ''; // 첫 화면에서 고른 일 (큰 단추가 이 일을 함). 파일부터 열었으면 ''
 let waiting = null; // 파일을 고른 뒤 이어서 할 일
-let results = [];
 let unsaved = false;
-
-/* ---------- 알림 ---------- */
-let toastTimer;
-function toast(message, undoable = false, stay = undoable ? 6000 : 4200) {
-  const el = $('toast');
-  el.replaceChildren(message);
-  if (undoable) el.append(Object.assign(document.createElement('button'), { type: 'button', textContent: '되돌리기', onclick: () => { undo(); el.hidden = true; } }));
-  ([...root.querySelectorAll('dialog[open]')].at(-1) ?? root).append(el); // 창이 떠 있으면 그 위에
-  el.hidden = false;
-  clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => { el.hidden = true; root.append(el); }, stay);
-}
-
-const progress = (ratio, label) => {
-  $('busyBar').value = ratio;
-  if (label) $('busyText').textContent = label;
-};
-
-/** 오래 걸리는 일. 두 번 눌러도 한 번만, 실패하면 까닭을 알림 */
-async function busy(label, fn) {
-  if ($('busy').open) return undefined;
-  progress(0, label);
-  $('busy').showModal();
-  try { return await fn(); } catch (e) {
-    $('busy').close();
-    if (!(e instanceof NeedPassword)) toast(/Importing a module|dynamically imported|Failed to fetch/i.test(e.message) ? '필요한 부품을 받지 못했어요. 인터넷 연결을 보고 다시 해 주세요' : e.message || '처리하지 못했어요', false, 9000); // 왜 안 됐는지는 읽을 틈을 줌
-    console.warn(e); // 원인 찾기용
-    return undefined;
-  } finally { if ($('busy').open) $('busy').close(); }
-}
 
 /* ---------- 파일 넣기 ---------- */
 const ANY_FILE = $('file').accept;
@@ -122,51 +91,8 @@ const ctx = {
   originalSize: () => (now.files.every((f) => sources.get(f.id)?.size) ? now.files.reduce((sum, f) => sum + sources.get(f.id).size, 0) : 0),
 };
 
-const touch = matchMedia('(pointer:coarse)').matches;
-const isPhotos = (files) => files.every((f) => f.blob.type.startsWith('image/'));
-/** 보낼 파일: 여러 장이면 zip 대신 낱개로 (받는 앱이 받을 수 있을 때) */
-const toShare = ({ pieces }) => (pieces && canShare(pieces) ? pieces : results);
-
-function showResult(files) {
-  results = files;
-  const [file] = files;
-  const share = toShare(file);
-  const shareable = canShare(share);
-  const photos = shareable && isPhotos(share);
-  const asText = file.text !== undefined;
-  $('doneTitle').textContent = '다 만들었어요';
-  $('donePlace').textContent = '';
-  $('doneName').textContent = asText ? '' : file.name;
-  $('doneInfo').textContent = file.note ?? fileSize(files.reduce((n, f) => n + f.blob.size, 0));
-  $('doneText').hidden = $('doneCopy').hidden = !asText;
-  $('doneText').value = file.text ?? '';
-  $('doneCopy').textContent = '글자 복사하기';
-  $('doneSave').textContent = asText ? '파일로 저장하기' : '저장하기';
-  $('doneShare').hidden = asText || !shareable;
-  $('doneShare').textContent = photos ? '사진첩·카톡으로 보내기' : '카톡·메일로 보내기';
-  mainButton(asText ? 'doneCopy' : photos && touch ? 'doneShare' : 'doneSave');
-  $('doneMore').hidden = file.blob.type !== 'application/pdf' || file.closed;
-  $('doneInApp').hidden = !isInApp();
-  $('done').showModal();
-}
-
-/** 다음에 누를 단추 하나만 빨갛게 */
-function mainButton(id) {
-  for (const b of $('done').querySelectorAll('.pt-actions button')) b.classList.toggle('pt-main', b.id === id);
-}
-
-function saved() {
-  unsaved = false;
-  $('doneTitle').textContent = '저장했어요';
-  $('donePlace').textContent = savedPlace();
-  $('doneSave').textContent = '다시 저장하기';
-  mainButton(null);
-}
-
 /** 방금 만든 PDF 를 펼쳐서 이어서 함 */
-async function goOn() {
-  const [file] = results;
-  $('done').close();
+async function goOn(file) {
   job = '';
   await busy('파일을 여는 중', async () => startWith({ ...await openPdf(new Uint8Array(await file.blob.arrayBuffer()), file.name), size: file.blob.size }));
   $('work').scrollIntoView({ block: 'start' });
@@ -187,7 +113,9 @@ function runTask(id) {
   if (id === 'merge' && now.files.length < 2) { job = id; draw(); pickFiles(id); return; }
   if (task.open === 'compare') { busy('비교하는 중', openCompare); return; }
   if (task.open) { openEditor(now.pages[pickedIndexes()[0] ?? 0], task.open); return; }
-  if (task.fields || task.hint) askOptions(task); else perform(task, {});
+  if (!task.fields && !task.hint) { perform(task, {}); return; }
+  const reach = !task.picks ? '' : picked.size ? `고른 ${picked.size}쪽만 바꿔요.` : now.pages.length > 1 ? `모두 ${now.pages.length}쪽을 바꿔요.` : '';
+  askOptions({ ...task, hint: [task.hint, reach].filter(Boolean).join(' ') }, (values) => perform(task, values));
 }
 
 async function perform(task, values) {
@@ -200,45 +128,6 @@ async function perform(task, values) {
     return () => toast(message ?? `${task.name}: 바꿨어요${now.pages.length !== count ? ` (${now.pages.length}쪽)` : ''}`, task !== TASKS.pick);
   });
   said?.();
-}
-
-function askOptions(task) {
-  const form = $('askForm');
-  const fields = task.fields ?? [];
-  const start = (f) => (typeof f.start === 'function' ? f.start() : f.start);
-  $('askTitle').textContent = task.name;
-  $('askHint').textContent = [task.hint, task.picks && picked.size ? `고른 ${picked.size}쪽만 바꿔요.` : task.picks && now.pages.length > 1 ? `모두 ${now.pages.length}쪽을 바꿔요.` : ''].filter(Boolean).join(' ');
-  $('askGo').textContent = task.button ?? '하기';
-  $('askFields').replaceChildren(...fields.map((f) => fieldRow(f, start(f))));
-  const values = () => Object.fromEntries(fields.map((f) => {
-    const el = form.elements[f.name];
-    return [f.name, f.type === 'check' ? el.checked : f.type === 'number' ? Number(el.value) : el.value];
-  }));
-  const refresh = () => { const v = values(); fields.forEach((f, i) => { $('askFields').children[i].hidden = f.when ? !f.when(v) : false; }); };
-  form.oninput = refresh;
-  refresh();
-  form.onsubmit = (e) => {
-    e.preventDefault();
-    const v = values();
-    const missing = fields.find((f) => f.need && !String(v[f.name]).trim());
-    if (missing) { toast(missing.need); form.elements[missing.name].focus(); return; }
-    $('ask').close();
-    perform(task, v);
-  };
-  $('ask').showModal();
-}
-
-function fieldRow(f, start) {
-  const make = (tag, props = {}, ...kids) => { const el = Object.assign(document.createElement(tag), props); el.append(...kids); return el; };
-  if (f.type === 'radio') {
-    return make('fieldset', {}, make('legend', { textContent: f.label }), ...f.options.map(([value, text]) => make('label', { className: 'pt-choice' }, make('input', { type: 'radio', name: f.name, value, checked: value === start }), make('span', { textContent: text }))));
-  }
-  if (f.type === 'check') return make('label', { className: 'pt-choice' }, make('input', { type: 'checkbox', name: f.name, checked: start }), make('span', { textContent: f.label }));
-  const control = f.type === 'select'
-    ? make('select', { name: f.name }, ...f.options.map(([value, text]) => make('option', { value, textContent: text, selected: value === start })))
-    : make('input', { name: f.name, type: f.type, value: start, placeholder: f.placeholder ?? '', autocomplete: f.type === 'password' ? 'new-password' : 'off' });
-  if (f.type === 'number') { control.min = typeof f.min === 'function' ? f.min() : f.min; control.max = typeof f.max === 'function' ? f.max() : f.max; control.required = true; }
-  return make('label', { className: 'pt-field' }, f.label, control);
 }
 
 /* ---------- 화면 맞추기 ---------- */
@@ -289,6 +178,7 @@ function draw() {
 /* ---------- 이벤트 ---------- */
 const plural = (n) => `${n}쪽`;
 onChange(() => { unsaved = now.pages.length > 0; draw(); });
+setupUi({ undo, saved: () => { unsaved = false; }, more: goOn, close: () => { job = ''; draw(); } });
 setupEditor(toast);
 setupCompare();
 setupBoard($('board'), {
@@ -338,21 +228,8 @@ document.querySelectorAll('[data-picked]').forEach((b) => b.addEventListener('cl
 
 $('file').addEventListener('change', (e) => { const list = [...e.target.files]; e.target.value = ''; takeFiles(list); });
 $('file').addEventListener('cancel', () => { waiting = null; draw(); });
-$('askCancel').addEventListener('click', () => $('ask').close());
 $('menuClose').addEventListener('click', () => $('menu').close());
 $('pwCancel').addEventListener('click', () => $('pwBox').close(''));
-$('doneSave').addEventListener('click', () => { results.forEach(saveFile); saved(); });
-$('doneShare').addEventListener('click', async () => { if (await shareFiles(toShare(results[0]))) unsaved = false; });
-$('doneCopy').addEventListener('click', async () => {
-  $('doneText').select();
-  const done = await navigator.clipboard?.writeText($('doneText').value).then(() => true, () => false) || document.execCommand('copy');
-  $('doneCopy').textContent = done ? '복사했어요' : '글자를 길게 눌러 복사하세요';
-  if (done) unsaved = false;
-});
-$('doneText').addEventListener('input', () => { results = [{ ...results[0], blob: new Blob(['\ufeff', $('doneText').value], { type: 'text/plain' }) }]; $('doneCopy').textContent = '글자 복사하기'; });
-$('doneMore').addEventListener('click', goOn);
-$('doneClose').addEventListener('click', () => { $('done').close(); job = ''; draw(); });
-$('busy').addEventListener('cancel', (e) => e.preventDefault());
 
 let over = 0; // 끌어온 파일이 화면 위에 있을 때만 표시
 const hasFiles = (e) => e.dataTransfer?.types.includes('Files');

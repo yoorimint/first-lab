@@ -10,6 +10,7 @@
  *                없앨 페이지는 removed 에 주소를 적음 → 휴지통으로 (목록에서 빠진 것만 보고 지우면 배포 도중 잘못 지울 수 있음)
  *   <주소>.html  설명 글. {app} 자리에 도구 화면, {files} 자리에 폴더 주소가 들어간다
  *   app.html     도구 화면, tool.css·js/ 모양과 동작 (자료는 방문자 브라우저 안에만 저장, 서버로 안 보냄)
+ *   pages.json 의 uses: ["pdf"] = 그 도구의 모양(tool.css)과 부품(js/)을 같이 씀. {ui} 자리에는 함께 쓰는 창(pdf/ui.html)이 들어간다
  * tools/hub/ 는 도구 화면이 없는 모음 페이지 (type 이 'list'). {list} 자리에 목록이 들어간다.
  *   12/29 운영자 '나중에 계속 만드는 거는 어떻게 할라고' → 위 메뉴에는 '무료 도구' 하나만 두고 늘어나는 도구는 여기로.
  * 워드프레스 페이지에는 [firstlab_tool] 짧은 코드만 저장하고 내용은 파일에서 바로 읽는다 → 파일만 고쳐 올리면 바뀐다.
@@ -40,6 +41,11 @@ function firstlab_tool_pages(): array {
 		}
 	}
 	return $pages;
+}
+
+/** 이 도구가 쓰는 폴더들: 빌려 쓰는 도구(uses) 먼저, 자기 것은 마지막 (모양을 덮어쓸 수 있게) */
+function firstlab_tool_folders( array $page ): array {
+	return array_merge( $page['uses'] ?? array(), array( $page['tool'] ) );
 }
 
 /** 지금 보는 도구 페이지의 주소 (도구 페이지가 아니면 ''). */
@@ -151,26 +157,32 @@ function firstlab_tool_render(): string {
 	if ( 'list' === $page['type'] ) {
 		return str_replace( array( '<h3>', '{list}' ), array( '<h3 class="fl-q">', firstlab_tool_list() ), firstlab_tool_article( $slug ) );
 	}
-	$app  = str_replace( '{type}', esc_attr( $page['type'] ), (string) file_get_contents( firstlab_tools_path( "{$page['tool']}/app.html" ) ) );
+	$app  = str_replace(
+		array( '{type}', '{ui}' ),
+		array( esc_attr( $page['type'] ), (string) file_get_contents( firstlab_tools_path( 'pdf/ui.html' ) ) ),
+		(string) file_get_contents( firstlab_tools_path( "{$page['tool']}/app.html" ) )
+	);
 	$html = str_replace( '<h3>', '<h3 class="fl-q">', firstlab_tool_article( $slug ) ); // 글의 h3 은 모두 질문
 	if ( function_exists( 'firstlab_stack_table' ) ) { // 휴대폰에서 넓은 표를 다른 글처럼 줄마다 상자로 (first-lab-tables.php)
 		$html = preg_replace_callback( '#<figure class="wp-block-table">.*?</figure>#s', static fn( $m ) => firstlab_stack_table( $m[0] ), $html );
 	}
-	return str_replace( '{app}', $app . firstlab_tool_scripts( $page['tool'] ), $html ) . '<h2>다른 무료 도구</h2>' . firstlab_tool_list( $slug );
+	return str_replace( '{app}', $app . firstlab_tool_scripts( $page ), $html ) . '<h2>다른 무료 도구</h2>' . firstlab_tool_list( $slug );
 }
 
 /**
  * 모듈 스크립트. 자바스크립트 파일은 브라우저가 30일 기억하므로 파일마다 내용 번호(?v=)를 붙인다 —
  * 모듈끼리 부르는 주소는 import map 으로 바꾼다 (모르는 옛 브라우저는 번호 없는 주소로 그대로 동작).
  */
-function firstlab_tool_scripts( string $tool ): string {
+function firstlab_tool_scripts( array $page ): string {
 	$map = array();
-	foreach ( glob( firstlab_tools_path( "$tool/js/*.js" ) ) ?: array() as $file ) {
-		$url         = firstlab_tools_url( "$tool/js/" . basename( $file ) );
-		$map[ $url ] = $url . '?v=' . substr( md5_file( $file ), 0, 8 );
+	foreach ( firstlab_tool_folders( $page ) as $tool ) {
+		foreach ( glob( firstlab_tools_path( "$tool/js/*.js" ) ) ?: array() as $file ) {
+			$url         = firstlab_tools_url( "$tool/js/" . basename( $file ) );
+			$map[ $url ] = $url . '?v=' . substr( md5_file( $file ), 0, 8 );
+		}
 	}
 	return '<script type="importmap">' . wp_json_encode( array( 'imports' => $map ), JSON_UNESCAPED_SLASHES ) . '</script>'
-		. '<script type="module" src="' . esc_url( $map[ firstlab_tools_url( "$tool/js/app.js" ) ] ) . '"></script>';
+		. '<script type="module" src="' . esc_url( $map[ firstlab_tools_url( "{$page['tool']}/js/app.js" ) ] ) . '"></script>';
 }
 
 /** 모음 페이지의 도구 목록 (구조화 데이터). */
@@ -244,13 +256,13 @@ if ( function_exists( 'add_action' ) ) {
 			if ( '' === $slug ) {
 				return;
 			}
-			$tool = firstlab_tool_pages()[ $slug ]['tool'];
 			$read = '/assets/readability.css'; // 설명 글은 다른 글과 같은 모양으로
 			wp_enqueue_style( 'firstlab-readability', get_stylesheet_directory_uri() . $read, array(), (string) filemtime( get_stylesheet_directory() . $read ) );
 			wp_enqueue_style( 'firstlab-tool-font', 'https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+KR:wght@400;600;700&display=swap', array(), null ); // phpcs:ignore WordPress.WP.EnqueuedResourceParameters -- 문서 그림에 쓰는 글꼴
-			foreach ( array( 'list.css', "$tool/tool.css" ) as $css ) {
+			$own = array_map( static fn( $tool ) => "$tool/tool.css", firstlab_tool_folders( firstlab_tool_pages()[ $slug ] ) );
+			foreach ( array_merge( array( 'list.css' ), $own ) as $css ) {
 				if ( is_file( firstlab_tools_path( $css ) ) ) {
-					wp_enqueue_style( 'firstlab-tool-' . basename( $css, '.css' ), firstlab_tools_url( $css ), array( 'firstlab-readability' ), substr( md5_file( firstlab_tools_path( $css ) ), 0, 8 ) );
+					wp_enqueue_style( 'firstlab-tool-' . basename( 'list.css' === $css ? 'list' : dirname( $css ) ), firstlab_tools_url( $css ), array( 'firstlab-readability' ), substr( md5_file( firstlab_tools_path( $css ) ), 0, 8 ) );
 				}
 			}
 		},

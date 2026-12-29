@@ -1,0 +1,26 @@
+/* 한글 파일 도구. 나머지 모양은 PDF 도구의 tool.css 를 같이 씀 (pages.json 의 uses) */
+.pt .hw-sheets{display:grid;gap:20px;justify-items:center;margin:0;padding:20px max(12px,4vw) 28px;list-style:none;background:var(--blue)}
+.pt .hw-sheets li{width:100%;max-width:820px;margin:0;padding:0}
+.pt .hw-sheets button{display:block;width:100%;padding:0;border:0;border-radius:0;background:#fff;box-shadow:5px 6px 0 rgb(0 0 0/.22);cursor:text}
+.hw-sheets canvas{display:block;width:100%;height:auto}
+.pt #count{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1 1 200px}
+.pt .hw-paper{cursor:text}
+.hw-paper canvas{position:static}
+.hw-caret{position:absolute;left:0;top:0;width:2px;margin-left:-1px;background:var(--red);animation:hw-blink .55s steps(1,jump-none) infinite alternate;pointer-events:none}
+@keyframes hw-blink{to{opacity:0}}
+.pt .pt-ed-panel #wrText{flex:1 1 220px;width:auto;min-height:44px;padding:9px 11px;font:inherit;font-size:16px;color:var(--ink);background:#fff;border:1px solid var(--line);border-radius:4px}
+
+.pt .pt-ed-panel .pt-warn{flex:1 0 100%;margin:0;color:var(--red);font-weight:700}
+
+/* 인쇄: 문서 쪽만 종이에 꽉 차게 */
+.hw-print{display:none}
+@media print{
+  body.hw-printing>:not(.hw-print){display:none!important}
+  body.hw-printing .hw-print{display:block}
+  .hw-print svg{display:block;width:100vw;height:auto;break-after:page}
+  .hw-print svg:last-child{break-after:auto}
+}
+@media(max-width:599px){
+  .pt .hw-sheets{padding-inline:8px}
+  .pt .pt-ed-panel #wrText{flex-basis:100%}
+}

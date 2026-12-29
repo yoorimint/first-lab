@@ -14,7 +14,7 @@ ROOT = Path(__file__).resolve().parent.parent
 THEME = ROOT / "wordpress" / "themes" / "first-lab"
 TOOLS = THEME / "tools"
 TOOL = TOOLS / "documents"
-APPS = {"documents": r"\.dt|#(pages|items)|post-title", "pdf": r"\.pt|#[a-z]"}  # 도구 폴더 → tool.css 가 건드려도 되는 곳
+APPS = {"documents": r"\.dt|#(pages|items)|post-title", "pdf": r"\.pt|#[a-z]", "hwp": r"\.(pt|hw)\b|\.hw-"}  # 도구 폴더 → tool.css 가 건드려도 되는 곳
 
 
 @unittest.skipUnless(shutil.which("php"), "php 없음")
@@ -59,7 +59,7 @@ class ToolPagesTest(unittest.TestCase):
                 self.assertNotIn("<script", page_html)
                 continue
             imports = json.loads(re.search(r'<script type="importmap">(.*?)</script>', page_html)[1])["imports"]
-            self.assertEqual({Path(u).name for u in imports}, {p.name for p in (TOOLS / page["tool"] / "js").glob("*.js")})
+            self.assertEqual({Path(u).name for u in imports}, {p.name for folder in [*page.get("uses", []), page["tool"]] for p in (TOOLS / folder / "js").glob("*.js")})
             self.assertTrue(all(re.search(r"\?v=[0-9a-f]{8}$", v) for v in imports.values()))
 
     def test_sync_is_safe(self):
@@ -104,7 +104,7 @@ class ToolPagesTest(unittest.TestCase):
 
 class ToolFilesTest(unittest.TestCase):
     def test_calculation(self):
-        for name in ("test_documents_tool.mjs", "test_pdf_tool.mjs"):
+        for name in ("test_documents_tool.mjs", "test_pdf_tool.mjs", "test_hwp_tool.mjs"):
             run = subprocess.run(["node", "--test", str(ROOT / "tests" / name)], capture_output=True, text=True)
             self.assertEqual(run.returncode, 0, run.stdout[-2000:] + run.stderr[-500:])
 
@@ -119,7 +119,7 @@ class ToolFilesTest(unittest.TestCase):
 
     def test_vendor_files_have_licenses(self):
         """가져다 쓴 프로그램은 라이선스 글을 함께 둠. 폴더 이름의 판 번호가 바뀌어야 방문자 브라우저가 새로 받음."""
-        for folder in (TOOLS / "pdf/vendor").iterdir():
+        for folder in TOOLS.glob("*/vendor/*"):
             if folder.is_dir():
                 self.assertRegex(folder.name, r"-\d+\.\d+\.\d+$")
                 self.assertTrue(list(folder.glob("LICENSE*")), f"라이선스 없음: {folder.name}")
@@ -163,7 +163,7 @@ class EasyToUse(unittest.TestCase):
     def test_written_like_a_person(self):
         """12/29 운영자 '전문가가 적는데 초보도 찰떡같이 알아듣게, 요자가 왜 이렇게 많노' → 설명은 합니다체, 표는 견줄 숫자가 있을 때만."""
         for page in (ROOT / "wordpress/themes/first-lab/tools").glob("*/*.html"):
-            if page.name == "app.html":
+            if page.name in ("app.html", "ui.html"):
                 continue
             text = re.sub(r"<h([23])\b.*?</h\1>", "", page.read_text())
             plain = re.sub(r"<[^>]+>", "", text)

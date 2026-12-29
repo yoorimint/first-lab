@@ -1,0 +1,23 @@
+{
+  "hwp": {
+    "type": "all",
+    "uses": ["pdf"],
+    "group": "한글 문서",
+    "title": "한글(HWP) 파일 열기·변환 무료 도구",
+    "menu": "한글(HWP) 파일 열기",
+    "short": "한글 프로그램 없이 보기·빈칸 쓰기·PDF 변환",
+    "seo_title": "HWP 파일 열기·PDF 변환 무료 (한글 없이 보기)",
+    "description": "한글 프로그램이 없어도 HWP·HWPX 파일을 열어 보고, 신청서 빈칸에 글자를 쓰고, PDF·워드·엑셀·사진으로 바꿉니다. 설치와 회원가입이 없고 파일을 서버로 보내지 않습니다.",
+    "app_name": "한글(HWP) 파일 열기·변환 도구",
+    "category": "UtilitiesApplication",
+    "features": [
+      "HWP·HWPX 파일 보기",
+      "HWP를 PDF로 변환",
+      "신청서 빈칸에 글자 쓰기",
+      "워드(DOCX)·엑셀(XLSX)로 변환",
+      "JPG·PNG 사진으로 저장",
+      "HWP와 HWPX 서로 바꾸기",
+      "글자 복사, 인쇄"
+    ]
+  }
+}
