@@ -202,14 +202,14 @@ def already_ran_today(today: str | None = None) -> bool:
         return False
 
 
-def record_collect(state: dict, ok: bool, msg: str, now: datetime | None = None) -> None:
+def record_collect(state: dict, ok: bool, msg: str, now: datetime | None = None, paused: bool = False) -> None:
     """마지막 수집 성공 날짜를 남긴다 (/maintenance keyword_collect → automation/tick.py 가 이틀 넘게 성공 없으면 문제로).
     검색광고 API 가 키를 거부한 날은 연결 점검(naver_ads.diagnose)도 다시 해서 naver_ads_check 를 새로 고친다."""
     now = now or datetime.now()
     kc = dict(state.get("keyword_collect") or {})
-    if ok:
+    if ok and not paused:
         kc["ok_date"] = now.strftime("%Y-%m-%d")
-    kc.update(last_try=now.strftime("%Y-%m-%d %H:%M"), last_ok=ok, last_msg=msg[:200])
+    kc.update(last_try=now.strftime("%Y-%m-%d %H:%M"), last_ok=ok, last_msg=msg[:200], paused=paused)
     state["keyword_collect"] = kc
     if not ok and "검색광고 API" in msg:
         try:
@@ -220,10 +220,27 @@ def record_collect(state: dict, ok: bool, msg: str, now: datetime | None = None)
                                         "checked": now.strftime("%Y-%m-%d %H:%M")}
 
 
+def pause_reason(settings, continuous: bool) -> str:
+    """수집을 쉴 이유 ('' = 수집함). 글을 안 쓰는데 후보만 모을 필요가 없음 (12/29 운영자 '키워드 수집할 필요가 없는데')."""
+    if settings.discover_calls <= 0:
+        return "수집량 0"
+    if not settings.direct_enabled and not continuous:
+        return "글쓰기 꺼짐 ('글 작성 시각 사용'·연속 작성)"
+    return ""
+
+
+def collect(settings, calls: int) -> str:
+    """키워드 수집. 기록에 남길 한 줄."""
+    started = time.time()
+    r = discover(calls, settings.hint_keywords)
+    return (f"오늘의 키워드 수집: API {r['calls']}회, 급상승어 {r['trends']}개 포함, "
+            f"새 키워드 {r['new']:,}개 (보관 {r['total']:,}개, {int(time.time() - started)}초)")
+
+
 def main() -> None:
     """systemd 일일 작업 진입점: 결과를 봇 기록에 남긴다."""
     from .settings import load_settings
-    from .state import add_log, load_state, save_state
+    from .state import add_log, continuous_on, load_state, save_state
 
     parser = argparse.ArgumentParser()
     parser.add_argument("--calls", type=int, help="API 호출 수 (생략 시 설정 페이지 값)")
@@ -233,14 +250,13 @@ def main() -> None:
         print("오늘 수집 완료 → 건너뜀", flush=True)
         return
     settings = load_settings()
-    started = time.time()
+    paused = "" if args.calls else pause_reason(settings, continuous_on())
     try:
-        r = discover(args.calls or settings.discover_calls, settings.hint_keywords)
-        msg = (f"오늘의 키워드 수집: API {r['calls']}회, 급상승어 {r['trends']}개 포함, "
-               f"새 키워드 {r['new']:,}개 (보관 {r['total']:,}개, {int(time.time() - started)}초)")
+        msg = f"키워드 수집 쉼 — {paused}" if paused else collect(settings, args.calls or settings.discover_calls)
         ok = True
-        msg += " / " + _apply_search_console()
-        msg += " / " + _refresh_hub_signals()
+        msg += " / " + _apply_search_console()  # 홈 대표 글도 정하므로 쉴 때도 함
+        if not paused:
+            msg += " / " + _refresh_hub_signals()
     except Exception as e:  # noqa: BLE001
         msg, ok = f"키워드 수집 실패: {e}", False
     print(msg, flush=True)
@@ -257,7 +273,7 @@ def main() -> None:
             failures.append(f"{label} 실패: {str(e)[:150]}")
     state = load_state()  # 수집 중 봇이 바꾼 상태를 덮어쓰지 않도록 다시 읽음
     add_log(state, ok, msg)
-    record_collect(state, ok, msg)
+    record_collect(state, ok, msg, paused=bool(paused))
     try:  # 검색 성과 요약 (/maintenance 'search', bot/search_console.record)
         from .search_console import record as record_search
         line = record_search(state)

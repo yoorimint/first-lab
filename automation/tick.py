@@ -68,6 +68,8 @@ def keyword_line(collect: dict, ads: dict, now: datetime, max_days: int = 2) -> 
     """키워드 수집 한 줄 + 문제 (11/9: 검색광고 API 403 이 11/7 부터 '새 키워드 0개 성공'으로 찍혀 아무도 몰랐음).
     마지막 성공이 max_days 일보다 오래됐거나 검색광고 API 점검이 실패면 문제."""
     ok_date = collect.get("ok_date") or ""
+    if collect.get("paused"):  # 글쓰기를 꺼서 일부러 쉬는 중 (bot/discover.pause_reason)
+        return f"{collect.get('last_msg') or '키워드 수집 쉼'} · 마지막 성공 {ok_date or '-'}", None
     api = "-" if not ads else ("정상" if ads.get("ok") else f"실패 HTTP {ads.get('status')} {str(ads.get('message', ''))[:80]}")
     line = f"키워드 수집: 마지막 성공 {ok_date or '-'} · 검색광고 API {api} ({ads.get('checked', '-')})"
     bad = None

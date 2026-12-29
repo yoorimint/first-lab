@@ -921,6 +921,45 @@ class KeywordCollectFailureTest(unittest.TestCase):
         _, bad = keyword_line({"ok_date": "2026-11-08"}, {"ok": True}, datetime(2026, 11, 9, 12))
         self.assertIsNone(bad)
 
+    def test_paused_when_writing_off_or_zero(self):
+        """12/29 운영자: 글을 안 쓰면 키워드 수집도 필요 없음. 쉬는 동안은 '오래 성공 없음' 문제로 잡지 않음."""
+        from datetime import datetime
+        from bot import discover
+        from bot.settings import BotSettings
+        sys.path.insert(0, str(ROOT / "automation"))
+        from tick import keyword_line
+
+        def reason(continuous=False, **raw):
+            return discover.pause_reason(BotSettings.from_option(raw, {}), continuous)
+        self.assertEqual(reason(direct_enabled=1, discover_calls=2000), "")
+        self.assertEqual(reason(direct_enabled=0, discover_calls=2000, continuous=True), "")
+        self.assertIn("글쓰기 꺼짐", reason(direct_enabled=0, discover_calls=2000))
+        self.assertIn("수집량 0", reason(direct_enabled=1, discover_calls=0))
+        self.assertEqual(BotSettings.from_option({"competition_checks": 0}, {}).competition_checks, 0)
+        self.assertEqual(BotSettings.from_option({"discover_calls": ""}, {}).discover_calls, 300)
+        state = {"keyword_collect": {"ok_date": "2026-12-29"}}
+        discover.record_collect(state, True, "키워드 수집 쉼 — 글쓰기 꺼짐", datetime(2027, 1, 10, 4), paused=True)
+        self.assertEqual(state["keyword_collect"]["ok_date"], "2026-12-29")
+        self.assertIsNone(keyword_line(state["keyword_collect"], {"ok": True}, datetime(2027, 1, 10, 12))[1])
+
+    def test_paused_run_does_not_collect(self):
+        from bot import discover, settings as settings_module, state as state_module
+        stop = settings_module.BotSettings.from_option({"direct_enabled": 0}, {})
+        with tempfile.TemporaryDirectory() as tmp, \
+                mock.patch.object(discover, "STAMP_FILE", Path(tmp) / "stamp"), \
+                mock.patch.object(sys, "argv", ["discover"]), \
+                mock.patch.object(settings_module, "load_settings", return_value=stop), \
+                mock.patch.object(state_module, "continuous_on", return_value=False), \
+                mock.patch.object(discover, "discover") as collect, \
+                mock.patch.object(discover, "_refresh_hub_signals") as hub, \
+                mock.patch.object(discover, "_apply_search_console", return_value="서치콘솔"), \
+                mock.patch.object(discover.importlib, "import_module", side_effect=RuntimeError("끝")), \
+                mock.patch.object(state_module, "load_state", side_effect=SystemExit):
+            with self.assertRaises(SystemExit):
+                discover.main()
+        collect.assert_not_called()
+        hub.assert_not_called()
+
 
 class SimilarTopicTest(unittest.TestCase):
     def run_similar(self, keyword, slugs):

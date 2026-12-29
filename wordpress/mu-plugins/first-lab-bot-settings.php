@@ -24,7 +24,7 @@ function firstlab_bot_fields(): array {
 			'help'    => '두 방식은 쓰는 사람·지시서(automation/daily-writer.md)·검수 관문·발행 방식(초안/바로/예약)·글 작성 시각·연속 작성·지금 글 1개 만들기·매일 점검이 모두 같고, 요금만 다름. 월정액: Claude 구독 사용량 (API 요금 없음). API 봇: 서버가 같은 작업을 Claude Code 로 돌리고 아래 Claude API 키로 요금이 나감 — \'API 봇 사용\' 을 켜고 AI 제공사를 Anthropic Claude 로. 따로 넣을 것은 Claude API 키뿐. 저장소를 고치는 일(대기 글 검수 결과 반영·계산기 새로 만들기·연초 기준값)도 함: 서버가 검사한 뒤 GitHub 배포 작업이 15분 안에 같은 검사를 한 번 더 하고 main 에 올림 (새 글은 바로 올라감). 다른 점: 서버 메모리(2GB) 때문에 한 번에 1편씩 (2번 작성자 없음 — 연속 작성은 한 편 끝나면 바로 다음 편), 매일 점검 보고는 휴대폰 알림 대신 문제가 있을 때만 GitHub 메일(Health check)·전문은 봇 기록',
 		),
 		'maint_times'    => array( 'label' => '매일 점검 시각', 'type' => 'text', 'default' => '06:10', 'help' => '두 방식 모두: 이 시각에 Claude 가 서버 기록(실행 실패·연속 작성 자동 정지·검수 보류)을 점검. 월정액은 휴대폰 알림, API 봇은 보고 전문을 봇 기록에 남기고 문제가 있으면 GitHub 메일(Health check 실패)로 알림. 비우면 안 함' ),
-		'direct_enabled' => array( 'label' => '글 작성 시각 사용', 'type' => 'checkbox', 'default' => 1, 'help' => '끄면 아래 시각에 자동으로 쓰지 않음 (연속 작성·지금 글 1개 만들기는 그대로 동작)' ),
+		'direct_enabled' => array( 'label' => '글 작성 시각 사용', 'type' => 'checkbox', 'default' => 1, 'help' => '끄면 아래 시각에 자동으로 쓰지 않고 키워드 수집도 쉼 (연속 작성·지금 글 1개 만들기는 그대로 동작)' ),
 		'direct_times'   => array( 'label' => '글 작성 시각', 'type' => 'textarea', 'default' => '07:40', 'help' => '한 줄에 하나 (줄 수 = 하루 작성 편수, 예: 07:40 과 13:40 두 줄이면 하루 2편). 두 방식 모두 같은 글쓰기 작업 (월정액: 서버에 Claude 예약 작업 토큰 필요, API 봇: API 봇 사용 켜짐). API 봇이 앞 글을 쓰는 중이면 끝난 뒤 시작 (3시간 안). 연속 작성 중에는 쉼. 공개는 발행 방식을 따름' ),
 		'enabled'        => array( 'label' => 'API 봇 사용', 'type' => 'checkbox', 'default' => 0, 'help' => '글 작성 방식이 API 봇일 때만 의미 있음 (요금 스위치): 켜야 글 작성 시각·연속 작성·지금 글 1개 만들기·매일 점검이 Claude API 키로 실행됨. 끄면 아무것도 쓰지 않고 봇 기록에 이유를 남김. 공개(발행 방식·예약 공개)와는 상관없음' ),
 		'post_status'    => array(
@@ -56,7 +56,7 @@ function firstlab_bot_fields(): array {
 		'cf_api_token'   => array( 'label' => 'Cloudflare API 토큰', 'type' => 'secret' ),
 		'hint_keywords'  => array( 'label' => '우선 주제 (선택)', 'type' => 'textarea', 'default' => '', 'help' => '비워두면 분야 상관없이 자동 발굴. 입력하면 이 단어가 들어간 키워드를 먼저 씀 (한 줄에 하나)' ),
 		'competition_checks' => array( 'label' => '하루 경쟁도 조회 수', 'type' => 'number', 'default' => 15, 'min' => 0, 'max' => 400, 'help' => 'Gemini 구글 검색 연동(무료 한도 내)으로 후보 키워드의 구글 상위 사이트를 확인. Gemini 키 필요' ),
-		'discover_calls' => array( 'label' => '하루 키워드 수집량', 'type' => 'number', 'default' => 300, 'min' => 100, 'max' => 2000, 'help' => '네이버 키워드 도구 호출 수 (무료). 매일 급상승어 + 씨앗 단어 전부(약 80회) + 나머지는 롱테일 조합 탐색' ),
+		'discover_calls' => array( 'label' => '하루 키워드 수집량', 'type' => 'number', 'default' => 300, 'min' => 0, 'max' => 2000, 'help' => '네이버 키워드 도구 호출 수 (무료). 0 = 수집 안 함. 글 작성 시각 사용과 연속 작성을 모두 끄면 수집도 저절로 쉼. 매일 급상승어 + 씨앗 단어 전부(약 80회) + 나머지는 롱테일 조합 탐색' ),
 		'min_volume'     => array( 'label' => '최소 월간 검색량', 'type' => 'number', 'default' => 500, 'min' => 0, 'max' => 10000000 ),
 		'max_volume'     => array( 'label' => '최대 월간 검색량', 'type' => 'number', 'default' => 30000, 'min' => 0, 'max' => 10000000 ),
 		'blocked_words'  => array( 'label' => '추가 금지어', 'type' => 'textarea', 'default' => '', 'help' => '한 줄에 하나. 기본 금지어(의료·장소·쇼핑)에 추가됨' ),

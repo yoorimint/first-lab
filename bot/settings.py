@@ -40,6 +40,12 @@ def _times(text: str) -> list[str]:
     return sorted(times)
 
 
+def _number(raw: dict, key: str, default: int) -> int:
+    """비어 있으면 기본값, 0 은 0 그대로 ('안 함'을 고른 것 — 12/29 0 으로 저장해도 기본값으로 돌아가던 것)."""
+    value = raw.get(key)
+    return default if value in (None, "") else int(value)
+
+
 @dataclass
 class BotSettings:
     write_mode: str = "direct"  # direct = 월정액(Claude 예약 작업) | bot = API 봇(서버 안 같은 작업, bot/api_writer.py)
@@ -88,7 +94,7 @@ class BotSettings:
             provider=provider,
             model=(raw.get("model") or "").strip(),
             hint_keywords=_lines(raw.get("hint_keywords", "")),
-            discover_calls=int(raw.get("discover_calls") or 300),
+            discover_calls=_number(raw, "discover_calls", 300),
             min_volume=int(raw.get("min_volume") or 0),
             max_volume=int(raw.get("max_volume") or 0),
             blocked_words=_lines(raw.get("blocked_words", "")),
@@ -97,7 +103,7 @@ class BotSettings:
             persona=raw.get("persona") or "",
             api_key=(raw.get(wp_field) or "").strip() or secrets.get(env_name, ""),
             gemini_key=(raw.get("gemini_key") or "").strip() or secrets.get("GEMINI_API_KEY", ""),
-            competition_checks=int(raw.get("competition_checks") or 15),
+            competition_checks=_number(raw, "competition_checks", 15),
             daily_cost_cap=float(raw.get("daily_cost_cap") if raw.get("daily_cost_cap") not in (None, "") else 3),
             cf_account_id=(raw.get("cf_account_id") or "").strip() or secrets.get("CF_ACCOUNT_ID", ""),
             cf_api_token=(raw.get("cf_api_token") or "").strip() or secrets.get("CF_API_TOKEN", ""),
