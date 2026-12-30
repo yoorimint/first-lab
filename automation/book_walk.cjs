@@ -133,16 +133,16 @@ const squash = (text) => text.replace(/\s/g, '');
       queue.push([`표지 사진 ${end} ${kind}`, await save()]);
     }
   }
-  for (const [name, keys, extra] of [['모두 켬', ['indent', 'gap', 'both', 'colophon'], { publisher: '봄 & 여름', isbn: '9791100000007' }], ['모두 끔', [], {}], ['판권만', ['colophon'], {}], ['틀린 ISBN', ['colophon'], { isbn: '12345' }]]) {
+  for (const [name, keys, extra] of [['모두 켬', ['indent', 'gap', 'both', 'colophon'], { publisher: '봄 & 여름', isbn: '979-11-00000-00-7 03810' }], ['모두 끔', [], {}], ['판권만', ['colophon'], {}], ['틀린 ISBN', ['colophon'], { isbn: '12345' }]]) {
     await page.click('#shape');
     for (const key of ['indent', 'gap', 'both', 'colophon']) await page.setChecked(`#ask input[name="${key}"]`, keys.includes(key));
     for (const [key, value] of Object.entries({ publisher: '', isbn: '', ...extra })) if (keys.includes('colophon')) await page.fill(`#ask input[name="${key}"]`, value);
     await page.click('#askGo');
-    if (extra.isbn && extra.isbn.length !== 13) { check('틀린 ISBN: 창에 남아 고칠 수 있음', await page.isVisible('#ask input[name="isbn"]')); await page.fill('#ask input[name="isbn"]', ''); await page.click('#askGo'); }
+    if (extra.isbn && extra.isbn.length < 13) { check('틀린 ISBN: 창에 남아 고칠 수 있음', await page.isVisible('#ask input[name="isbn"]')); await page.fill('#ask input[name="isbn"]', ''); await page.click('#askGo'); }
     const file = await save();
     queue.push([`모양 ${name}`, file]);
     check(`모양 ${name}: 판권`, execFileSync('unzip', ['-l', file]).toString().includes('colophon') === keys.includes('colophon'));
-    if (extra.isbn) check(`모양 ${name}: ISBN`, /urn:isbn:9791100000007/.test(inside(file, 'OEBPS/content.opf')) === (extra.isbn.length === 13));
+    if (extra.isbn) check(`모양 ${name}: ISBN`, /urn:isbn:9791100000007/.test(inside(file, 'OEBPS/content.opf')) === (extra.isbn.length >= 13));
   }
   judge(queue.splice(0));
 

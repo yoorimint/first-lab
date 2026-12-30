@@ -13,7 +13,7 @@
 
   <section id="work" class="pt-work" aria-label="책 고치기" hidden>
     <div class="bk-head">
-      <button type="button" id="cover" class="bk-cover" aria-expanded="false" aria-controls="covers"><canvas id="coverShow" width="240" height="384"></canvas><span>표지 바꾸기</span></button>
+      <button type="button" id="cover" class="bk-cover" aria-expanded="false" aria-controls="covers"><canvas id="coverShow" width="480" height="768"></canvas><span>표지 바꾸기</span></button>
       <div class="bk-names">
         <label class="pt-field">책 제목<input type="text" id="title" autocomplete="off" maxlength="200"></label>
         <label class="pt-field">지은이<input type="text" id="author" autocomplete="off" maxlength="100" placeholder="안 적어도 돼요"></label>
@@ -27,6 +27,7 @@
         <label class="pt-field">장 나누기<select id="way"></select></label>
         <label class="pt-field" id="wordBox" hidden>장 제목이 시작하는 말<input type="text" id="word" autocomplete="off" placeholder="예: Chapter, ■, 이야기"></label>
         <ol id="toc"></ol>
+        <button type="button" id="tocAll" aria-expanded="false" aria-controls="toc" hidden>목차 모두 펼치기</button>
       </div>
       <div class="bk-read">
         <div class="bk-turn"><button type="button" id="prev">앞 장</button><button type="button" id="rename">제목 고치기</button><button type="button" id="merge">앞 장에 붙이기</button><button type="button" id="dropAll">이 장 빼기</button><button type="button" id="next">다음 장</button></div>

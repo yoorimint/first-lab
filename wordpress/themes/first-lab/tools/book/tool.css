@@ -5,7 +5,8 @@
 .bk-head{display:flex;gap:16px;align-items:flex-start;padding:16px max(12px,4vw) 14px}
 .pt .bk-cover{flex:none;flex-direction:column;gap:6px;padding:8px}
 .bk-cover canvas{display:block;width:96px;height:154px;border:1px solid var(--line)}
-.bk-names{flex:1;display:grid;gap:12px;max-width:560px}
+.bk-cover[aria-expanded=true] canvas{width:min(230px,42vw);height:auto;aspect-ratio:5/8}
+.bk-names{flex:1;min-width:0;display:grid;gap:12px;max-width:560px}
 .bk-covers{scroll-margin-bottom:150px;display:flex;flex-wrap:wrap;gap:10px;padding:0 max(12px,4vw) 14px}
 .pt .bk-covers button{flex-direction:column;gap:6px;padding:8px;font-size:14px}
 .pt .bk-covers button[aria-pressed=true]{background:#fff;color:var(--ink);box-shadow:0 0 0 3px var(--blue)}
@@ -30,10 +31,12 @@
 .bk-page{height:62vh;margin:0 14px 14px;overflow:auto;background:#fffdf7;border-radius:3px;box-shadow:4px 5px 0 rgb(0 0 0/.22);overscroll-behavior:contain}
 .bk-spot{position:sticky;bottom:74px;margin:-14px 14px 14px;display:flex;flex-wrap:wrap;gap:6px;padding:12px;background:#ffe14d;border-radius:0 0 3px 3px}
 .bk #doneInfo{white-space:pre-line}
+@media(min-width:821px){.pt #tocAll{display:none}}
 @media(max-width:820px){
   .bk-desk{grid-template-columns:1fr}
   .bk-toc{max-height:none;padding:14px 12px 0}
   .bk .bk-toc ol{max-height:236px;border-bottom:1px solid var(--line);padding:0}
+  .bk .bk-toc ol.is-all{max-height:none}
   .bk-read{margin-top:14px}
 }
 @media(max-width:640px){

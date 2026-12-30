@@ -100,7 +100,7 @@ export function bookFiles({ title, author = '', publisher = '', isbn = '', price
   const nav = (list) => `<ol>\n${list.map(({ title: t, href, kids }) => `<li><a href="${href}">${esc(t)}</a>${kids.length ? `\n${nav(kids)}` : ''}</li>`).join('\n')}\n</ol>`;
   const first = toc[0].href;
   put('nav.xhtml', page('차례', `<nav epub:type="toc" id="toc"><h1>차례</h1>\n${nav(nodes)}\n</nav>\n<nav epub:type="landmarks" hidden="hidden"><ol>${cover ? '<li><a epub:type="cover" href="cover.xhtml">표지</a></li>' : ''}<li><a epub:type="bodymatter" href="${first}">본문</a></li></ol></nav>`, lang), XHTML, { name: 'nav', props: 'nav' });
-  const uid = isbn ? `urn:isbn:${isbn.replace(/\D/g, '')}` : `urn:uuid:${id}`;
+  const uid = isbn ? `urn:isbn:${isbn.replace(/\D/g, '').slice(0, 13)}` : `urn:uuid:${id}`;
   let order = 0;
   const points = (list) => list.map(({ title: t, href, kids }) => { order += 1; return `<navPoint id="n${order}" playOrder="${order}"><navLabel><text>${esc(t)}</text></navLabel><content src="${href}"/>${points(kids)}</navPoint>`; }).join('\n');
   put('toc.ncx', `<?xml version="1.0" encoding="UTF-8"?>

@@ -82,6 +82,8 @@ async function begin(parts) {
   $('author').value = book.author;
   $('way').value = book.way = 'auto';
   $('word').value = '';
+  $('other').textContent = '처음으로';
+  $('toc').classList.remove('is-all');
   $('wordBox').hidden = $('covers').hidden = true;
   $('cover').setAttribute('aria-expanded', 'false');
   chapters = chaptersOf(book.blocks, book.cuts);
@@ -114,7 +116,15 @@ function refresh() {
   const named = chapters.filter(({ title }) => title).length;
   $('count').textContent = named ? `목차 ${named}개` : '나누지 않은 한 편';
   $('toc').replaceChildren(...chapters.map((chapter, i) => make('li', { className: ['is-top', 'is-top', 'is-deep', 'is-deeper'][deepest() > 1 ? chapter.level : 0] ?? '' }, make('button', { type: 'button', onclick: () => go(i) }, chapter.title || (chapters.length > 1 ? '(맨 앞 글)' : '(책 전체)'), ' ', make('small', { textContent: sizeOf(chapter) })))));
+  $('tocAll').hidden = $('toc').scrollHeight <= $('toc').clientHeight + 4 && !$('toc').classList.contains('is-all');
+  unfold($('toc').classList.contains('is-all'));
   showPage();
+}
+/** 휴대폰에서는 목차를 몇 줄만 보이고, 누르면 모두 */
+function unfold(all) {
+  $('toc').classList.toggle('is-all', all);
+  $('tocAll').setAttribute('aria-expanded', String(all));
+  $('tocAll').textContent = all ? '목차 접기' : `목차 ${chapters.length}개 모두 펼치기`;
 }
 const deepest = () => Math.max(1, ...chapters.map(({ level }) => level));
 const lettersIn = (chapter) => chapter.blocks.reduce((sum, i) => sum + book.blocks[i].text.length, 0);
@@ -234,9 +244,9 @@ async function showCover() {
   drawing += 1;
   const mine = drawing;
   const ctx = $('coverShow').getContext('2d');
-  if (book.look === NO_COVER) { ctx.fillStyle = '#eef1f7'; ctx.fillRect(0, 0, 240, 384); ctx.fillStyle = '#5b606b'; ctx.font = '26px sans-serif'; ctx.textAlign = 'center'; ctx.fillText('표지 없음', 120, 200); } else {
-    const canvas = await coverOf(book.look, 240);
-    if (mine === drawing) ctx.drawImage(canvas, 0, 0, 240, 384);
+  if (book.look === NO_COVER) { ctx.fillStyle = '#eef1f7'; ctx.fillRect(0, 0, 480, 768); ctx.fillStyle = '#5b606b'; ctx.font = '52px sans-serif'; ctx.textAlign = 'center'; ctx.fillText('표지 없음', 240, 400); } else {
+    const canvas = await coverOf(book.look, 480);
+    if (mine === drawing) ctx.drawImage(canvas, 0, 0, 480, 768);
   }
   if (!$('covers').hidden) await showLooks(mine);
 }
@@ -281,10 +291,10 @@ function shape() {
     showCover();
   });
 }
-/** 978·979 로 시작하는 13자리와 마지막 확인 숫자 */
+/** 978·979 로 시작하는 13자리와 마지막 확인 숫자. 뒤에 붙는 부가기호 다섯 자리는 있어도 됨 */
 function goodIsbn(text) {
   const n = text.replace(/[\s-]/g, '');
-  return /^97[89]\d{10}$/.test(n) && [...n].reduce((sum, d, i) => sum + d * (i % 2 ? 3 : 1), 0) % 10 === 0;
+  return /^97[89]\d{10}(\d{5})?$/.test(n) && [...n.slice(0, 13)].reduce((sum, d, i) => sum + d * (i % 2 ? 3 : 1), 0) % 10 === 0;
 }
 const EPUB = 'application/epub+zip';
 const COVERS = { jpg: 'jpg', png: 'png' };
@@ -318,7 +328,7 @@ function save() {
 /** 받은 책을 어디서 읽는지 (쓰는 기기에 맞게) */
 function whereToRead() {
   if (/iPhone|iPad/.test(navigator.userAgent) || (/Mac/.test(navigator.userAgent) && navigator.maxTouchPoints > 1)) return "'파일' 앱에서 이 책을 누르면 '도서' 앱으로 열려요";
-  if (/Android/.test(navigator.userAgent)) return "'Google Play 북' 앱에 올리면 읽을 수 있어요";
+  if (/Android/.test(navigator.userAgent)) return "읽는 법: '내 파일' 앱의 다운로드에서 이 책을 누르고 'Play 북'을 골라요. 'Play 북'이 안 보이면 그 앱의 설정에서 'PDF 업로드 사용'을 켜요";
   return "휴대폰으로 보내서 아이폰은 '도서', 안드로이드는 'Google Play 북' 앱으로 읽어요. 전자책 단말기는 컴퓨터에 선으로 이어 책 폴더에 넣어요";
 }
 const sizeText = (n) => (n < 1e6 ? `${Math.max(1, Math.round(n / 1000))}KB` : `${(n / 1e6).toFixed(1)}MB`);
@@ -362,10 +372,11 @@ function leave() {
 $('file').accept = ACCEPT;
 $('way').append(...Object.entries(WAYS).map(([value, textContent]) => make('option', { value, textContent })));
 $('open').addEventListener('click', () => choose());
-$('more').addEventListener('click', () => choose(true));
+$('more').addEventListener('click', () => choose(!book.sample));
 $('file').addEventListener('change', () => { const files = [...$('file').files]; $('file').value = ''; take(files); }); // 같은 파일을 또 고를 수 있게 비움
-$('sample').addEventListener('click', async () => { await pasted(SAMPLE.text, SAMPLE.name.replace(/\.txt$/, '')); book.sample = true; });
+$('sample').addEventListener('click', async () => { await pasted(SAMPLE.text, SAMPLE.name.replace(/\.txt$/, '')); book.sample = true; $('other').textContent = '내 글로 만들기'; });
 $('paste').addEventListener('click', () => askOptions({ name: '글 붙여 넣기', button: '책으로 만들기', fields: [{ name: 'title', type: 'text', label: '책 제목', start: '', need: '책 제목을 적어 주세요' }, { name: 'text', type: 'area', label: '글', start: '', need: '글을 붙여 넣어 주세요' }] }, ({ title, text }) => pasted(text, title.trim())));
+$('tocAll').addEventListener('click', () => unfold(!$('toc').classList.contains('is-all')));
 $('other').addEventListener('click', () => (book.sample ? leave() : askOptions({ name: '처음으로 돌아갈까요?', hint: '저장한 파일은 그대로 있고, 저장하지 않은 것만 사라져요.', button: '처음으로' }, leave)));
 $('cover').addEventListener('click', async () => { $('covers').hidden = !$('covers').hidden; $('cover').setAttribute('aria-expanded', String(!$('covers').hidden)); await showCover(); if (!$('covers').hidden) $('covers').scrollIntoView({ block: 'nearest' }); });
 $('coverFile').addEventListener('change', () => { takeCover($('coverFile').files[0]); $('coverFile').value = ''; });

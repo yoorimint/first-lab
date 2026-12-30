@@ -39,7 +39,7 @@ export async function fromEpub(bytes, shelf, mark) {
   const coverItem = [...items.values()].find(({ props }) => /cover-image/.test(props)) ?? items.get(coverId);
   const cover = coverItem && /^image\/(jpeg|png|gif|webp)/.test(coverItem.type) ? files[coverItem.path] ?? null : null;
 
-  const isbn = all(opf, 'identifier').map((one) => one.textContent.replace(/[^\d]/g, '')).find((n) => /^97[89]\d{10}$/.test(n)) ?? '';
+  const isbn = all(opf, 'identifier').map((one) => one.textContent.replace(/[^\d]/g, '').slice(0, 13)).find((n) => /^97[89]\d{10}$/.test(n)) ?? '';
   const info = { publisher: meta('publisher'), isbn };
   let colophon = false;
   const names = new Map(); // 그림 자리 → 이름
