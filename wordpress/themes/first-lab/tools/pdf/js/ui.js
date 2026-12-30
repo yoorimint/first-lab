@@ -210,7 +210,9 @@ export function setupUi(hooks) {
     if (!picked()) $('doneText').select();
     const done = await navigator.clipboard?.writeText(picked()).then(() => true, () => false) || document.execCommand('copy');
     $('doneCopy').textContent = done ? '복사했어요' : '글자를 길게 눌러 복사하세요';
-    if (done) on.saved();
+    if (!done) return;
+    on.saved();
+    $('donePlace').textContent = touch ? '카톡이나 메일의 글칸을 길게 눌러 붙여 넣으세요' : '붙여 넣을 곳에서 Ctrl+V 를 누르세요';
   });
   $('doneText').addEventListener('select', () => { if (document.activeElement === $('doneText')) $('doneCopy').textContent = picked() === $('doneText').value ? COPY_ALL : '고른 글자만 복사하기'; });
   $('doneText').addEventListener('input', () => { results = [{ ...results[0], blob: new Blob(['\ufeff', $('doneText').value], { type: 'text/plain' }) }]; $('doneCopy').textContent = COPY_ALL; });

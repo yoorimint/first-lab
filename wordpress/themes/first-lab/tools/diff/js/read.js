@@ -2,16 +2,17 @@
 import { decode } from '../../pdf/js/decode.js';
 import { readable } from '../../pdf/js/extract.js';
 import { toLines, toRuns } from '../../pdf/js/text.js';
-import { NeedPassword, openPdf, tick } from '../../pdf/js/view.js';
+import { NeedPassword, openImage, openPdf, tick } from '../../pdf/js/view.js';
 import { readHwp } from '../../hwp/js/engine.js';
 import { inOrder, openPackage } from '../../translate/js/office.js';
 import { fromPages, joinCells, plain, rowText, tidy } from './paras.js';
 import { openWord } from './word.js';
 
 const A = 'http://schemas.openxmlformats.org/drawingml/2006/main';
-export const ACCEPT = '.hwp,.hwpx,.docx,.docm,.dotx,.pdf,.pptx,.ppsx,.txt,.md,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/vnd.openxmlformats-officedocument.presentationml.presentation,text/plain';
+export const ACCEPT = '.hwp,.hwpx,.docx,.docm,.dotx,.pdf,.pptx,.ppsx,.txt,.md,image/*,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/vnd.openxmlformats-officedocument.presentationml.presentation,text/plain';
 
-const ELSE = { xls: '엑셀끼리는 무료 도구의 엑셀 파일 합치기에서 견줄 수 있어요', doc: '옛 워드 파일(.doc)이에요. 워드에서 .docx 로 저장한 뒤 넣어 주세요', ppt: '옛 파워포인트 파일(.ppt)이에요. .pptx 로 저장한 뒤 넣어 주세요', lock: '암호가 걸린 파일이에요. 원래 프로그램에서 암호를 푼 뒤 넣어 주세요' };
+const ELSE = { xls: '엑셀 파일은 표 전체를 줄마다 맞춰 봐야 해서 엑셀 도구에서 비교해요', doc: '옛 워드 파일(.doc)이에요. 워드에서 .docx 로 저장한 뒤 넣어 주세요', ppt: '옛 파워포인트 파일(.ppt)이에요. .pptx 로 저장한 뒤 넣어 주세요', lock: '암호가 걸린 파일이에요. 원래 프로그램에서 암호를 푼 뒤 넣어 주세요' };
+const GO = { xls: ['엑셀 도구 열기', '/excel/'] };
 /** 이름이 아니라 내용으로 가림 (카톡·메일로 받은 파일은 확장자가 틀리기도 함) */
 export function kindOf(bytes) {
   const latin = (from, to) => { let out = ''; for (const c of bytes.subarray(from, to)) out += String.fromCharCode(c); return out; };
@@ -32,13 +33,13 @@ export function kindOf(bytes) {
 
 export async function readDoc(file, more) {
   if (!file.size) throw new Error('속이 빈 파일이에요. 다른 파일을 골라 주세요');
-  if (/^(image|audio|video)\//.test(file.type)) throw new Error(/^image/.test(file.type) ? '사진은 바로 못 견줘요. PDF 도구에서 사진을 PDF로 만들어 넣어 주세요' : '문서가 아니에요. 한글, 워드, PDF 파일을 골라 주세요');
+  if (/^(audio|video)\//.test(file.type)) throw new Error('문서가 아니에요. 한글, 워드, PDF 파일을 골라 주세요');
   const bytes = new Uint8Array(await file.arrayBuffer());
-  const kind = kindOf(bytes);
-  if (ELSE[kind]) throw new Error(ELSE[kind]);
+  const kind = /^image\//.test(file.type) ? 'photo' : kindOf(bytes);
+  if (ELSE[kind]) throw Object.assign(new Error(ELSE[kind]), { go: GO[kind] });
   if (kind === 'zip') throw new Error('문서가 아니라 압축 파일이에요. 풀어서 문서만 넣어 주세요');
   let got;
-  try { got = await READ[kind](bytes, { name: file.name, ...more }); } catch (e) {
+  try { got = await READ[kind](bytes, { name: file.name, file, ...more }); } catch (e) {
     throw /[가-힣]/.test(e.message) || e.stopped ? e : Object.assign(new Error('파일 속을 읽지 못했어요. 원래 프로그램에서 다시 저장한 뒤 넣어 주세요'), { cause: e });
   }
   if (!got.paras.length) throw new Error('읽을 수 있는 글이 없는 파일이에요');
@@ -56,6 +57,7 @@ const READ = {
   docx: openWord,
   pptx: readSlides,
   pdf: readPdf,
+  photo: async (_, { file, progress }) => readPages(await openImage(file), file.name, progress),
 };
 
 /* ---------- 파워포인트 ---------- */
@@ -89,11 +91,14 @@ async function readPdf(bytes, { name, askPassword, progress }) {
       if (password === null || password === undefined) throw Object.assign(new Error('stop'), { stopped: true });
     }
   }
+  return readPages(source, name, progress);
+}
+async function readPages(source, name, progress) {
   const pages = await pagesOf(source, (r) => progress(r, 'PDF 를 읽는 중'));
   if (pages.some((lines) => lines.length)) return { paras: fromPages(pages) };
   const read = await readable(source, (r, label) => progress(r, label ?? '사진 속 글자를 읽는 중'));
-  if (!read) throw new Error('이 PDF 에서 읽을 수 있는 글을 찾지 못했어요');
-  return { paras: fromPages(await pagesOf(await openPdf(read, name), () => {})), note: '사진으로 된 PDF 라 글자를 읽어서 견줬어요. 잘못 읽은 글자가 달라진 곳으로 나올 수 있어요' };
+  if (!read) throw new Error('읽을 수 있는 글을 찾지 못했어요. 글자가 또렷하게 나온 사진이나 파일을 넣어 주세요');
+  return { paras: fromPages(await pagesOf(await openPdf(read, name), () => {})), scan: true, note: '사진 속 글자를 읽어서 견줬어요. 잘못 읽은 글자가 달라진 곳으로 나올 수 있으니, 저장하기 전에 원본과 맞춰 보세요' };
 }
 async function pagesOf(source, progress) {
   const out = [];

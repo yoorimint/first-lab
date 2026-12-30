@@ -40,6 +40,10 @@
 .pt .df-now mark{background:#ffd9d4;color:#92190f}
 .df-two .is-none{color:var(--soft)}
 .pt .df-none{margin:18px 0;font-size:17px;line-height:1.6}
+.pt .df-names p button{display:inline;min-height:40px;padding:0;border:0;background:none;font-size:16px;font-weight:400;text-align:left;text-decoration:underline;text-underline-offset:4px;overflow-wrap:anywhere}
+.pt .df-list .is-off .df-two{opacity:.45}
+.pt .df-list .is-off .df-top button{color:var(--blue);font-weight:700}
+.df #why a{color:inherit;font-weight:700}
 @media (max-width:640px){
   .df-names{grid-template-columns:1fr 1fr}
   .df-names button{grid-column:1/-1}

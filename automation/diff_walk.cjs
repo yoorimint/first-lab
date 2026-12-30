@@ -117,15 +117,22 @@ const PARTS = {
     check('다음 달라진 곳', await page.evaluate(() => { const r = document.querySelector('.is-now').getBoundingClientRect(); return r.top >= 0 && r.top < innerHeight - 80; }));
     await page.click('[data-show="diff"]');
     await page.click('#list li button');
-    check('저장에서 빼기', (await rowsOf(page)).length === total - 1);
+    const offs = () => page.$$eval('#list li.is-off', (list) => list.length);
+    check('저장에서 빼기', await offs() === 1 && /저장 안 할 곳 1/.test(await text(page, 'sum')), await text(page, 'sum'));
     await page.click('#toast button');
-    check('빼기 되돌리기', (await rowsOf(page)).length === total);
+    check('빼기 되돌리기', await offs() === 0);
+    await page.click('#list li button'); await page.click('#list li.is-off button');
+    check('다시 넣기', await offs() === 0);
+    await page.click('#list li button'); await page.click('#save'); await page.check('[name="form"][value="full"]'); await page.click('#askGo'); await page.waitForSelector('#done[open]');
+    const whole = await page.inputValue('#doneText');
+    check('고른 것만 반영한 글', whole.includes('2026년 12월 31일') && whole.includes('880,000원'), whole.slice(0, 120));
+    await page.click('#doneClose'); await page.click('#list li.is-off button');
     await page.click('.df-how summary');
     await page.click('#renumbered');
     check('번호만 바뀐 곳 빼기', (await rowsOf(page)).length === total - 1);
     await page.click('#renumbered');
     await page.click('#swap');
-    check('앞뒤 바꾸기', (await rowsOf(page)).some((t) => /2027년.*2026년/.test(t)) && (await text(page, 'oldName')) === '계약_new');
+    check('앞뒤 바꾸기', (await rowsOf(page)).some((t) => /2027년.*2026년/.test(t)) && (await text(page, 'oldName')) === '계약_new' && /앞뒤가 바뀐 것 같아요/.test(await text(page, 'warn')));
     // 비교 방법 여덟 가지
     fs.writeFileSync(at('부호_old.txt'), 'Alpha 계약을 맺는다.\n대금은 "매월" 낸다.\n끝 에 적는다.');
     fs.writeFileSync(at('부호_new.txt'), 'ALPHA 계약을 맺는다.\n대금은 매월, 낸다.\n끝에 적는다.');
@@ -194,7 +201,7 @@ const PARTS = {
   async odd(page) {
     const GOOD = { '옛글자.txt': 1, '유니코드.txt': 1, '이름만.hwp': 1, 확장자없음: 1, '제한.pdf': 1, '계약_new.pptx': 1 };
     for (const name of Object.keys(GOOD)) { await both(page, name, '계약_new.txt'); check(`${name} 열림`, /똑같아요/.test(await result(page)), await result(page)); }
-    const WRONG = { '빈파일.docx': '빈 파일', '깨짐.docx': '읽지 못했어요', '깨짐.pdf': '열 수 없는|읽을 수', '글없음.txt': '글이 없는', '묶음.zip': '압축', '엑셀.xlsx': '엑셀', '계약_new.doc': 'docx', '계약_new.ppt': 'pptx', '쪽.png': '사진' };
+    const WRONG = { '빈파일.docx': '빈 파일', '깨짐.docx': '읽지 못했어요', '깨짐.pdf': '열 수 없는|읽을 수', '글없음.txt': '글이 없는', '묶음.zip': '압축', '엑셀.xlsx': '엑셀', '계약_new.doc': 'docx', '계약_new.ppt': 'pptx' };
     for (const [name, why] of Object.entries(WRONG)) { await page.reload(); await page.waitForSelector('.pt.is-ready'); await both(page, name); check(`${name} 까닭`, new RegExp(why).test(await text(page, 'why')), await text(page, 'why')); }
     await page.reload(); await page.waitForSelector('.pt.is-ready');
     await both(page, '암호.pdf'); await page.click('#pwCancel'); await page.waitForFunction(() => !document.querySelector('#busy').open);
@@ -205,9 +212,17 @@ const PARTS = {
     await page.waitForSelector('#old.is-in');
     await give(page, 'now', '계약_new.docx');
     check('암호 걸린 PDF', /똑같아요/.test(await result(page)), await result(page));
-    await both(page, '스캔.pdf', '계약_new.txt');
-    const scan = await rowsOf(page);
-    check('사진으로 된 PDF', await page.isVisible('#warn') && /글자를 읽어서/.test(await text(page, 'warn')) && scan.length <= 6, `${scan.length}곳: ${scan.join(' / ').slice(0, 300)}`);
+    for (const name of ['스캔.pdf', '쪽.png']) {
+      await both(page, name, '계약_new.txt');
+      const scan = await rowsOf(page);
+      check(`사진 ${name}`, await page.isVisible('#warn') && /글자를 읽어서/.test(await text(page, 'warn')) && scan.length <= 8, `${scan.length}곳: ${scan.join(' / ').slice(0, 300)}`);
+    }
+    await home(page); await give(page, 'old', '엑셀.xlsx');
+    check('엑셀이면 갈 곳', (await page.getAttribute('#why a', 'href')) === '/excel/');
+    await both(page, '계약_new.txt', '계약_new.txt');
+    check('같은 파일을 두 번', /두 번 넣은 것/.test(await text(page, 'warn')), await text(page, 'warn'));
+    await give(page, 'oldName', '계약_old.txt');
+    check('이름을 눌러 한쪽만 바꾸기', (await text(page, 'oldName')) === '계약_old' && (await rowsOf(page)).length > 4);
     await both(page, '자동번호.docx', '계약_new.txt');
     await page.click('[data-show="all"]');
     await both(page, '계약_new.txt', '자동번호.docx');

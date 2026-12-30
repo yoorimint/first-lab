@@ -3,6 +3,7 @@ import { openPackage } from '../../translate/js/office.js';
 import { isRow, numberText, tidy } from './paras.js';
 import { BLANK, CELL } from './match.js';
 import { weave } from './rows.js';
+import { localTime } from './table.js';
 
 const W = 'http://schemas.openxmlformats.org/wordprocessingml/2006/main';
 const PIECE = new Set(['t', 'tab', 'br', 'cr', 'noBreakHyphen', 'ptab']);
@@ -63,7 +64,7 @@ function asRow({ row, parts }) {
 
 /* ---------- 원래 문서에 표시 얹기 ---------- */
 /** rows: compare() 의 줄 */
-function overlay({ pack, doc, units }, rows, date = new Date().toISOString().slice(0, 19)) {
+function overlay({ pack, doc, units }, rows, date = localTime()) {
   const plan = planOf(rows, units);
   if (!plan) return null;
   const tool = maker(doc, date);
@@ -154,7 +155,7 @@ function rewrite(piece, list, { el, words, mark, gone }) {
     let [at, on] = [0, list[0].on];
     const flush = (to) => { if (to > at) { const word = wrap(words('t', text.slice(at, to))); put(on ? mark('ins', word) : word); at = to; } };
     for (const one of list) {
-      if (one.on !== on || one.before) flush(one.on && !on ? one.at : one.from);
+      if (one.on !== on || one.before) flush(turnAt(one, on));
       on = one.on;
       if (one.before) put(gone(one.before, piece));
       if (one.after) { flush(one.to); put(gone(one.after, piece)); }
@@ -164,6 +165,11 @@ function rewrite(piece, list, { el, words, mark, gone }) {
   const rest = siblings.slice(k + 1);
   if (rest.length) put(wrap(...rest));
   run.remove();
+}
+/** 새 글이 시작하거나 끝나는 자리. 넣기만 한 글은 앞의 띄어쓰기까지 새 글 (되돌리면 옛 글과 똑같게) */
+function turnAt({ on, before, from, at }, was) {
+  if (on && !was) return before ? at : from;
+  return from;
 }
 /** 견준 줄 → { byPiece: 조각 → 글자마다 할 일, fresh: 통째로 새로 든 단위, gone: 통째로 빠진 글 [{ text, before, after }] }. 글자가 어긋나면 null */
 function planOf(rows, units) {
@@ -205,7 +211,7 @@ function planOf(rows, units) {
   return k === spots.length ? { byPiece, fresh, gone } : null;
 }
 /** 견주는 글자만 [{ c, at }] */
-const letters = (text) => [...Array(text.length).keys()].filter((at) => !BLANK.test(text[at])).map((at) => ({ c: text[at], at }));
+const letters = (text) => [...Array(text.length).keys()].filter((at) => !BLANK.test(text[at])).map((at) => ({ c: text[at].normalize('NFC'), at }));
 
 /* ---------- 자동 번호 ---------- */
 /** 문단에 자동으로 붙는 번호 글자. 목록마다 단계별로 세어 감 */

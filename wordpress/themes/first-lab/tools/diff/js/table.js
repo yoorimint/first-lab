@@ -59,8 +59,18 @@ const indent = (paras) => paras.map((para) => { const { depth } = place([para]);
 const moved = ({ kind, renumbered }) => kind === 'move' && renumbered;
 export const inTable = (row) => row.kind !== 'same' && !row.from && !row.off;
 
-/** → { heads, rows: [{ label, kind, old: [문단], now: [문단] }] } */
-export function toTable(rows, { style = 'plain' } = {}) {
+/** 새 조가 나올 때마다, 조 이름으로 시작하지 않는 줄이면 이름을 앞에 */
+function nameRows(out, listed) {
+  out.forEach((row, i) => {
+    if (out[i - 1]?.label === row.label) return;
+    for (const side of ['old', 'now']) {
+      const name = listed[i].home?.[side];
+      if (name && row[side].length && !place(row[side]).big && !textOf(row[side]).startsWith(name)) row[side] = [[{ text: name, on: false }], ...row[side]];
+    }
+  });
+}
+/** names: 조의 중간부터 나오는 줄에 조 이름을 달아 줌 → { heads, rows: [{ label, kind, old: [문단], now: [문단] }], color } */
+export function toTable(rows, { style = 'plain', names = false } = {}) {
   const listed = rows.filter(inTable);
   const law = style === 'law';
   const near = new Set(listed.map(({ label }) => label));
@@ -84,6 +94,7 @@ export function toTable(rows, { style = 'plain' } = {}) {
     else out.push({ label, kind, old: row.old, now: row.now.map(dashed) });
   }
   flush();
+  if (names && !law) nameRows(out, listed);
   const tidy = (paras) => (law ? indent(paras) : paras).map((para) => para.map((run) => ({ ...run, text: shown(run.text) })));
   return { heads: STYLES[style], rows: out.map((row) => ({ ...row, old: tidy(row.old), now: tidy(row.now) })), color: law ? { old: '#000000', now: '#000000' } : COLOR };
 }
@@ -144,25 +155,35 @@ export function toWordTable({ heads, rows, color: { old: before, now: after } },
   const run = word(esc);
   const cell = (inner, fill = '') => `<w:tc><w:tcPr><w:tcW w:w="4819" w:type="dxa"/>${fill && `<w:shd w:val="clear" w:color="auto" w:fill="${fill}"/>`}</w:tcPr>${inner}</w:tc>`;
   const paras = (list, color) => (list.length ? list : [[]]).map((para) => `<w:p><w:pPr><w:spacing w:before="40" w:after="40"/></w:pPr>${para.map((one) => run(one, { color })).join('')}</w:p>`).join('');
-  const line = (side) => `<w:${side} w:val="single" w:sz="4" w:color="555555"/>`;
-  return `<w:p><w:pPr><w:spacing w:after="200"/><w:jc w:val="center"/></w:pPr>${run({ text: title }, { bold: true, size: 30 })}</w:p><w:tbl><w:tblPr><w:tblW w:w="9638" w:type="dxa"/><w:tblBorders>${['top', 'left', 'bottom', 'right', 'insideH', 'insideV'].map(line).join('')}</w:tblBorders><w:tblLayout w:type="fixed"/><w:tblCellMar><w:left w:w="100" w:type="dxa"/><w:right w:w="100" w:type="dxa"/></w:tblCellMar></w:tblPr><w:tblGrid><w:gridCol w:w="4819"/><w:gridCol w:w="4819"/></w:tblGrid><w:tr><w:trPr><w:tblHeader/></w:trPr>${heads.map((text) => cell(`<w:p><w:pPr><w:jc w:val="center"/></w:pPr>${run({ text }, { bold: true })}</w:p>`, 'E8EDF7')).join('')}</w:tr>${rows.map(({ old, now }) => `<w:tr>${cell(paras(old, before.slice(1)))}${cell(paras(now, after.slice(1)))}</w:tr>`).join('')}</w:tbl><w:p/>`;
+  return `<w:p><w:pPr><w:spacing w:after="200"/><w:jc w:val="center"/></w:pPr>${run({ text: title }, { bold: true, size: 30 })}</w:p><w:tbl><w:tblPr><w:tblW w:w="9638" w:type="dxa"/><w:tblBorders>${['top', 'left', 'bottom', 'right', 'insideH', 'insideV'].map(border).join('')}</w:tblBorders><w:tblLayout w:type="fixed"/><w:tblCellMar><w:left w:w="100" w:type="dxa"/><w:right w:w="100" w:type="dxa"/></w:tblCellMar></w:tblPr><w:tblGrid><w:gridCol w:w="4819"/><w:gridCol w:w="4819"/></w:tblGrid><w:tr><w:trPr><w:tblHeader/></w:trPr>${heads.map((text) => cell(`<w:p><w:pPr><w:jc w:val="center"/></w:pPr>${run({ text }, { bold: true })}</w:p>`, 'E8EDF7')).join('')}</w:tr>${rows.map(({ old, now }) => `<w:tr>${cell(paras(old, before.slice(1)))}${cell(paras(now, after.slice(1)))}</w:tr>`).join('')}</w:tbl><w:p/>`;
 }
 
 /** 문서 전체에 고친 곳을 '변경 내용 추적'으로 (워드에서 하나씩 받아들이거나 되돌릴 수 있음). 고친 뒤 문서가 워드가 아닐 때 씀. 워드면 word.js 가 원래 모양에 얹음 */
-export function toTracked(rows, esc, date = new Date().toISOString().slice(0, 19)) {
-  const run = ({ text }, how) => word(esc)({ text: shown(text) }, how);
+export function toTracked(rows, esc, date = localTime()) {
+  const run = word(esc);
   let id = 1;
   const mark = (tag, inner) => `<w:${tag} w:id="${id++}" w:author="문서 비교" w:date="${date}Z">${inner}</w:${tag}>`;
-  const para = (inner, tag) => `<w:p><w:pPr><w:spacing w:after="80"/>${tag ? `<w:rPr>${mark(tag, '')}</w:rPr>` : ''}</w:pPr>${inner}</w:p>`;
-  const cut = (list) => list.map((one) => para(mark('del', one.map((r) => run(r, { tag: 'delText' })).join('')), 'del')).join('');
-  const add = (list) => list.map((one) => para(mark('ins', one.map((r) => run(r)).join('')), 'ins')).join('');
-  return rows.map(({ kind, old, now, from }) => {
-    if (kind === 'same') return now.map((one) => para(one.map((r) => run(r)).join(''))).join('');
-    if (kind === 'cut' || from) return cut(old);
-    if (kind !== 'change') return add(now);
-    return weave(old, now).map((one) => para(one.map((r) => (r.side === 'same' ? run(r) : mark(r.side === 'old' ? 'del' : 'ins', run(r, { tag: r.side === 'old' ? 'delText' : 't' })))).join(''))).join('');
-  }).join('');
+  const say = ({ text, side }) => (side === 'same' ? run({ text }) : mark(side === 'old' ? 'del' : 'ins', run({ text }, { tag: side === 'old' ? 'delText' : 't' })));
+  const line = (runs, tag) => `<w:p><w:pPr><w:spacing w:after="80"/>${tag ? `<w:rPr>${mark(tag, '')}</w:rPr>` : ''}</w:pPr>${runs.map(say).join('')}</w:p>`;
+  const out = []; // { cells: 표의 줄이면 칸 수, xml }
+  const put = (runs, tag) => {
+    const cells = [[]];
+    for (const { text, side } of runs) text.split(CELL).forEach((one, i) => { if (i) cells.push([]); if (one) cells.at(-1).push({ text: one, side }); });
+    if (cells.length === 1) out.push({ xml: line(runs, tag) });
+    else out.push({ cells: cells.length, xml: `<w:tr>${tag ? `<w:trPr>${mark(tag, '')}</w:trPr>` : ''}${cells.map((one) => `<w:tc><w:tcPr><w:tcW w:w="${Math.floor(9638 / cells.length)}" w:type="dxa"/></w:tcPr>${line(one, tag)}</w:tc>`).join('')}</w:tr>` });
+  };
+  const all = (paras, side) => paras.forEach((para) => put(para.map(({ text }) => ({ text, side })), { old: 'del', now: 'ins' }[side]));
+  for (const { kind, old, now, from } of rows) {
+    if (kind === 'cut' || from) all(old, 'old');
+    else if (kind === 'change') weave(old, now).forEach((runs) => put(runs));
+    else all(now, kind === 'same' ? 'same' : 'now');
+  }
+  return out.map(({ cells, xml }, i) => (cells ? `${out[i - 1]?.cells === cells ? '' : grid(cells)}${xml}${out[i + 1]?.cells === cells ? '' : '</w:tbl><w:p/>'}` : xml)).join('');
 }
+const border = (side) => `<w:${side} w:val="single" w:sz="4" w:color="555555"/>`;
+const grid = (cells) => `<w:tbl><w:tblPr><w:tblW w:w="9638" w:type="dxa"/><w:tblBorders>${['top', 'left', 'bottom', 'right', 'insideH', 'insideV'].map(border).join('')}</w:tblBorders></w:tblPr><w:tblGrid>${`<w:gridCol w:w="${Math.floor(9638 / cells)}"/>`.repeat(cells)}</w:tblGrid>`;
+/** 변경한 때. 워드는 시간대를 안 보고 적힌 그대로 보여 줌 */
+export const localTime = (now = new Date()) => new Date(now - now.getTimezoneOffset() * 6e4).toISOString().slice(0, 19);
 
 /** 엑셀 줄 */
 export const toSheet = ({ heads, rows }, title) => [[title], ['위치', '구분', ...heads], ...rows.filter(({ kind }) => KIND[kind]).map(({ label, kind, old, now }) => [label, KIND[kind], textOf(old), textOf(now)])];

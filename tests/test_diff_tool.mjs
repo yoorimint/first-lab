@@ -4,7 +4,7 @@ import test from 'node:test';
 
 const TOOLS = new URL('../wordpress/themes/first-lab/tools/', import.meta.url);
 const at = (name) => import(new URL(`diff/js/${name}.js`, TOOLS));
-const { compare, headOf, textOf, weave, CELL, WRAP } = await at('rows');
+const { chosen, compare, headOf, textOf, weave, CELL, WRAP } = await at('rows');
 const { bodyOnly, fromPages, joinCells, numberText, plain, rowText } = await at('paras');
 const { toSheet, toTable, toText, toTracked, toWordTable } = await at('table');
 const { NOW, OLD } = await at('sample');
@@ -103,7 +103,7 @@ test('변경 추적: 모두 받아들이면 새 글, 모두 되돌리면 옛 글
 });
 test('지운 글과 새 글을 제자리에 엮음', () => {
   const woven = (old, now) => { const [row] = compare(old, now).rows; return weave(row.old, row.now).map((para) => para.map(({ text, side }) => ({ old: `[-${text}-]`, now: `[+${text}+]`, same: text })[side]).join('')).join('/'); };
-  assert.equal(woven(['하나 둘 셋 넷'], ['하나 셋 넷']), '하나 [-둘-]셋 넷');
+  assert.equal(woven(['하나 둘 셋 넷'], ['하나 셋 넷']), '하나 [-둘 -]셋 넷');
   assert.equal(woven(['매월 말일에 낸다. 다음 달로 미룬다'], ['매월 5일에 낸다. 다음 달로 미룬다']), '매월 [-말일에-][+5일에+] 낸다. 다음 달로 미룬다');
   assert.equal(woven([`출산${CELL}10일${CELL}유급`], [`출산${CELL}20일${CELL}무급`]).replaceAll(CELL, '|'), '출산|[-10일-][+20일+]|[-유급-][+무급+]');
 });
@@ -144,4 +144,25 @@ test('관공서 모양: 안 바뀐 항은 깊이대로 묶고 ①을 빠뜨리�
   assert.match(said[2], /^ {2}2\. 독서문화 [- ]+$/);
   assert.match(said.at(-1), /^③ [- ]+ 20일 [- ]+$/);
   assert.equal(toTable([], { style: 'law' }).color.now, '#000000');
+});
+test('고른 것만 반영한 글: 뺀 곳은 고치기 전 글로', () => {
+  const { rows } = compare(plain(OLD), plain(NOW));
+  assert.deepEqual(chosen(rows), plain(NOW));
+  for (const row of rows) if (row.kind !== 'same' && !row.from) row.off = true;
+  assert.deepEqual(chosen(rows), plain(OLD));
+});
+test('사진에서 읽은 글은 같은 글이면 상대의 띄어쓰기를 따름', () => {
+  const [row] = compare(['제 2 조(회비) 연회비는100,000 원으로 한다.'], ['제2조(회비) 연회비는 120,000원으로 한다.'], { loose: 'old' }).rows;
+  assert.equal(textOf(row.old), '제2조(회비) 연회비는 100,000원으로 한다.');
+  assert.deepEqual(marked(row.old), ['100,000원으로']);
+});
+test('받는 표: 조의 중간 줄에는 조 이름을 달고, 표의 줄은 양쪽 모양을 맞춤', () => {
+  const { rows } = compare(['제3조(시간) ① 여덟 시간 일한다.', '② 시작은 09시로 한다.', '배우자 출산', '10일'], ['제3조(시간) ① 여덟 시간 일한다.', '② 시작은 10시로 한다.', `배우자 출산${CELL}20일`]);
+  const [first, second] = toTable(rows, { names: true }).rows;
+  assert.equal(textOf(first.old), '제3조(시간)\n② 시작은 09시로 한다.');
+  assert.equal(textOf(second.old), '배우자 출산 | 10일');
+});
+test('글만 담은 추적 파일도 표는 표로', () => {
+  const xml = toTracked(compare([`가${CELL}1일`, `나${CELL}2일`], [`가${CELL}3일`, `나${CELL}2일`, `다${CELL}4일`]).rows, esc, '2026-01-01T00:00:00');
+  assert.deepEqual([xml.split('<w:tbl>').length - 1, xml.split('<w:tr>').length - 1, xml.includes(' | ')], [1, 3, false]);
 });

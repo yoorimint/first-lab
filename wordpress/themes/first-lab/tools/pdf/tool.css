@@ -20,6 +20,7 @@
 .pt #doneBig[hidden]{display:none}
 .pt #done.is-big{width:min(1100px,calc(100vw - 24px))}
 .pt #done.is-big .pt-pic{width:100%;min-width:860px;max-width:none;max-height:none}
+.pt #done.is-big .pt-actions{position:sticky;left:0;bottom:-20px;background:#fff;padding-bottom:14px}
 .pt video.pt-pic{width:auto;background:#111318}
 .pt video.pt-pic[src^=blob]{min-width:min(100%,300px)}
 .pt video.pt-pic.is-sound{width:100%;height:54px;background:none}

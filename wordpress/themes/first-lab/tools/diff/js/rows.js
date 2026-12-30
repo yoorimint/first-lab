@@ -14,7 +14,7 @@ const flat = (text) => text.replace(/[^\p{L}\p{N}]/gu, '');
 export function compare(before, after, option = {}) {
   const [A, B] = [lay(before, option), lay(after, option)];
   const blocks = same(A.codes, B.codes);
-  const [one, two] = settleWraps(A, B, blocks);
+  const [one, two] = settleWraps(A, B, blocks, option.loose);
   Object.assign(A, relay(A, one));
   Object.assign(B, relay(B, two));
   const list = edits(A, B, blocks, option);
@@ -30,29 +30,34 @@ export function compare(before, after, option = {}) {
 }
 
 /* ---------- 줄 끊긴 자리 ---------- */
-/** 끊긴 자리마다 상대 문서에서 붙어 있으면 붙이고 띄어 있으면 띄움. 둘 다 끊겼으면 다른 데서 한 낱말로 쓰인 적이 있는지로 */
-function settleWraps(A, B, blocks) {
+/** 끊긴 자리마다 상대 문서에서 붙어 있으면 붙이고 띄어 있으면 띄움. 둘 다 끊겼으면 다른 데서 한 낱말로 쓰인 적이 있는지로. loose: 띄어쓰기를 못 믿는 쪽('old'|'now', 사진에서 읽은 글). 같은 글은 상대의 띄어쓰기를 따름 */
+function settleWraps(A, B, blocks, loose) {
   const words = new Set([...A.paras, ...B.paras].flatMap((text) => text.split(/\s+/)));
-  const run = (side, other, mine, theirs) => {
-    if (!side.paras.some((text) => text.includes(WRAP))) return side.paras;
+  const run = (side, other, mine, theirs, all) => {
+    if (!all && !side.paras.some((text) => text.includes(WRAP))) return side.paras;
     const glued = side.paras.map(() => new Map()); // 문단마다 끊긴 자리 → 붙일지
     let n = 0;
     for (let i = 1; i < side.codes.length; i += 1) {
       const p = side.para[i];
       if (side.para[i - 1] !== p) continue;
       const between = side.paras[p].slice(side.spot[i - 1] + 1, side.spot[i]);
-      if (!between.includes(WRAP)) continue;
+      if (!all && !between.includes(WRAP)) continue;
       while (n < blocks.length && blocks[n][mine] + blocks[n][2] <= i) n += 1;
       const block = blocks[n];
       const j = block && i > block[mine] ? block[theirs] + i - block[mine] : -1;
       const seen = j > 0 && other.para[j] === other.para[j - 1] ? other.paras[other.para[j]].slice(other.spot[j - 1] + 1, other.spot[j]) : null;
+      if (all && !between.includes(WRAP) && (seen === null || /[^\s]/.test(between + seen))) continue;
       const text = side.paras[p];
       const own = () => { const [head] = text.slice(0, side.spot[i - 1] + 1).match(/\S+$/) ?? ['']; const [tail] = text.slice(side.spot[i]).match(/^\S+/) ?? ['']; return words.has(head + tail); };
       glued[p].set(side.spot[i - 1] + 1, seen === null || seen.includes(WRAP) ? own() : !seen);
     }
-    return side.paras.map((text, p) => text.replace(/\s*\u000b\s*/g, (_, at) => (glued[p].get(at) ? '' : ' ')));
+    return side.paras.map((text, p) => {
+      let [out, from] = ['', 0];
+      for (const [at, glue] of glued[p]) { out += text.slice(from, at) + (glue ? '' : ' '); from = at + text.slice(at).match(/^\s*/)[0].length; }
+      return out + text.slice(from);
+    });
   };
-  return [run(A, B, 0, 1), run(B, A, 1, 0)];
+  return [run(A, B, 0, 1, loose === 'old'), run(B, A, 1, 0, loose === 'now')];
 }
 /** 글을 다듬은 뒤 글자 자리만 다시 셈 (견줄 글자는 그대로) */
 function relay(side, paras) {
@@ -153,7 +158,11 @@ function pairs(olds, news) {
 function split(row, option) {
   if (row.kind !== 'change') return [row];
   const [olds, news] = [row.old, row.now].map((paras) => paras.map((para) => textOf([para])));
-  if ([olds, news].some((side) => side.length === 1 && side[0].includes(CELL))) return [row]; // 한쪽만 표의 줄이 칸마다 풀린 것
+  for (const [one, other] of [['old', news], ['now', olds]]) { // 한쪽만 표의 줄이 칸마다 풀린 것
+    const paras = row[one];
+    if (paras.length < 2 || other.length !== 1 || !other[0].includes(CELL) || paras.some((para) => textOf([para]).includes(CELL))) continue;
+    return [paras.length === other[0].split(CELL).length ? { ...row, [one]: [paras.flatMap((para, i) => (i ? [{ text: CELL, on: false, e: para[0].e }, ...para] : para))] } : row];
+  }
   const list = pairs(olds, news);
   const kept = (para) => para.reduce((n, { text, on }) => n + (on ? 0 : flat(text).length), 0) / Math.max(1, flat(textOf([para])).length);
   const stray = list.filter(([x, y]) => x < 0 || y < 0);
@@ -225,7 +234,7 @@ function findMoves(rows, option) {
     const inner = compare(row.old.map((para) => textOf([para])), to.now.map((para) => textOf([para])), { ...option, inner: true });
     const [old, now] = ['old', 'now'].map((side) => inner.rows.flatMap((one) => one[side]));
     Object.assign(to, { kind: 'move', now, old, numbers: digits(old) !== digits(now) });
-    Object.assign(row, { kind: 'move', from: true, old, now: [], numbers: false }); // 옛 자리
+    Object.assign(row, { kind: 'move', from: true, to, old, now: [], numbers: false }); // 옛 자리
   }
 }
 
@@ -245,6 +254,7 @@ function labels(rows) {
   const jo = rows.some((row) => row.now.concat(row.old).some((para) => BIG.test(headOf(textOf([para])))));
   for (const row of rows) {
     for (const side of ['old', 'now']) step(row, side, jo ? BIG : NUMBER);
+    row.home = { ...last }; // 옛 글과 새 글이 든 조
     row.label = row.now.length ? last.now : last.old;
   }
 }
@@ -258,13 +268,20 @@ function joinSame(rows) {
   }
 }
 
+/** 빠지기만 한 글은 옆의 띄어쓰기 하나까지 (되돌렸을 때 옛 글과 똑같게) */
+function withGap(para, k) {
+  const { text } = para[k];
+  if (/^ /.test(para[k + 1]?.text)) return `${text} `;
+  return !para[k + 1] && / $/.test(para[k - 1]?.text) ? ` ${text}` : text;
+}
 /** 바뀐 줄의 옛 글과 새 글을 한 글로 엮음 → 새 글의 문단마다 [{ text, side: same|old|now }] */
 export function weave(old, now) {
   const gone = [];
-  old.forEach((para, p) => para.forEach(({ text, on, e }) => {
+  const alone = (e) => !now.some((para) => para.some((run) => run.on && run.e === e)); // 새 글 없이 빠지기만 한 것
+  old.forEach((para, p) => para.forEach(({ text, on, e }, k) => {
     if (!on) return;
     const last = gone.at(-1);
-    if (last?.e === e) last.text += (last.p === p ? '' : '\n') + text; else gone.push({ text, e, p });
+    if (last?.e === e) last.text += (last.p === p ? '' : '\n') + text; else gone.push({ text: alone(e) ? withGap(para, k) : text, e, p });
     gone.at(-1).p = p;
   }));
   const out = now.map((para) => para.flatMap(({ text, on, e }) => {
@@ -277,4 +294,13 @@ export function weave(old, now) {
   }));
   out.at(-1).push(...gone.map(({ text }) => ({ text, side: 'old' })));
   return out;
+}
+
+/** 고른 것만 반영한 글 전체: 뺀(off) 곳은 고치기 전 글로 → [글, …] */
+export function chosen(rows) {
+  return rows.flatMap((row) => {
+    if (row.from) return row.to.off ? row.old : []; // 옮긴 글의 옛 자리
+    if (!row.off) return row.now;
+    return row.kind === 'move' ? [] : row.old;
+  }).map((para) => shown(textOf([para])));
 }

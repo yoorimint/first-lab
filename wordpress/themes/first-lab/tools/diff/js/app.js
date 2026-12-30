@@ -5,7 +5,7 @@ import { askOptions, askPassword, busy, progress, reason, setupUi, showResult, t
 import { drawPage, toPdf } from '../../hwp/js/convert.js';
 import { blankHwp, newHwpFile } from '../../hwp/js/engine.js';
 import { ACCEPT, readDoc, readPaste } from './read.js';
-import { compare, shown } from './rows.js';
+import { chosen, compare, shown } from './rows.js';
 import { NOW, OLD } from './sample.js';
 import { fillHwp, inTable, KIND, STYLES, summary, toSheet, toTable, toText, toTracked, toWordTable } from './table.js';
 
@@ -15,7 +15,7 @@ const make = (tag, props = {}, ...kids) => { const el = Object.assign(document.c
 const SIDES = ['old', 'now'];
 const HINT = matchMedia('(pointer: coarse)').matches ? '눌러서 파일 고르기' : '누르거나 끌어다 놓기';
 
-const docs = { old: null, now: null }; // { name, kind, paras, note, mark }
+const docs = { old: null, now: null }; // { name, kind, paras, note, scan, mark }
 let found = null; // compare() 의 결과
 let show = 'diff'; // diff | number | all
 let marked = -1; // '다음 달라진 곳'으로 와 있는 줄
@@ -27,34 +27,42 @@ function slots() {
     $(side).lastElementChild.textContent = docs[side] ? `${docs[side].name} (누르면 바꿔요)` : HINT;
   }
 }
-const say = (text = '') => { $('why').textContent = text; $('why').hidden = !text; };
+/** go: [단추 글, 주소] 대신 쓸 도구 */
+function say(text = '', go) {
+  $('why').replaceChildren(text, ...(go ? [' ', make('a', { href: go[1], textContent: go[0] })] : []));
+  $('why').hidden = !text;
+}
 let asking = 'old'; // 파일 창을 연 칸
 
 /** 이름으로 본 앞뒤: '초안'은 앞, '최종'은 뒤 */
 const LATER = /수정|최종|개정|변경|고친|새로운|신규|final|new|after|v[2-9]/i;
 const EARLIER = /현행|기존|초안|초고|원본|옛|구버전|before|old|draft|v1/i;
 const turn = ({ name }) => LATER.test(name.normalize('NFC')) - EARLIER.test(name.normalize('NFC'));
+const yearOf = ({ name }) => Number(name.match(/20\d\d/g)?.at(-1) ?? 0);
+/** 이름만 보면 a 가 b 보다 나중 것인지 (양수), 먼저인지 (음수) */
+const later = (a, b) => (yearOf(a) && yearOf(b) ? yearOf(a) - yearOf(b) : 0) || turn(a) - turn(b);
 /** 한꺼번에 둘을 넣으면 이름을 보고, 모르면 먼저 저장한 것이 고치기 전 */
 async function take(files, side) {
   say();
   let list = [...files];
   if (!list.length) return;
   if (list.length > 2) { say('문서를 두 개까지만 넣어 주세요.'); return; }
-  if (list.length === 2) list.sort((a, b) => turn(a) - turn(b) || a.lastModified - b.lastModified);
+  if (list.length === 2) list.sort((a, b) => later(a, b) || a.lastModified - b.lastModified);
   const places = list.length === 2 ? SIDES : [side];
   const failed = [];
+  let go;
   await busy('문서를 읽는 중', async () => {
     for (const [i, file] of list.entries()) {
       const place = places[i];
-      try { docs[place] = await readDoc(file, { progress, askPassword }); } catch (e) { if (!e.stopped) failed.push(`${file.name}: ${reason(e).replace(`${file.name}: `, '')}`); }
+      try { docs[place] = await readDoc(file, { progress, askPassword }); } catch (e) { go ??= e.go; if (!e.stopped) failed.push(`${file.name}: ${reason(e).replace(`${file.name}: `, '')}`); }
     }
   });
   slots();
-  if (failed.length) { say(failed.join('\n')); return; }
-  go();
+  if (failed.length) { say(failed.join('\n'), go); if ($('start').hidden) toast(failed.join('\n')); return; }
+  start();
   if (list.length === 2 && found) toast(`'${docs.old.name}' 문서를 고치기 전으로 놓았어요`);
 }
-function go() {
+function start() {
   if (!docs.old || !docs.now) return;
   $('spaces').checked = false;
   show = 'diff';
@@ -73,7 +81,7 @@ function reset() {
 }
 
 /* ---------- 견주기 ---------- */
-const option = () => ({ spaces: $('spaces').checked, marks: $('marks').checked, cases: $('cases').checked });
+const option = () => ({ loose: SIDES.find((side) => docs[side].scan && !docs[side === 'old' ? 'now' : 'old'].scan), spaces: $('spaces').checked, marks: $('marks').checked, cases: $('cases').checked });
 function run() {
   found = compare(docs.old.paras, docs.now.paras, option());
   if (show === 'number' && !found.rows.some(({ numbers }) => numbers)) show = 'diff';
@@ -87,18 +95,22 @@ function run() {
 /** 결과를 믿기 전에 알아야 할 것 */
 function warn() {
   const notes = [];
+  if (docs.old.name === docs.now.name && !found.rows.some(({ kind }) => kind !== 'same')) notes.push('같은 파일을 두 번 넣은 것 같아요. 파일 이름을 누르면 바꿀 수 있어요.');
+  else if (later(docs.old, docs.now) > 0) notes.push("파일 이름을 보면 앞뒤가 바뀐 것 같아요. 그렇다면 '앞뒤 바꾸기'를 눌러 주세요.");
   if (found.alike < 0.3) notes.push('두 문서가 거의 다 달라요. 다른 문서를 고르지 않았는지 확인해 주세요.');
   for (const side of SIDES) if (docs[side].note) notes.push(`${docs[side].name}: ${docs[side].note}.`);
   $('warn').textContent = notes.join('\n');
   $('warn').hidden = !notes.length;
 }
-const wanted = (row) => inTable(row) && ($('renumbered').checked || !row.renumbered);
+const listed = (row) => row.kind !== 'same' && !row.from && ($('renumbered').checked || !row.renumbered); // 목록에 보일 줄 (저장에서 뺀 것도)
+const wanted = (row) => listed(row) && inTable(row);
 const picked = () => found.rows.filter((row) => row.kind === 'same' || row.from || wanted(row));
 
 function draw() {
   const list = found.rows.filter(wanted);
   const numbers = list.filter((row) => row.numbers);
-  $('sum').textContent = summary(list) || '두 문서의 글이 똑같아요.';
+  const off = found.rows.filter(listed).length - list.length;
+  $('sum').textContent = [summary(list), off && `저장 안 할 곳 ${off}`].filter(Boolean).join(', ') || '두 문서의 글이 똑같아요.';
   for (const b of $('show').children) {
     b.setAttribute('aria-pressed', b.dataset.show === show);
     const n = { diff: list.length, number: numbers.length }[b.dataset.show];
@@ -107,14 +119,15 @@ function draw() {
   }
   $('next').hidden = show !== 'all' || !list.length;
   $('save').hidden = $('words').hidden = !list.length;
-  const rows = show === 'all' ? found.rows.filter((row) => !row.from) : show === 'number' ? numbers : list;
+  const every = found.rows.filter(listed);
+  const rows = show === 'all' ? found.rows.filter((row) => !row.from) : show === 'number' ? every.filter((row) => row.numbers) : every;
   $('list').replaceChildren(...rows.map(line));
   if (!rows.length) $('list').append(make('li', { className: 'is-same' }, nothing()));
 }
 /** 글이 똑같을 때: 띄어쓰기만 다른지도 알려 줌 */
 function nothing() {
   const box = make('div', { className: 'df-none' }, '글꼴, 그림, 표 모양이 바뀐 것은 찾지 않아요.');
-  if (found.rows.some(({ off, renumbered }) => off || renumbered)) box.prepend('저장에서 뺀 곳만 남았어요. ');
+  if (found.rows.some(({ renumbered }) => renumbered)) box.prepend('번호만 바뀐 곳이 있어요. ');
   else if (!$('spaces').checked && compare(docs.old.paras, docs.now.paras, { ...option(), spaces: true }).rows.some(({ kind }) => kind !== 'same')) {
     box.prepend('띄어쓰기는 다른 곳이 있어요. ');
     box.append(' ', make('button', { type: 'button', textContent: '띄어쓰기도 비교하기', onclick() { $('spaces').checked = true; run(); } }));
@@ -123,10 +136,10 @@ function nothing() {
 }
 const paraOf = (para) => make('p', {}, ...para.map(({ text, on }) => (on ? make('mark', { textContent: shown(text) }) : shown(text))));
 function line(row) {
-  if (row.kind === 'same' || !wanted(row)) return make('li', { className: 'is-same' }, ...row.now.map(paraOf));
+  if (!listed(row)) return make('li', { className: 'is-same' }, ...row.now.map(paraOf));
   const side = (name, title, paras) => make('div', { className: `df-${name}` }, make('small', { textContent: title }), ...(paras.length ? paras.map(paraOf) : [make('p', { className: 'is-none', textContent: name === 'old' ? '없던 글이에요' : '빠졌어요' })]));
-  const out = make('button', { type: 'button', textContent: '저장에서 빼기', onclick() { leave(row); } });
-  const el = make('li', { className: `is-${row.kind}` }, make('div', { className: 'df-top' }, ...(row.label ? [make('b', { textContent: row.label })] : []), make('i', { textContent: KIND[row.kind] }), ...(row.renumbered ? [make('i', { textContent: '번호만 바뀜' })] : []), out), make('div', { className: 'df-two' }, side('old', STYLES.plain[0], row.old), side('now', STYLES.plain[1], row.now)));
+  const out = make('button', { type: 'button', textContent: row.off ? '다시 넣기' : '저장에서 빼기', onclick() { leave(row, !row.off); } });
+  const el = make('li', { className: `is-${row.kind}${row.off ? ' is-off' : ''}` }, make('div', { className: 'df-top' }, ...(row.label ? [make('b', { textContent: row.label })] : []), make('i', { textContent: KIND[row.kind] }), ...(row.renumbered ? [make('i', { textContent: '번호만 바뀜' })] : []), out), make('div', { className: 'df-two' }, side('old', STYLES.plain[0], row.old), side('now', STYLES.plain[1], row.now)));
   row.el = el;
   return el;
 }
@@ -135,7 +148,7 @@ function leave(row, off = true) {
   left = row;
   row.off = off;
   draw();
-  if (off) toast('저장할 것에서 뺐어요', true);
+  if (off) toast("뺐어요. '다시 넣기'를 누르면 돌아와요", true);
 }
 function next() {
   const list = found.rows.filter(wanted);
@@ -146,6 +159,7 @@ function next() {
 }
 
 /* ---------- 저장 ---------- */
+const COARSE = matchMedia('(pointer: coarse)').matches;
 const FORMS = [['hwp', '신구대조표, 한글 (HWP)'], ['hwpx', '신구대조표, 한글 (HWPX)'], ['docx', '신구대조표, 워드 (DOCX)'], ['pdf', '신구대조표, PDF'], ['xlsx', '신구대조표, 엑셀 (XLSX)']];
 const track = () => ['track', docs.now.mark ? '고친 뒤 워드 문서에 고친 곳 표시 (변경 내용 추적)' : '문서 전체에 고친 곳 표시 (워드 변경 내용 추적, 글만)'];
 const TITLES = { plain: '신구대조표', law: '신구조문대비표' };
@@ -154,32 +168,32 @@ const isTable = ({ form }) => ['hwp', 'hwpx', 'docx', 'pdf'].includes(form);
 const styleOf = (v) => (isTable(v) ? v.style : 'plain');
 let last = null; // 저번에 고른 것
 function askSave() {
+  const forms = [...FORMS, track(), ...(found.rows.some(({ off }) => off) ? [['full', '고친 글 전체 (뺀 곳은 고치기 전 글로)']] : [])];
   askOptions({
     name: '저장하기',
     button: '만들기',
     fields: [
-      { name: 'form', label: '무엇으로 만들까요?', type: 'radio', options: [...FORMS, track()], start: last?.form ?? (['docx', 'pdf'].includes(docs.now.kind) ? docs.now.kind : 'hwp') },
+      { name: 'form', label: '무엇으로 만들까요?', type: 'radio', options: forms, start: forms.some(([form]) => form === last?.form) ? last.form : COARSE || docs.now.kind === 'pdf' ? 'pdf' : docs.now.kind === 'docx' ? 'docx' : 'hwp' },
       { name: 'style', label: '표 모양', type: 'radio', options: [['plain', '고치기 전 | 고친 뒤'], ['law', '현행 | 개정안 (관공서 모양. 같은 글은 줄표로)']], start: last?.style ?? 'plain', when: isTable },
-      ...Object.keys(TITLES).map((style) => ({ name: style, label: '제목', type: 'text', start: last?.[style] ?? TITLES[style], when: (v) => v.form !== 'track' && styleOf(v) === style })),
+      ...Object.keys(TITLES).map((style) => ({ name: style, label: '제목', type: 'text', start: last?.[style] ?? TITLES[style], when: (v) => !['track', 'full'].includes(v.form) && styleOf(v) === style })),
     ],
   }, (v) => { last = v; busy('파일을 만드는 중', async () => showResult(await build(v))); });
 }
 const nameOf = (tail) => `${docs.now.name}_${tail}`.replace(/[\\/:*?"<>|\s]+/g, '_');
+const words = (text, tail) => [{ name: `${nameOf(tail)}.txt`, blob: new Blob(['\ufeff', text], { type: 'text/plain' }), text, note: `${text.length.toLocaleString()}자`, words: { title: '복사해서 붙여 넣으세요' } }];
 /** 메일·카톡에 붙일 글 */
-function askWords() {
-  const text = toText(toTable(picked()), `${docs.old.name} → ${docs.now.name}`);
-  showResult([{ name: `${nameOf('달라진곳')}.txt`, blob: new Blob(['\ufeff', text], { type: 'text/plain' }), text, note: `${text.length.toLocaleString()}자`, words: { title: '복사해서 붙여 넣으세요' } }]);
-}
+const askWords = () => showResult(words(toText(toTable(picked()), `${docs.old.name} → ${docs.now.name}`), '달라진곳'));
 async function build(v) {
   const { form } = v;
+  if (form === 'full') return words(chosen(found.rows).join('\n'), '고른것만');
   const style = styleOf(v);
   const title = v[style].trim() || TITLES[style];
-  const table = toTable(picked(), { style });
+  const table = toTable(picked(), { style, names: isTable(v) });
   const name = nameOf(form === 'track' ? '고친곳표시' : title);
   const file = (data, end, more) => [{ name: `${name}.${end}`, blob: data instanceof Blob ? data : new Blob([data], { type: TYPES[end] }), ...more }];
   if (form === 'track') {
     const marked = await docs.now.mark?.(found.rows);
-    return file(marked ?? await docxFile(toTracked(found.rows, esc)), 'docx', docs.now.mark && !marked ? { note: '원래 모양에는 얹지 못해서 글만 담았어요' } : {});
+    return file(marked ?? await docxFile(toTracked(found.rows, esc)), 'docx', docs.now.mark && !marked ? { note: '원래 모양에는 얹지 못해서 글만 담았어요' } : found.rows.some(({ off }) => off) ? { note: '뺀 곳까지 달라진 곳을 모두 표시했어요' } : {});
   }
   if (form === 'docx') return file(await docxFile(toWordTable(table, title, esc)), 'docx');
   if (form === 'xlsx') return file(await xlsx([{ name: '대조표', rows: toSheet(table, title), plain: true }]), 'xlsx');
@@ -220,13 +234,14 @@ $('paste').addEventListener('click', () => {
   const label = { old: '고치기 전 글', now: '고친 뒤 글' };
   askOptions({ name: '글 붙여 넣기', button: '비교하기', fields: (empty.length ? empty : SIDES).map((side) => ({ name: side, label: label[side], type: 'area', start: '', need: `${label[side]}을 붙여 넣어 주세요` })) }, (v) => {
     for (const side of SIDES) if (v[side] !== undefined) docs[side] = readPaste(v[side], label[side]);
-    slots(); go();
+    slots(); start();
   });
 });
-$('sample').addEventListener('click', () => { docs.old = readPaste(OLD, '청소 계약서_2026'); docs.now = readPaste(NOW, '청소 계약서_2027'); go(); });
+$('sample').addEventListener('click', () => { docs.old = readPaste(OLD, '예시 계약서_2026'); docs.now = readPaste(NOW, '예시 계약서_2027'); start(); });
 $('show').addEventListener('click', (e) => { const b = e.target.closest('[data-show]'); if (b) { show = b.dataset.show; marked = -1; draw(); } });
 for (const id of ['spaces', 'marks', 'cases']) $(id).addEventListener('change', run);
 $('renumbered').addEventListener('change', draw);
+for (const side of SIDES) $(`${side}Name`).addEventListener('click', () => { asking = side; $('file').click(); });
 $('swap').addEventListener('click', () => { [docs.old, docs.now] = [docs.now, docs.old]; run(); });
 $('other').addEventListener('click', reset);
 $('next').addEventListener('click', next);
