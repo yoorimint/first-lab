@@ -12,35 +12,43 @@ export function makeView({ stage, group, measure, urlOf, on }) {
   let plan = null;
   let boxes = new Map();
   let drag = null; // { id, x, y, to }
-  const put = () => { group.setAttribute('transform', `translate(${n(at.x)} ${n(at.y)}) scale(${at.k.toFixed(4)})`); on.moved(); };
+  const transform = () => `translate(${n(at.x)} ${n(at.y)}) scale(${at.k.toFixed(4)})`;
+  const put = () => { group.setAttribute('transform', transform()); on.moved(); };
   const size = () => ({ w: stage.clientWidth, h: stage.clientHeight });
   const zoomAt = (k, cx = size().w / 2, cy = size().h / 2) => { const next = Math.min(MOST, Math.max(LEAST, k)); at.x = cx - ((cx - at.x) * next) / at.k; at.y = cy - ((cy - at.y) * next) / at.k; at.k = next; put(); };
 
-  function draw(map, { chosen, hidden, isRecall }) {
-    plan = layout(map.root, { shape: map.shape, measure, hidden });
+  /** missed: 외우다 몰랐던 가지들. still: 그려도 화면에서 제자리에 둘 가지 */
+  function draw(map, { chosen, hidden, missed, isRecall, still = chosen }) {
+    const spotOf = (box) => box && [box.side < 0 ? box.x + box.w : box.x, box.y + box.h / 2];
+    const was = spotOf(boxes.get(still));
+    plan = layout(map.root, { shape: map.shape, isSlim: map.isSlim, measure, hidden });
     boxes = new Map(plan.boxes.map((box) => [box.node.id, box]));
+    const now = spotOf(boxes.get(still));
+    if (was && now) { at.x += (was[0] - now[0]) * at.k; at.y += (was[1] - now[1]) * at.k; group.setAttribute('transform', transform()); }
     const parts = new Map(plan.boxes.map(({ node }) => [node.id, []]));
     const links = [];
     for (const op of opsOf(plan, { theme: map.theme, measure })) (op.id ? parts.get(op.id) : links).push(svgOf(op, urlOf));
     group.innerHTML = links.join('') + plan.boxes.map((box) => {
       const { node, x, y, w, h, side } = box;
       const pick = node.id === chosen && !isRecall ? `<rect x="${x - PAD}" y="${y - PAD}" width="${w + PAD * 2}" height="${h + PAD * 2}" rx="9" fill="none" stroke="#1746b8" stroke-width="2.5"/>` : '';
-      const [bx, by] = plan.shape === 'down' ? [x + w / 2, y + h + 13] : plan.shape === 'list' ? [x + w + 17, y + h / 2] : [side > 0 ? x + w + 17 : x - 17, y + h / 2];
+      const miss = missed?.has(node.id) ? `<rect x="${x - PAD}" y="${y - PAD}" width="${w + PAD * 2}" height="${h + PAD * 2}" rx="9" fill="none" stroke="#c4281c" stroke-width="2.5" stroke-dasharray="6 4"/>` : '';
+      const [bx, by] = plan.shape === 'down' || plan.shape === 'list' ? [x + w + 17, y + h / 2] : [side > 0 ? x + w + 17 : x - 17, y + h / 2];
       const more = node.folded && node.kids.length ? `<g data-more="${node.id}"><circle cx="${bx}" cy="${by}" r="22" fill="transparent"/><circle cx="${bx}" cy="${by}" r="12" fill="#ffe14d" stroke="#17191e"/><text x="${bx}" y="${by + 4.5}" font-size="13" font-weight="700" text-anchor="middle" fill="#17191e">+${node.kids.length}</text></g>` : '';
-      return `<g data-id="${node.id}">${pick}<rect x="${x - 4}" y="${y - 4}" width="${w + 8}" height="${h + 8}" fill="transparent"/>${parts.get(node.id).join('')}${more}</g>`;
+      return `<g data-id="${node.id}">${pick}${miss}<rect x="${x - 4}" y="${y - 4}" width="${w + 8}" height="${h + 8}" fill="transparent"/>${parts.get(node.id).join('')}${more}</g>`;
     }).join('');
   }
-  /** 한눈에. least: 이보다 작아질 것 같으면 가운데 주제만 가운데로 */
-  function fit(least = 0) {
+  /** 한눈에. least: 이보다 작아질 것 같으면 가운데 주제만 가운데로. good: 위아래로 조금 넘쳐도 폭에 맞춰 이만큼까지는 크게 */
+  function fit(floor = 0, good = floor) {
     const { w, h } = size();
     const { x, y, width, height } = plan.box;
-    const k = Math.min(1.25, (w - 40) / width, (h - 60) / height);
-    if (k >= least) { at.k = Math.max(LEAST, k); at.x = w / 2 - (x + width / 2) * at.k; at.y = h / 2 - (y + height / 2) * at.k; } else {
+    const least = Math.max(floor, Math.min(good, (w - 24) / width));
+    const k = Math.min(1.25, (w - 40) / width, (h - 90) / height);
+    if (k >= least) { at.k = Math.max(LEAST, k); at.x = w / 2 - (x + width / 2) * at.k; at.y = (h - 50) / 2 - (y + height / 2) * at.k; } else {
       at.k = least;
       const [top] = plan.boxes;
       const isWide = width * least > w;
-      at.x = isWide ? (plan.shape === 'both' || plan.shape === 'down' ? w / 2 - (top.x + top.w / 2) * least : 16 - x * least) : w / 2 - (x + width / 2) * least;
-      at.y = plan.shape === 'down' || plan.shape === 'list' ? 40 - y * least : h / 2 - (top.y + top.h / 2) * least;
+      at.x = isWide ? (plan.shape === 'both' || (plan.shape === 'down' && plan.boxes.length < 3) ? w / 2 - (top.x + top.w / 2) * least : 16 - x * least) : w / 2 - (x + width / 2) * least;
+      at.y = plan.shape === 'down' || plan.shape === 'list' ? 16 - y * least : h / 2 - (top.y + top.h / 2) * least;
     }
     put();
   }
@@ -51,10 +59,10 @@ export function makeView({ stage, group, measure, urlOf, on }) {
     const { w, h } = size();
     const [x, y] = [box.x * at.k + at.x, box.y * at.k + at.y];
     const [right, bottom] = [x + box.w * at.k, y + box.h * at.k];
-    const [side, top] = [16, 46];
+    const [side, top, low] = [16, 14, 62]; // 아래에는 크기 단추가 있음
     if (right > w - side) at.x -= right - w + side;
     if (x < side) at.x += side - x;
-    if (bottom > h - top) at.y -= bottom - h + top;
+    if (bottom > h - low) at.y -= bottom - h + low;
     if (y < top) at.y += top - y;
     put();
   }
@@ -70,9 +78,10 @@ export function makeView({ stage, group, measure, urlOf, on }) {
     const near = plan.boxes.filter((box) => !isIn(box)).map((box) => [far(box), box]).sort(([a], [b]) => a - b)[0];
     if (!near || near[0] > 60) return null;
     const [, box] = near;
-    const part = plan.shape === 'down' ? (x - box.x) / box.w : (y - box.y) / box.h;
+    const part = isRow(box) ? (x - box.x) / box.w : (y - box.y) / box.h;
     return { id: box.node.id, where: !box.up || (part > 0.3 && part < 0.7) ? 'in' : part <= 0.3 ? 'before' : 'after' };
   }
+  const isRow = (box) => plan.shape === 'down' && box.depth === 1; // 옆으로 늘어선 가지
   function drawDrag() {
     group.querySelector('.mm-drag')?.remove();
     if (!drag?.isOn) return;
@@ -83,7 +92,7 @@ export function makeView({ stage, group, measure, urlOf, on }) {
     const [x, y] = [(drag.x - at.x) / at.k, (drag.y - at.y) / at.k];
     let mark = '';
     if (to && drag.to.where === 'in') mark = `<rect x="${to.x - 6}" y="${to.y - 6}" width="${to.w + 12}" height="${to.h + 12}" rx="9" fill="none" stroke="#c4281c" stroke-width="3"/>`;
-    else if (to) { const isAfter = drag.to.where === 'after'; mark = plan.shape === 'down' ? `<rect x="${isAfter ? to.x + to.w + 5 : to.x - 9}" y="${to.y - 4}" width="4" height="${to.h + 8}" fill="#c4281c"/>` : `<rect x="${to.x - 4}" y="${isAfter ? to.y + to.h + 2 : to.y - 6}" width="${to.w + 8}" height="4" fill="#c4281c"/>`; }
+    else if (to) { const isAfter = drag.to.where === 'after'; mark = isRow(to) ? `<rect x="${isAfter ? to.x + to.w + 5 : to.x - 9}" y="${to.y - 4}" width="4" height="${to.h + 8}" fill="#c4281c"/>` : `<rect x="${to.x - 4}" y="${isAfter ? to.y + to.h + 2 : to.y - 6}" width="${to.w + 8}" height="4" fill="#c4281c"/>`; }
     el.innerHTML = `${mark}<rect x="${x - box.w / 2}" y="${y - box.h / 2}" width="${box.w}" height="${box.h}" rx="6" fill="#1746b8" fill-opacity=".28" stroke="#1746b8"/>`;
     group.append(el);
   }
@@ -143,15 +152,23 @@ export function makeView({ stage, group, measure, urlOf, on }) {
     else { const by = e.deltaMode ? 30 : 1; at.x -= (e.shiftKey ? e.deltaY : e.deltaX) * by; at.y -= (e.shiftKey ? 0 : e.deltaY) * by; put(); }
   }, { passive: false });
 
-  /** 화살표로 옆 가지 찾기: 그쪽에 있는 것 가운데 가장 가까운 것 */
+  /** 화살표로 갈 가지: 그쪽에 뻗은 가지면 아래로, 반대면 위로, 나란한 것끼리는 옆으로. 없으면 null */
   function next(id, way) {
     const from = boxes.get(id);
-    const mid = ({ x, y, w, h }) => [x + w / 2, y + h / 2];
-    const [ax, ay] = mid(from);
-    const [dx, dy] = { ArrowRight: [1, 0], ArrowLeft: [-1, 0], ArrowDown: [0, 1], ArrowUp: [0, -1] }[way];
-    const far = (box) => { const [x, y] = mid(box); const [a, b] = [(x - ax) * dx + (y - ay) * dy, Math.abs((x - ax) * dy) + Math.abs((y - ay) * dx)]; return a > 4 ? a + b * (dx ? 2.2 : 0.8) - (box.up === from || from.up === box ? 60 : 0) : Infinity; };
-    const [best] = plan.boxes.filter((box) => box !== from).map((box) => [far(box), box]).filter(([value]) => value < Infinity).sort(([a], [b]) => a - b);
-    return best?.[1].node.id ?? null;
+    const mid = ({ x, y, w, h }) => ({ x: x + w / 2, y: y + h / 2 });
+    const near = (list, axis) => list.map((box) => [Math.abs(mid(box)[axis] - mid(from)[axis]), box]).sort(([a], [b]) => a - b)[0]?.[1];
+    const beside = (list, axis, by) => { const row = [...list].sort((a, b) => mid(a)[axis] - mid(b)[axis]); return row[row.indexOf(from) + by]; };
+    const kids = plan.boxes.filter((box) => box.up === from);
+    const by = way === 'ArrowRight' || way === 'ArrowDown' ? 1 : -1;
+    const isSide = way === 'ArrowRight' || way === 'ArrowLeft';
+    const go = () => {
+      if (plan.shape === 'list' || (plan.shape === 'down' && from.depth > 1)) return isSide ? (by > 0 ? kids[0] : from.up) : beside(plan.shape === 'list' ? plan.boxes : plan.boxes.filter((box) => firstOf(box) === firstOf(from)), 'y', by);
+      if (plan.shape === 'down') return isSide ? (from.up && beside(plan.boxes.filter(({ depth }) => depth === 1), 'x', by)) : by < 0 ? from.up : from.up ? kids[0] : near(kids, 'x');
+      if (!isSide) return from.up && beside(plan.boxes.filter(({ depth, side }) => depth === from.depth && side === from.side), 'y', by);
+      return !from.up ? near(kids.filter(({ side }) => side === by), 'y') : by === from.side ? near(kids, 'y') : from.up;
+    };
+    return go()?.node.id ?? null;
   }
+  const firstOf = (box) => { let one = box; while (one.depth > 1) one = one.up; return one; };
   return { draw, fit, show, placeOf, next, zoom: (by) => zoomAt(at.k * by), plan: () => plan };
 }

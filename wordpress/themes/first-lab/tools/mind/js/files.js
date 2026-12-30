@@ -86,7 +86,7 @@ function readXmind(files, parser) {
   if (json) {
     return JSON.parse(json).filter(({ rootTopic }) => rootTopic).map(({ title, rootTopic, relationships, fl }) => {
       const lost = new Set(relationships?.length ? ['가지끼리 이은 선'] : []);
-      return { name: words(title), root: fromTopic(rootTopic, lost, pics), pics: pics.all, shape: fl?.shape ?? shapeOf(rootTopic.structureClass), theme: fl?.theme, lost: [...lost] };
+      return { name: words(title), root: fromTopic(rootTopic, lost, pics), pics: pics.all, shape: fl?.shape ?? shapeOf(rootTopic.structureClass), theme: fl?.theme, isSlim: fl?.isSlim, lost: [...lost] };
     });
   }
   const xml = text('content.xml');
@@ -102,7 +102,7 @@ function readXmind(files, parser) {
   });
 }
 /** 지도 → .xmind 속 파일들. 우리 모양(shape·theme)은 fl 에 함께 적음 */
-export function xmindFiles({ root, shape, theme }, pics = {}) {
+export function xmindFiles({ root, shape, theme, isSlim }, pics = {}) {
   const EXT = { 'image/png': 'png', 'image/jpeg': 'jpg', 'image/gif': 'gif' };
   const used = {};
   const picOf = ({ id, w, h }) => { const one = pics[id]; if (!one) return {}; const name = `resources/${id}.${EXT[one.type]}`; used[name] = one.bytes; return { image: { src: `xap:${name}`, width: w, height: h } }; };
@@ -121,7 +121,7 @@ export function xmindFiles({ root, shape, theme }, pics = {}) {
   const sheet = topic(root, 0);
   return {
     ...used,
-    'content.json': JSON.stringify([{ id: `${root.id}m`, class: 'sheet', title: root.text.split('\n')[0] || '마인드맵', rootTopic: sheet, fl: { shape, theme } }]),
+    'content.json': JSON.stringify([{ id: `${root.id}m`, class: 'sheet', title: root.text.split('\n')[0] || '마인드맵', rootTopic: sheet, fl: { shape, theme, isSlim } }]),
     'metadata.json': JSON.stringify({ creator: { name: 'first-lab', version: '1' } }),
     'manifest.json': JSON.stringify({ 'file-entries': Object.fromEntries(['content.json', 'metadata.json', ...Object.keys(used)].map((name) => [name, {}])) }),
   };
@@ -163,7 +163,7 @@ export async function readMap(name, bytes, { unzip, parser }) {
     const lost = new Set();
     const top = kidOf(parse(text.replace(/&nbsp;/g, '\u00a0'), parser), 'node');
     if (!top) throw new Error('파일 안에 마인드맵이 없어요');
-    return [{ name: bare, root: fromMm(top, lost), shape: 'both', lost: [...lost] }];
+    return [{ name: bare, root: fromMm(top, lost), lost: [...lost] }];
   }
   if (/<opml\b/.test(text.slice(0, 600))) {
     const all = parse(text, parser);
@@ -171,7 +171,7 @@ export async function readMap(name, bytes, { unzip, parser }) {
     const tops = body ? kidsOf(body, 'outline').map(fromOpml) : [];
     if (!tops.length) throw new Error('파일 안에 적힌 내용이 없어요');
     const title = words(kidOf(all, 'head') && kidOf(kidOf(all, 'head'), 'title')?.textContent);
-    return [{ name: bare, root: tops.length === 1 ? tops[0] : leaf(title || bare, { kids: tops }), shape: 'both', lost: [] }];
+    return [{ name: bare, root: tops.length === 1 ? tops[0] : leaf(title || bare, { kids: tops }), lost: [] }];
   }
   if (!text.trim()) throw new Error('파일에 적힌 글이 없어요');
   return [{ name: bare, root: fromText(text, bare), lost: [] }];

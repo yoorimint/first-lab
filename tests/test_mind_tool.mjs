@@ -3,8 +3,8 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 
 const at = (name) => import(new URL(`../wordpress/themes/first-lab/tools/mind/js/${name}.js`, import.meta.url));
-const { count, find, fromOutline, fromText, leaf, move, toMarkdown, toText, walk } = await at('tree');
-const { bestSheets, fitTo, layout, onPaper, opsOf, SHAPES, svgOf, wrap } = await at('layout');
+const { count, find, fromOutline, fromText, leaf, move, settle, toList, toText, walk } = await at('tree');
+const { bestSheets, cuts, EMPTY, layout, onPaper, opsOf, SHAPES, svgOf, toSheets, wrap } = await at('layout');
 const { picInfo, readMap, xmindFiles } = await at('files');
 const { SAMPLES } = await at('samples');
 const { THEMES } = await at('look');
@@ -58,24 +58,59 @@ test('가지가 서로 겹치지 않음: 모든 모양 × 색 × 예시와 긴 �
   long.kids[2].note = '메모 '.repeat(40);
   long.kids[3].pic = { id: 'x', w: 900, h: 300 };
   const maps = [...Object.values(SAMPLES).map((text) => fromOutline(text, leaf())), long, leaf('혼자'), fromOutline('가\n  나', leaf())];
-  for (const root of maps) for (const kind of Object.keys(SHAPES)) {
-    const plan = layout(root, { shape: kind, measure });
+  const leafIds = (root) => { const ids = new Set(); walk(root, ({ id }, depth) => { if (depth > 1) ids.add(id); }); return ids; };
+  for (const root of maps) for (const kind of Object.keys(SHAPES)) for (const more of [{}, { isSlim: true }, { isSheet: true, hidden: leafIds(root) }]) {
+    const plan = layout(settle(root), { shape: kind, measure, ...more });
     const boxes = plan.boxes;
     for (const [i, a] of boxes.entries()) for (const b of boxes.slice(i + 1)) assert.ok(a.x + a.w <= b.x || b.x + b.w <= a.x || a.y + a.h <= b.y || b.y + b.h <= a.y, `${kind}: '${a.node.text.slice(0, 9)}'와 '${b.node.text.slice(0, 9)}'`);
     for (const theme of Object.keys(THEMES)) {
       const { page, ops } = onPaper(plan, opsOf(plan, { theme, measure }));
       for (const op of ops) { const xs = op.points ? op.points.map(([x]) => x) : [op.x, op.x + (op.w ?? op.width)]; assert.ok(Math.min(...xs) >= 0 && Math.max(...xs) <= page.width, `${kind} ${theme} 종이 밖`); }
-      for (const n of [1, 2, 3]) { const { pages } = fitTo({ page, ops }, { width: 842, height: 595 }, { cols: n, rows: n }); assert.ok(pages.length >= 1 && pages.length <= n * n); }
+      for (const most of [1, 4, 9]) {
+        const way = bestSheets(page, [595, 842], most);
+        const sheets = toSheets({ page, ops }, way);
+        assert.ok(sheets.length >= 1 && sheets.length <= most, `${kind} ${sheets.length}장`);
+        const area = sheets.reduce((n, { frame }) => n + frame.w * frame.h, 0);
+        if (sheets.length > 1) assert.ok(Math.abs(area / (page.width * page.height * way.k ** 2) - 1) < 0.001, '나눈 조각을 붙이면 빠진 곳이 없음');
+        for (const { frame } of sheets) assert.ok(frame.w <= way.paper.width && frame.h <= way.paper.height && (sheets.length === 1 || (frame.w <= way.paper.width - 40 + 0.01 && frame.h <= way.paper.height - 40 + 0.01)));
+      }
       assert.ok(!/NaN|undefined/.test(ops.map((op) => svgOf(op, () => 'x')).join('')));
     }
   }
 });
 test('양쪽 모양은 높이가 비슷하고, 접은 가지 속은 자리를 안 차지함', () => {
-  const root = fromOutline(SAMPLES.trip, leaf());
+  const root = settle(fromOutline(SAMPLES.trip, leaf()));
   const plan = layout(root, { shape: 'both', measure });
   assert.deepEqual(new Set(plan.boxes.filter(({ depth }) => depth === 1).map(({ side }) => side)), new Set([1, -1]));
   root.kids[0].folded = true;
   assert.equal(layout(root, { shape: 'both', measure }).boxes.length, plan.boxes.length - root.kids[0].kids.length);
+});
+test('첫 가지의 색과 쪽은 더하거나 접거나 옮겨도 그대로', () => {
+  const root = settle(fromOutline('가\n  나\n  다\n  라\n  마', leaf()));
+  const now = () => Object.fromEntries(root.kids.map(({ text, hue, side }) => [text, [hue, side]]));
+  const was = now();
+  root.kids.splice(1, 0, leaf('새것'));
+  root.kids[0].folded = true;
+  root.kids.push(root.kids.splice(2, 1)[0]);
+  settle(root);
+  const { 새것, ...rest } = now();
+  assert.deepEqual(rest, was);
+  assert.ok(!Object.values(was).some(([hue]) => hue === 새것[0]), '새 가지는 안 쓴 색');
+});
+test('저장하는 그림에는 빈 가지의 안내 글이 없고, 손으로 적을 칸은 크기가 모두 같음', () => {
+  const root = fromOutline('가\n  나\n    짧은\n    아주아주 긴 정답 글입니다', leaf());
+  root.kids.push(leaf(''));
+  const words = (more, by = {}) => opsOf(layout(root, { measure, ...by }), { measure, ...more }).filter(({ op }) => op === 'text').map(({ text }) => text);
+  assert.ok(words({}).includes(EMPTY) && !words({ isPaper: true }).includes(EMPTY));
+  const hidden = new Set(root.kids[0].kids.map(({ id }) => id));
+  const { boxes } = layout(root, { measure, hidden, isSheet: true });
+  assert.equal(new Set(boxes.filter(({ isHidden }) => isHidden).map(({ w, h }) => `${w}x${h}`)).size, 1);
+  assert.ok(!words({}, { hidden, isSheet: true }).some((text) => /짧은|정답/.test(text)));
+});
+test('이어 붙일 종이는 글을 안 자르는 곳에서 나눔', () => {
+  assert.deepEqual(cuts(180, 100, 2, [[90, 110]]), [0, 90, 180]);
+  assert.deepEqual(cuts(200, 100, 2, [[90, 110]]), [0, 100, 200], '여유가 없으면 그대로');
+  assert.deepEqual(cuts(80, 100, 3, []), [0, 80]);
 });
 test('줄 나누기: 낱말 사이에서, 긴 낱말은 글자 사이에서', () => {
   const by = (text) => measure(text, 10);
@@ -122,5 +157,9 @@ test('옛 한글(EUC-KR) 글 파일도 읽음', async () => {
   assert.deepEqual(shape(one.root), ['0가', '1나']);
 });
 test('글로 저장: 제목과 점', () => {
-  assert.equal(toMarkdown(fromOutline('가\n  나\n    다\n      라', leaf())), '# 가\n\n## 나\n- 다\n  - 라\n');
+  const root = fromOutline('가\n  나\n    다\n      라', leaf());
+  assert.equal(toList(root), '가\n\n- 나\n  - 다\n    - 라\n');
+  assert.deepEqual(shape(fromText(toList(root), '')), shape(root), '저장한 글을 다시 붙여넣어도 같음');
+  Object.assign(root.kids[0], { text: '' });
+  assert.equal(toList(root), '가\n\n- 다\n  - 라\n', '글이 없는 가지는 건너뜀');
 });

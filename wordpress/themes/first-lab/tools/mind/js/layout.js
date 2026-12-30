@@ -3,7 +3,9 @@ import { HUES, markText, SOFT, THEMES } from './look.js';
 
 export const SHAPES = { both: '양쪽으로', right: '오른쪽으로', down: '아래로 (조직도)', list: '목록처럼' };
 const STYLES = [{ size: 22, bold: true, padX: 20, padY: 13, most: 300 }, { size: 17, bold: true, padX: 14, padY: 8, most: 260 }, { size: 15, bold: false, padX: 8, padY: 5, most: 280 }];
-const styleOf = (depth) => STYLES[Math.min(depth, 2)];
+const SLIM = [112, 116, 150]; // 줄을 짧게 끊을 때의 너비 (휴대폰에서 옆으로 안 밀고 읽게)
+const styleOf = (depth, isSlim) => { const one = STYLES[Math.min(depth, 2)]; return isSlim ? { ...one, most: SLIM[Math.min(depth, 2)] } : one; };
+const BLANK = { w: 150, h: 38 }; // 손으로 적을 빈칸. 길이로 답을 짐작하지 못하게 모두 같음
 const LINE = 1.36;
 const NOTE = 12;
 
@@ -22,37 +24,41 @@ export function wrap(text, most, measure) {
   return lines;
 }
 
+export const EMPTY = '글을 적으세요';
 const PIC = 180; // 사진의 긴 쪽
 const picSize = ({ w, h }) => { const k = Math.min(1, PIC / Math.max(w, h)); return { w: Math.round(w * k), h: Math.round(h * k) }; };
 
 /** 가지 하나의 크기 → { lines, notes, w, h } */
-function sized(node, depth, measure, isHidden) {
-  const { size, bold, padX, padY, most } = styleOf(depth);
+function sized(node, depth, measure, { isHidden, isSlim, isSheet }) {
+  if (isHidden && isSheet) return { lines: [], notes: [], pic: null, ...BLANK, isHidden };
+  const { size, bold, padX, padY, most } = styleOf(depth, isSlim);
   const mark = markText(node.mark);
-  const lines = wrap(`${mark ? `${mark} ` : ''}${node.text || '글을 적으세요'}`, most, (text) => measure(text, size, bold));
+  const lines = wrap(`${mark ? `${mark} ` : ''}${node.text || EMPTY}`, most, (text) => measure(text, size, bold));
   const pic = node.pic && !isHidden ? picSize(node.pic) : null;
   const notes = node.note ? wrap(node.note, most, (text) => measure(text, NOTE)) : [];
   const w = Math.max(depth ? 24 : 56, ...lines.map((text) => measure(text, size, bold)), ...notes.map((text) => measure(text, NOTE)), pic?.w ?? 0) + padX * 2;
   return { lines, notes, pic, w: Math.ceil(w), h: Math.ceil((pic ? pic.h + 6 : 0) + lines.length * size * LINE + notes.length * NOTE * LINE + (notes.length ? 3 : 0) + padY * 2), isHidden };
 }
 
-/** root → { boxes: [{ node, depth, side, x, y, w, h, lines, notes, hue, up }], links: [{ from, to }], box: { x, y, width, height } }. hidden: 가릴 가지 id 들 */
-export function layout(root, { shape = 'both', measure, hidden = new Set() }) {
+/** root → { boxes: [{ node, depth, side, x, y, w, h, lines, notes, hue, up }], links: [{ from, to }], box: { x, y, width, height } }.
+    hidden: 가릴 가지 id 들. isSlim: 줄을 짧게. isSheet: 가린 것을 손으로 적을 칸으로 */
+export function layout(root, { shape = 'both', measure, hidden = new Set(), isSlim = false, isSheet = false }) {
   const boxes = new Map();
   const seen = [];
   const build = (node, depth, hue, up) => {
     const mine = node.color ?? hue;
-    const box = { node, depth, hue: mine, up, side: 1, ...sized(node, depth, measure, hidden.has(node.id)) };
+    const box = { node, depth, hue: mine, up, side: 1, ...sized(node, depth, measure, { isHidden: hidden.has(node.id), isSlim, isSheet }) };
     boxes.set(node.id, box);
     seen.push(box);
-    box.kids = node.folded ? [] : node.kids.map((kid, i) => build(kid, depth + 1, depth ? mine : i % HUES.length, box));
+    box.kids = node.folded ? [] : node.kids.map((kid, i) => build(kid, depth + 1, depth ? mine : kid.hue ?? i % HUES.length, box));
     return box;
   };
   const top = build(root, 0, 0, null);
   const gapY = (depth) => [18, 10, 6][Math.min(depth, 2)];
-  const gapX = (depth) => (depth ? 34 : 54);
+  const gapX = (depth) => (depth ? 34 : 54) * (isSlim ? 0.55 : 1);
   const tall = (box) => { box.tall ??= Math.max(box.h, box.kids.reduce((n, kid) => n + tall(kid), 0) + gapY(box.depth) * Math.max(0, box.kids.length - 1)); return box.tall; };
-  const wide = (box) => { box.wide ??= Math.max(box.w, box.kids.reduce((n, kid) => n + wide(kid), 0) + 16 * Math.max(0, box.kids.length - 1)); return box.wide; };
+  const STEP = 26; // 아래로 쌓을 때 한 단계의 들여쓰기
+  const wide = (box) => { box.wide ??= box.kids.reduce((n, kid) => Math.max(n, STEP + wide(kid)), box.w); return box.wide; };
   const spread = (box, kids, side) => { // 옆으로 뻗기
     const all = kids.reduce((n, kid) => n + tall(kid), 0) + gapY(box.depth) * Math.max(0, kids.length - 1);
     let y = box.y + box.h / 2 - all / 2;
@@ -66,24 +72,17 @@ export function layout(root, { shape = 'both', measure, hidden = new Set() }) {
   };
   Object.assign(top, { x: 0, y: 0 });
   if (shape === 'down') {
-    const drop = (box) => {
-      let x = box.x + box.w / 2 - (box.kids.reduce((n, kid) => n + wide(kid), 0) + 16 * Math.max(0, box.kids.length - 1)) / 2;
-      for (const kid of box.kids) { kid.x = x + (wide(kid) - kid.w) / 2; kid.y = box.y + box.h + 38; drop(kid); x += wide(kid) + 16; }
-    };
-    drop(top);
+    const pile = (box) => { let y = box.y + box.h + 9; for (const kid of box.kids) { kid.x = box.x + STEP; kid.y = y; y = pile(kid); } return y; };
+    let x = top.w / 2 - (top.kids.reduce((n, kid) => n + wide(kid), 0) + 26 * Math.max(0, top.kids.length - 1)) / 2;
+    for (const kid of top.kids) { kid.x = x; kid.y = top.h + 44; pile(kid); x += wide(kid) + 26; } // 첫 가지만 옆으로, 그 아래는 세로로 쌓음 (옆으로만 늘리면 종이에서 글씨가 너무 작아짐)
   } else if (shape === 'list') {
     let y = 0;
     const down = (box) => { box.x = box.depth * 30; box.y = y; y += box.h + 8; box.kids.forEach(down); };
     down(top);
   } else {
-    let cut = top.kids.length;
-    if (shape === 'both' && top.kids.length > 1) { // 양쪽 높이가 비슷하게. 앞의 것이 오른쪽
-      const all = top.kids.reduce((n, kid) => n + tall(kid), 0);
-      let [sum, best] = [0, Infinity];
-      top.kids.forEach((kid, i) => { sum += tall(kid); const gap = Math.abs(all - 2 * sum); if (gap < best && i < top.kids.length - 1) { best = gap; cut = i + 1; } });
-    }
-    spread(top, top.kids.slice(0, cut), 1);
-    spread(top, top.kids.slice(cut), -1);
+    const isLeft = ({ node }) => shape === 'both' && node.side === -1;
+    spread(top, top.kids.filter((kid) => !isLeft(kid)), 1);
+    spread(top, top.kids.filter(isLeft), -1);
   }
   const [x, y] = [Math.min(...seen.map((one) => one.x)), Math.min(...seen.map((one) => one.y))];
   return { shape, boxes: seen, links: seen.filter(({ up }) => up).map((to) => ({ from: to.up, to })), box: { x, y, width: Math.max(...seen.map((one) => one.x + one.w)) - x, height: Math.max(...seen.map((one) => one.y + one.h)) - y } };
@@ -92,35 +91,37 @@ export function layout(root, { shape = 'both', measure, hidden = new Set() }) {
 /** 밑줄로 그리는 가지는 밑줄에서, 상자는 가운데에서 선이 나감 */
 const isFlat = (box, theme) => Boolean(theme.isLine) && box.depth > 1;
 const edgeY = (box, theme) => (isFlat(box, theme) ? box.y + box.h : box.y + box.h / 2);
-const curve = ([ax, ay], [bx, by], isDown) => Array.from({ length: 21 }, (_, i) => {
+const curve = ([ax, ay], [bx, by]) => Array.from({ length: 21 }, (_, i) => {
   const t = i / 20;
-  const [cx, cy, dx, dy] = isDown ? [ax, (ay + by) / 2, bx, (ay + by) / 2] : [(ax + bx) / 2, ay, (ax + bx) / 2, by];
+  const [cx, cy, dx, dy] = [(ax + bx) / 2, ay, (ax + bx) / 2, by];
   const [a, b, c, d] = [(1 - t) ** 3, 3 * t * (1 - t) ** 2, 3 * t * t * (1 - t), t ** 3];
   return [a * ax + b * cx + c * dx + d * bx, a * ay + b * cy + c * dy + d * by];
 });
 function linkOf({ from, to }, theme, shape) {
   const base = { op: 'line', color: theme.link(HUES[to.hue]), thick: to.depth === 1 ? 2.6 : 1.6 };
-  if (shape === 'down') return { ...base, points: curve([from.x + from.w / 2, from.y + from.h], [to.x + to.w / 2, to.y], true) };
-  if (shape === 'list') { const x = from.x + 13; const y = edgeY(to, theme); return { ...base, points: [[x, from.y + from.h], [x, y], [to.x, y]] }; }
+  if (shape === 'down' && !from.up) { const [ax, ay, bx, by] = [from.x + from.w / 2, from.y + from.h, to.x + to.w / 2, to.y]; return { ...base, points: [[ax, ay], [ax, (ay + by) / 2], [bx, (ay + by) / 2], [bx, by]] }; }
+  if (shape === 'list' || shape === 'down') { const x = from.x + 13; const y = edgeY(to, theme); return { ...base, points: [[x, from.y + from.h], [x, y], [to.x, y]] }; }
   const out = to.side > 0;
   return { ...base, points: curve([out ? from.x + from.w : from.x, edgeY(from, theme)], [out ? to.x : to.x + to.w, edgeY(to, theme)]) };
 }
 
-/** 자리 → 그릴 것. 가지마다 id 를 붙여 화면에서 누를 수 있게. 종이에 그리는 것은 chat/js/paper.js */
-export function opsOf({ boxes, links, shape }, { theme: name = 'line', measure }) {
+/** 자리 → 그릴 것. 가지마다 id 를 붙여 화면에서 누를 수 있게. 종이에 그리는 것은 chat/js/paper.js. isPaper: 저장하는 것 (빈 가지의 안내 글을 뺌) */
+export function opsOf({ boxes, links, shape }, { theme: name = 'line', measure, isPaper = false }) {
   const theme = THEMES[name];
   const ops = links.map((link) => linkOf(link, theme, shape));
   for (const box of boxes) {
     const { node: { id, text }, depth, x, y, w, h, lines, notes, hue, pic } = box;
     const top = y + (pic ? pic.h + 6 : 0);
     const { size, bold, padX, padY } = styleOf(depth);
-    const { fill, stroke, color } = [theme.root, theme.first, theme.rest][Math.min(depth, 2)](HUES[hue]);
+    if (box.isHidden && w === BLANK.w && !lines.length) { ops.push({ op: 'rect', id, x, y, w, h, r: 4, fill: '#ffffff', stroke: '#4a5160' }); continue; }
+    const { fill, stroke, color: ink } = [theme.root, theme.first, theme.rest][Math.min(depth, 2)](HUES[hue]);
+    const color = depth > 1 && box.node.color !== undefined && name !== 'mono' ? HUES[hue] : ink; // 일부러 색을 고른 가지는 글씨도
     if (fill) ops.push({ op: 'rect', id, x, y, w, h, r: depth ? 6 : 10, fill, ...(stroke ? { stroke } : {}) });
     if (isFlat(box, theme)) ops.push({ op: 'line', id, points: [[x, y + h], [x + w, y + h]], color: theme.link(HUES[hue]), thick: 1.6 });
     if (box.isHidden) { ops.push({ op: 'rect', id, x: x + 5, y: y + 5, w: w - 10, h: h - 10, r: 4, fill: '#e3e6ec' }); continue; }
     if (pic) ops.push({ op: 'photo', id, pic: box.node.pic.id, x: depth ? x + padX : x + (w - pic.w) / 2, y: y + padY, ...pic });
     lines.forEach((words, i) => {
-      if (!words) return;
+      if (!words || (isPaper && !text)) return;
       const width = measure(words, size, bold);
       ops.push({ op: 'text', id, text: words, x: depth ? x + padX : x + (w - width) / 2, y: top + padY + (i + 0.5) * size * LINE + size * 0.36, size, bold, color: text ? color : fill && color === '#ffffff' ? '#c9cdd6' : SOFT, width });
     });
@@ -135,27 +136,56 @@ export function onPaper(plan, ops, frame = FRAME) {
   const [dx, dy] = [frame - plan.box.x, frame - plan.box.y];
   return { page: { width: Math.ceil(plan.box.width + frame * 2), height: Math.ceil(plan.box.height + frame * 2) }, ops: ops.map((op) => (op.points ? { ...op, points: op.points.map(([x, y]) => [x + dx, y + dy]) } : { ...op, x: op.x + dx, y: op.y + dy })) };
 }
-/** 종이를 most 장까지 써서 가장 크게 나오는 놓기 → { paper, cols, rows }. sides: 종이의 [짧은 쪽, 긴 쪽] */
-export function bestSheets({ width, height }, [short, long], most, margin = 20) {
+const MARGIN = 20;
+const LARGEST = { 1: 1.6, 4: 2.4, 9: 3.2 }; // 몇 장까지 쓸지 → 가장 크게 늘리는 배
+/** 종이를 most 장까지 써서 가장 크게 나오는 놓기 → { paper, cols, rows, k }. sides: 종이의 [짧은 쪽, 긴 쪽] */
+export function bestSheets({ width, height }, [short, long], most) {
   const ways = [];
-  for (const paper of [{ width: long, height: short }, { width: short, height: long }]) for (let cols = 1; cols <= most; cols += 1) for (let rows = 1; rows * cols <= most; rows += 1) ways.push({ paper, cols, rows, k: Math.min(((paper.width - margin * 2) * cols) / width, ((paper.height - margin * 2) * rows) / height) });
+  for (const paper of [{ width: long, height: short }, { width: short, height: long }]) for (let cols = 1; cols <= most; cols += 1) for (let rows = 1; rows * cols <= most; rows += 1) {
+    const room = (n) => (n > 1 ? n - 0.16 * (n - 1) : 1); // 나눌 때는 글을 피해 자를 여유를 둠
+    ways.push({ paper, cols, rows, k: Math.min(LARGEST[most] ?? 3, ((paper.width - MARGIN * 2) * room(cols)) / width, ((paper.height - MARGIN * 2) * room(rows)) / height) });
+  }
   const top = Math.max(...ways.map(({ k }) => k));
   return ways.filter(({ k }) => k > top * 0.97).sort((a, b) => a.cols * a.rows - b.cols * b.rows)[0]; // 크기가 거의 같으면 종이를 덜 씀
 }
-/** 종이 크기에 맞춰 늘이거나 줄임. tiles: 가로 몇 장 × 세로 몇 장에 나눠 그림 (붙이면 하나) → 쪽마다 ops */
-export function fitTo({ page, ops }, paper, { cols = 1, rows = 1, margin = 20, most = 1.6 } = {}) {
-  const [w, h] = [paper.width - margin * 2, paper.height - margin * 2];
-  const k = Math.min(most * Math.max(cols, rows), (w * cols) / page.width, (h * rows) / page.height);
-  const [ox, oy] = [(w * cols - page.width * k) / 2, (h * rows - page.height * k) / 2];
-  const scaled = (dx, dy) => ops.map((op) => (op.points ? { ...op, thick: op.thick * k, points: op.points.map(([x, y]) => [x * k + dx, y * k + dy]) } : { ...op, x: op.x * k + dx, y: op.y * k + dy, ...(op.op === 'text' ? { size: op.size * k, width: op.width * k } : { w: op.w * k, h: op.h * k, r: (op.r ?? 0) * k }) }));
-  const cover = [{ x: 0, y: 0, w: paper.width, h: margin }, { x: 0, y: paper.height - margin, w: paper.width, h: margin }, { x: 0, y: 0, w: margin, h: paper.height }, { x: paper.width - margin, y: 0, w: margin, h: paper.height }].map((one) => ({ op: 'rect', fill: '#ffffff', ...one }));
-  const pages = [];
-  for (let r = 0; r < rows; r += 1) for (let c = 0; c < cols; c += 1) {
-    const all = scaled(margin + ox - c * w, margin + oy - r * h);
-    const inside = all.filter((op) => { const xs = op.points ? op.points.map(([x]) => x) : [op.x, op.x + (op.w ?? op.width)]; const ys = op.points ? op.points.map(([, y]) => y) : [op.y - (op.size ?? 0), op.y + (op.h ?? 4)]; return Math.max(...xs) > margin && Math.min(...xs) < paper.width - margin && Math.max(...ys) > margin && Math.min(...ys) < paper.height - margin; });
-    if (inside.length || cols * rows === 1) pages.push(cols * rows > 1 ? [...inside, ...cover] : inside);
+/** 길이 all 을 most 짜리 n 토막으로. 글(spans: [처음, 끝])을 되도록 안 자르는 곳에서 → 자르는 곳들 [0, …, all] */
+export function cuts(all, most, n, spans) {
+  const out = [0];
+  for (let i = 1; i < n; i += 1) {
+    const last = Math.min(out.at(-1) + most, all);
+    if (last >= all) break;
+    const first = Math.max(out.at(-1) + 1, all - most * (n - i)); // 이보다 앞에서 자르면 뒤가 모자람
+    let best = [Infinity, last];
+    for (let at = last; at >= first; at -= 2) { const hit = spans.filter(([a, b]) => a < at && at < b).length; if (hit < best[0]) best = [hit, at]; if (!hit) break; }
+    out.push(best[1]);
   }
-  return { pages, scale: k };
+  return [...out, all];
+}
+/** 종이에 놓기 → [{ ops, frame: 그림이 놓인 네모 }] 쪽마다. 여러 장이면 되도록 글을 피해 자르고, 자르는 선과 자리 번호를 넣음 */
+export function toSheets({ page, ops }, { paper, cols, rows, k }) {
+  const [w, h] = [paper.width - MARGIN * 2, paper.height - MARGIN * 2];
+  const scaled = (dx, dy) => ops.map((op) => (op.points ? { ...op, thick: op.thick * k, points: op.points.map(([x, y]) => [x * k + dx, y * k + dy]) } : { ...op, x: op.x * k + dx, y: op.y * k + dy, ...(op.op === 'text' ? { size: op.size * k, width: op.width * k } : { w: op.w * k, h: op.h * k, r: (op.r ?? 0) * k }) }));
+  if (cols * rows === 1) return [{ ops: scaled(MARGIN + (w - page.width * k) / 2, MARGIN + (h - page.height * k) / 2), frame: { x: 0, y: 0, w: paper.width, h: paper.height } }];
+  const words = ops.filter(({ op }) => op === 'text');
+  const xs = cuts(page.width * k, w, cols, words.map(({ x, width }) => [(x - 3) * k, (x + width + 3) * k]));
+  const ys = cuts(page.height * k, h, rows, words.map(({ y, size }) => [(y - size) * k, (y + size * 0.3) * k]));
+  const pages = [];
+  for (let r = 0; r < ys.length - 1; r += 1) for (let c = 0; c < xs.length - 1; c += 1) {
+    const frame = { x: MARGIN, y: MARGIN, w: xs[c + 1] - xs[c], h: ys[r + 1] - ys[r] };
+    const [right, bottom] = [frame.x + frame.w, frame.y + frame.h];
+    const inside = scaled(MARGIN - xs[c], MARGIN - ys[r]).filter((op) => {
+      const [ax, ay] = op.points ? [op.points.map(([x]) => x), op.points.map(([, y]) => y)] : [[op.x, op.x + (op.w ?? op.width)], [op.y - (op.size ?? 0), op.y + (op.h ?? 4)]];
+      return Math.max(...ax) > MARGIN && Math.min(...ax) < right && Math.max(...ay) > MARGIN && Math.min(...ay) < bottom;
+    });
+    const cover = [[0, 0, paper.width, MARGIN], [0, bottom, paper.width, paper.height - bottom], [0, 0, MARGIN, paper.height], [right, 0, paper.width - right, paper.height]].map(([x, y, bw, bh]) => ({ op: 'rect', fill: '#ffffff', x, y, w: bw, h: bh }));
+    const cutLine = (points) => ({ op: 'line', color: '#a9aeb9', thick: 0.7, points });
+    const marks = [
+      ...(c < xs.length - 2 ? [cutLine([[right, 6], [right, paper.height - 6]])] : []), ...(r < ys.length - 2 ? [cutLine([[6, bottom], [paper.width - 6, bottom]])] : []),
+      { op: 'text', text: `${r + 1}번째 줄 ${c + 1}번째 장`, x: MARGIN, y: 14, size: 8, bold: false, color: '#4a5160', width: 90 },
+    ];
+    pages.push({ ops: [...inside, ...cover, ...marks], frame });
+  }
+  return pages;
 }
 
 const esc = (text) => text.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));

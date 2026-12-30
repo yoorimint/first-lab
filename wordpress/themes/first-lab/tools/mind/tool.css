@@ -1,5 +1,6 @@
 /* 마인드맵 도구. 나머지 모양은 PDF 도구의 것을 같이 씀 (pages.json 의 uses) */
-.pt .mm-mine .pt-title{margin-top:20px;color:inherit;font-size:19px}
+.pt .mm-mine{margin-bottom:18px}
+.pt .mm-mine .pt-title{margin-top:0;color:inherit;font-size:19px}
 .pt .mm-mine ul{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr));gap:8px;margin:8px 0 0;padding:0;list-style:none}
 .pt .mm-mine li{display:flex;gap:1px;margin:0;min-width:0}
 .pt .mm-mine li button:first-child{flex:1 1 auto;min-width:0;display:block;padding:9px 12px;text-align:left}
@@ -13,15 +14,16 @@ html.mm-lock,html.mm-lock body{overflow:hidden}
 .mm-stage{position:relative;flex:1 1 0;overflow:hidden;min-height:0;touch-action:none;user-select:none;-webkit-user-select:none;cursor:grab;background:#fbfbfc}
 .mm-stage svg{position:absolute;inset:0;width:100%;height:100%;display:block}
 .mm-stage [data-id]{cursor:pointer}
-.pt .mm-pen{position:absolute;z-index:2;min-height:0;margin:0;padding:3px 10px;border:2px solid var(--blue);border-radius:6px;background:#fff;line-height:1.36;resize:none;overflow:hidden;white-space:pre-wrap;user-select:text;-webkit-user-select:text}
-.pt:not(.is-writing) .mm-pen{opacity:0;pointer-events:none}
-.pt .mm-pen:focus-visible{outline:none}
-.pt .mm-tip{position:absolute;left:0;right:0;top:6px;margin:0;padding:0 12px;color:var(--soft);font-size:15px;text-align:center;pointer-events:none}
+.pt .mm-stage #pen{position:absolute;z-index:2;min-height:0;margin:0;padding:3px 10px;border:2px solid var(--blue);border-radius:6px;background:#fff;line-height:1.36;box-sizing:border-box;resize:none;overflow:hidden;white-space:pre-wrap;user-select:text;-webkit-user-select:text}
+.pt:not(.is-writing) .mm-stage #pen{opacity:0;pointer-events:none}
+.pt .mm-stage #pen:focus-visible{outline:none}
+.pt .mm-tip{margin:0;padding:5px 12px;background:#fbfbfc;color:var(--soft);font-size:15px;line-height:1.4;text-align:center}
 .mm-zoom{position:absolute;right:8px;bottom:8px;display:flex;gap:4px}
 .pt .mm-zoom button{min-height:44px;padding:4px 10px;font-size:14px}
 .mm-tools{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;align-items:center;padding:8px 8px calc(8px + env(safe-area-inset-bottom,0px));border-top:1px solid var(--line)}
 .pt .mm-tools button{min-height:46px;padding:6px 14px}
 .pt .mm-tools .mm-key{background:var(--blue);border-color:var(--blue);color:#fff}
+.pt .mm-tools [aria-pressed=true]{background:var(--ink);border-color:var(--ink);color:#fff}
 .mm-tools output{font-weight:700;padding:0 8px}
 .pt .mm-write{width:min(720px,calc(100vw - 24px))}
 .pt .mm-write textarea{margin-top:10px;font-size:16px;line-height:1.6;white-space:pre;overflow:auto}

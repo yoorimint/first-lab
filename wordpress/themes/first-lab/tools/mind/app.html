@@ -1,6 +1,11 @@
 <div class="pt mm alignfull" data-task="{type}">
   <section id="start" class="pt-start" aria-label="마인드맵 시작하기">
     <div class="pt-hello">
+      <div id="mine" class="mm-mine" hidden>
+        <h2 class="pt-title">이어서 하기</h2>
+        <ul id="mineList"></ul>
+        <button type="button" id="mineAll" hidden>모두 보기</button>
+      </div>
       <p class="pt-ask" id="askJob">무엇을 정리할까요?</p>
       <div class="pt-quick" role="group" aria-labelledby="askJob">
         <button type="button" id="blank"><b>빈 마인드맵</b><span>주제부터 적고 가지 뻗기</span></button>
@@ -10,10 +15,6 @@
         <button type="button" data-sample="meeting"><b>회의 정리</b><span>예시에서 고쳐 쓰기</span></button>
         <button type="button" data-sample="trip"><b>여행 계획</b><span>예시에서 고쳐 쓰기</span></button>
         <button type="button" data-sample="essay"><b>글·발표 짜임</b><span>예시에서 고쳐 쓰기</span></button>
-      </div>
-      <div id="mine" class="mm-mine" hidden>
-        <h2 class="pt-title">하던 마인드맵</h2>
-        <ul id="mineList"></ul>
       </div>
       <p class="pt-cut" id="why" role="alert" hidden></p>
     </div>
@@ -27,20 +28,21 @@
       <button type="button" id="home">처음으로</button>
       <button type="button" id="undo" disabled>되돌리기</button>
       <button type="button" id="redo" disabled>다시 하기</button>
-      <button type="button" id="outline">글로 고치기</button>
+      <button type="button" id="outline">글로 보기</button>
       <button type="button" id="shape">모양</button>
       <button type="button" id="recall">외우기</button>
       <button type="button" id="save" class="pt-main">저장하기</button>
     </div>
     <p class="pt-cut" id="cut" role="alert" hidden></p>
+    <p id="tip" class="mm-tip" role="status"></p>
     <div class="mm-stage" id="stage">
       <svg id="map" role="img" aria-label="마인드맵 그림"><g id="view"></g></svg>
       <textarea id="pen" class="mm-pen" rows="1" aria-label="가지에 적을 글" spellcheck="false" autocomplete="off"></textarea>
-      <p id="tip" class="mm-tip" role="status"></p>
       <div class="mm-zoom" role="group" aria-label="보는 크기"><button type="button" id="smaller">작게</button><button type="button" id="fit">한눈에</button><button type="button" id="bigger">크게</button></div>
     </div>
     <div id="tools" class="mm-tools" role="toolbar" aria-label="고른 가지"></div>
     <div id="cards" class="mm-tools" role="toolbar" aria-label="외우기" hidden></div>
+    <div id="looks" class="mm-tools" role="toolbar" aria-label="모양 고르기" hidden></div>
   </section>
 
   <dialog id="write" class="mm-write" aria-labelledby="writeTitle">

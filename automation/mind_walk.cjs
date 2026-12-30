@@ -29,15 +29,25 @@ async function outline(page) {
   await page.waitForTimeout(120); // 창이 닫히고 자판이 지도로 돌아올 틈
   return text;
 }
+const SHAPES = { both: '양쪽으로', right: '오른쪽으로', down: '아래로 (조직도)', list: '목록처럼' };
+const THEMES = { line: '가지 색', box: '상자', soft: '옅은 색', mono: '흑백 (인쇄)' };
+async function dressAs(page, shape, theme = 'line') {
+  await page.click('#shape');
+  const press = (name) => page.locator('#looks button', { hasText: name }).first().click();
+  await press(SHAPES[shape]); await press(THEMES[theme]);
+  check('고른 모양이 눌려 보임', await page.locator('#looks button[aria-pressed=true]').count() >= 2);
+  await press('다 골랐어요');
+}
 const node = (page, text) => page.locator('#view [data-id]').filter({ hasText: text }).first();
 const same = (label, now, want) => check(label, now === want, { now, want });
 const paste = (page, text) => page.evaluate((words) => { const data = new DataTransfer(); data.setData('text/plain', words); document.activeElement.dispatchEvent(new ClipboardEvent('paste', { clipboardData: data, bubbles: true, cancelable: true })); }, text);
 async function saved(page, kind, more = async () => {}) {
   await page.click('#save');
-  await page.check(`#ask input[value=${kind}]`);
+  if (await page.locator(`#ask input[value=${kind}]`).count()) await page.check(`#ask input[value=${kind}]`);
   await more();
+  if (kind === 'text') { await page.click('#askGo'); await page.waitForSelector('#done[open]'); }
   const got = page.waitForEvent('download', { timeout: 60000 });
-  await page.click('#askGo');
+  await page.click(kind === 'text' ? '#doneSave' : '#askGo');
   const file = await got;
   const to = path.join(dir, file.suggestedFilename());
   await file.saveAs(to);
@@ -95,6 +105,15 @@ const PARTS = {
     check('두 번 누르면 고치기', await page.locator('.pt.is-writing').count() === 1 && await page.inputValue('#pen') === '저녁');
     await page.keyboard.type('밤참'); await page.locator('#fit').click();
     check('다른 곳을 눌러도 적은 것이 남음', /밤참/.test(await outline(page)));
+    for (const shape of ['both', 'right', 'down', 'list']) { // 화살표는 뻗은 쪽이면 아래 가지, 반대면 위 가지
+      const go = async (key) => { await page.keyboard.press(key); return page.evaluate(() => document.querySelector('#view [data-id]:has(> rect[stroke="#1746b8"][fill="none"])').textContent); };
+      await page.click('#home'); await page.click('#paste'); await page.fill('#text', '가\n  나\n    나1\n    나2\n  다\n    다1\n    다2'); await page.click('#writeGo'); await dressAs(page, shape);
+      const at = { both: [['다1', 'ArrowDown', '다2'], ['다2', 'ArrowRight', '다'], ['다2', 'ArrowLeft', '다2'], ['다', 'ArrowRight', '가'], ['다', 'ArrowLeft', '다1'], ['나2', 'ArrowLeft', '나'], ['나', 'ArrowLeft', '가'], ['가', 'ArrowLeft', '다']], right: [['나2', 'ArrowDown', '다1'], ['다', 'ArrowLeft', '가'], ['다2', 'ArrowRight', '다2'], ['나', 'ArrowDown', '다']], down: [['나', 'ArrowRight', '다'], ['나', 'ArrowDown', '나1'], ['나1', 'ArrowDown', '나2'], ['나2', 'ArrowDown', '나2'], ['나2', 'ArrowLeft', '나'], ['나', 'ArrowUp', '가']], list: [['나2', 'ArrowDown', '다'], ['다1', 'ArrowLeft', '다'], ['다', 'ArrowRight', '다1'], ['나', 'ArrowUp', '가']] }[shape];
+      for (const [from, key, to] of at) { await page.locator('#view [data-id]').filter({ hasText: new RegExp(`^${from}$`) }).click(); await page.waitForTimeout(420); const now = await go(key); check(`${shape} ${from}에서 ${key}`, now === to, now); }
+    }
+    await page.click('#outline'); await page.fill('#text', '가\n  나'); await page.press('#text', 'Control+End'); await page.keyboard.press('Enter'); await page.keyboard.type('다'); await page.click('#writeGo'); await page.waitForTimeout(120);
+    same('글로 볼 때 엔터는 들여쓰기를 이어감', await outline(page), '가\n  나\n  다');
+    await page.click('#outline'); await page.fill('#text', '여행\n  숙소'); await page.click('#writeGo'); await page.waitForTimeout(120);
     await node(page, '여행').click(); await page.keyboard.press('Delete');
     check('가운데 주제는 안 지워짐', /지울 수 없어요/.test(await page.textContent('#toast')) && /^여행/.test(await outline(page)));
     same('겹치거나 넘치지 않음', JSON.stringify(await overlaps(page)), '[]');
@@ -109,6 +128,11 @@ const PARTS = {
     await page.touchscreen.tap(box.x + 12, box.y + box.height - 70);
     same('엔터로 줄줄이 적기', await outline(page), '장보기\n  우유\n  달걀\n  파');
     check('넘침 없음', await page.evaluate(() => document.querySelector('#desk').scrollWidth <= innerWidth && [...document.querySelectorAll('#desk button')].every((b) => b.scrollWidth <= b.clientWidth + 1 && (b.offsetHeight >= 44 || !b.offsetHeight))));
+    // '한눈에'는 크기 단추에 안 가리고, 처음 열 때는 옆으로 안 잘림
+    { const other = await open(browser, PHONE); const q = other.page;
+      const spots = () => q.evaluate(() => { const top = document.querySelector('#stage').getBoundingClientRect(); const low = document.querySelector('.mm-zoom').getBoundingClientRect().top; const all = [...document.querySelectorAll('#view [data-id]')].map((g) => g.getBoundingClientRect()); return { side: all.every((r) => r.left >= -1 && r.right <= innerWidth + 1), whole: all.every((r) => r.top >= top.top - 1 && r.bottom <= low + 1) }; });
+      for (const name of ['study', 'meeting', 'trip', 'essay']) { await q.click(`[data-sample=${name}]`); check(`${name}: 옆이 안 잘림`, (await spots()).side); await q.click('#fit'); const now = await spots(); check(`${name}: 한눈에`, now.side && now.whole, now); await q.click('#home'); }
+      await other.close(); }
     // 길게 눌러 끌기
     const cdp = await page.context().newCDPSession(page);
     const [a, b] = [await node(page, '파').boundingBox(), await node(page, '우유').boundingBox()];
@@ -136,7 +160,7 @@ const PARTS = {
     const text = '가\n  나나\n    다다\n  라라\n  마마';
     for (const shape of ['both', 'right', 'down', 'list']) {
       await page.click('#paste'); await page.fill('#text', text); await page.click('#writeGo');
-      await page.click('#shape'); await page.check(`#ask input[value=${shape}]`); await page.click('#askGo');
+      await dressAs(page, shape);
       const pull = async (what, to, fx, fy) => { const [a, b] = [await node(page, what).boundingBox(), await node(page, to).boundingBox()]; await page.mouse.move(a.x + a.width / 2, a.y + a.height / 2); await page.mouse.down(); await page.mouse.move(b.x + b.width * fx, b.y + b.height * fy, { steps: 8 }); await page.mouse.up(); };
       await pull('마마', '다다', 0.5, 0.5);
       same(`${shape}: 다른 가지 속으로`, await outline(page), '가\n  나나\n    다다\n      마마\n  라라');
@@ -156,14 +180,25 @@ const PARTS = {
     check('접으면 수가 보임', /\+3/.test(await page.textContent('#view')) && !/기공/.test(await page.textContent('#view')));
     await page.click('#recall');
     const said = () => page.textContent('#cards output');
-    check('가리면 글이 안 보임', !/엽록체|기공|포도당/.test(await page.textContent('#view')) && /광합성/.test(await page.textContent('#view')) && /중 0개/.test(await said()), await page.textContent('#view'));
+    const press = (name) => page.locator('#cards button', { hasText: name }).click();
+    check('가리면 글이 안 보임', !/엽록체|기공|포도당/.test(await page.textContent('#view')) && /광합성/.test(await page.textContent('#view')) && /12개 남았/.test(await said()), await page.textContent('#view'));
     const gray = page.locator('#view [data-id]').filter({ has: page.locator('rect[fill="#e3e6ec"]') });
     const n = await gray.count();
     await gray.first().click();
-    check('누르면 열림', await gray.count() === n - 1 && /중 1개/.test(await said()), await said());
+    check('누르면 열림', await gray.count() === n - 1 && /11개 남았/.test(await said()), await said());
+    const first = page.locator('#view [data-id]').filter({ hasText: '빛으로 양분' });
+    await page.waitForTimeout(450); if (!await first.count()) await gray.first().click(); await page.waitForTimeout(450);
+    await page.locator('#view [data-id]').filter({ hasText: /빛|엽록|이산화|포도당|산소|온도|호흡/ }).first().click();
+    check('한 번 더 누르면 몰랐던 것', /몰랐던 것 1개/.test(await said()) && await page.locator('#view rect[stroke-dasharray]').count() === 1, await said());
+    await page.waitForTimeout(900); await page.reload(); await page.waitForSelector('#mineList button'); await page.locator('#mineList button').first().click(); await page.click('#recall');
+    check('다시 열어도 외우던 자리', /몰랐던 것 1개/.test(await said()) && await gray.count() < n, await said());
+    await press('몰랐던 것만 다시');
+    check('몰랐던 것만 가려짐', await gray.count() === 1 && /1개 남았어요$/.test(await said()), await said());
+    await press('모두 가리기');
+    check('처음부터', await gray.count() === n);
     await page.locator('#cards button', { hasText: '첫 가지도' }).click();
     check('첫 가지도 가림', await gray.count() === n + 5, [n, await gray.count()]);
-    const { to } = await saved(page, 'pdf');
+    const { to } = await saved(page, 'sheet');
     const words = execFileSync('pdftotext', ['-layout', to, '-']).toString();
     check('빈칸 종이: 가린 글이 PDF 에 없음', /광합성/.test(words) && !/엽록체|필요한 것/.test(words), words);
     await page.locator('#cards button', { hasText: '그만' }).click();
@@ -181,7 +216,7 @@ const PARTS = {
       await page.setInputFiles('#photo', photo); await page.waitForSelector('#view image');
       const was = await outline(page);
       for (const shape of ['both', 'right', 'down', 'list']) for (const theme of ['line', 'box', 'soft', 'mono']) {
-        await page.click('#shape'); await page.check(`#ask input[value=${shape}]`); await page.selectOption('#ask select[name=theme]', theme); await page.click('#askGo');
+        await dressAs(page, shape, theme);
         same(`${name} ${shape} ${theme}: 겹치거나 넘치지 않음`, JSON.stringify(await overlaps(page)), '[]');
         const label = `${name} ${shape} ${theme}`;
         const png = await saved(page, 'png');
@@ -197,8 +232,8 @@ const PARTS = {
         const svg = readFileSync((await saved(page, 'svg')).to, 'utf8');
         check(`${label}: SVG`, svg.includes('배는 &lt;9시&gt; &amp; 11시') && /href="data:image/.test(svg));
       }
-      const md = readFileSync((await saved(page, 'md')).to, 'utf8');
-      check(`${name}: 글`, md.includes('# 제주 2박 3일') && md.includes('## 첫날') && md.includes('- 성산일출봉'), md);
+      const md = readFileSync((await saved(page, 'text')).to, 'utf8');
+      check(`${name}: 글`, md.includes('제주 2박 3일\n\n- 첫날\n  - ') && md.includes('  - 성산일출봉'), md);
       const { to } = await saved(page, 'xmind');
       await page.click('#home'); await page.setInputFiles('#file', to); await page.waitForSelector('#desk:not([hidden])');
       same(`${name}: XMind 로 저장했다 열면 같음`, await outline(page), was);
@@ -223,7 +258,7 @@ const PARTS = {
         const text = await outline(page);
         const said = await page.locator('#toast:not([hidden])').count() ? await page.textContent('#toast') : '';
         const out = [];
-        for (const shape of ['both', 'right', 'down', 'list']) for (const theme of ['line', 'box']) { await page.click('#shape'); await page.check(`#ask input[value=${shape}]`); await page.selectOption('#ask select[name=theme]', theme); await page.click('#askGo'); out.push(...await overlaps(page)); }
+        for (const shape of ['both', 'right', 'down', 'list']) for (const theme of ['line', 'box']) { await dressAs(page, shape, theme); out.push(...await overlaps(page)); }
         check(`${name}: 가지 ${text.split('\n').length}개, 사진 ${await page.locator('#view image').count()}장 ${many} ${said}`, !out.length && text.length > 1, out);
         await page.waitForTimeout(700);
         await page.click('#home');

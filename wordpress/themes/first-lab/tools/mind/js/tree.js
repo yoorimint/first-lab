@@ -1,5 +1,5 @@
 // 마인드맵의 나무와 글 ↔ 나무. 화면 없음 (검사: tests/test_mind_tool.mjs)
-// 가지: { id, text, kids, note 메모, mark 표시, color 색 번호, folded 접음, link 주소 }
+// 가지: { id, text, kids, note 메모, mark 표시, color 고른 색 번호, folded 접음, link 주소 }. 첫 가지에는 hue 저절로 정한 색, side 양쪽으로 뻗을 때의 쪽도
 let last = 0;
 export const newId = () => `n${Date.now().toString(36)}${(last += 1).toString(36)}`;
 export const leaf = (text = '', more = {}) => ({ id: newId(), text, kids: [], ...more });
@@ -25,6 +25,25 @@ export function move(root, id, toId, at) {
   to.node.kids.splice(place, 0, what.node);
   to.node.folded = false;
   return true;
+}
+
+const leaves = (node) => (node.kids.length ? node.kids.reduce((n, kid) => n + leaves(kid), 0) : 1);
+/** 첫 가지마다 색과 쪽(오른쪽 1, 왼쪽 -1)을 정해 둠. 한 번 정하면 다른 가지를 더하거나 접어도 그대로 */
+export function settle(root, hues = 8) {
+  const kids = root.kids;
+  const used = Array(hues).fill(0);
+  for (const { hue } of kids) if (hue !== undefined) used[hue] += 1;
+  for (const kid of kids) if (kid.hue === undefined) { kid.hue = used.indexOf(Math.min(...used)); used[kid.hue] += 1; }
+  if (kids.every(({ side }) => !side)) { // 처음: 앞의 절반은 오른쪽, 나머지는 왼쪽
+    const all = kids.reduce((n, kid) => n + leaves(kid), 0);
+    let [sum, best, cut] = [0, Infinity, kids.length];
+    kids.forEach((kid, i) => { sum += leaves(kid); const gap = Math.abs(all - 2 * sum); if (gap < best && i < kids.length - 1) { best = gap; cut = i + 1; } });
+    kids.forEach((kid, i) => { kid.side = i < cut ? 1 : -1; });
+  } else for (const kid of kids) if (!kid.side) {
+    const on = (side) => kids.filter((one) => one.side === side).reduce((n, one) => n + leaves(one), 0);
+    kid.side = on(1) <= on(-1) ? 1 : -1;
+  }
+  return root;
 }
 
 /* ---------- 글 → 나무 ---------- */
@@ -92,14 +111,16 @@ export function fromText(text, name = '가운데 주제') {
 /* ---------- 나무 ↔ 고칠 수 있는 글 ---------- */
 const BREAK = ' ↵ '; // 한 가지 안에서 줄을 바꾼 곳
 export function toText(root) { const out = []; walk(root, ({ text }, depth) => out.push(`${'  '.repeat(depth)}${text.replaceAll('\n', BREAK) || '(빈 가지)'}`)); return out.join('\n'); }
-export function toMarkdown(root) {
-  const out = [];
-  walk(root, ({ text, note }, depth) => {
-    const words = text.replaceAll('\n', ' ');
-    out.push(depth === 0 ? `# ${words}` : depth === 1 ? `\n## ${words}` : `${'  '.repeat(depth - 2)}- ${words}`);
-    if (note) out.push(`${depth < 2 ? '' : `${'  '.repeat(depth - 1)}`}${note.replaceAll('\n', ' ')}`);
-  });
-  return `${out.join('\n')}\n`;
+/** 읽는 글: 제목 한 줄과 점. 글이 없는 가지는 건너뛰고 그 아래를 올림 */
+export function toList(root) {
+  const out = [root.text.replaceAll('\n', ' '), ''];
+  const add = (node, depth) => {
+    const words = node.text.replaceAll('\n', ' ');
+    if (words) out.push(`${'  '.repeat(depth)}- ${words}${node.note ? ` (${node.note.replaceAll('\n', ' ')})` : ''}`);
+    for (const kid of node.kids) add(kid, words ? depth + 1 : depth);
+  };
+  root.kids.forEach((kid) => add(kid, 0));
+  return `${out.join('\n').trim()}\n`;
 }
 /** 고친 글 → 나무. 앞의 빈칸만 단계로 보고 글은 그대로. 메모·표시·색은 같은 글의 가지에서 물려받음 */
 export function fromOutline(text, old) {

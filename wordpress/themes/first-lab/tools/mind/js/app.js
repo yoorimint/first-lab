@@ -6,10 +6,10 @@ import { safeName } from '../../pdf/js/output.js';
 import { dayOf, shelf } from '../../pdf/js/shelf.js';
 import { askOptions, busy, setupUi, showResult, toast } from '../../pdf/js/ui.js';
 import { ACCEPT, named, picInfo, readMap, xmindFiles } from './files.js';
-import { bestSheets, fitTo, layout, onPaper, opsOf, SHAPES, svgOf } from './layout.js';
-import { HUE_NAMES, MARKS, THEMES } from './look.js';
+import { bestSheets, layout, onPaper, opsOf, SHAPES, svgOf, toSheets } from './layout.js';
+import { HUE_NAMES, HUES, MARKS, THEMES } from './look.js';
 import { SAMPLES } from './samples.js';
-import { count, find, fromOutline, fromText, has, leaf, MOST, move, newId, toMarkdown, toText, walk } from './tree.js';
+import { count, find, fromOutline, fromText, has, leaf, MOST, move, newId, settle, toList, toText, walk } from './tree.js';
 import { makeView } from './view.js';
 
 const $ = (id) => document.getElementById(id);
@@ -20,11 +20,12 @@ const isTouch = matchMedia('(pointer:coarse)').matches;
 const store = shelf('fl-mind', 'maps');
 const measure = measurer();
 
-let map = null; // { id, root, shape, theme }
+let map = null; // { id, root, shape, theme, isSlim 줄을 짧게, quiz 외우던 것 { from, hidden, missed } }
 let chosen = null; // 고른 가지 id
 let [past, next] = [[], []]; // 되돌리기: 그때의 지도 글
 let pics = new Map(); // 사진 id → { blob, url }
-let recall = null; // 외우는 중이면 { hidden: Set, all: 가릴 수 있는 수, from: 몇 째 단계부터 }
+let recall = null; // 외우는 중이면 { hidden: 가린 것, missed: 몰랐던 것, folded, from: 몇 째 단계부터, deep: 가장 깊은 단계 }
+let isStyling = false; // 모양을 고르는 중
 let pen = null; // 글을 고치는 중이면 { id, isNew, back }
 
 const nodeAt = (id) => find(map.root, id);
@@ -40,27 +41,35 @@ const view = makeView({ stage: $('stage'), group: $('view'), measure, urlOf: (id
     if (id && nodeAt(id)) choose(id); else rest();
   },
   open(id) { if (recall) flip(id); else { endPen(); if (nodeAt(id)) { choose(id); startPen(); } } },
-  unfold(id) { change(() => { nodeAt(id).node.folded = false; }); },
+  unfold(id) { choose(id); change(() => { nodeAt(id).node.folded = false; }); },
   drop(id, { id: toId, where }) {
     const to = nodeAt(toId);
-    change(() => (where === 'in' ? move(map.root, id, toId) : move(map.root, id, to.up.id, to.up.kids.indexOf(to.node) + (where === 'after' ? 1 : 0))));
+    change(() => {
+      if (where === 'in') { move(map.root, id, toId); return; }
+      if (move(map.root, id, to.up.id, to.up.kids.indexOf(to.node) + (where === 'after' ? 1 : 0)) && to.up === map.root) nodeAt(id).node.side = to.node.side; // 놓은 쪽으로
+    });
     choose(id);
   },
 } });
-function draw() {
-  view.draw(map, { chosen, hidden: recall?.hidden, isRecall: Boolean(recall) });
+/** still: 화면에서 제자리에 둘 가지 (없으면 고른 가지) */
+function draw(still) {
+  view.draw(map, { chosen, hidden: recall?.hidden, missed: recall?.missed, isRecall: Boolean(recall), still });
   $('undo').disabled = !past.length;
   $('redo').disabled = !next.length;
-  if (recall) drawCards(); else drawTools();
+  $('tools').hidden = Boolean(recall) || isStyling;
+  $('cards').hidden = !recall;
+  $('looks').hidden = !isStyling;
+  if (recall) drawCards(); else if (isStyling) drawLooks(); else drawTools();
 }
 function choose(id) { chosen = id; draw(); view.show(id); rest(); }
 
 /* ---------- 바꾸기와 되돌리기 ---------- */
 const PAST = 200;
-const shot = () => JSON.stringify({ root: map.root, shape: map.shape, theme: map.theme });
+const shot = () => JSON.stringify({ root: map.root, shape: map.shape, theme: map.theme, isSlim: Boolean(map.isSlim) });
 function change(act) {
   const was = shot();
   act();
+  settle(map.root, HUES.length);
   if (shot() === was) { draw(); return; }
   past = [...past, was].slice(-PAST);
   next = [];
@@ -95,8 +104,9 @@ function addAt(up, at, kid) {
   const back = { chosen, was: shot() };
   up.kids.splice(at, 0, kid);
   up.folded = false;
+  settle(map.root, HUES.length);
   chosen = kid.id;
-  draw();
+  draw(up.id);
   view.show(kid.id);
   startPen(back);
 }
@@ -117,7 +127,7 @@ function dress() {
     name: `'${(node.text || '빈 가지').split('\n')[0].slice(0, 20)}' 꾸미기`, button: '이대로 하기',
     fields: [
       { name: 'mark', label: '앞에 붙일 표시', type: 'select', start: node.mark ?? '', options: [['', '없음'], ...MARKS.map(({ id, text, name }) => [id, `${text} ${name}`])] },
-      ...(depth ? [{ name: 'color', label: '색 (아래 가지까지 같이 바뀌어요)', type: 'select', start: String(node.color ?? ''), options: [['', '저절로'], ...HUE_NAMES.map((name, i) => [String(i), name])] }] : []),
+      ...(depth ? [{ name: 'color', label: '색 (아래 가지까지 같이 바뀌어요)', type: 'select', start: String(node.color ?? ''), options: [['', '자동'], ...HUE_NAMES.map((name, i) => [String(i), name])] }] : []),
       { name: 'note', label: '메모 (가지 아래에 작은 글씨로)', type: 'area', start: node.note ?? '' },
     ],
   }, ({ mark, color = '', note }) => {
@@ -154,15 +164,18 @@ function placePen() {
   if (!at) return;
   const size = Math.max(isTouch ? 16 : 13, SIZES[Math.min(at.depth, 2)] * at.k); // 휴대폰에서 16px 보다 작으면 화면이 저절로 커짐
   const w = Math.min($('stage').clientWidth - 16, Math.max(at.w + 8, 150, ...penEl.value.split('\n').map((line) => measure(line, size, at.depth < 2) + 34)));
-  Object.assign(penEl.style, { left: `${Math.max(8, Math.min(at.x - 4, $('stage').clientWidth - w - 8))}px`, top: `${at.y - 4}px`, width: `${w}px`, minHeight: `${at.h + 8}px`, fontSize: `${size}px`, fontWeight: at.depth < 2 ? 700 : 400 });
+  Object.assign(penEl.style, { left: `${Math.max(8, Math.min(at.x - 4, $('stage').clientWidth - w - 8))}px`, top: `${at.y - 4}px`, width: `${w}px`, minHeight: '0', fontSize: `${size}px`, fontWeight: at.depth < 2 ? 700 : 400, padding: '3px 10px' });
   penEl.style.height = 'auto';
-  penEl.style.height = `${Math.max(at.h + 8, penEl.scrollHeight + 2)}px`;
+  const spare = Math.max(0, at.h + 8 - penEl.scrollHeight - 4); // 글이 상자 가운데에 오게
+  penEl.style.paddingTop = `${3 + spare / 2}px`;
+  penEl.style.height = `${Math.max(at.h + 8, penEl.scrollHeight + 4)}px`;
 }
 /** back: 새 가지라서, 비워 두고 나가면 되돌릴 곳. text: 바로 친 글자로 갈아 넣을 때 */
 function startPen(back = null, text = null) {
   pen = { id: chosen, back };
   root.classList.add('is-writing');
   if (text === null) penEl.value = here().node.text;
+  penEl.placeholder = here().up ? '적고 엔터' : '가운데 주제';
   placePen();
   penEl.focus({ preventScroll: true });
   if (text === null) penEl.setSelectionRange(0, penEl.value.length);
@@ -192,7 +205,7 @@ function endPen(isDropped = false) {
 function rest() {
   if (pen || recall) return;
   if (isTouch) { penEl.blur(); return; }
-  penEl.value = '';
+  penEl.value = penEl.placeholder = '';
   placePen();
   if (!document.querySelector('dialog[open]')) penEl.focus({ preventScroll: true });
 }
@@ -237,9 +250,11 @@ penEl.addEventListener('keydown', (e) => {
 /** 나란한 가지 사이에서 앞뒤로 */
 function nudge(by) {
   const { node, up } = here();
-  const at = up ? up.kids.indexOf(node) + by : -1;
-  if (at < 0 || at >= up.kids.length) return;
-  change(() => { up.kids.splice(at - by, 1); up.kids.splice(at, 0, node); });
+  if (!up) return;
+  const row = up === map.root && map.shape === 'both' ? up.kids.filter(({ side }) => side === node.side) : up.kids; // 양쪽으로 뻗었으면 같은 쪽끼리
+  const other = row[row.indexOf(node) + by] ?? up.kids[up.kids.indexOf(node) + by];
+  if (!other) return;
+  change(() => { up.kids.splice(up.kids.indexOf(node), 1); up.kids.splice(up.kids.indexOf(other) + (by > 0 ? 1 : 0), 0, node); [node.side, other.side] = [other.side, node.side]; });
   view.show(chosen);
 }
 penEl.addEventListener('copy', (e) => { if (!pen) { e.preventDefault(); e.clipboardData.setData('text/plain', toText(here().node)); toast('가지를 복사했어요. 붙일 가지를 고르고 Ctrl+V'); } });
@@ -261,8 +276,6 @@ penEl.addEventListener('paste', (e) => {
 
 function drawTools() {
   const { node, up } = here();
-  $('tools').hidden = false;
-  $('cards').hidden = true;
   $('tools').replaceChildren(
     button('가지 더하기', () => addKid(), { className: 'mm-key' }),
     button('나란히 더하기', () => addNext(), { disabled: !up }),
@@ -274,23 +287,45 @@ function drawTools() {
     ...(node.link ? [button('링크 열기', () => window.open(node.link, '_blank', 'noopener'))] : []),
   );
   const isSmall = count(map.root) < 8;
-  $('tip').textContent = isTouch ? (isSmall ? "가지를 누르고 '가지 더하기'. 적고 엔터를 치면 이어서 적어요" : '가지를 길게 눌러 끌면 다른 곳으로 옮겨져요') : 'Tab 아래 가지 · Enter 나란히 · 글자를 치면 바로 고쳐져요 · 끌면 옮겨져요';
+  $('tip').textContent = isTouch ? (isSmall ? "가지를 누르고 '가지 더하기'. 적고 엔터를 치면 이어서 적고, 빈 칸에서 엔터를 치면 끝나요" : '가지를 길게 눌러 끌면 다른 곳으로 옮겨져요') : 'Tab 아래 가지 · Enter 나란히 · 글자를 치면 바로 고쳐져요 · 끌면 옮겨져요';
 }
 
-/* ---------- 외우기 ---------- */
-function startRecall(from = null) {
-  endPen();
-  const ids = [];
+/* ---------- 모양 고르기: 누르는 대로 바로 바뀜 ---------- */
+function drawLooks() {
+  const pick = (words, now, more) => button(words, () => { change(() => Object.assign(map, more)); view.fit(isTouch ? 0.4 : 0.3); }, { ariaPressed: String(now) });
+  $('looks').replaceChildren(
+    ...Object.entries(SHAPES).map(([id, name]) => pick(name, map.shape === id, { shape: id })),
+    ...Object.entries(THEMES).map(([id, { name }]) => pick(name, map.theme === id, { theme: id })),
+    pick('글 줄 짧게', Boolean(map.isSlim), { isSlim: !map.isSlim }),
+    button('다 골랐어요', () => style(false), { className: 'mm-key' }),
+  );
+  $('tip').textContent = '누르면 바로 바뀌어요';
+}
+function style(isOn) { endPen(); isStyling = isOn; draw(); if (isOn) penEl.blur(); else rest(); }
+
+/* ---------- 외우기: 가린 칸을 누르면 열리고, 연 칸을 한 번 더 누르면 몰랐다고 표시 ---------- */
+/** 가릴 수 있는 가지들과 가장 깊은 단계 */
+function cardsFrom(from) {
+  const all = [];
   let deep = 0;
-  walk(map.root, (node, depth) => { if (node.text) ids.push([node.id, depth]); deep = Math.max(deep, depth); });
-  if (!deep) { toast('가지를 먼저 적어 주세요. 적은 가지를 가리고 외우는 곳이에요'); return; }
+  walk(map.root, (node, depth) => { deep = Math.max(deep, depth); if (node.text && depth) all.push([node.id, depth]); });
   const level = from ?? (deep > 1 ? 2 : 1);
-  const all = ids.filter(([, depth]) => depth >= level).map(([id]) => id);
-  recall = { hidden: new Set(all), all: all.length, from: level, deep, folded: recall?.folded ?? new Set() };
+  return { deep, level, ids: all.filter(([, depth]) => depth >= level).map(([id]) => id) };
+}
+function startRecall() {
+  endPen();
+  isStyling = false;
+  const { quiz } = map;
+  const { deep, level, ids } = cardsFrom(quiz?.from);
+  if (!ids.length) { toast('가지를 먼저 적어 주세요. 적은 가지를 가리고 외우는 곳이에요'); return; }
+  const left = (list) => new Set(ids.filter((id) => list?.includes(id)));
+  const isGoing = quiz && (quiz.hidden.some((id) => ids.includes(id)) || quiz.missed.some((id) => ids.includes(id)));
+  recall = { deep, from: level, hidden: isGoing ? left(quiz.hidden) : new Set(ids), missed: left(quiz?.missed), folded: new Set() };
   penEl.blur();
   walk(map.root, (node) => { if (node.folded) { recall.folded.add(node.id); node.folded = false; } }); // 접은 것도 펴서. 나갈 때 되돌림
   draw();
-  if (from === null) view.fit(isTouch ? 0.6 : 0.5);
+  view.fit(isTouch ? 0.6 : 0.5, isTouch ? 0.85 : 0.5);
+  if (isGoing) toast('지난번에 외우던 데서 이어 가요');
 }
 function endRecall() {
   for (const id of recall.folded) nodeAt(id).node.folded = true;
@@ -298,20 +333,27 @@ function endRecall() {
   draw();
   rest();
 }
-function flip(id) { const { hidden } = recall; const { depth, node } = nodeAt(id); if (depth < recall.from || !node.text) return; if (!hidden.delete(id)) hidden.add(id); draw(); }
+/** 외운 데까지를 남기고 다시 그림 */
+function marked() { map.quiz = { from: recall.from, hidden: [...recall.hidden], missed: [...recall.missed] }; draw(map.root.id); keep(); }
+function flip(id) {
+  const { depth, node } = nodeAt(id);
+  if (depth < recall.from || !node.text) return;
+  if (!recall.hidden.delete(id) && !recall.missed.delete(id)) recall.missed.add(id);
+  marked();
+}
+function cover(from) { const { level, ids } = cardsFrom(from); Object.assign(recall, { from: level, hidden: new Set(ids), missed: new Set() }); marked(); }
 function drawCards() {
-  const seen = recall.all - recall.hidden.size;
-  $('tools').hidden = true;
-  $('cards').hidden = false;
+  const { hidden, missed, from, deep } = recall;
   $('cards').replaceChildren(
-    make('output', { textContent: seen === recall.all ? '모두 열었어요' : `${recall.all}개 중 ${seen}개 열었어요` }),
-    button('모두 가리기', () => startRecall(recall.from)),
-    button('모두 보기', () => { recall.hidden.clear(); draw(); }),
-    ...(recall.deep > 1 ? [button(recall.from === 1 ? '첫 가지는 보이기' : '첫 가지도 가리기', () => startRecall(recall.from === 1 ? 2 : 1))] : []),
+    make('output', { textContent: `${hidden.size ? `${hidden.size}개 남았어요` : '모두 열었어요'}${missed.size ? ` · 몰랐던 것 ${missed.size}개` : ''}` }),
+    ...(missed.size ? [button('몰랐던 것만 다시', () => { Object.assign(recall, { hidden: new Set(missed), missed: new Set() }); marked(); }, { className: hidden.size ? '' : 'mm-key' })] : []),
+    button('처음부터 모두 가리기', () => cover(from)),
+    button('모두 보기', () => { hidden.clear(); marked(); }),
+    ...(deep > 1 ? [button(from === 1 ? '첫 가지는 보이기' : '첫 가지도 가리기', () => cover(from === 1 ? 2 : 1))] : []),
     button('빈칸 종이로 저장', () => saveAs()),
-    button('그만 외우기', endRecall, { className: 'mm-key' }),
+    button('그만 외우기', endRecall, { className: missed.size && !hidden.size ? '' : 'mm-key' }),
   );
-  $('tip').textContent = '속으로 떠올린 다음 회색 칸을 눌러 맞았는지 보세요';
+  $('tip').textContent = '속으로 떠올린 다음 회색 칸을 누르세요. 몰랐으면 한 번 더 눌러 표시해요';
 }
 
 /* ---------- 글로 고치기, 붙여넣기 ---------- */
@@ -342,7 +384,7 @@ const openPaste = (text = '') => openWrite({
 const openOutline = () => {
   endPen();
   openWrite({
-    title: '글로 고치기', go: '이대로 바꾸기', text: toText(map.root), hint: '한 줄이 가지 하나예요. 앞에 빈칸 두 개를 넣으면 한 단계 아래로 가요.',
+    title: '글로 보고 한꺼번에 고치기', go: '이대로 바꾸기', text: toText(map.root), hint: '한 줄이 가지 하나예요. 앞에 빈칸 두 개를 넣으면 한 단계 아래로 가요. 메모와 색, 사진은 그대로 남아요.',
     run: (words) => { const top = fromOutline(words, map.root); if (count(top) > MOST) { toast(`가지는 ${MOST}개까지 넣을 수 있어요`); return; } change(() => { map.root = top; if (!here()) chosen = top.id; }); view.fit(0.5); rest(); },
   });
 };
@@ -356,6 +398,14 @@ $('text').addEventListener('keydown', (e) => { // Tab: 고른 줄들을 한 단�
   const lines = el.value.slice(from, to).split('\n').map((line) => (e.shiftKey ? line.replace(/^ {1,2}/, '') : `  ${line}`)).join('\n');
   el.setRangeText(lines, from, to, lines.includes('\n') ? 'select' : 'end');
 });
+$('text').addEventListener('beforeinput', (e) => { // 엔터: 윗줄의 들여쓰기를 이어감 (휴대폰 자판까지)
+  if (!/^insert(?:LineBreak|Paragraph)$/.test(e.inputType)) return;
+  const el = $('text');
+  const [space] = /^[ \t]*/.exec(el.value.slice(el.value.lastIndexOf('\n', el.selectionStart - 1) + 1, el.selectionStart));
+  if (!space) return;
+  e.preventDefault();
+  document.execCommand('insertText', false, `\n${space}`); // 되돌리기(Ctrl+Z)가 되게
+});
 $('writeGo').addEventListener('click', () => {
   if (!$('text').value.trim()) { toast('글을 적거나 붙여넣어 주세요'); $('text').focus(); return; }
   $('write').close();
@@ -364,10 +414,11 @@ $('writeGo').addEventListener('click', () => {
 
 /* ---------- 열기, 간직하기 ---------- */
 const isNarrow = matchMedia('(max-width:760px)').matches; // 좁은 화면에서는 한쪽으로 뻗어야 가지가 안 잘림
-function open({ id = newId(), root: top, shape = isNarrow ? 'right' : 'both', theme = 'line' }, photos = new Map()) {
+function open({ id = newId(), root: top, shape = isNarrow ? 'right' : 'both', theme = 'line', isSlim = isNarrow, quiz = null }, photos = new Map()) {
   for (const { url } of pics.values()) URL.revokeObjectURL(url);
   pics = photos;
-  map = { id, root: top, shape: SHAPES[shape] ? shape : 'both', theme: THEMES[theme] ? theme : 'line' };
+  map = { id, root: settle(top, HUES.length), shape: SHAPES[shape] ? shape : 'both', theme: THEMES[theme] ? theme : 'line', isSlim, quiz };
+  isStyling = false;
   [past, next, recall, pen] = [[], [], null, null];
   chosen = top.id;
   $('start').hidden = true;
@@ -375,7 +426,7 @@ function open({ id = newId(), root: top, shape = isNarrow ? 'right' : 'both', th
   $('why').hidden = $('cut').hidden = true;
   document.documentElement.classList.add('mm-lock');
   draw();
-  view.fit(isTouch ? 0.7 : 0.6);
+  view.fit(0.6, isTouch ? 0.85 : 0.6);
   rest();
   keep();
 }
@@ -390,7 +441,7 @@ async function saveNow() {
   walk(top, (node) => { if (node.pic) used.add(node.pic.id); if (recall?.folded.has(node.id)) node.folded = true; });
   const one = { ...map, root: top, pics: Object.fromEntries([...pics].filter(([id]) => used.has(id)).map(([id, { blob }]) => [id, blob])) }; // 넣는 사이에 다른 것을 열어도 섞이지 않게 미리 떠 둠
   const list = ((await store.get('list')) ?? []).filter(({ id }) => id !== one.id);
-  const isKept = await store.put({ list: [{ id: one.id, name: nameOf(one), at: Date.now(), count: count(top) }, ...list], [one.id]: one });
+  const isKept = await store.put({ list: [{ id: one.id, name: nameOf(one), at: Date.now(), count: count(top) - 1 }, ...list], [one.id]: one });
   if (!isKept && !saveNow.isTold) { saveNow.isTold = true; toast('이 브라우저에는 남겨 둘 수 없어요. 나가기 전에 저장해 주세요', false, 9000); }
 }
 async function goHome() {
@@ -406,10 +457,13 @@ async function goHome() {
   await saving;
   await listMine();
 }
-async function listMine() {
+const FEW = 2;
+async function listMine(isAll = false) {
   const list = (await store.get('list')) ?? [];
   $('mine').hidden = !list.length;
-  $('mineList').replaceChildren(...list.map((one) => {
+  $('mineAll').hidden = isAll || list.length <= FEW;
+  $('mineAll').textContent = `모두 보기 (${list.length}개)`;
+  $('mineList').replaceChildren(...(isAll ? list : list.slice(0, FEW)).map((one) => {
     const go = button('', async () => {
       const kept = await store.get(one.id);
       if (!kept) { toast('이 마인드맵을 찾지 못했어요'); return; }
@@ -439,54 +493,70 @@ async function openFile(file) {
 
 /* ---------- 저장 ---------- */
 const PAPERS = { a4: [595, 842], a3: [842, 1191] };
-const KINDS = [['png', '그림 (카톡·과제·PPT에 넣기)'], ['pdf', 'PDF (인쇄하기)'], ['xmind', 'XMind 파일 (다른 프로그램에서 이어 고치기)'], ['svg', 'SVG (아무리 키워도 깨끗한 그림)'], ['md', '글 (제목과 점으로 정리한 글)']];
+const KINDS = [['png', '그림 (카톡·과제·PPT에 넣기)'], ['pdf', 'PDF (인쇄하기)'], ['sheet', '빈칸 학습지 (PDF)'], ['text', '글 (복사해서 붙여넣기)'], ['xmind', 'XMind 파일 (이어서 고치기)'], ['svg', 'SVG (키워도 깨끗한 그림)']];
+const isPdf = ({ kind }) => kind === 'pdf' || kind === 'sheet';
+let lastSave = {}; // 다시 저장할 때 앞서 고른 것부터
 function saveAs() {
   endPen();
+  const start = { kind: 'png', paper: 'a4', tiles: '1', ...lastSave, ...(recall ? { kind: 'sheet' } : {}) };
   askOptions({
-    name: recall ? '빈칸 종이로 저장하기' : '무엇으로 저장할까요?', button: '저장하기', hint: recall ? '지금 가려 둔 가지가 빈칸으로 나와요. 인쇄해서 채우며 외우세요.' : '',
+    name: recall ? '빈칸 종이로 저장하기' : '무엇으로 저장할까요?', button: '저장하기', hint: recall ? '지금 가려 둔 가지가 손으로 적을 빈칸으로 나와요.' : '',
     fields: [
-      { name: 'kind', label: '종류', type: 'radio', start: recall ? 'pdf' : 'png', options: recall ? KINDS.slice(0, 2) : KINDS },
-      { name: 'paper', label: '종이', type: 'select', start: 'a4', options: [['a4', 'A4'], ['a3', 'A3']], when: ({ kind }) => kind === 'pdf' },
-      { name: 'tiles', label: '크기', type: 'select', start: '1', options: [['1', '한 장에 다 담기'], ['4', '4장까지 나눠 크게 (이어 붙이기)'], ['9', '9장까지 나눠 크게 (이어 붙이기)']], when: ({ kind }) => kind === 'pdf' },
+      ...(recall ? [] : [{ name: 'kind', label: '종류', type: 'radio', start: start.kind, options: KINDS }]),
+      { name: 'paper', label: '종이', type: 'select', start: start.paper, options: [['a4', 'A4'], ['a3', 'A3']], when: (v) => recall || isPdf(v) },
+      { name: 'tiles', label: '크기', type: 'select', start: start.tiles, options: [['1', '한 장에 다 담기'], ['4', '4장까지 나눠 크게 (이어 붙이기)'], ['9', '9장까지 나눠 크게 (이어 붙이기)']], when: (v) => recall || isPdf(v) },
+      { name: 'isMono', label: '흑백으로 (복사기에 좋아요)', type: 'check', start: Boolean(start.isMono), when: (v) => recall || isPdf(v) },
     ],
   }, async (v) => {
-    const file = await busy('만드는 중', () => fileOf(v));
-    if (file) showResult([file], { save: true });
+    lastSave = recall ? { ...lastSave, ...v } : v;
+    const file = await busy('만드는 중', () => fileOf({ kind: 'sheet', ...v }));
+    if (!file) return;
+    showResult([{ ...file, next: { label: '다르게 저장하기', go: () => { $('done').close(); saveAs(); } } }], { save: file.text === undefined });
   });
 }
-async function fileOf({ kind, paper, tiles }) {
-  const name = safeName(`${nameOf(map)}${recall ? ' 빈칸' : ''}`);
+async function fileOf({ kind, paper, tiles, isMono }) {
+  const isSheet = kind === 'sheet';
+  const name = safeName([nameOf(map), isSheet && '빈칸', isPdf({ kind }) && tiles !== '1' && '크게'].filter(Boolean).join(' '));
   if (kind === 'xmind') {
     const used = {};
     for (const [id, { blob }] of pics) { const bytes = new Uint8Array(await blob.arrayBuffer()); used[id] = { bytes, type: picInfo(bytes)?.type ?? blob.type }; }
     return { name: `${name}.xmind`, note: 'XMind 에서 열리고, 여기에 다시 넣으면 그대로 이어서 고칠 수 있어요', blob: new Blob([await zip(xmindFiles(map, used))], { type: 'application/x-xmind' }) };
   }
-  if (kind === 'md') return { name: `${name}.txt`, blob: new Blob(['\ufeff', toMarkdown(map.root)], { type: 'text/plain' }) };
-  const plan = layout(map.root, { shape: map.shape, measure, hidden: recall?.hidden });
-  const { page, ops } = onPaper(plan, opsOf(plan, { theme: map.theme, measure }));
+  if (kind === 'text') { const text = toList(map.root); return { name: `${name}.txt`, text, words: { title: '글로 정리했어요' }, blob: new Blob(['\ufeff', text], { type: 'text/plain' }) }; }
+  const theme = isMono && isPdf({ kind }) ? 'mono' : map.theme;
+  const plan = layout(map.root, { shape: map.shape, isSlim: map.isSlim, measure, isSheet, hidden: recall?.hidden ?? (isSheet ? new Set(cardsFrom().ids) : undefined) });
+  const { page, ops } = onPaper(plan, opsOf(plan, { theme, measure, isPaper: true }));
+  let isFolded = false;
+  walk(map.root, (node) => { isFolded ||= Boolean(node.folded && node.kids.length); });
+  const notes = isFolded ? ['접어 둔 가지는 +로 펴야 나와요'] : [];
   if (kind === 'svg') {
     const urls = {};
     for (const op of ops) if (op.op === 'photo' && !urls[op.pic]) urls[op.pic] = await asUrl(pics.get(op.pic)?.blob);
     const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${page.width}" height="${page.height}" viewBox="0 0 ${page.width} ${page.height}" font-family='${FAMILY.replaceAll("'", '')}'><rect width="100%" height="100%" fill="#ffffff"/>${ops.map((op) => svgOf(op, (id) => urls[id])).join('')}</svg>`;
-    return { name: `${name}.svg`, blob: new Blob([svg], { type: 'image/svg+xml' }) };
+    return { name: `${name}.svg`, note: notes[0], blob: new Blob([svg], { type: 'image/svg+xml' }) };
   }
   const ready = await withPhotos(ops);
   if (kind === 'png') {
     const canvas = document.createElement('canvas');
     drawPage(ready, canvas, Math.min(2.5, 8000 / Math.max(page.width, page.height), Math.sqrt(16e6 / (page.width * page.height))), { page }); // 휴대폰이 그릴 수 있는 크기까지
     const blob = await new Promise((ok) => { canvas.toBlob(ok, 'image/png'); });
-    return { name: `${name}.png`, blob };
+    return { name: `${name}.png`, note: notes[0], blob };
   }
-  const { paper: sheet, cols, rows } = bestSheets(page, PAPERS[paper], Number(tiles));
-  const { pages: whole, scale } = fitTo({ page, ops: ready }, sheet, { cols, rows });
-  const pages = cols * rows > 1 ? whole.map((one) => one.map((op) => (op.op === 'photo' ? trimPhoto(op, sheet) : op))) : whole;
-  const isTiny = SIZES[2] * scale < 6;
-  return { name: `${name}.pdf`, note: `${paper.toUpperCase()} ${pages.length}장${cols * rows > 1 ? ` (가로 ${cols}장, 세로 ${rows}장으로 이어 붙이기)` : ''}${isTiny ? '. 글씨가 작아요. 여러 장에 나눠 크게 저장하면 잘 보여요' : ''}`, blob: await makePdf(pages, nameOf(map), () => true, { page: sheet }), look: await firstLook(pages, sheet, 1.4) };
+  const drawn = { page, ops: ready };
+  const way = bestSheets(page, PAPERS[paper], Number(tiles));
+  const sheets = toSheets(drawn, way);
+  const isMany = sheets.length > 1;
+  const pages = sheets.map((one) => (isMany ? one.ops.map((op) => (op.op === 'photo' ? trimPhoto(op, one.frame) : op)) : one.ops));
+  if (isMany) notes.unshift('회색 선을 따라 자르고, 옆 장의 흰 여백 위에 붙이면 이어져요');
+  else if (SIZES[2] * way.k < 7) notes.unshift('글씨가 작아요. 여러 장에 나눠 크게 저장하면 잘 보여요');
+  const onePage = isMany ? toSheets(drawn, bestSheets(page, PAPERS[paper], 1)).map(({ ops: all }) => all) : pages;
+  const lookPaper = isMany ? bestSheets(page, PAPERS[paper], 1).paper : way.paper;
+  return { name: `${name}.pdf`, note: [`${paper.toUpperCase()} ${pages.length}장`, ...notes].join('. '), blob: await makePdf(pages, nameOf(map), () => true, { page: way.paper }), look: await firstLook(onePage, lookPaper, 1.4) };
 }
-/** 이어 붙이는 종이의 여백을 넘은 사진은 잘라 냄 (넘은 곳은 옆 종이에 나옴) */
-function trimPhoto(op, sheet, margin = 20) {
-  const [x, y] = [Math.max(op.x, margin), Math.max(op.y, margin)];
-  const [w, h] = [Math.min(op.x + op.w, sheet.width - margin) - x, Math.min(op.y + op.h, sheet.height - margin) - y];
+/** 이어 붙이는 종이에서 그림 자리(frame)를 넘은 사진은 잘라 냄 (넘은 곳은 옆 종이에 나옴) */
+function trimPhoto(op, frame) {
+  const [x, y] = [Math.max(op.x, frame.x), Math.max(op.y, frame.y)];
+  const [w, h] = [Math.min(op.x + op.w, frame.x + frame.w) - x, Math.min(op.y + op.h, frame.y + frame.h) - y];
   const [kx, ky] = [op.image.width / op.w, op.image.height / op.h];
   const image = make('canvas', { width: Math.max(1, Math.round(w * kx)), height: Math.max(1, Math.round(h * ky)) });
   image.getContext('2d').drawImage(op.image, (x - op.x) * kx, (y - op.y) * ky, image.width, image.height, 0, 0, image.width, image.height);
@@ -521,17 +591,12 @@ $('file').addEventListener('change', () => { openFile($('file').files[0]); $('fi
 $('photo').addEventListener('change', () => { addPhoto($('photo').files[0]); $('photo').value = ''; });
 for (const el of root.querySelectorAll('[data-sample]')) el.addEventListener('click', () => open({ root: fromOutline(SAMPLES[el.dataset.sample], leaf()) }));
 $('home').addEventListener('click', goHome);
+$('mineAll').addEventListener('click', () => listMine(true));
 $('undo').addEventListener('click', () => step(past, next));
 $('redo').addEventListener('click', () => step(next, past));
 $('outline').addEventListener('click', () => { if (recall) endRecall(); openOutline(); });
 $('recall').addEventListener('click', () => (recall ? endRecall() : startRecall()));
-$('shape').addEventListener('click', () => {
-  endPen();
-  askOptions({ name: '모양 고르기', button: '이대로 하기', fields: [
-    { name: 'shape', label: '가지를 뻗는 쪽', type: 'radio', start: map.shape, options: Object.entries(SHAPES) },
-    { name: 'theme', label: '색', type: 'select', start: map.theme, options: Object.entries(THEMES).map(([id, { name }]) => [id, name]) },
-  ] }, (v) => { change(() => Object.assign(map, v)); view.fit(isTouch ? 0.55 : 0.5); rest(); });
-});
+$('shape').addEventListener('click', () => { if (recall) endRecall(); style(!isStyling); });
 $('save').addEventListener('click', saveAs);
 $('smaller').addEventListener('click', () => view.zoom(0.8));
 $('bigger').addEventListener('click', () => view.zoom(1.25));
@@ -539,8 +604,8 @@ $('fit').addEventListener('click', () => view.fit());
 $('writeClose').addEventListener('click', () => $('write').close());
 for (const id of ['ask', 'write']) $(id).addEventListener('close', () => { if (map && !pen) rest(); });
 for (const kind of ['dragover', 'drop']) root.addEventListener(kind, (e) => { if (!e.dataTransfer?.types.includes('Files')) return; e.preventDefault(); if (kind === 'drop') openFile(e.dataTransfer.files[0]); });
-const settle = () => { const box = visualViewport; if (!map || !box || box.scale > 1.05) return; $('desk').style.height = `${box.height}px`; $('desk').style.top = `${box.offsetTop}px`; if (pen) view.show(pen.id); }; // 휴대폰 자판이 올라오면 그만큼 줄임
-visualViewport?.addEventListener('resize', settle);
+const toKeyboard = () => { const box = visualViewport; if (!map || !box || box.scale > 1.05) return; $('desk').style.height = `${box.height}px`; $('desk').style.top = `${box.offsetTop}px`; if (pen) view.show(pen.id); }; // 휴대폰 자판이 올라오면 그만큼 줄임
+visualViewport?.addEventListener('resize', toKeyboard);
 addEventListener('pagehide', saveNow);
 document.addEventListener('visibilitychange', () => { if (document.hidden) saveNow(); });
 listMine();
