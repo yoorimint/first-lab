@@ -6,10 +6,11 @@ import { drawWave } from '../../mr/js/look.js';
 import { openPlayer } from '../../sound/js/play.js';
 import { writeSound } from '../../sound/js/save.js';
 import { long } from '../../video/js/long.js';
+import { passTo } from '../../pdf/js/pass.js';
 import { openMovie, swapSound } from '../../video/js/movie.js';
 import { clock, length } from '../../video/js/plan.js';
 import { cleaners, isReady, sample, WEIGHT } from './libs.js';
-import { barsOf, gainsOf, isFaint, LEAVE, noteOf, RATE } from './plan.js';
+import { barsOf, gainsOf, isEmpty, isFaint, LEAVE, noteOf, RATE } from './plan.js';
 import { cleanAll, open } from './work.js';
 
 const $ = (id) => document.getElementById(id);
@@ -18,6 +19,9 @@ const isPhone = () => matchMedia('(pointer: coarse)').matches;
 const LONGEST = () => (isPhone() ? 3600 : 3 * 3600); // 초
 const WHY_STOP = '이 파일은 열지 못했어요. 다른 파일을 골라 주세요';
 
+const EMPTY = '소리가 들어 있지 않은 녹음이에요. 보낸 분께 원본을 다시 받거나 다른 파일을 골라 주세요';
+const wish = { leave: null, louder: null }; // 손님이 고른 것은 다음 파일에도 그대로
+let leaving = false; // 다른 도구로 넘어가는 중
 let work = null; // { name, file, picture, store, gains }
 let at = 0; // 듣는 자리(초)
 
@@ -88,11 +92,12 @@ async function take(file) {
   const store = await long('잡음을 없애는 중', (watch) => cleanAll(opened, team, watch).catch((e) => { problem = /[가-힣]/.test(e.message) ? e.message : WHY_STOP; console.warn(e); }));
   if (!store) { if (problem) sorry(file, problem); else toast('그만뒀어요'); return; }
   const { before, after } = store;
+  if (isEmpty(before, store.seconds)) { sorry(file, EMPTY); return; }
   work = { name: nameOf(file), file, picture: opened.picture, store, gains: gainsOf(after) };
   at = 0;
   root.querySelector('[name=ear][value=after]').checked = true;
-  root.querySelector('[name=leave][value=all]').checked = true;
-  $('louder').checked = isFaint(after);
+  if (wish.leave) root.querySelector(`[name=leave][value=${wish.leave}]`).checked = true;
+  $('louder').checked = wish.louder ?? isFaint(after);
   $('name').textContent = work.name;
   $('other').textContent = file.sample ? '내 파일 고르기' : '다른 파일';
   $('note').textContent = noteOf(before, after) || (opened.soundOnly ? '옛 휴대폰의 영상이라 소리만 꺼내 저장할 수 있어요.' : '');
@@ -126,7 +131,9 @@ function askSave() {
     if (file) showResult([file], { save: true });
   });
 }
-const madeFile = (blob, end, note = '') => blob && { name: `${safeName(work.name)}_잡음제거.${end}`, blob, note: `길이 ${clock(work.store.seconds).replace(/\.\d$/, '')}, ${fileSize(blob.size)}${note}` };
+const madeFile = (blob, end, note = '') => blob && { name: `${safeName(work.name)}_잡음제거.${end}`, blob, note: `길이 ${clock(work.store.seconds).replace(/\.\d$/, '')}, ${fileSize(blob.size)}${note}`, next: { label: '이 녹음을 글로 바꾸기', go: toText } };
+/** 받아쓰기는 잡음을 걷어 내기 전의 녹음을 더 정확히 적음 (12/30 세 녹음으로 견줌) */
+function toText() { leaving = true; passTo('speech-to-text', work.file); }
 const isMono = () => work.store.sides === 1;
 
 async function soundFile(way, kind, watch) {
@@ -148,10 +155,10 @@ $('trySample').addEventListener('click', async () => { const file = await sample
 $('play').addEventListener('click', () => { if (player.playing) pause(); else play(); });
 $('seek').addEventListener('input', () => { const on = player.playing; player.stop(); at = Number($('seek').value); if (on) play(); else showPlaying(); });
 $('ears').addEventListener('change', () => { if (player.playing) again(); else { refresh(); play(); } });
-$('leaves').addEventListener('change', () => { root.querySelector('[name=ear][value=after]').checked = true; again(); });
-$('louder').addEventListener('change', () => { root.querySelector('[name=ear][value=after]').checked = true; again(); });
+$('leaves').addEventListener('change', () => { wish.leave = picked('leave'); root.querySelector('[name=ear][value=after]').checked = true; again(); });
+$('louder').addEventListener('change', () => { wish.louder = $('louder').checked; root.querySelector('[name=ear][value=after]').checked = true; again(); });
 $('save').addEventListener('click', askSave);
-addEventListener('beforeunload', (e) => { if (work) e.preventDefault(); });
+addEventListener('beforeunload', (e) => { if (work && !leaving) e.preventDefault(); });
 addEventListener('resize', () => { if (work) refresh(); });
 root.addEventListener('dragover', (e) => { e.preventDefault(); root.classList.add('is-over'); });
 root.addEventListener('dragleave', () => root.classList.remove('is-over'));

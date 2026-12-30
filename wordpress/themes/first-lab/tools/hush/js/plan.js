@@ -51,10 +51,11 @@ export function isFaint(louds) {
   const voice = louds.filter((n) => n > QUIET).sort((a, b) => b - a);
   return voice.length > 0 && voice[Math.floor(voice.length * 0.2)] < GOAL - 7;
 }
+const top = (list) => [...list].sort((a, b) => b - a)[Math.floor(list.length * 0.05)];
+/** 소리가 없는 파일인지. 열어 두면 아무 소리 없는 파일을 저장하고 끝남 */
+export const isEmpty = (before, seconds) => seconds < 0.5 || top(before) < -65;
 /** 걷어 내고 나서 알릴 말. 말소리가 거의 안 남았으면 까닭을 알려 줌 */
 export function noteOf(before, after) {
-  const top = (list) => [...list].sort((a, b) => b - a)[Math.floor(list.length * 0.05)];
-  if (top(before) < -65) return '소리가 거의 들어 있지 않은 파일이에요. 다른 파일이 맞는지 확인해 주세요.';
   if (top(after) < QUIET + 10 || top(before) - top(after) > 25) return '말소리를 거의 찾지 못했어요. 음악이나 자연의 소리는 잡음으로 보고 없애요.';
   return '';
 }

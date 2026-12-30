@@ -60,13 +60,13 @@ const picture = (file) => run('ffmpeg', ['-v', 'error', '-i', file, '-map', '0:v
   };
   const quiet = (page) => page.waitForFunction(() => !document.querySelector('#busy').open, null, { timeout: 600000 });
   const load = async (page, file) => { await page.setInputFiles('#file', file); await page.waitForTimeout(150); await quiet(page); await page.waitForTimeout(100); await quiet(page); await page.waitForTimeout(100); await quiet(page); };
-  const save = async (page, kind) => {
+  const save = async (page, kind, stay = false) => {
     await page.click('#save');
     await page.check(`#askFields input[value=${kind}]`);
     const got = await download(page, () => page.click('#askGo'), 600000); // 만들어지는 대로 바로 저장됨
     const to = at(`나온-${Date.now()}-${got.suggestedFilename().normalize('NFC')}`);
     await got.saveAs(to);
-    await page.click('#doneClose');
+    if (!stay) await page.click('#doneClose');
     return to;
   };
   /** 원본과 견줌. drop: 쉬는 곳이 적어도 몇 dB 조용해져야 하는지 */
@@ -145,8 +145,24 @@ const picture = (file) => run('ffmpeg', ['-v', 'error', '-i', file, '-map', '0:v
     }
     ff('-f', 'lavfi', '-i', 'anullsrc=r=48000:cl=mono', '-t', '3', at('조용.wav'));
     ff('-f', 'lavfi', '-i', 'sine=f=440:d=8', '-af', 'tremolo=f=3', at('삐.wav'));
-    for (const [name, say] of [['조용.wav', /거의 들어 있지 않은/], ['삐.wav', /말소리를 거의 찾지/]]) { await load(page, at(name)); check(`${name}: 알림`, say.test(await page.textContent('#note')) && await page.isVisible('#note'), await page.textContent('#note')); }
-    await page.reload();
+    ff('-i', SAMPLE, '-t', '0.3', at('짧음.wav'));
+    for (const name of ['조용.wav', '짧음.wav']) { await load(page, at(name)); check(`${name}: 소리가 없다고 알리고 열지 않음`, /소리가 들어 있지 않은/.test(await page.textContent('#why')) && !(await page.isVisible('#work')), await page.textContent('#why')); }
+    for (const [name, say] of [['삐.wav', /말소리를 거의 찾지/]]) { await load(page, at(name)); check(`${name}: 알림`, say.test(await page.textContent('#note')) && await page.isVisible('#note'), await page.textContent('#note')); }
+    // 고른 것은 다음 파일에도, 못 여는 파일은 앞의 것을 둔 채 이름을 적어 알림
+    await load(page, make('보통.mp3', FILES['보통.mp3']));
+    await page.check('[name=leave][value=some]');
+    await page.check('#louder');
+    await load(page, make('보통.wav', FILES['보통.wav']));
+    check('고른 정도와 키우기가 다음 파일에도 남음', await page.isChecked('[name=leave][value=some]') && await page.isChecked('#louder'));
+    await load(page, at('글.txt'));
+    check('못 여는 파일: 앞의 것을 두고 이름과 까닭을 알림', /글\.txt.*보통/.test(await page.textContent('#note')) && await page.isVisible('#note'), await page.textContent('#note'));
+    // 받아쓰기로 넘기기: 원본이 그대로 넘어가 바로 적힘
+    await save(page, 'mp3', true);
+    await page.click('#doneNext');
+    await page.waitForURL(/speech-to-text/);
+    await page.waitForFunction(() => document.querySelector('#work') && !document.querySelector('#work').hidden, null, { timeout: 200000 });
+    check('글로 바꾸기: 넘어가서 바로 적기 시작', new URL(page.url()).hash === '' && (await page.evaluate(() => document.querySelector('.pt').textContent)).includes('적'));
+    await page.goto(url);
     await page.waitForSelector('.pt.is-ready');
     await page.click('#trySample');
     await page.waitForSelector('#work:not([hidden])', { timeout: 60000 });
@@ -178,6 +194,7 @@ const picture = (file) => run('ffmpeg', ['-v', 'error', '-i', file, '-map', '0:v
     check('그만두면 앞의 것이 남음', (await page.textContent('#name')) === '예시' && await page.isVisible('#work'));
     await load(page, long);
     check('그만둔 것을 다시 하면 끝까지', (await page.textContent('#name')) === '긴 것', await page.textContent('#name'));
+    await page.check('[name=leave][value=all]'); // 앞에서 고른 것이 남아 있음
     compare('긴 것 (토막 이음매)', long, await save(page, 'wav'));
     await page.close();
   }

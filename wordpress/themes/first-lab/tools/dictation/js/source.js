@@ -69,7 +69,7 @@ async function* all(audio, ear) {
   for (let at = 0; at < audio.length; at += CHUNK * audio.sampleRate) yield ear(sides.map((s) => s.slice(at, at + CHUNK * audio.sampleRate)), audio.sampleRate);
 }
 
-/** 파일 → { seconds, picture: 영상인지, soundOnly: 옛 휴대폰의 영상이라 소리만 쓸 수 있음, chunks(): 소리 조각들 }. ear(쪽들, 빠르기): 읽은 조각을 어떤 꼴로 줄지, rate: 한 번에 풀 때의 빠르기 */
+/** 파일 → { seconds, picture: 영상인지, soundOnly: 옛 휴대폰의 영상이라 소리만 쓸 수 있음, file: 틀 수 있게 바꾼 파일(옛 녹음만), chunks(): 소리 조각들 }. ear(쪽들, 빠르기): 읽은 조각을 어떤 꼴로 줄지, rate: 한 번에 풀 때의 빠르기 */
 export async function openSource(given, { ear = toEar, rate = RATE } = {}) {
   if (!given.size) throw new Error('빈 파일이에요. 다른 파일을 골라 주세요');
   const file = await readable(given);
@@ -87,7 +87,7 @@ export async function openSource(given, { ear = toEar, rate = RATE } = {}) {
   }
   if (seconds > LONGEST) throw new Error(`${LONGEST / 3600}시간까지만 돼요. 녹음 앱이나 동영상 도구에서 나눈 뒤 하나씩 넣어 주세요`);
   if (track) await readyToHear(track);
-  if (track && await track.canDecode().catch(() => false)) return { seconds: seconds - start, picture, soundOnly: Boolean(file.film), chunks: () => bit(track, start, ear) };
+  if (track && await track.canDecode().catch(() => false)) return { seconds: seconds - start, picture, soundOnly: Boolean(file.film), ...(file !== given && { file }), chunks: () => bit(track, start, ear) };
   if (file.size > WHOLE * 1e6) throw new Error('이 브라우저에서 열기에는 파일이 너무 커요. 크롬을 최신으로 바꿔 열어 주세요');
   let audio;
   try { audio = await new Offline(1, 1, rate).decodeAudioData(await file.arrayBuffer()); } catch { throw new Error(whyNot(file)); }

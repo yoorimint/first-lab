@@ -61,7 +61,7 @@ test('섞기: 원래 소리·모두 없앤 소리·키운 소리', () => {
 });
 test('말소리를 못 찾았을 때 알림', () => {
   assert.equal(P.noteOf(Array(50).fill(-25), Array(50).fill(-27)), '');
-  assert.match(P.noteOf(Array(50).fill(-90), Array(50).fill(-95)), /거의 들어 있지 않은/);
+  assert.ok(P.isEmpty(Array(50).fill(-90), 5) && P.isEmpty(Array(4).fill(-20), 0.2) && !P.isEmpty(Array(50).fill(-50), 5));
   assert.match(P.noteOf(Array(50).fill(-20), Array(50).fill(-70)), /말소리를 거의 찾지/);
 });
 test('막대는 0~1', () => {

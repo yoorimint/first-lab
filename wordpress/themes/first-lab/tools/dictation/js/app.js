@@ -1,6 +1,7 @@
 // 화면 묶기: 파일 넣기 → 토막마다 적기 → 듣고 고치기 → 글·워드·자막·자막 넣은 영상 저장
 import { docx } from '../../pdf/js/office.js';
 import { safeName } from '../../pdf/js/output.js';
+import { passed } from '../../pdf/js/pass.js';
 import { dayOf } from '../../pdf/js/shelf.js';
 import { askOptions, busy, progress, reason, setupUi, showResult, toast } from '../../pdf/js/ui.js';
 import { frames, openMovie, paintOver } from '../../video/js/movie.js';
@@ -58,7 +59,7 @@ async function take(file, name, more = {}) {
   if (failed) { leave(); say(failed); }
   if (!opened) return;
   const team = await ready();
-  if (team) await write(team, { ...opened, ...more, file, name });
+  if (team) await write(team, { file, ...opened, ...more, name });
 }
 
 /* ---------- 이어 하기 ---------- */
@@ -386,3 +387,4 @@ for (const type of ['dragover', 'dragleave', 'drop']) {
   });
 }
 root.classList.add('is-ready');
+passed().then((file) => { if (file) take(file, nameOfFile(file)); }); // 잡음 없애기에서 넘어온 녹음
