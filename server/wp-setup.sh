@@ -100,9 +100,7 @@ done
 log "테마 배포"
 wp theme is-installed "$PARENT_THEME" || wp theme install "$PARENT_THEME"
 THEME_DIR=$WEB_ROOT/wp-content/themes/$THEME
-rm -rf "$THEME_DIR" && cp -r "$REPO_DIR/wordpress/themes/$THEME" "$THEME_DIR"
-chown -R "$WP_USER:www-data" "$THEME_DIR"
-find "$THEME_DIR" -type d -exec chmod 750 {} + && find "$THEME_DIR" -type f -exec chmod 640 {} +
+bash "$REPO_DIR/server/install-theme.sh" "$REPO_DIR/wordpress/themes/$THEME" "$THEME_DIR" "$WP_USER:www-data"
 wp theme is-active "$THEME" || wp theme activate "$THEME"
 # 파비콘: 구글·브라우저는 /favicon.ico 를 먼저 찾는다 (없으면 검색 결과에 지구본 기본 아이콘)
 install -o "$WP_USER" -g www-data -m 644 "$THEME_DIR/assets/icons/favicon.ico" "$WEB_ROOT/favicon.ico"

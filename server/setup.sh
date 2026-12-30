@@ -98,6 +98,9 @@ systemctl reload nginx
 
 trap - ERR
 
+# 테마를 바뀐 파일만 설치하는 데 씀 (install-theme.sh). 없어도 다른 방법으로 설치됨
+dpkg -s rsync &>/dev/null || DEBIAN_FRONTEND=noninteractive apt-get install -y -q rsync || true
+
 # ---------- 6. SSH 대입 공격 차단 (실패해도 사이트에는 영향 없음) ----------
 log "fail2ban (SSH 비밀번호 여러 번 틀린 IP 자동 차단)"
 if dpkg -s fail2ban &>/dev/null || DEBIAN_FRONTEND=noninteractive apt-get install -y -q fail2ban; then
