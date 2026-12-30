@@ -109,7 +109,9 @@ async function same(page, label, spots = 4) {
   for (let i = 0; i < spots; i += 1) {
     const t = total * ((i + 0.37) / spots);
     await seek(page, t);
-    const far = gap(await preview(page), frameAt(file, t, picture));
+    const want = frameAt(file, t, picture);
+    let far = gap(await preview(page), want);
+    for (let more = 0; far > 6 && more < 4; more += 1) { await page.waitForTimeout(500); far = gap(await preview(page), want); } // 기계가 바쁘면 미리보기가 늦게 그려짐
     if (far > 6) { wrong.push(`${t.toFixed(2)}초 그림이 ${far.toFixed(1)}만큼 다름`); await page.locator('#view').screenshot({ path: at(`다름-${serial}-${i}.png`) }); }
   }
   check(label, !wrong.length, `${wrong.join(', ')} ${file}`);
@@ -180,7 +182,7 @@ const TESTS = {
     check('소리 크기 순서', strength[0.4] < strength[1] && strength[1] < strength[1.8], JSON.stringify(strength));
     await page.selectOption('#speed', '0.5'); await page.selectOption('#volume', '0');
     await choose(page, '#pickTune', F.music);
-    for (const volume of ['0.12', '0.3', '0.6', '1']) {
+    for (const volume of ['0.15', '0.4', '1', '1.8']) {
       await page.selectOption('#tuneVolume', volume);
       const { file } = await same(page, `음악 ${volume}`, 2);
       const { all, wave } = levels(file);
@@ -226,11 +228,23 @@ const TESTS = {
     const was = await orderOf();
     await page.locator('#clips button').nth(2).dragTo(page.locator('#clips button').nth(0));
     check('장면을 끌어서 맨 앞으로', await orderOf() !== was && (await page.innerText('#clipName')).startsWith('1번째'), `${was} → ${await orderOf()}`);
+    await seek(page, await totalOf(page) - 0.2);
     await page.click('#undo');
+    await page.click('#split');
+    check('되돌린 뒤 나누기는 고른 장면에', /나눌 곳까지/.test(await page.textContent('#toast')), await page.textContent('#toast'));
     check('끌어 옮긴 것 되돌리기', await orderOf() === was);
     await pickClip(page, 0);
     await page.selectOption('#size', '1.5'); await page.selectOption('#look', 'yellow'); await page.click('#wordAll'); await pickClip(page, 2);
     check('모든 장면 글을 같은 모양으로', await page.inputValue('#size') === '1.5' && await page.inputValue('#look') === 'yellow');
+    await page.fill('#words', '전화 000-0000'); await page.click('#textAll');
+    await pickClip(page, 0);
+    check('이 글을 모든 장면에', await page.inputValue('#words') === '전화 000-0000');
+    await page.click('#undo');
+    check('모든 장면 글 되돌리기', await page.inputValue('#words') === '');
+    await page.selectOption('#own', '0');
+    await pickClip(page, 2);
+    check('영상 원래 소리 모두 끄기', await page.inputValue('#volume') === '0');
+    await page.click('#undo');
     await page.selectOption('#join', 'fade');
     check('겹쳐서 짧아진 까닭이 보임', await page.isVisible('#overlap'), await page.textContent('#overlap'));
     await page.selectOption('#join', 'cut');

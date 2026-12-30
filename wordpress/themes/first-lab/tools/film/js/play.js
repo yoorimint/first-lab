@@ -1,6 +1,7 @@
 // 미리보기: 영상 태그 셋을 돌려 쓰며 화면에 그림. 시계는 지금 나오는 영상을 따라감 (늦게 열려도 어긋나지 않게)
 import { paint } from './draw.js';
-import { loudness, musicLoudness, showing, timeline, valueAt } from './plan.js';
+import { talksOf } from './mix.js';
+import { loudness, musicLoudness, showing, timeline, turnOf, valueAt } from './plan.js';
 
 const SEATS = 3; // 지금 것, 겹쳐 넘어가는 것, 다음 것
 const NEAR = 0.04;
@@ -8,10 +9,11 @@ const NEAR = 0.04;
 /** hooks: { film(), sourceOf(key), onTime(t), onEnd() } */
 export function openPlayer(canvas, hooks) {
   const seats = Array.from({ length: SEATS }, () => ({ el: Object.assign(document.createElement('video'), { playsInline: true, preload: 'auto', muted: false }), id: null }));
-  const music = Object.assign(new Audio(), { preload: 'auto', loop: true });
+  const music = Object.assign(new Audio(), { preload: 'auto' });
   const ctx = canvas.getContext('2d', { alpha: false });
   let [now, playing, last, asked] = [0, false, 0, 0];
   let line = { spans: [], total: 0 };
+  let under = [[0, 0]]; // 배경 음악의 세기
 
   /** 소리는 AudioContext 로 내보냄: 아이폰은 영상 태그의 소리 크기를 못 바꾸고, 태그는 원래보다 크게도 못 함 */
   let gains = null;
@@ -65,8 +67,12 @@ export function openPlayer(canvas, hooks) {
       loud(el, Math.max(0, valueAt(loudness(line.spans[i], line.spans[i + 1]), now + 0.02)));
     }
     const { music: tune } = hooks.film();
-    if (tune) loud(music, Math.max(0, valueAt(musicLoudness(line.total, tune.volume), now)));
+    if (!tune) return;
+    loud(music, Math.max(0, valueAt(under, now)));
+    if (music.ended) { music.currentTime = tuneAt(tune); music.play().catch(() => {}); } // 짧은 음악은 되풀이
   }
+  /** 지금 음악의 어디인지 */
+  const tuneAt = (tune) => tune.from + (now % turnOf(hooks.sourceOf(tune.key).seconds - tune.from, 0).step);
   function tick(stamp) {
     if (!playing) return;
     const passed = Math.min(0.25, (stamp - last) / 1000);
@@ -96,6 +102,8 @@ export function openPlayer(canvas, hooks) {
     /** 작품이 바뀜 */
     load() {
       line = timeline(hooks.film());
+      const { music: tune } = hooks.film();
+      if (tune) under = musicLoudness(line, tune.volume, talksOf(hooks.sourceOf));
       for (const s of seats) if (!line.spans.some((x) => x.clip.id === s.id)) s.id = null;
       now = Math.min(now, Math.max(0, line.total - 0.001));
     },
@@ -127,7 +135,7 @@ export function openPlayer(canvas, hooks) {
       if (tune) {
         const source = hooks.sourceOf(tune.key);
         if (music.src !== source.url) music.src = source.url;
-        music.currentTime = tune.from + (now % (source.seconds - tune.from));
+        music.currentTime = tuneAt(tune);
         music.play().catch(() => {});
       } else music.pause();
       playing = true;

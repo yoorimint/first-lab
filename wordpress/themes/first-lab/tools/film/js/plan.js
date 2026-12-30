@@ -88,8 +88,22 @@ export function loudness(span, next) {
   const v = span.clip.volume;
   return [[span.start, 0], [span.start + inn, v], [Math.max(span.start + inn, span.end - out), v], [span.end, 0]];
 }
-/** 배경 음악: 끝에서 서서히 사라짐 */
-export const musicLoudness = (total, volume) => { const out = Math.min(2, total / 3); return [[0, volume], [total - out, volume], [total, 0]]; };
+/** 꺾은선 둘을 곱함 */
+export const both = (one, two) => [...new Set([...one, ...two].map(([t]) => t))].sort((a, b) => a - b).map((t) => [t, valueAt(one, t) * valueAt(two, t)]);
+const [UNDER, DOWN, UP] = [0.3, 0.3, 0.7]; // 영상 소리가 나올 때 음악을 줄이는 만큼, 줄이고 되돌리는 시간(초)
+/** 배경 음악: 소리가 나오는 영상(talks) 아래에서는 작아지고, 끝에서 서서히 사라짐 */
+export function musicLoudness({ spans, total }, volume, talks = () => false) {
+  const under = spans.filter((s) => talks(s.clip)).reduce((all, { start, end }) => { if (all.length && start - all.at(-1)[1] < DOWN + UP) all.at(-1)[1] = end; else all.push([start, end]); return all; }, []);
+  const line = [[0, volume], ...under.flatMap(([a, b]) => [[Math.max(0, a - DOWN), volume], [a, volume * UNDER], [b, volume * UNDER], [b + UP, volume]])].filter(([t], i, all) => all[i + 1]?.[0] !== t); // 첫 장면부터면 처음부터 작게
+  const out = Math.min(2, total / 3);
+  return both(line, [[0, 1], [total - out, 1], [total, 0]]).filter(([t]) => t <= total);
+}
+/** 되풀이하는 음악의 k 번째 (이음매를 겹쳐 끊기지 않게) → { step: 되풀이 간격, line } */
+export function turnOf(seconds, k) {
+  const lap = Math.min(0.3, seconds / 4);
+  const step = seconds - lap;
+  return { step, line: [[k * step, k ? 0 : 1], [k * step + lap, 1], [k * step + step, 1], [k * step + seconds, 0]] };
+}
 /** 꺾은선에서 시각 t 의 값 */
 export function valueAt(line, t) {
   const i = line.findIndex(([x]) => x > t);
@@ -100,4 +114,4 @@ export function valueAt(line, t) {
 }
 /** 저장할 크기마다 알맞은 비트와 어림 용량(바이트) */
 export const bitsFor = ({ width, height }) => Math.round(0.115 * width * height * FPS);
-export const weightOf = (size, seconds) => ((bitsFor(size) * 0.8 + 160e3) * seconds) / 8;
+export const weightOf = (size, seconds) => ((bitsFor(size) * 0.95 + 160e3) * seconds) / 8;

@@ -1,7 +1,7 @@
 // 소리 섞기: 장면들의 소리 + 배경 음악 → 몇 초씩 끊어서 (긴 영상도 메모리를 조금만 씀)
 import { squeeze } from '../../voice/js/sound.js';
 import { media } from '../../video/js/libs.js';
-import { loudness, musicLoudness, valueAt } from './plan.js';
+import { both, loudness, musicLoudness, turnOf, valueAt } from './plan.js';
 
 export const RATE = 48000;
 export const CHUNK = 5; // 초
@@ -35,11 +35,14 @@ async function hurried(movie, { from, to, speed }) {
 }
 
 const heard = (source) => source?.movie?.sound?.readable;
+/** 소리가 나오는 장면인지 (아주 작게 둔 것은 빼고) */
+export const talksOf = (sourceOf) => (clip) => clip.volume >= 0.5 && Boolean(heard(sourceOf(clip.key)));
 /** 들을 것이 하나라도 있는지 */
 export const hasSound = (film, sourceOf) => Boolean(film.music?.volume) || film.clips.some((c) => c.volume && heard(sourceOf(c.key)));
 
 /** 0초부터 끝까지 CHUNK 초씩 AudioBuffer 를 내놓음 */
-export async function* mix(film, { spans, total }, sourceOf) {
+export async function* mix(film, line, sourceOf) {
+  const { spans, total } = line;
   const quick = new Map(); // 빠르기를 바꾼 장면의 소리. 지난 것은 버림
   for (let a = 0; a < total; a += CHUNK) {
     const b = Math.min(total, a + CHUNK);
@@ -72,16 +75,16 @@ export async function* mix(film, { spans, total }, sourceOf) {
     }
     const music = film.music?.volume ? sourceOf(film.music.key) : null;
     if (music) {
-      const loop = music.seconds - film.music.from; // 짧으면 되풀이
-      const line = musicLoudness(total, film.music.volume);
-      for (let t = a; t < b - 1e-6;) {
-        const inside = t % loop;
-        const long = Math.min(b - t, loop - inside);
-        const own = film.music.from + inside;
+      const long = music.seconds - film.music.from; // 짧으면 되풀이
+      const strength = musicLoudness(line, film.music.volume, talksOf(sourceOf));
+      const { step } = turnOf(long, 0);
+      for (let k = Math.max(0, Math.floor((a - long) / step)); k * step < b; k += 1) {
+        const [from, to] = [Math.max(a, k * step), Math.min(b, k * step + long)];
+        if (to - from < 1e-4) continue;
+        const own = film.music.from + from - k * step;
         const head = Math.min(EXTRA, own);
-        const buffer = await read(music.track, music.start, own - head, own + long + EXTRA);
-        if (buffer) lay(buffer, t, head, long, line);
-        t += Math.max(long, 1e-4);
+        const buffer = await read(music.track, music.start, own - head, own + to - from + EXTRA);
+        if (buffer) lay(buffer, from, head, to - from, both(strength, turnOf(long, k).line));
       }
     }
     yield context.startRendering();

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 
 const plan = await import(new URL('../wordpress/themes/first-lab/tools/film/js/plan.js', import.meta.url));
-const { NEW_FILM, drop, facing, frameSize, insert, loudness, move, musicLoudness, newClip, patch, placeIn, showing, split, timeline, valueAt, weightOf } = plan;
+const { NEW_FILM, drop, facing, frameSize, insert, loudness, move, musicLoudness, newClip, patch, placeIn, showing, split, timeline, turnOf, valueAt, weightOf } = plan;
 const clips = [newClip('video', 'a', 6), newClip('photo', 'b', 4), newClip('card', null, 3)];
 const film = { ...NEW_FILM, clips };
 const near = (a, b, gap = 1e-6) => assert.ok(Math.abs(a - b) < gap, `${a} ≠ ${b}`);
@@ -81,9 +81,29 @@ test('소리: 겹치는 동안 합이 커지지 않고, 음악은 끝에서 사�
   const { spans } = timeline({ ...film, join: 'fade' });
   const [a, b] = [loudness(spans[0], spans[1]), loudness(spans[1], spans[2])];
   for (let t = spans[1].start; t < spans[0].end; t += 0.05) assert.ok(valueAt(a, t) + valueAt(b, t) <= 1.001);
-  assert.equal(valueAt(musicLoudness(60, 0.3), 30), 0.3);
-  near(valueAt(musicLoudness(60, 0.3), 60), 0);
-  assert.ok(musicLoudness(1, 1).every(([t], i, all) => !i || t >= all[i - 1][0])); // 아주 짧은 영상
+  const long = (seconds) => ({ spans: [], total: seconds });
+  assert.equal(valueAt(musicLoudness(long(60), 0.3), 30), 0.3);
+  near(valueAt(musicLoudness(long(60), 0.3), 60), 0);
+  assert.ok(musicLoudness(long(1), 1).every(([t], i, all) => !i || t > all[i - 1][0])); // 아주 짧은 영상
+});
+
+test('배경 음악: 영상 소리 아래에서만 작아짐', () => {
+  const line = timeline({ ...film, clips: [clips[1], clips[0], clips[2], newClip('video', 'c', 0.4)] }); // 사진 4초, 영상 6초, 글 3초, 짧은 영상
+  const loud = musicLoudness(line, 1, (c) => c.kind === 'video');
+  assert.equal(valueAt(loud, 2), 1);
+  near(valueAt(loud, 4), 0.3);
+  near(valueAt(loud, 9.9), 0.3);
+  near(valueAt(loud, 11), 1);
+  assert.ok(loud.every(([t], i, all) => t <= line.total && (!i || t > all[i - 1][0])));
+  near(valueAt(musicLoudness(timeline(film), 1, (c) => c.kind === 'video'), 0), 0.3); // 첫 장면이면 처음부터
+  near(valueAt(musicLoudness(timeline({ ...film, clips: [clips[0], clips[0]] }), 1, () => true), 6), 0.3); // 이어지면 사이에서 커지지 않음
+});
+
+test('짧은 음악 되풀이: 이음매에서 합이 늘 1', () => {
+  for (const seconds of [0.5, 3, 200]) {
+    const { step } = turnOf(seconds, 0);
+    for (let t = 0.001; t < step * 3; t += step / 37) { const sum = [0, 1, 2, 3].reduce((n, k) => { const { line } = turnOf(seconds, k); return n + (t < line[0][0] || t > line.at(-1)[0] ? 0 : valueAt(line, t)); }, 0); near(sum, 1); }
+  }
 });
 
 test('어림 용량은 1080p 1분에 40~70MB', () => {

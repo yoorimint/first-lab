@@ -39,19 +39,21 @@
         <div class="fm-row fm-tools"><button type="button" id="split">여기서 둘로 나누기</button><button type="button" id="left">앞으로 옮기기</button><button type="button" id="right">뒤로 옮기기</button><button type="button" id="drop">이 장면 지우기</button></div>
         <label class="fm-field" for="words">이 장면에 보일 글 (안 적어도 돼요)</label>
         <textarea id="words" rows="2" maxlength="200" placeholder="예: 첫째 날, 바닷가에서"></textarea>
+        <button type="button" id="textAll" hidden>이 글을 모든 장면에 넣기</button>
         <details id="wordBox"><summary>글 자리와 크기</summary><div class="fm-row">
           <label>자리 <select id="place"><option value="low">아래</option><option value="middle">가운데</option><option value="high">위</option></select></label>
           <label>크기 <select id="size"><option value="0.8">작게</option><option value="1">보통</option><option value="1.5">크게</option><option value="2">아주 크게</option></select></label>
           <label>모양 <select id="look"><option value="edge">흰 글씨, 검은 테두리</option><option value="band">검은 띠 위 흰 글씨</option><option value="yellow">노란 글씨</option><option value="plain">흰 글씨만</option></select></label>
-          <button type="button" id="wordAll">모든 장면 글을 이 모양으로</button></div></details>
+          <button type="button" id="wordAll">글 모양만 모든 장면에 맞추기</button></div></details>
         <details id="soundBox"><summary>소리·빠르기·돌리기</summary><div class="fm-row">
-          <label id="volumeBox">소리 <select id="volume"><option value="0">끄기</option><option value="0.4">작게</option><option value="1">그대로</option><option value="1.8">크게</option></select></label>
+          <label id="volumeBox">이 장면 소리 <select id="volume"><option value="0">끄기</option><option value="0.4">작게</option><option value="1">그대로</option><option value="1.8">크게</option></select></label>
           <label id="speedBox">빠르기 <select id="speed"><option value="0.5">반으로 느리게</option><option value="1">그대로</option><option value="1.5">1.5배</option><option value="2">2배</option><option value="4">4배</option></select></label>
           <button type="button" id="turn">옆으로 돌리기</button><label id="colorBox">바탕색 <select id="color"><option value="#111318">검정</option><option value="#1b3a6b">남색</option><option value="#8e2f2f">벽돌색</option><option value="#24523f">초록</option><option value="#5a4a78">보라</option></select></label></div></details>
       </section>
       <section aria-labelledby="allName">
         <h2 class="fm-title" id="allName">영상 전체</h2>
-        <div class="fm-row"><button type="button" id="pickTune">배경 음악 넣기</button><span id="tuneBox" hidden><label>음악 크기 <select id="tuneVolume"><option value="0.12">아주 작게</option><option value="0.3">작게</option><option value="0.6">보통</option><option value="1">크게</option></select></label><button type="button" id="dropTune">음악 빼기</button></span></div>
+        <div class="fm-row"><button type="button" id="pickTune">배경 음악 넣기</button><span id="tuneBox" hidden><label>음악 크기 <select id="tuneVolume"><option value="0.15">아주 작게</option><option value="0.4">작게</option><option value="1">보통</option><option value="1.8">크게</option></select></label><button type="button" id="dropTune">음악 빼기</button></span>
+          <label id="ownBox">영상 원래 소리 <select id="own"><option value="1">그대로</option><option value="0.4">작게</option><option value="0">모두 끄기</option><option value="" hidden>장면마다 다름</option></select></label></div>
         <p class="pt-hint" id="tuneName" hidden></p>
         <details><summary>빈 곳 채우기·장면 넘어가는 모양</summary><div class="fm-row">
           <label>모양이 안 맞는 곳 <select id="fill"><option value="blur">흐린 배경으로 채우기</option><option value="crop">꽉 채우기 (가장자리가 잘림)</option><option value="black">검게 두기</option></select></label>

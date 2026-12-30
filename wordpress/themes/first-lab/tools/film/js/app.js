@@ -10,6 +10,7 @@ import { clock, length, seconds as readTime } from '../../video/js/plan.js';
 import { pick, playhead, setupStrip, showStrip } from '../../video/js/strip.js';
 import { forget, keep, kept, keptFile } from './keep.js';
 import { makeFilm } from './make.js';
+import { talksOf } from './mix.js';
 import { openPlayer } from './play.js';
 import { drop, facing, frameSize, insert, lengthOf, move, NEW_FILM, newClip, patch, showing, split, timeline, weightOf } from './plan.js';
 import { closeSource, isSound, openMusic, openSource } from './source.js';
@@ -46,7 +47,8 @@ function undo() {
   mark = { key: '', at: 0 };
   if (!clip()) chosen = film.clips[0]?.id;
   remember();
-  render();
+  const s = spanOf(chosen);
+  render(s ? s.start + s.fade + 0.01 : 0); // 고른 장면과 보이는 장면이 어긋나지 않게
 }
 const spanOf = (id) => timeline(film).spans.find((s) => s.clip.id === id);
 const edit = (values, key) => change(patch(film, chosen, values), key);
@@ -72,12 +74,13 @@ function showClips() {
   const { scrollLeft } = $('clips');
   const nodes = film.clips.map((c, i) => {
     const own = c.kind === 'card' ? { width: 16, height: 9 } : facing(sourceOf(c.key), c.turn);
-    const canvas = make('canvas', { height: 116, width: Math.round(116 * Math.min(1.8, own.width / own.height)) });
+    const canvas = make('canvas', { height: 116, width: 176 });
     const ctx = canvas.getContext('2d');
+    const scale = Math.min(176 / own.width, 116 / own.height);
     if (c.kind === 'card') { Object.assign(ctx, { fillStyle: c.color }); ctx.fillRect(0, 0, canvas.width, 116); Object.assign(ctx, { fillStyle: '#fff', font: '700 26px sans-serif', textAlign: 'center' }); ctx.fillText(c.words.text.split('\n')[0].slice(0, 14) || '글', canvas.width / 2, 68, canvas.width - 12); } else {
-      thumb(c).then((small) => { if (!small) return; ctx.translate(canvas.width / 2, 58); ctx.rotate((c.turn * Math.PI) / 180); const [w, h] = c.turn % 180 ? [116, canvas.width] : [canvas.width, 116]; ctx.drawImage(small, -w / 2, -h / 2, w, h); });
+      thumb(c).then((small) => { if (!small) return; ctx.translate(canvas.width / 2, 58); ctx.rotate((c.turn * Math.PI) / 180); const [w, h] = c.turn % 180 ? [own.height * scale, own.width * scale] : [own.width * scale, own.height * scale]; ctx.drawImage(small, -w / 2, -h / 2, w, h); });
     }
-    const b = make('button', { type: 'button', ariaPressed: String(c.id === chosen), onclick: () => choose(c.id) }, canvas, make('span', { textContent: String(i + 1) }), make('small', { textContent: length(lengthOf(c)) }));
+    const b = make('button', { type: 'button', ariaPressed: String(c.id === chosen), onclick: () => choose(c.id) }, canvas, make('span', { textContent: String(i + 1) }), make('small', { textContent: `${{ video: '영상', photo: '사진', card: '글' }[c.kind]} ${length(lengthOf(c))}` }));
     b.draggable = true;
     b.setAttribute('aria-label', `${i + 1}번째 장면, ${length(lengthOf(c))}`);
     return b;
@@ -104,6 +107,7 @@ function showPanel() {
   $('trim').hidden = !isVideo;
   $('stayBox').hidden = isVideo;
   $('wordAll').hidden = film.clips.length < 2;
+  $('textAll').hidden = c.kind === 'card' || film.clips.length < 2 || !c.words.text.trim();
   $('stayAll').hidden = c.kind !== 'photo' || film.clips.filter((x) => x.kind === 'photo').length < 2;
   $('volumeBox').hidden = !isVideo || !sourceOf(c.key).movie.sound;
   $('speedBox').hidden = !isVideo;
@@ -132,6 +136,9 @@ function showAll() {
   $('tuneBox').hidden = $('tuneName').hidden = !film.music;
   $('pickTune').textContent = film.music ? '다른 음악으로' : '배경 음악 넣기';
   if (film.music) { $('tuneVolume').value = film.music.volume; $('tuneName').textContent = `음악: ${sourceOf(film.music.key).name} (${length(sourceOf(film.music.key).seconds)})`; }
+  const own = [...new Set(film.clips.filter((c) => c.kind === 'video' && sourceOf(c.key).movie.sound).map((c) => c.volume))];
+  $('ownBox').hidden = !own.length;
+  $('own').value = own.length === 1 && [0, 0.4, 1].includes(own[0]) ? own[0] : '';
   const { total } = timeline(film);
   $('total').replaceChildren(make('span', { className: 'fm-many', textContent: `${film.clips.length}장면, ` }), length(total));
   const less = film.clips.reduce((n, c) => n + lengthOf(c), 0) - total;
@@ -201,7 +208,7 @@ async function add(files) {
   const first = !film.clips.length;
   if (first && !clips.length) { toast('음악만으로는 영상을 만들 수 없어요. 사진이나 영상도 골라 주세요', false, 7000); return; }
   let next = insert(film, clips, chosen);
-  if (tune) next = { ...next, music: { key: tune, volume: next.music?.volume ?? 0.3, from: 0 } };
+  if (tune) next = { ...next, music: { key: tune, volume: next.music?.volume ?? 1, from: 0 } };
   if (first) next = { ...next, ...look(clips) };
   if (timeline(next).total > LONGEST) { toast('모두 더해 1시간까지만 돼요. 짧게 자르거나 나눠서 만들어 주세요', false, 8000); return; }
   change(next);
@@ -222,9 +229,9 @@ async function putTune(file) {
   if (!source) return;
   const key = `m${Date.now().toString(36)}`;
   sources.set(key, source);
-  change({ ...film, music: { key, volume: film.music?.volume ?? (film.clips.some((c) => c.kind === 'video') ? 0.3 : 1), from: 0 } });
+  change({ ...film, music: { key, volume: film.music?.volume ?? 1, from: 0 } });
   redraw();
-  toast('음악을 넣었어요. 짧으면 되풀이되고 끝에서 서서히 작아져요', true);
+  toast(film.clips.some(talksOf(sourceOf)) ? '음악을 넣었어요. 영상 소리가 나올 때는 저절로 작아져요' : '음악을 넣었어요. 짧으면 되풀이되고 끝에서 서서히 작아져요', true);
 }
 function open() {
   $('start').hidden = true;
@@ -258,18 +265,24 @@ function askCard() {
     c.words.text = text.trim();
     change(insert(film, [c], { first: 'first', here: chosen, last: null }[where]));
     chosen = c.id;
-    readyFont(text).then(() => render(spanOf(c.id).start + spanOf(c.id).fade + 0.01));
+    render(spanOf(c.id).start + spanOf(c.id).fade + 0.01);
+    readyFont(text).then(redraw);
   });
 }
 
 /* ---------- 이어서 하기 ---------- */
 let later = 0;
 let told = false;
+let stored = true; // 지금 모습이 이 브라우저에 남아 있는지
 function remember() {
   clearTimeout(later);
+  stored = false;
   later = setTimeout(async () => {
     if (!film.clips.length) return;
-    if (!(await keep(film, sources)) && !told) { told = true; toast('파일이 커서 이 작품은 남겨 두지 못해요. 창을 닫기 전에 저장해 주세요', false, 7000); }
+    const mine = film;
+    const ok = await keep(film, sources);
+    if (ok && mine === film) stored = true;
+    if (!ok && !told) { told = true; toast('파일이 커서 이 작품은 남겨 두지 못해요. 창을 닫기 전에 저장해 주세요', false, 7000); }
   }, 700);
 }
 async function showLast() {
@@ -303,7 +316,7 @@ function askSave() {
   const { total } = timeline(film);
   const size = (side) => fileSize(weightOf(frameSize(film, (c) => sourceOf(c.key), side), total));
   askOptions({ name: 'MP4로 저장', hint: `${length(total)}짜리 영상이에요. 만드는 동안 이 화면을 켜 두세요`, button: '만들기', fields: [
-    { name: 'side', type: 'radio', label: '화질', start: '1080', options: [['1080', `선명하게: 텔레비전·유튜브 (1080p, 약 ${size(1080)})`], ['720', `가볍게: 카톡으로 보낼 때 (720p, 약 ${size(720)})`]] },
+    { name: 'side', type: 'radio', label: '화질', start: '1080', options: [['1080', `선명하게: 유튜브·쇼츠·텔레비전 (1080p, 약 ${size(1080)})`], ['720', `가볍게: 카톡으로 보낼 때 (720p, 약 ${size(720)})`]] },
   ] }, save);
 }
 async function save({ side }) {
@@ -380,9 +393,11 @@ $('drop').addEventListener('click', () => { const at = film.clips.indexOf(clip()
 $('stay').addEventListener('change', () => { edit({ to: Number($('stay').value) }); render(spanOf(chosen).start + spanOf(chosen).fade + 0.01); });
 $('stayAll').addEventListener('click', () => { const to = clip().to; change({ ...film, clips: film.clips.map((c) => (c.kind === 'photo' ? { ...c, to } : c)) }); render(); toast(`모든 사진을 ${to}초씩으로 맞췄어요`, true); });
 let typing = 0;
-$('words').addEventListener('input', () => { const text = $('words').value; edit({ words: { ...clip().words, text } }, `words${chosen}`); readyFont(text).then(redraw); clearTimeout(typing); typing = setTimeout(showClips, 500); });
+$('words').addEventListener('input', () => { const text = $('words').value; edit({ words: { ...clip().words, text } }, `words${chosen}`); $('textAll').hidden = clip().kind === 'card' || film.clips.length < 2 || !text.trim(); readyFont(text).then(redraw); clearTimeout(typing); typing = setTimeout(showClips, 500); });
 for (const k of ['place', 'size', 'look']) $(k).addEventListener('change', () => { edit({ words: { ...clip().words, [k]: k === 'size' ? Number($(k).value) : $(k).value } }); redraw(); });
 $('wordAll').addEventListener('click', () => { const { text, ...shape } = clip().words; change({ ...film, clips: film.clips.map((c) => (c.kind === 'card' ? c : { ...c, words: { ...c.words, ...shape } })) }); redraw(); toast('모든 장면의 글을 같은 모양으로 맞췄어요', true); });
+$('textAll').addEventListener('click', () => { const { words } = clip(); change({ ...film, clips: film.clips.map((c) => (c.kind === 'card' ? c : { ...c, words })) }); redraw(); showPanel(); toast('모든 장면에 같은 글을 넣었어요', true); });
+$('own').addEventListener('change', () => { const volume = Number($('own').value); change({ ...film, clips: film.clips.map((c) => (c.kind === 'video' ? { ...c, volume } : c)) }); redraw(); showPanel(); });
 for (const k of ['volume', 'speed']) $(k).addEventListener('change', () => { edit({ [k]: Number($(k).value) }); render(spanOf(chosen).start + spanOf(chosen).fade + 0.01); });
 $('color').addEventListener('change', () => { edit({ color: $('color').value }); render(); });
 $('turn').addEventListener('click', () => { edit({ turn: (clip().turn + 90) % 360 }); render(); });
@@ -399,6 +414,6 @@ const hasFiles = (e) => e.dataTransfer?.types.includes('Files');
 addEventListener('dragover', (e) => { if (hasFiles(e)) { e.preventDefault(); root.classList.add('is-over'); } });
 addEventListener('dragleave', (e) => { if (!e.relatedTarget) root.classList.remove('is-over'); });
 addEventListener('drop', async (e) => { if (!hasFiles(e)) return; e.preventDefault(); root.classList.remove('is-over'); const files = [...e.dataTransfer.files]; if ($('work').hidden) { reset(); await forget(); } add(files); });
-addEventListener('beforeunload', (e) => { if (!saved) e.preventDefault(); });
+addEventListener('beforeunload', (e) => { if (!saved && !stored) e.preventDefault(); });
 showLast();
 root.classList.add('is-ready');

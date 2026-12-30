@@ -18,10 +18,12 @@
 .pt .fm-row label{display:inline-flex;gap:8px;align-items:center;font-size:15px}
 .pt .fm-row select{width:auto;max-width:100%;margin:0}
 .pt .fm-row #tuneBox{display:flex;flex-wrap:wrap;gap:8px 12px}
+@media (min-width:901px){.fm-left{position:sticky;top:0;align-self:start}} /* 아래 것을 고치는 동안에도 미리보기가 보이게 */
 .fm-right{display:grid;gap:22px;align-content:start}
 .pt .fm-title{margin:0 0 8px;padding:0 0 6px;border:0;border-bottom:2px solid var(--ink);font-size:18px;line-height:1.35;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .pt .fm-field{display:block;margin:10px 0 6px;font-size:15px;font-weight:600}
 .pt .fm-right textarea{width:100%;margin:0;resize:vertical}
+.pt .fm-right #textAll{margin-top:8px}
 .fm-right details{border-bottom:1px solid var(--line)}
 .fm-right summary{padding:12px 0;font-weight:600;cursor:pointer}
 .pt .fm-times input{width:78px;min-height:44px;padding:0;font:inherit;font-size:16px;text-align:center;border:solid var(--line);border-width:1px 0;font-variant-numeric:tabular-nums}

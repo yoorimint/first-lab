@@ -158,6 +158,6 @@ if (who !== 'serve') {
   http.createServer((req, res) => {
     let body = '';
     req.on('data', (part) => { body += part; });
-    req.on('end', () => act(JSON.parse(body)).catch((error) => `안 됨: ${error.message.split('\n')[0]}`).then((text) => res.end(`${text}\n`)));
+    req.on('end', () => Promise.resolve().then(() => act(JSON.parse(body))).catch((error) => `안 됨: ${error.message.split('\n')[0]}`).then((text) => res.end(`${text}\n`)));
   }).listen(PORT, '127.0.0.1');
 }

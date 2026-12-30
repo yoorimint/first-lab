@@ -19,6 +19,7 @@ export async function openSource(file) {
     canvas.width = 0;
     return { kind: 'photo', file, name, picture, width: picture.width, height: picture.height };
   }
+  if (!/^video\//.test(file.type) && !/\.(mp4|mov|m4v|webm|mkv|avi|ts|mts|3gp)$/i.test(file.name)) throw new Error('영상이나 사진이 아니에요');
   const movie = await openMovie(file);
   if (!movie.readable) throw new Error(UNREADABLE);
   if (!(movie.seconds > 0.1)) throw new Error('너무 짧은 영상이에요');
