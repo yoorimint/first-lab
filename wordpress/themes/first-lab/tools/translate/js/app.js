@@ -41,8 +41,9 @@ const untouched = () => doc.units.every((u) => u.ko === undefined);
 const finished = () => doc.units.every((u) => u.ko !== undefined);
 
 async function take(file, more = {}) {
+  $('why').hidden = true;
   let failed;
-  const opened = await busy('문서를 여는 중', () => openFile(file, { lang: 'en', askPassword, progress }).catch((e) => { console.warn(e); failed = reason(e); }));
+  const opened = await busy('문서를 여는 중', () => openFile(file, { askPassword, progress }).catch((e) => { console.warn(e); failed = reason(e); }));
   if (failed) { say(failed); return false; }
   if (opened) show(Object.assign(opened, { file, pasted: file.name === PASTED, ...more }));
   return Boolean(opened);
@@ -109,7 +110,10 @@ async function start() {
       },
     });
     if (dropped()) return;
-    safe = false;
+    if (some()) safe = false; else {
+      doc.units.forEach((u) => { u.ko = undefined; });
+      toast(`${LANGUAGES[lang]}로 된 글이 없어요. '원문'이 맞는지 봐 주세요`, false, 9000);
+    }
   } catch (e) { if (dropped()) return; console.warn(e); toast(reason(e), false, 9000); } finally { awake?.release().catch(() => {}); }
   running = false;
   draw();
@@ -207,7 +211,7 @@ function save() {
 const build = (way) => doc.save(() => putAll(doc.units), way, progress);
 async function freshen() {
   if (doc.kind === 'pdf' || doc.kind === 'srt' || doc.kind === 'txt') return; // 이들은 저장해도 연 문서가 그대로
-  const again = await openFile(doc.file, { lang, askPassword, progress });
+  const again = await openFile(doc.file, { askPassword, progress });
   doc.units.forEach((unit, i) => { unit.put = again.units[i].put; });
   doc.save = again.save;
 }
@@ -297,3 +301,4 @@ addEventListener('paste', (e) => {
 });
 addEventListener('beforeunload', (e) => { if (doc && (running || !safe) && !doc.stored) e.preventDefault(); });
 showLast();
+root.classList.add('is-ready');

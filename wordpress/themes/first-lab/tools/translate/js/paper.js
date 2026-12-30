@@ -34,11 +34,21 @@ function inkOf(page, lib) {
   return { bytes, nameOf, ...findText(bytes) };
 }
 
+/** 글이 바로 서려면 쪽을 얼마나 돌려 봐야 하는지. 눕혀 스캔하거나 돌려 저장한 쪽도 읽게 */
+function uprightTurn(page, items) {
+  const upright = (turn) => {
+    const [a, b, c, d] = page.getViewport({ scale: 1, rotation: (page.rotate + turn) % 360 }).transform;
+    return items.reduce((n, { str = '', transform: t }) => { const [dx, dy] = t ? [a * t[0] + c * t[1], b * t[0] + d * t[1]] : [0, 0]; return n + (dx > 0 && Math.abs(dy) <= dx * 0.03 ? str.length : 0); }, 0);
+  };
+  return [0, 90, 180, 270].map((turn) => [turn, upright(turn)]).reduce((best, one) => (one[1] > best[1] ? one : best))[0];
+}
+
 /** 쪽 하나의 글자 조각과 그것을 그린 명령 */
 async function readPage(source, doc, i, OPS, lib) {
   const page = await source.view.getPage(i + 1);
-  const view = page.getViewport({ scale: 1 });
   const [content, list] = await Promise.all([page.getTextContent(), page.getOperatorList()]);
+  const turn = uprightTurn(page, content.items);
+  const view = page.getViewport({ scale: 1, rotation: (page.rotate + turn) % 360 });
   const shows = findShows(list, OPS, view.transform);
   const ink = inkOf(doc.getPage(i), lib);
   const own = shows.filter((s) => !s.inForm);
@@ -64,7 +74,7 @@ async function readPage(source, doc, i, OPS, lib) {
   }
   const blocks = inOrder(toBlocks(toStrips(runs), { width: view.width, height: view.height, rules: ink.lines }), view.width);
   for (const block of blocks) for (const token of block.tokens) token.rules = ink.lines.filter((r) => r.x0 >= token.x - 2 && r.x1 <= token.x + token.w + 2 && r.y > token.y - block.size * 1.2 && r.y < token.y + block.size * 0.5);
-  return { width: view.width, height: view.height, view: view.transform, shows, ink, blocks };
+  return { width: view.width, height: view.height, turn, view: view.transform, shows, ink, blocks };
 }
 
 const escape = (text) => text.replace(/[&<>]/g, (one) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[one]));
@@ -111,7 +121,7 @@ function unitOf(boxes) {
 }
 
 /** → { units, count, scanned, save(put, { as }) }. 사진으로 된 PDF 는 글자 인식부터 (영어만) */
-export async function openPaper(bytes, { name, lang, askPassword, progress }) {
+export async function openPaper(bytes, { name, askPassword, progress }) {
   let source = await open(bytes, name, askPassword);
   const [{ OPS }, lib] = await Promise.all([pdfJs(), pdfLib()]);
   const pages = [];
@@ -127,8 +137,9 @@ export async function openPaper(bytes, { name, lang, askPassword, progress }) {
   const units = chain(pages.map((p) => p.blocks)).map(unitOf);
   const usable = units.filter((u) => !u.formula);
   return {
-    units: usable, count: source.count, scanned, lang,
-    async save(put, { as = 'pdf', progress: tell = () => {} } = {}) {
+    units: usable, count: source.count, scanned,
+    async save(put, way = {}) {
+      const { as = 'pdf', progress: tell = () => {} } = way;
       units.forEach((u) => { u.placed = null; });
       put();
       if (as === 'word') return toWord(units, pages);
@@ -157,7 +168,7 @@ async function redraw(source, doc, pages, units, lib, tell) {
     if (!boxes.length) continue;
     const covers = clearText(doc.getPage(i), page, boxes, lib);
     dropLinks(doc.getPage(i), page, boxes, lib);
-    const patches = covers.length ? await colorsUnder(source, i, covers) : [];
+    const patches = covers.length ? await colorsUnder(source, i, page.turn, covers) : [];
     write(doc.getPage(i), page, seats[i], patches, planted, font, lib);
     tell((i + 1) / pages.length);
     if (i % 5 === 4) await tick();
@@ -207,10 +218,25 @@ function dropLinks(page, { view }, boxes, lib) {
 }
 
 /** 덮을 상자의 바탕색과, 그 위에서 보일 글자색 */
-async function colorsUnder(source, i, boxes) {
-  const canvas = await renderPage(source, { index: i, rotate: 0 }, { dpi: 108 });
+async function colorsUnder(source, i, turn, boxes) {
+  const canvas = await renderPage(source, { index: i, rotate: turn }, { dpi: 108 });
   const zoom = canvas.viewport.scale;
   const paint = canvas.getContext('2d', { willReadFrequently: true });
+  /** 바탕색뿐이거나(글자가 끝남) 가득 찬(표의 줄) 가로 한 줄인지 */
+  const clean = (x0, x1, y, back) => {
+    const { data } = paint.getImageData(Math.max(0, Math.round(x0 * zoom)), Math.max(0, Math.round(y * zoom)), Math.max(1, Math.round((x1 - x0) * zoom)), 1);
+    let off = 0;
+    for (let p = 0; p < data.length; p += 4) if (Math.abs(data[p] - back[0]) + Math.abs(data[p + 1] - back[1]) + Math.abs(data[p + 2] - back[2]) > 60) off += 4;
+    return off < data.length * 0.004 || off > data.length * 0.85;
+  };
+  /** 사진 속 글자는 읽은 크기보다 클 수 있음: 글자가 끝날 때까지 위아래로 조금씩 넓힘 */
+  const grow = (line, back) => {
+    const most = (line.y1 - line.y0) * 0.6;
+    let { y0, y1 } = line;
+    while (line.y0 - y0 < most && !clean(line.x0, line.x1, y0, back)) y0 -= 0.5;
+    while (y1 - line.y1 < most && !clean(line.x0, line.x1, y1, back)) y1 += 0.5;
+    return { ...line, y0, y1 };
+  };
   return boxes.flatMap((block) => {
     const [x, y, w, h] = [block.x - 3, block.y - 2, block.w + 6, block.h + 4].map((v) => Math.round(v * zoom));
     const { data } = paint.getImageData(Math.max(0, x), Math.max(0, y), Math.max(1, w), Math.max(1, h));
@@ -220,7 +246,7 @@ async function colorsUnder(source, i, boxes) {
     const back = [data[p], data[p + 1], data[p + 2]];
     const dark = back[0] * 0.3 + back[1] * 0.59 + back[2] * 0.11 < 110;
     if (dark) block.color = '#ffffff';
-    return lineBoxes(block).map((l) => ({ ...l, y0: l.y0 - block.size * 0.35, y1: l.y1, color: back.map((v) => v / 255) }));
+    return lineBoxes(block).map((l) => ({ ...grow({ ...l, y0: l.y0 - block.size * 0.35 }, back), color: back.map((v) => v / 255) }));
   });
 }
 

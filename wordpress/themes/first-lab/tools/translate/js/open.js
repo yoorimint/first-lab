@@ -1,8 +1,7 @@
 // 파일 → 옮길 토막이 든 문서. 종류마다 고를 수 있는 저장 방법도 여기서 정함
-import { readPlain } from '../../pdf/js/plain.js';
 import { openSheets, openSlides, openWord } from './office.js';
 import { openPaper } from './paper.js';
-import { openSubtitles, openText } from './plain.js';
+import { decode, openSubtitles, openText } from './plain.js';
 
 const text = (blob) => (typeof blob === 'string' ? new Blob(['\ufeff', blob], { type: 'text/plain' }) : blob);
 const SAME = (label) => ({ id: 'same', label });
@@ -22,7 +21,7 @@ const OLD = /\.(doc|ppt|xls|hwp|hwpx|pages|key|numbers|odt|odp|ods|rtf|epub|csv|
 const SAVE_AS = { doc: '워드에서 .docx', ppt: '파워포인트에서 .pptx', xls: '엑셀에서 .xlsx', csv: '엑셀에서 .xlsx', rtf: '워드에서 .docx', hwp: '한글에서 PDF', hwpx: '한글에서 PDF', smi: '자막 프로그램에서 .srt', ass: '자막 프로그램에서 .srt', ssa: '자막 프로그램에서 .srt' };
 export const ACCEPT = { pdf: '.pdf,application/pdf', office: '.docx,.docm,.dotx,.pptx,.ppsx,.potx,.pptm,.xlsx,.xlsm,.xltx,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/vnd.openxmlformats-officedocument.presentationml.presentation,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', subtitle: '.srt,.vtt,.txt,.md' };
 
-/** → { units, save(put, way), ways, kind, … }. lang 을 안 주면 알아서 */
+/** → { units, save(put, way), ways, kind, … } */
 export async function openFile(file, more) {
   const old = file.name.match(OLD)?.[1].toLowerCase();
   if (old) throw new Error(`.${old} 파일은 바로 못 열어요. ${SAVE_AS[old] ?? '원래 프로그램에서 PDF'} 형식으로 저장한 뒤 넣어 주세요`);
@@ -30,13 +29,13 @@ export async function openFile(file, more) {
   const type = KINDS.find((k) => k.match.test(file.name)) ?? (file.type === 'application/pdf' ? KINDS[0] : null);
   if (!type) throw new Error('PDF, 워드(docx), 파워포인트(pptx), 엑셀(xlsx), 자막(srt·vtt), 글(txt) 파일을 넣어 주세요');
   if (!file.size) throw new Error('속이 빈 파일이에요. 다른 파일을 골라 주세요');
+  const bytes = new Uint8Array(await file.arrayBuffer());
   let doc;
   if (type.kind === 'srt' || type.kind === 'txt') {
-    const raw = await readPlain(file);
+    const raw = decode(bytes);
     if (raw === null) throw new Error('글이 든 파일이 아니에요. 다른 파일을 골라 주세요');
     doc = type.kind === 'txt' && /^\s*(?:\d+\s*\n)?\s*[\d:.,]+\s*-->/m.test(raw.slice(0, 2000)) ? openSubtitles(raw) : type.open(raw);
   } else {
-    const bytes = new Uint8Array(await file.arrayBuffer());
     if (type.zip && bytes[0] === 0xd0 && bytes[1] === 0xcf) throw new Error('암호가 걸린 파일이거나 옛 형식이에요. 원래 프로그램에서 암호를 풀고 새 이름으로 저장한 뒤 넣어 주세요');
     if (type.zip && !(bytes[0] === 0x50 && bytes[1] === 0x4b)) throw new Error('파일이 깨졌거나 이름만 바뀐 파일이에요. 원래 프로그램에서 다시 저장한 뒤 넣어 주세요');
     try { doc = await type.open(bytes, { name: file.name, ...more }); } catch (e) {

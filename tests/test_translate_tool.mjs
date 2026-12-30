@@ -8,7 +8,7 @@ const at = (name) => import(new URL(`js/${name}.js`, TOOL));
 const { calm, halves, isStray, languageOf, polish, rejoin, shortWord, worthSaying } = await at('words');
 const { toBlocks, toStrips, chain, inOrder, isFormula, TOKENS } = await at('blocks');
 const { cut, translate, putAll } = await at('talk');
-const { openSubtitles, openText } = await at('plain');
+const { decode, openSubtitles, openText } = await at('plain');
 const read = (path) => fs.readFileSync(new URL(path, TOOL), 'utf8');
 
 test('어느 나라 말인지 알아냄', () => {
@@ -84,6 +84,7 @@ test('루트와 첨자는 글과 같은 줄의 수식 하나로', () => {
 });
 test('수식만 있는 줄은 옮기지 않음, 두 단은 왼쪽부터', () => {
   assert.ok(isFormula('E = mc2 + 3'));
+  assert.ok(!isFormula('안내문입니다.'));
   assert.ok(!isFormula('The price is 30 dollars for each box.'));
   const order = inOrder([{ x: 320, y: 100, w: 230 }, { x: 40, y: 110, w: 230 }, { x: 40, y: 300, w: 230 }], 600);
   assert.deepEqual(order.map((b) => b.x), [40, 40, 320]);
@@ -110,6 +111,15 @@ test('글: 고친 것이 저장되고, 비우면 원문', async () => {
   const out = await doc.save(() => putAll(doc.units), {});
   assert.match(out, /반가워요\./);
   assert.match(out, /See you tomorrow/);
+});
+
+test('옛 부호로 저장한 글도 읽음', () => {
+  const hex = (text) => Uint8Array.from(text.match(/../g), (h) => parseInt(h, 16));
+  assert.equal(decode(hex('96BE93FA82CD894A82AA8D7E82E982C582B582E582A4')), '明日は雨が降るでしょう');
+  assert.equal(decode(hex('D5E2CAC7CED2C3C7B5C4B2FAC6B7')), '这是我们的产品');
+  assert.equal(decode(Uint8Array.from('Caf\xe9 opens at nine o\x92clock.', (c) => c.charCodeAt(0))), 'Café opens at nine o’clock.');
+  assert.equal(decode(hex('BEC8B3E7C7CFBCBCBFE4')), '안녕하세요');
+  assert.equal(decode(new Uint8Array([0, 1, 2, 3])), null);
 });
 
 test('허가서와 출처가 남아 있음', () => {

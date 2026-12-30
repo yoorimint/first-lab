@@ -230,7 +230,7 @@ export function isFormula(text) {
     return words.length < 3 || !PLAIN.test(text) || (text.includes('=') && words.length < 6);
   }
   const bare = text.replace(/\s/g, '');
-  if (EAST.test(bare)) return false;
+  if (EAST.test(bare) || /[가-힣]/.test(bare)) return false;
   const words = text.match(/[A-Za-z]{3,}/g) ?? [];
   const inWords = words.reduce((n, w) => n + w.length, 0);
   return !words.length || (/[=≤≥∑∫√∈→±×∂∇]/.test(bare) && inWords < bare.length * 0.5) || inWords < bare.length * 0.25;
