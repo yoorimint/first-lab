@@ -22,6 +22,7 @@
 .pt .md-list li{display:flex;flex-wrap:wrap;align-items:center;gap:4px 12px;margin:0;padding:6px 0;border-bottom:1px solid var(--line);font-size:16px}
 .md-list b{flex:none;min-width:74px}
 .md-list span{flex:1 1 90px;min-width:0;overflow-wrap:anywhere}
+.pt .md-list i{color:var(--soft);font-size:15px;font-style:normal}
 .pt .md-list button{padding:6px 10px;font-size:15px}
 .md-list .is-off :is(b,span){color:var(--soft);text-decoration:line-through}
 .pt .md-count{margin:0;font-size:16px;color:var(--soft)}

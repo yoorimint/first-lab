@@ -40,7 +40,7 @@ const paste = (page) => page.evaluate(() => navigator.clipboard.readText());
 /** 끝까지 복사한 글들 */
 async function copyAll(page) {
   const out = [];
-  do { await page.click('#copy'); await page.waitForTimeout(60); out.push(await paste(page)); } while (!/^\s*복사하기|^1번째/.test(await page.textContent('#copy')) && out.length < 200);
+  do { await page.click('#copy'); await page.waitForTimeout(60); out.push(await paste(page)); } while (!/^\s*복사하기|^처음부터/.test(await page.textContent('#copy')) && out.length < 200);
   return out;
 }
 const body = (text) => text.slice(text.indexOf('\n\n---\n\n') + (text.includes('\n\n---\n\n') ? 7 : 0));
@@ -124,6 +124,15 @@ const PARTS = {
     check('  되돌아옴', await page.inputValue('#doneText') === '한빛상사');
     await page.click('#doneClose');
     check('복사한 글에 시킬 말과 이름표 안내', /불리하거나/.test(given) && /이름표이니/.test(given));
+
+    await page.reload();
+    await page.waitForSelector('.pt.is-ready');
+    await page.click('#paste');
+    await page.fill('#askFields textarea', '[김서준] [오후 7:01] 나 늦어\n[박지호] [오후 7:02] 서준아 빨리 와');
+    await page.click('#askGo');
+    check('부르는 말은 같은 사람으로 셈', /이름 2\)/.test(await page.textContent('#hideSay')) && /김서준 → \[이름1\]/.test(await page.textContent('#swap')), await page.textContent('#hideSay'));
+    check('  목록에서 바로 아래에', (await page.$$eval('#list li', (all) => all.map((li) => li.textContent))).findIndex((text) => /서준\[이름1\] 같은 사람/.test(text)) === 1);
+    await page.click('#other');
 
     await page.click('#paste');
     await page.click('#askGo');

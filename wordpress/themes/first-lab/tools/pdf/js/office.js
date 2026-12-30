@@ -42,14 +42,19 @@ export function docx(pages) {
   return docxFile(body);
 }
 
-/** 본문 XML → 워드 파일 (A4). images: 본문에서 rId1, rId2 … 로 부르는 JPG */
-export function docxFile(body, images = []) {
+const WORD = 'http://schemas.openxmlformats.org/wordprocessingml/2006/main';
+const MATH = 'http://schemas.openxmlformats.org/officeDocument/2006/math';
+/** 본문 XML → 워드 파일 (A4). images: 본문에서 rId1, rId2 … 로 부르는 JPG. how: { side 좌우 여백(1/20pt), number 쪽 번호 } */
+export function docxFile(body, images = [], how = {}) {
+  const { side = 1134, number = false } = how;
+  const parts = [...images.map((_, i) => ['image', `media/image${i + 1}.jpg`]), ...(number ? [['footer', 'footer1.xml']] : [])];
   return zip({
-    '[Content_Types].xml': types([['word/document.xml', 'wordprocessingml.document.main']]),
+    '[Content_Types].xml': types([['word/document.xml', 'wordprocessingml.document.main'], ...(number ? [['word/footer1.xml', 'wordprocessingml.footer']] : [])]),
     '_rels/.rels': rels([['officeDocument', 'word/document.xml']]),
-    ...(images.length && { 'word/_rels/document.xml.rels': rels(images.map((_, i) => ['image', `media/image${i + 1}.jpg`])) }),
+    ...(parts.length && { 'word/_rels/document.xml.rels': rels(parts) }),
+    ...(number && { 'word/footer1.xml': `${XML}<w:ftr xmlns:w="${WORD}"><w:p><w:pPr><w:jc w:val="center"/></w:pPr><w:r><w:fldChar w:fldCharType="begin"/></w:r><w:r><w:instrText xml:space="preserve"> PAGE </w:instrText></w:r><w:r><w:fldChar w:fldCharType="separate"/></w:r><w:r><w:t>1</w:t></w:r><w:r><w:fldChar w:fldCharType="end"/></w:r></w:p></w:ftr>` }),
     ...Object.fromEntries(images.map((bytes, i) => [`word/media/image${i + 1}.jpg`, bytes])),
-    'word/document.xml': `${XML}<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"${images.length ? ` xmlns:r="${OD}" xmlns:wp="${DRAWING}/wordprocessingDrawing" xmlns:a="${DRAWING}/main" xmlns:pic="${DRAWING}/picture"` : ''}><w:body>${body}<w:sectPr><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="1134" w:right="1134" w:bottom="1134" w:left="1134" w:header="567" w:footer="567" w:gutter="0"/></w:sectPr></w:body></w:document>`,
+    'word/document.xml': `${XML}<w:document xmlns:w="${WORD}"${parts.length ? ` xmlns:r="${OD}"` : ''}${body.includes('<m:') ? ` xmlns:m="${MATH}"` : ''}${images.length ? ` xmlns:wp="${DRAWING}/wordprocessingDrawing" xmlns:a="${DRAWING}/main" xmlns:pic="${DRAWING}/picture"` : ''}><w:body>${body}<w:sectPr>${number ? `<w:footerReference w:type="default" r:id="rId${parts.length}"/>` : ''}<w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="1134" w:right="${side}" w:bottom="1134" w:left="${side}" w:header="567" w:footer="567" w:gutter="0"/></w:sectPr></w:body></w:document>`,
   });
 }
 

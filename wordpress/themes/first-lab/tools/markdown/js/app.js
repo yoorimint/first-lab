@@ -129,7 +129,7 @@ function listSecrets() {
   $('list').replaceChildren(...people.map((one) => {
     const { label, text, of } = one;
     const off = !isHidden(one);
-    return make('li', { className: off ? 'is-off' : '' }, make('b', { textContent: label }), make('span', { textContent: of ? `${text} (${of}과 같은 사람)`.replace(/([2459])과/, '$1와') : text }), make('button', { type: 'button', textContent: off ? '가리기' : '가리지 않기', onclick() { choice.set(text, off); write(); listSecrets(); } }));
+    return make('li', { className: off ? 'is-off' : '' }, make('b', { textContent: label }), make('span', { textContent: text }), ...(of ? [make('i', { textContent: `[${of}] 같은 사람` })] : []), make('button', { type: 'button', textContent: off ? '가리기' : '가리지 않기', onclick() { choice.set(text, off); write(); listSecrets(); } }));
   }));
 }
 
