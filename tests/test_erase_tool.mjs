@@ -45,6 +45,17 @@ test('보여 줄 네모는 지울 것을 다 담고, 될 수 있으면 사진 �
     if (s.side <= h) assert.ok(s.y >= 0 && s.y + s.side <= h);
   }
 });
+test('빠뜨린 토막만 모델에게 가리고, 지나가는 줄과 옆 물건은 그대로 보여 줌', () => {
+  const [w, h] = [300, 200];
+  const photo = (...lines) => { const data = new Uint8ClampedArray(w * h * 4).fill(200); for (const [x, y, bw, bh] of lines) for (let j = y; j < y + bh; j += 1) for (let i = x; i < x + bw; i += 1) data.fill(20, (j * w + i) * 4, (j * w + i) * 4 + 3); return data; };
+  const count = (cells) => cells.reduce((a, b) => a + b, 0);
+  const wire = A.missed(painted(w, h, [0, 90, 120, 20], [150, 90, 150, 20]), photo([0, 98, 300, 4]), w, h);
+  assert.equal(count(wire), 30 * 8); // 둘레 2칸까지
+  assert.equal(wire[99 * w + 130], 1);
+  assert.equal(count(A.missed(painted(w, h, [100, 60, 60, 60]), photo([0, 98, 300, 4]), w, h)), 0); // 지나가는 줄
+  assert.equal(count(A.missed(painted(w, h, [100, 60, 60, 60]), photo([140, 60, 100, 100]), w, h)), 0); // 옆 상자
+  assert.equal(count(A.missed(painted(w, h, [100, 60, 60, 60]), photo(), w, h)), 0);
+});
 test('칠을 넓히는 만큼이 맞음', () => {
   const wide = A.grow(painted(20, 20, [10, 10, 1, 1]), 20, 2);
   assert.equal(wide.reduce((a, b) => a + b, 0), 25);

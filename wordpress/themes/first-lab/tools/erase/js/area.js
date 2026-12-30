@@ -126,3 +126,39 @@ export function grow(mask, side, r) {
   };
   return pass(pass(mask, 1, side), side, 1);
 }
+
+const ALIKE = 36; // 색이 이만큼까지 다르면 같은 물건
+const LEFT = 0.35; // 한 물건에서 칠이 빠진 데가 이보다 많으면 빠뜨린 것이 아니라 원래 남길 것
+/** 칠하다 빠뜨린 토막. 모델이 이것을 보면 지운 것을 다시 이어 그림. 같은 색으로 이어진 물건이 대부분 칠해졌을 때만. data: 판과 같은 크기의 사진 점 → 빠뜨린 칸 */
+export function missed(mask, data, w, h) {
+  const out = new Uint8Array(mask.length);
+  const seen = new Uint8Array(mask.length); // 살펴본 안 칠한 칸
+  const turn = new Uint32Array(mask.length);
+  const nexts = (i) => { const x = i % w; return [x > 0 ? i - 1 : -1, x < w - 1 ? i + 1 : -1, i - w, i + w < mask.length ? i + w : -1]; };
+  const room = Math.max(40, mask.reduce((sum, v) => sum + v, 0) * LEFT);
+  let found = [];
+  let round = 0;
+  for (let i = 0; i < mask.length; i += 1) {
+    if (mask[i] || seen[i] || !nexts(i).some((k) => k >= 0 && mask[k])) continue;
+    round += 1;
+    const [bare, queue] = [[], [i]];
+    let covered = 0;
+    turn[i] = round;
+    while (queue.length && bare.length <= room) {
+      const at = queue.pop();
+      if (mask[at]) covered += 1; else { bare.push(at); seen[at] = 1; }
+      for (const k of nexts(at)) {
+        if (k < 0 || turn[k] === round || Math.max(...[0, 1, 2].map((c) => Math.abs(data[k * 4 + c] - data[i * 4 + c]))) > ALIKE) continue;
+        turn[k] = round;
+        queue.push(k);
+      }
+    }
+    if (bare.length <= room && bare.length < covered * LEFT) found = found.concat(bare);
+  }
+  // 물건 테두리의 흐린 점까지
+  for (const i of found) for (let dy = -2; dy <= 2; dy += 1) for (let dx = -2; dx <= 2; dx += 1) {
+    const [x, y] = [(i % w) + dx, Math.floor(i / w) + dy];
+    if (x >= 0 && y >= 0 && x < w && y < h && !mask[y * w + x]) out[y * w + x] = 1;
+  }
+  return out;
+}

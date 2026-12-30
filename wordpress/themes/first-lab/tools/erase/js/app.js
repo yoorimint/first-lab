@@ -3,7 +3,7 @@ import { safeName } from '../../pdf/js/output.js';
 import { fileSize } from '../../pdf/js/ranges.js';
 import { askOptions, busy, progress, setupUi, showResult, toast } from '../../pdf/js/ui.js';
 import { canvasOf, openPhoto } from '../../shrink/js/open.js';
-import { jobsOf, squareOf } from './area.js';
+import { jobsOf, missed, squareOf } from './area.js';
 import { boardOn } from './board.js';
 import { FINE, fill, QUICK, ready, stop } from './engine.js';
 import { samplePhoto } from './sample.js';
@@ -115,6 +115,9 @@ async function erase() {
     engine = await ready((r) => progress(r * 0.5, `지우개를 준비하는 중 ${Math.floor(r * 100)}%`));
     loading = '';
     const { ids, jobs } = jobsOf(cells, width, height, { least: QUICK / zoomed, most: TURNS[engine] });
+    const small = canvasOf(width, height);
+    small.getContext('2d').drawImage(photo.canvas, 0, 0, width, height);
+    missed(cells, context(small).getImageData(0, 0, width, height).data, width, height).forEach((v, i) => { if (v) ids[i] = jobs.length + 1; }); // 끝까지 '아직 안 지운 것'으로 남아 모델이 못 봄
     for (const [i, job] of jobs.entries()) {
       const area = squareOf(Object.fromEntries(Object.entries(job).map(([k, v]) => [k, v * zoomed])), photo.canvas.width, photo.canvas.height, QUICK);
       const n = engine === 'gpu' && area.side > QUICK * 1.2 ? FINE : QUICK;

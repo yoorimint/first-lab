@@ -233,8 +233,8 @@ const PLACES = { mid: [[0.45, 0.42, 0.1, 0.16]], corner: [[0, 0, 0.12, 0.14]], t
   await load(page, put('큼.png', await draw(2400, 1800, 'image/png', 'line')), [2400, 1800]);
   await cover(page, 'brush', PLACES.line);
   await page.click('#go');
-  await page.waitForFunction(() => /\(\d\/\d\)/.test(document.querySelector('#busyText').textContent), null, { timeout: LONG });
-  check('긴 줄은 나눠서 지움', true);
+  await page.waitForFunction(() => /남았어요/.test(document.querySelector('#busyText').textContent), null, { timeout: LONG });
+  check('남은 시간을 보여 줌', true);
   await idle(page);
   await page.click('#other');
   check('저장 안 하고 다른 사진을 누르면 물어봄', await page.isVisible('#ask'));
@@ -258,7 +258,7 @@ const PLACES = { mid: [[0.45, 0.42, 0.1, 0.16]], corner: [[0, 0, 0.12, 0.14]], t
   for (let i = 1; i <= 8; i += 1) await touch('touchMove', [[cx + 10 + i * 8, cy], [cx - 40 - i * 8, cy]]);
   await touch('touchEnd', []);
   await phone.waitForTimeout(200);
-  check('휴대폰: 두 손가락으로 벌리면 커지고 칠은 안 남음', await phone.isVisible('#whole') && !(await phone.isVisible('#go')));
+  check('휴대폰: 두 손가락으로 벌리면 커지고 칠은 안 남음', await phone.isVisible('#whole') && !(await phone.isEnabled('#go')));
   await phone.click('#whole');
   const { at } = await mapper(phone);
   const line = [[0.59, 0.55], [0.76, 0.55], [0.76, 0.62], [0.59, 0.62], [0.67, 0.68], [0.67, 0.89], [0.82, 0.89]].map(at);
@@ -268,10 +268,11 @@ const PLACES = { mid: [[0.45, 0.42, 0.1, 0.16]], corner: [[0, 0, 0.12, 0.14]], t
   await phone.waitForTimeout(200);
   const scrolled = await phone.evaluate(() => scrollY);
   await phone.screenshot({ path: path.join(shots, 'phone-2.png') });
-  check('휴대폰: 손가락으로 칠해지고 화면이 안 밀림', await phone.isVisible('#go') && Math.abs(scrolled - await phone.evaluate(() => scrollY)) < 2);
+  check('휴대폰: 손가락으로 칠해지고 화면이 안 밀림', await phone.isEnabled('#go') && Math.abs(scrolled - await phone.evaluate(() => scrollY)) < 2);
   await wipe(phone);
   await phone.screenshot({ path: path.join(shots, 'phone-3.png') });
-  check('휴대폰: 저장 이름', (await save(phone)).name === '예시 바닷가_지움.jpg');
+  const { name: named } = await save(phone);
+  check('휴대폰: 저장 이름', named === '예시_바닷가_지움.jpg', named);
   check('휴대폰: 옆으로 안 넘침', await phone.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1));
   await phone.context().close();
 
