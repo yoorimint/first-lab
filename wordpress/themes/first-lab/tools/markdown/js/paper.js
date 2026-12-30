@@ -128,5 +128,7 @@ export function fromPages(raw) {
     else if (text) out.push(isHead(row) ? `${'#'.repeat(Math.min(3, heads.indexOf(Math.round(row.size)) + 1))} ${text}` : isChapter(text) ? `## ${text}` : text);
     i += 1;
   }
-  return out.filter(Boolean).join('\n\n');
+  return tight(out.filter(Boolean).join('\n\n'));
 }
+/** 나란한 목록은 사이를 띄우지 않음 */
+const tight = (md) => md.replace(/^(- .*|\d+[.)] .*)\n\n(?=(-|\d+[.)]) )/gm, (all, item, next) => (item.startsWith('- ') === (next === '-') ? `${item}\n` : all));

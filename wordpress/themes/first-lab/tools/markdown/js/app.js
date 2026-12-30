@@ -4,7 +4,7 @@ import { passed } from '../../pdf/js/pass.js';
 import { askOptions, askPassword, busy, progress, reason, setupUi, showResult, toast } from '../../pdf/js/ui.js';
 import { findSecrets, hide, restore, wordsOf } from './mask.js';
 import { fromPlain, together } from './md.js';
-import { ORDERS, toPaste } from './plan.js';
+import { joined, ORDERS, toPaste, toParts } from './plan.js';
 import { ACCEPT, readFile } from './read.js';
 import { SAMPLE } from './sample.js';
 
@@ -15,9 +15,10 @@ const count = (text) => text.length.toLocaleString();
 const MOST_SHOWN = 60000; // 미리보기에 그릴 글자 수. 복사는 늘 다 됨
 
 let docs = []; // [{ name, md, note }]
-let all = []; // 찾은 개인정보 [{ label, text }]
-const shownAs = new Set(); // 가리지 않기로 한 값
-let parts = []; // 복사할 글들
+let failed = []; // 못 넣은 파일과 까닭
+let all = []; // 찾은 개인정보 [{ label, text, quiet }]
+const choice = new Map(); // 값 → 가릴지 (손님이 고른 것만)
+let parts = []; // 복사할 글들 [{ lead, body }]
 let at = 0; // 다음에 복사할 묶음
 
 /* ---------- 되돌릴 이름표: AI 화면에 다녀오는 사이 이 화면이 새로 열려도 남게 ---------- */
@@ -32,7 +33,7 @@ async function take(files) {
   const list = [...files];
   if (!list.length) return;
   say();
-  const failed = [];
+  failed = [];
   await busy('문서를 읽는 중', async () => {
     for (const [i, file] of list.entries()) {
       const lead = list.length > 1 ? `${i + 1}/${list.length} ` : '';
@@ -41,9 +42,9 @@ async function take(files) {
     }
   });
   if (docs.length) open();
-  if (failed.length) { if (docs.length) toast(failed.join('\n'), false, 9000); else say(failed.join('\n')); }
+  else if (failed.length) say(failed.join('\n'));
 }
-function add(name, md) { docs.push({ name, md, note: '' }); open(); }
+function add(name, md) { failed = []; docs.push({ name, md, note: '' }); open(); }
 function open() {
   const first = $('work').hidden;
   $('start').hidden = true;
@@ -53,8 +54,9 @@ function open() {
 }
 function reset() {
   docs = [];
-  shownAs.clear();
-  $('words').value = '';
+  choice.clear(); // 직접 적은 이름은 다음 문서에도 쓰게 남김
+  $('order').value = '';
+  $('gone').hidden = true;
   $('hideBox').open = $('sizeBox').open = false;
   $('size').value = '0';
   $('start').hidden = false;
@@ -65,12 +67,20 @@ function reset() {
 }
 
 /* ---------- 글 짜기 ---------- */
-const hidden = () => ($('hide').checked ? all.filter(({ text }) => !shownAs.has(text)) : []);
+const isHidden = ({ text, quiet }) => choice.get(text) ?? !quiet;
+const hidden = () => ($('hide').checked ? all.filter(isHidden) : []);
+/** ['이름1', '이름2', '전화1'] → '이름 2, 전화 1' */
+function countLabels(list) {
+  const n = new Map();
+  for (const { label } of list) { const kind = label.replace(/\d+$/, ''); n.set(kind, (n.get(kind) ?? 0) + 1); }
+  return [...n].map(([kind, many]) => `${kind} ${many}`).join(', ');
+}
 function refresh() {
   const text = together(docs);
   all = findSecrets(text, wordsOf($('words').value));
   $('name').textContent = docs.length > 1 ? `${docs[0].name} 외 ${docs.length - 1}개` : docs[0].name;
   const notes = docs.filter(({ note }) => note).map(({ name, note }) => (docs.length > 1 ? `${name}: ${note}` : note));
+  notes.push(...failed.map((why) => `못 넣은 파일 ${why}`));
   $('note').textContent = notes.join('\n');
   $('note').hidden = !notes.length;
   write(text);
@@ -80,18 +90,26 @@ function write(text = together(docs)) {
   const list = hidden();
   const order = $('order').value;
   $('ownBox').hidden = order !== 'own';
-  parts = toPaste(hide(text, list), { order, own: $('own').value, size: Number($('size').value), hidden: list.length > 0 });
+  parts = toParts(hide(text, list), { order, own: $('own').value, size: Number($('size').value), labels: list.map(({ label }) => label) });
   at = 0;
-  $('hideSay').textContent = `개인정보 가리기 (${all.length ? `${list.length}개 가림` : '찾은 것 없음'})`;
+  $('gone').hidden = true; // 바꾼 글은 다시 복사해야 함
+  $('hideSay').textContent = `개인정보 가리기 (${list.length ? countLabels(list) : all.length ? '가린 것 없음' : '찾은 것 없음'})`;
+  const firms = all.filter((one) => one.label.startsWith('회사') && !isHidden(one)).length;
+  $('hideBox').hidden = !$('hide').checked;
+  $('hideHint').textContent = $('hide').checked ? `${firms ? '회사 이름은 그대로 뒀어요. ' : ''}빠진 이름이 있는지 아래 글을 한 번 보세요` : '이름과 번호가 그대로 들어가요';
   show();
 }
 function show() {
   const many = parts.length > 1;
-  const part = parts[at];
+  const { lead, body } = parts[at];
+  const size = count(joined(parts[at]));
   $('copy').textContent = many ? `${at + 1}번째 복사하기` : '복사하기';
-  $('count').textContent = many ? `${parts.length}번에 나눠 복사해요. 지금 ${at + 1}번째, ${count(part)}자` : `복사될 글 ${count(part)}자`;
-  const cut = part.length > MOST_SHOWN;
-  $('view').replaceChildren(...marked(cut ? part.slice(0, MOST_SHOWN) : part), ...(cut ? [make('i', { textContent: `\n\n(여기까지만 보여 줘요. 복사하면 ${count(part)}자가 다 들어가요)` })] : []));
+  $('count').textContent = many ? `${parts.length}번에 나눠 복사해요. 지금 ${at + 1}번째, ${size}자` : `복사될 글 ${size}자`;
+  if (/^\| --- /m.test(body)) $('count').textContent += '. | 기호는 표라는 표시예요';
+  $('lead').textContent = lead && `맨 앞에 붙는 말: ${lead}`;
+  $('lead').hidden = !lead;
+  const cut = body.length > MOST_SHOWN;
+  $('view').replaceChildren(...marked(cut ? body.slice(0, MOST_SHOWN) : body), ...(cut ? [make('i', { textContent: `\n\n(여기까지만 보여 줘요. 복사하면 ${size}자가 다 들어가요)` })] : []));
   $('view').scrollTop = 0;
 }
 /** 이름표에 색을 칠함 */
@@ -100,9 +118,10 @@ function marked(text) {
   return text.split(/(\[[가-힣]+\d+\])/).filter(Boolean).map((bit) => (known.has(bit) ? make('mark', { textContent: bit }) : bit));
 }
 function listSecrets() {
-  $('list').replaceChildren(...all.map(({ label, text }) => {
-    const off = shownAs.has(text);
-    return make('li', { className: off ? 'is-off' : '' }, make('b', { textContent: label }), make('span', { textContent: text }), make('button', { type: 'button', textContent: off ? '다시 가리기' : '가리지 않기', onclick() { if (off) shownAs.delete(text); else shownAs.add(text); write(); listSecrets(); } }));
+  $('list').replaceChildren(...all.map((one) => {
+    const { label, text } = one;
+    const off = !isHidden(one);
+    return make('li', { className: off ? 'is-off' : '' }, make('b', { textContent: label }), make('span', { textContent: text }), make('button', { type: 'button', textContent: off ? '가리기' : '가리지 않기', onclick() { choice.set(text, off); write(); listSecrets(); } }));
   }));
 }
 
@@ -117,12 +136,21 @@ async function copyText(text) {
   return done;
 }
 async function copy() {
-  if (!await copyText(parts[at])) { toast('이 브라우저에서는 복사가 막혀 있어요. 파일로 저장을 눌러 주세요'); return; }
+  if (!await copyText(joined(parts[at]))) { toast('이 브라우저에서는 복사가 막혀 있어요. 파일로 저장을 눌러 주세요'); return; }
   remember();
   if (at < parts.length - 1) { at += 1; show(); toast(`${at}번째를 복사했어요. AI에 붙여 넣고 와서 ${at + 1}번째를 복사하세요`, false, 7000); return; }
-  toast(parts.length > 1 ? '마지막까지 복사했어요. AI에 붙여 넣으세요' : '복사했어요. 챗GPT 같은 AI에 붙여 넣으세요');
   at = 0;
   show();
+  $('goneSay').textContent = bareNote();
+  $('goneSay').hidden = !$('goneSay').textContent;
+  $('gone').hidden = false;
+  $('gone').scrollIntoView({ block: 'start', behavior: 'smooth' });
+}
+/** 찾았는데 가리지 않고 내보내는 것이 있으면 알림 */
+function bareNote() { return !$('hide').checked && all.length ? `가리기를 꺼서 ${countLabels(all)}가 그대로 들어 있어요` : ''; }
+/** 복사될 글을 손으로 고침 (사진에서 잘못 읽은 글자) */
+function fix() {
+  askOptions({ name: '글 고치기', button: '고치기', hint: '가린 말은 원래 값으로 보여요. 고치면 다시 가려 드려요.', fields: [{ name: 'text', label: '문서의 글', type: 'area', start: together(docs), need: '글이 비었어요' }] }, ({ text }) => { docs = [{ name: $('name').textContent, md: text, note: '' }]; failed = []; refresh(); });
 }
 function remember() {
   labels = hidden();
@@ -133,10 +161,10 @@ function showReturn() { $('return').hidden = !labels.length; }
 function save() {
   const { order, own } = { order: $('order').value, own: $('own').value };
   const list = hidden();
-  const [text] = toPaste(hide(together(docs), list), { order, own, hidden: list.length > 0 });
+  const [text] = toPaste(hide(together(docs), list), { order, own, labels: list.map(({ label }) => label) });
   remember();
-  const name = safeName(docs[0].name);
-  showResult([{ name: `${name}_AI용.md`, blob: new Blob([text], { type: 'text/markdown' }), note: `${count(text)}자`, words: { title: 'AI 대화창에 이 파일을 올려도 돼요' } }]);
+  const name = safeName($('name').textContent);
+  showResult([{ name: `${name}_AI용.md`, blob: new Blob([text], { type: 'text/markdown' }), note: `${count(text)}자`, words: { title: bareNote() || (list.length ? `${countLabels(list)} 가렸어요` : '글 파일로 바꿨어요') } }]);
 }
 function turnBack() {
   const typed = $('answer').value;
@@ -157,6 +185,7 @@ $('sample').addEventListener('click', () => { $('order').value = 'risk'; add('�
 $('other').addEventListener('click', reset);
 $('copy').addEventListener('click', copy);
 $('save').addEventListener('click', save);
+$('fix').addEventListener('click', fix);
 $('turnBack').addEventListener('click', turnBack);
 for (const id of ['hide', 'order', 'size']) $(id).addEventListener('change', () => write());
 $('own').addEventListener('input', () => write());

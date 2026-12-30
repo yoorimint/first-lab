@@ -19,18 +19,27 @@
       <p class="md-name" id="name"></p>
       <p class="pt-cut" id="note" role="status" hidden></p>
       <label class="pt-field">AI에게 시킬 일<select id="order"></select></label>
-      <label class="pt-field" id="ownBox" hidden>시킬 말<textarea id="own" rows="3" placeholder="예) 이 계약서로 상대에게 보낼 안내 메일을 써 주세요"></textarea></label>
+      <label class="pt-field" id="ownBox" hidden>시킬 말<textarea id="own" rows="3" placeholder="예) 이 공고에 내가 지원할 만한지 알려 주세요. 경력은 3년이에요"></textarea></label>
       <label class="pt-choice"><input type="checkbox" id="hide" checked><span id="hideSay">개인정보 가리기</span></label>
+      <p class="pt-hint" id="hideHint"></p>
       <details class="md-more" id="hideBox"><summary>가린 것 보기·더 가리기</summary>
-        <label class="pt-field">더 가릴 말 (쉼표로 나눠 적어요)<input type="text" id="words" autocomplete="off" placeholder="예) 김하늘, 한빛상사"></label>
+        <label class="pt-field">더 가릴 이름이나 말 (쉼표로 나눠 적어요)<input type="text" id="words" autocomplete="off" placeholder="예) 김하늘, 한빛상사"></label>
         <ul class="md-list" id="list"></ul>
       </details>
       <details class="md-more" id="sizeBox"><summary>글이 너무 길다고 나오면</summary>
         <label class="pt-field">나눠서 복사하기<select id="size"><option value="0">나누지 않기</option><option value="30000">3만 자씩</option><option value="10000">1만 자씩</option><option value="4000">4천 자씩</option></select></label>
       </details>
-      <p class="md-count" id="count" role="status"></p>
+      <div class="md-row"><p class="md-count" id="count" role="status"></p><button type="button" id="fix">글 고치기</button></div>
+      <p class="pt-hint md-lead" id="lead" hidden></p>
       <pre class="md-view" id="view" tabindex="0" aria-label="복사될 글"></pre>
     </div>
+  </section>
+
+  <section id="gone" class="md-return" aria-labelledby="goneTitle" hidden>
+    <h2 class="pt-title" id="goneTitle">복사했어요. 이제 AI에 붙여 넣으세요</h2>
+    <p class="pt-cut" id="goneSay" hidden></p>
+    <p class="pt-hint">AI를 열고 글 적는 칸을 길게 누르면 '붙여넣기'가 나와요. 컴퓨터에서는 Ctrl+V예요.</p>
+    <p class="md-go"><a href="https://chatgpt.com/" target="_blank" rel="noopener">챗GPT 열기</a><a href="https://gemini.google.com/" target="_blank" rel="noopener">제미나이 열기</a><a href="https://claude.ai/" target="_blank" rel="noopener">클로드 열기</a></p>
   </section>
 
   <section id="return" class="md-return" aria-labelledby="returnTitle" hidden>

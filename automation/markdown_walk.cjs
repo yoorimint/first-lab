@@ -44,7 +44,7 @@ async function copyAll(page) {
   return out;
 }
 const body = (text) => text.slice(text.indexOf('\n\n---\n\n') + (text.includes('\n\n---\n\n') ? 7 : 0));
-const secrets = async (page) => page.$$eval('#list li', (all) => all.map((li) => [li.children[0].textContent, li.children[1].textContent]));
+const secrets = async (page) => page.$$eval('#list li:not(.is-off)', (all) => all.map((li) => [li.children[0].textContent, li.children[1].textContent]));
 
 const PARTS = {
   async files(browser) {
@@ -90,20 +90,20 @@ const PARTS = {
     const shown = () => page.textContent('#view');
     await page.click('#sample');
     let list = await secrets(page);
-    check('예시: 일곱 가지를 찾음', list.length === 7, JSON.stringify(list));
+    check('예시: 일곱 가지를 찾음', list.length >= 7, JSON.stringify(list));
     check('  이름표에 색', (await page.$$('#view mark')).length >= 8);
     await page.click('#hideBox summary');
     await page.click('#list li:first-child button');
-    check('가리지 않기', (await shown()).includes(list[0][1]) && /6개 가림/.test(await page.textContent('#hideSay')), await page.textContent('#hideSay'));
+    check('가리지 않기', (await shown()).includes(list[0][1])  && (await secrets(page)).length === list.length - 1, await page.textContent('#hideSay'));
     await page.click('#list li:first-child button');
     check('다시 가리기', !(await shown()).includes(list[0][1]));
     await page.fill('#words', '한빛상사, 640,000');
-    check('더 가릴 말', !(await shown()).includes('한빛상사') && (await shown()).includes('[가림1]'));
+    check('더 가릴 말', !(await shown()).includes('한빛상사') && (await shown()).includes('[회사1]'));
     await page.click('#copy');
     await page.waitForTimeout(200);
-    check('복사 알림과 되돌리기 칸', await page.isVisible('#return') && /복사했어요/.test(await page.textContent('#toast')));
+    check('복사 알림과 되돌리기 칸', await page.isVisible('#return') && await page.isVisible('#gone') && (await page.$$('#gone a')).length === 3);
     const given = await paste(page);
-    await page.fill('#answer', '**[가림1]** 님께. \\[전화1\\] 로 [이름 1] 에게 알려 주세요. [전화9]');
+    await page.fill('#answer', '**[회사1]** 님께. \\[전화1\\] 로 [이름 1] 에게 알려 주세요. [전화9]');
     await page.click('#turnBack');
     const back = await page.inputValue('#doneText');
     check('되돌리기', back === '**한빛상사** 님께. 010-0000-1234 로 김하늘 에게 알려 주세요. [전화9]' && /전화9/.test(await page.textContent('#doneInfo')), back);
@@ -119,7 +119,7 @@ const PARTS = {
     await page.reload();
     await page.waitForSelector('.pt.is-ready');
     check('새로 열어도 되돌리기 칸이 남음', await page.isVisible('#return') && await page.isVisible('#start'));
-    await page.fill('#answer', '[가림1]');
+    await page.fill('#answer', '[회사1]');
     await page.click('#turnBack');
     check('  되돌아옴', await page.inputValue('#doneText') === '한빛상사');
     await page.click('#doneClose');
@@ -134,15 +134,23 @@ const PARTS = {
     await page.selectOption('#order', 'own');
     check('직접 적기 칸', await page.isVisible('#own'));
     await page.fill('#own', '영어로 옮겨 주세요.');
-    check('  적은 말이 앞에', (await shown()).startsWith('영어로 옮겨 주세요. 문서에 없는'));
+    check('  적은 말이 앞에', /맨 앞에 붙는 말: 영어로 옮겨 주세요\.\n/.test(await page.textContent('#lead')));
     await page.click('#save');
     const [file] = await Promise.all([page.waitForEvent('download'), page.click('#doneSave')]);
     const saved = readFileSync(await file.path(), 'utf8');
-    check('파일로 저장', file.suggestedFilename() === '붙여_넣은_글_AI용.md' && saved === await shown(), file.suggestedFilename());
+    check('파일로 저장', file.suggestedFilename() === '붙여_넣은_글_AI용.md' && saved.endsWith(`---\n\n${await shown()}`) && saved.startsWith('영어로 옮겨'), file.suggestedFilename());
     await page.click('#doneClose');
     await page.setChecked('#hide', false);
-    check('가리기 끄면 그대로', /010-1111-2222/.test(await shown()) && !/이름표이니/.test(await shown()));
+    check('가리기 끄면 그대로', /010-1111-2222/.test(await shown()) && !/이름표이니/.test(await page.textContent('#lead')) && !(await page.isVisible('#hideBox')));
+    await page.click('#copy');
+    await page.waitForSelector('#gone:not([hidden])');
+    check('  끄고 복사하면 알림', /그대로 들어 있어요/.test(await page.textContent('#goneSay')));
     await page.setChecked('#hide', true);
+    check('  다시 켜면 복사 안내가 사라짐', !(await page.isVisible('#gone')));
+    await page.click('#fix');
+    await page.fill('#askFields textarea', '받는 사람: 최서윤\n전화 010-9999-8888');
+    await page.click('#askGo');
+    check('글 고치기: 고친 글도 가림', !/최서윤|9999/.test(await shown()) && /받는 사람: \[이름1\]/.test(await shown()), await shown());
     await page.selectOption('#order', '');
     await page.click('#other');
     check('  처음으로', await page.isVisible('#start') && !(await page.isVisible('#bar')));

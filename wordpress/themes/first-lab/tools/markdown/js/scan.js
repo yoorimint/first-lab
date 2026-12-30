@@ -115,7 +115,7 @@ function spread(table) {
   const side = table.map((row) => row.map(() => false));
   const width = table[0].length;
   table.forEach((row, r) => row.forEach(({ text, box, rowSpan, colSpan }, c) => {
-    if (!box) return; // 합친 칸에 덮인 자리
+    if (!box || (rowSpan > 2 && /^[가-힣]$/.test(text))) return; // 합친 칸에 덮인 자리, 세로로 쓴 '공급자'에서 한 자만 읽힌 것
     for (let i = 0; i < rowSpan; i += 1) for (let k = 0; k < (colSpan >= width ? 1 : colSpan); k += 1) { grid[r + i][c + k] = text; side[r + i][c + k] = k > 0; }
   }));
   return [grid, side];

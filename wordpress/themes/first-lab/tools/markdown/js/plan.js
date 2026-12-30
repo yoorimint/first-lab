@@ -2,7 +2,7 @@
 
 /** 시킬 일 [값, 고르는 칸의 말, AI 에게 보낼 말] */
 export const ORDERS = [
-  ['', '문서만 붙이기', ''],
+  ['', '문서만 (물어볼 말은 AI에서 적기)', ''],
   ['sum', '짧게 요약', '아래 문서를 요약해 주세요. 맨 위에 세 줄로 핵심을 적고, 그 아래에 중요한 숫자와 날짜, 조건을 목록으로 정리해 주세요.'],
   ['easy', '쉬운 말로 설명', '아래 문서를 이 분야를 모르는 사람도 알 수 있게 쉬운 말로 설명해 주세요. 어려운 낱말은 뜻을 풀어 주고, 나에게 어떤 영향이 있는지도 알려 주세요.'],
   ['todo', '할 일과 날짜 뽑기', '아래 문서에서 해야 할 일을 모두 뽑아 표로 정리해 주세요. 열은 할 일, 누가, 언제까지, 필요한 서류, 문서에서 그렇게 적힌 곳입니다.'],
@@ -13,11 +13,13 @@ export const ORDERS = [
   ['own', '직접 적기', ''],
 ];
 const HONEST = '문서에 없는 내용은 지어내지 말고 없다고 말해 주세요.';
-const LABELS = '[전화1], [이름1]처럼 대괄호로 적힌 말은 개인정보를 가린 이름표이니 바꾸지 말고 그대로 써 주세요.';
+/** labels: 문서에 든 이름표들 (예: ['전화1', '이름1']) */
+const aboutLabels = (labels) => `${labels.slice(0, 2).map((one) => `[${one}]`).join(', ')}처럼 대괄호로 적힌 말은 개인정보를 가린 이름표이니 바꾸지 말고 그대로 써 주세요.`;
+const ended = (text) => (!text || /[.!?。…]$/.test(text) ? text : `${text}.`);
 /** 맨 앞에 붙일 말 */
-export function orderText({ order, own = '', hidden = false }) {
-  const say = order === 'own' ? own.trim() : ORDERS.find(([key]) => key === order)?.[2] ?? '';
-  return [say && `${say} ${HONEST}`, hidden && LABELS].filter(Boolean).join('\n');
+export function orderText({ order, own = '', labels = [] }) {
+  const say = order === 'own' ? ended(own.trim()) : ORDERS.find(([key]) => key === order)?.[2] ?? '';
+  return [say && (order === 'own' ? say : `${say} ${HONEST}`), labels.length > 0 && aboutLabels(labels)].filter(Boolean).join('\n');
 }
 
 /** 표가 끊기면 다음 묶음에도 제목 줄을 다시 붙임 */
@@ -45,14 +47,17 @@ export function split(text, size) {
   if (rest.trim()) out.push(rest);
   return out;
 }
-/** 복사할 글들. 하나면 시킬 일 + 문서, 여럿이면 다 보낼 때까지 기다리게 하고 마지막에 시킴 */
-export function toPaste(text, { size = 0, ...order }) {
+/** 복사할 글 [{ lead: 맨 앞에 붙는 말, body: 문서 }]. 하나면 시킬 일 + 문서, 여럿이면 다 보낼 때까지 기다리게 하고 마지막에 시킴 */
+export function toParts(text, { size = 0, ...order }) {
   const say = orderText(order);
   const parts = size ? split(text, size) : [text];
-  if (parts.length === 1) return [say ? `${say}\n\n---\n\n${text}` : text];
+  if (parts.length === 1) return [{ lead: say, body: text }];
   return parts.map((part, i) => {
     const last = i === parts.length - 1;
     const lead = last ? `문서의 마지막 부분입니다 (${i + 1}/${parts.length}).${say ? ` 이제 모두 이어서 읽고 답해 주세요.\n${say}` : ''}` : `긴 문서를 ${parts.length}번에 나눠 보냅니다 (${i + 1}/${parts.length}). 마지막까지 받기 전에는 '네'라고만 답해 주세요.`;
-    return `${lead}\n\n---\n\n${part}`;
+    return { lead, body: part };
   });
 }
+export const joined = ({ lead, body }) => (lead ? `${lead}\n\n---\n\n${body}` : body);
+/** 붙여 넣을 글들 */
+export const toPaste = (...all) => toParts(...all).map(joined);

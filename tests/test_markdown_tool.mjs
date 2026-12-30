@@ -67,7 +67,7 @@ test('주소 뒤의 문장은 남김', () => {
 test('직접 적은 말', () => {
   assert.deepEqual(wordsOf('한빛상사, 김 , a\n한빛상사'), ['한빛상사', '김']);
   const list = findSecrets('한빛상사와 한빛은 다릅니다', ['한빛상사', '한빛']);
-  assert.equal(hide('한빛상사와 한빛은 다릅니다', list), '[가림1]와 [가림2]은 다릅니다');
+  assert.equal(hide('한빛상사와 한빛은 다릅니다', list), '[회사1]와 [가림1]은 다릅니다');
 });
 test('AI 가 이름표를 조금 바꿔 적어도 되돌림', () => {
   const list = [{ label: '전화1', text: '010-1' }, { label: '전화11', text: '010-11' }];
@@ -88,7 +88,8 @@ test('길이대로 나눔: 빠지는 글이 없고, 제목과 빈 줄에서 끊�
 test('붙여 넣을 글', () => {
   assert.deepEqual(toPaste('글', { order: '' }), ['글']);
   assert.match(toPaste('글', { order: 'sum' })[0], /요약[^]*지어내지 말고[^]*---\n\n글$/);
-  assert.match(orderText({ order: '', hidden: true }), /이름표/);
+  assert.match(orderText({ order: '', labels: ['전화1', '계좌1', '주소1'] }), /^\[전화1\], \[계좌1\]처럼.*이름표/);
+  assert.match(orderText({ order: 'own', own: '맞는지 봐 줘' }), /^맞는지 봐 줘\.$/);
   assert.equal(orderText({ order: 'own', own: ' ' }), '');
   const parts = toPaste('가 '.repeat(1000), { order: 'easy', size: 900 });
   assert.ok(parts.length > 1 && /'네'라고만/.test(parts[0]) && !/쉬운 말/.test(parts[0]) && /쉬운 말/.test(parts.at(-1)));
@@ -130,4 +131,28 @@ test('PDF: 번호가 붙은 큰 글씨는 제목, 점은 목록', () => {
 test('PDF: 옆 단에 큰 제목이 나란히 있어도 본문은 제목이 아님', () => {
   const lines = Array.from({ length: 20 }, (_, i) => line(50 + i * 15, { text: `왼쪽${i} ${'가'.repeat(17)}`, w: 220 }, { x: 320, text: `오른${i} ${'나'.repeat(17)}`, w: 220, size: i === 5 ? 16 : 10 })).map((one, i) => ({ ...one, size: i === 5 ? 16 : 10 }));
   assert.ok(!/# 왼쪽/.test(fromPages([{ lines, width: 600 }])));
+});
+
+/** 저절로 가리는 것과, 찾았지만 그대로 두는 것 */
+const sorted = (text) => { const list = findSecrets(text); return [list.filter(({ quiet }) => !quiet).map(({ text: value }) => value), list.filter(({ quiet }) => quiet).map(({ text: value }) => value)]; };
+test('이름: 계약서의 문장과 표 안에서 찾고, 회사 이름은 그대로 둠', () => {
+  const text = '주식회사 한빛물류(이하 "회사")와 김도윤(이하 "근로자")은 맺는다.\n\n| 성명 | 김도윤 | 연락처 | 010-2345-6789 |\n| --- | --- | --- | --- |\n\n근로자 김도윤의 계좌로 준다.\n\n회사 대표: 박서연 (서명)';
+  const [secret, open] = sorted(text);
+  assert.deepEqual([secret.sort(), open], [['010-2345-6789', '김도윤', '박서연'], ['한빛물류']]);
+  assert.ok(!/김도윤|박서연/.test(hide(text, findSecrets(text).filter(({ quiet }) => !quiet))));
+});
+test('이름: 명단의 이름 열은 두 글자·네 글자도', () => {
+  assert.deepEqual(sorted('| 번호 | 성명 | 부서 |\n| --- | --- | --- |\n| 1 | 이수 | 전산 |\n| 2 | 남궁민수 | 영업 |\n\n이수하면 됩니다')[0], ['이수', '남궁민수']);
+  assert.equal(hide('이수, 과정 이수', [{ label: '이름1', text: '이수' }]), '[이름1], 과정 [이름1]');
+});
+test('이름: 서식의 칸 이름은 이름이 아님', () => {
+  assert.deepEqual(sorted('| 신청인 | 성명 | 생년월일 |\n| --- | --- | --- |\n| 사업주 성명(법인인 경우 대표자 성명) | 주소 | 전화번호 |\n\n신청인 성명 (서명 또는 인)\n담당자 연락처, 대표자 서명, 고객 여러분'), [[], []]);
+});
+test('회사 이름에 붙은 말은 떼고, 이름의 끝은 남김', () => {
+  assert.deepEqual(sorted('주식회사 한빛물류에서 뽑습니다')[1], ['한빛물류']);
+  assert.deepEqual(sorted('주식회사 대한제과 귀중')[1], ['대한제과']);
+});
+test('이름: 문장 속 다른 말은 이름이 아니고, 점장 열과 한 칸의 여러 이름은 이름', () => {
+  assert.deepEqual(sorted('사용자는 근로자 명부를 만들고 근로자 위원회와 직원 현황을 살핀다. 주식회사 또는 주식회사로 바꾼다'), [[], []]);
+  assert.deepEqual(sorted('| 지점 | 점장 |\n| --- | --- |\n| 서울 | 최민아 |\n| 부산 | 정우성, 한지수 |')[0], ['최민아', '정우성', '한지수']);
 });

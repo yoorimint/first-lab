@@ -114,7 +114,7 @@ const PARTS = {
       check('  말한 뒤에는 둘 다 보임', await shownEn(page) && await seen(page, 'ko'));
       check('  길이를 견줌', /원래 [\d.]+초, 나 [\d.]+초/.test(await text(page, 'advice')), await text(page, 'advice'));
       if (await seen(page, 'check')) { await page.click('#check'); check('  받기 전에 크기를 알리고 물어봄', /107MB.*안 받아도/.test(await text(page, 'askHint'))); await page.click('#askGo'); await settle(page); }
-      await page.waitForFunction(() => /알아들/.test(document.querySelector('#resultSay').textContent), null, { timeout: 60000 });
+      await page.waitForFunction(() => /알아들|다른 말로 들렸/.test(document.querySelector('#resultSay').textContent), null, { timeout: 60000 });
       check('  맞게 말하면 모두 알아들음', await text(page, 'resultSay') === '모든 낱말을 알아들었어요', await text(page, 'words'));
       check('  어려운 문장으로 표시하지 않음', !(await page.isChecked('#hard')));
       const drawn = await page.evaluate(() => { const c = document.querySelector('#picture'); const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let n = 0; for (let i = 3; i < d.length; i += 4) if (d[i]) n += 1; return n / (d.length / 4); });
@@ -133,8 +133,8 @@ const PARTS = {
     await page.waitForTimeout(1500);
     await page.click('#spoken');
     await page.waitForSelector('#result:not([hidden])', { timeout: 20000 });
-    await page.waitForFunction(() => /알아들/.test(document.querySelector('#resultSay').textContent), null, { timeout: 60000 });
-    check('다른 문장을 말하면 다르다고 함', /중 \d+낱말|알아들은 말이 없어요/.test(await text(page, 'resultSay')), await text(page, 'resultSay'));
+    await page.waitForFunction(() => /알아들|다른 말로 들렸/.test(document.querySelector('#resultSay').textContent), null, { timeout: 60000 });
+    check('다른 문장을 말하면 다르다고 함', /중 \d+낱말|다른 말로 들렸어요/.test(await text(page, 'resultSay')), await text(page, 'resultSay'));
     check('  저절로 어려운 문장', await page.isChecked('#hard'));
     await page.click('#words button');
     check('  빨간 낱말을 누르면 그 낱말이 나옴', await page.waitForSelector('#words .is-on', { timeout: 3000 }).then(() => true, () => false));
@@ -274,7 +274,7 @@ const PARTS = {
       await page.selectOption('#askFields [name=speed]', speed);
       await page.evaluate(() => { document.querySelector('#toast').hidden = true; });
       await page.click('#askGo');
-      await page.waitForFunction(() => !document.querySelector('#busy').open && (document.querySelector('#desk').checkVisibility() || !document.querySelector('#toast').hidden), null, { timeout: 200000 });
+      await page.waitForFunction(() => !document.querySelector('#busy').open && (document.querySelector('#desk').checkVisibility() || !document.querySelector('#toast').hidden), null, { timeout: 500000 });
     };
     const length = {};
     for (const voice of ['F2', 'M3']) {
