@@ -1,11 +1,12 @@
 // 화면 묶기: 동영상 고르기 → 남길 곳·크기 고르기 → 만들기
 import { isInApp, safeName } from '../../pdf/js/output.js';
 import { fileSize } from '../../pdf/js/ranges.js';
-import { busy, progress, setupUi, showResult, toast } from '../../pdf/js/ui.js';
+import { busy, setupUi, showResult, toast } from '../../pdf/js/ui.js';
 import { MAX_GIF, SIZES, caption, gifSize, makeGif } from './gif.js';
+import { long } from './long.js';
 import { canCopy, cleanStart, cut, frames, openMovie, shrink, takeSound } from './movie.js';
 import { gifTooLong, remember, setupOptions, showOptions, shrinkPlan, values } from './options.js';
-import { clock, length, remaining, seconds as readTime } from './plan.js';
+import { clock, length, seconds as readTime } from './plan.js';
 import { isWhole, pick, picked, playhead, setupStrip, showStrip } from './strip.js';
 
 const $ = (id) => document.getElementById(id);
