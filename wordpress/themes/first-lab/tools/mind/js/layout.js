@@ -32,7 +32,7 @@ function sized(node, depth, measure, isHidden) {
   const lines = wrap(`${mark ? `${mark} ` : ''}${node.text || '글을 적으세요'}`, most, (text) => measure(text, size, bold));
   const pic = node.pic && !isHidden ? picSize(node.pic) : null;
   const notes = node.note ? wrap(node.note, most, (text) => measure(text, NOTE)) : [];
-  const w = Math.max(depth < 2 ? 56 : 34, ...lines.map((text) => measure(text, size, bold)), ...notes.map((text) => measure(text, NOTE)), pic?.w ?? 0) + padX * 2;
+  const w = Math.max(depth ? 24 : 56, ...lines.map((text) => measure(text, size, bold)), ...notes.map((text) => measure(text, NOTE)), pic?.w ?? 0) + padX * 2;
   return { lines, notes, pic, w: Math.ceil(w), h: Math.ceil((pic ? pic.h + 6 : 0) + lines.length * size * LINE + notes.length * NOTE * LINE + (notes.length ? 3 : 0) + padY * 2), isHidden };
 }
 
@@ -120,10 +120,11 @@ export function opsOf({ boxes, links, shape }, { theme: name = 'line', measure }
     if (box.isHidden) { ops.push({ op: 'rect', id, x: x + 5, y: y + 5, w: w - 10, h: h - 10, r: 4, fill: '#e3e6ec' }); continue; }
     if (pic) ops.push({ op: 'photo', id, pic: box.node.pic.id, x: depth ? x + padX : x + (w - pic.w) / 2, y: y + padY, ...pic });
     lines.forEach((words, i) => {
+      if (!words) return;
       const width = measure(words, size, bold);
       ops.push({ op: 'text', id, text: words, x: depth ? x + padX : x + (w - width) / 2, y: top + padY + (i + 0.5) * size * LINE + size * 0.36, size, bold, color: text ? color : fill && color === '#ffffff' ? '#c9cdd6' : SOFT, width });
     });
-    notes.forEach((words, i) => ops.push({ op: 'text', id, text: words, x: x + padX, y: top + padY + lines.length * size * LINE + 3 + (i + 0.5) * NOTE * LINE + NOTE * 0.36, size: NOTE, bold: false, color: color === '#ffffff' ? '#ffffff' : SOFT, width: measure(words, NOTE) }));
+    notes.forEach((words, i) => words && ops.push({ op: 'text', id, text: words, x: x + padX, y: top + padY + lines.length * size * LINE + 3 + (i + 0.5) * NOTE * LINE + NOTE * 0.36, size: NOTE, bold: false, color: color === '#ffffff' ? '#ffffff' : SOFT, width: measure(words, NOTE) }));
   }
   return ops;
 }
@@ -133,6 +134,13 @@ const FRAME = 24;
 export function onPaper(plan, ops, frame = FRAME) {
   const [dx, dy] = [frame - plan.box.x, frame - plan.box.y];
   return { page: { width: Math.ceil(plan.box.width + frame * 2), height: Math.ceil(plan.box.height + frame * 2) }, ops: ops.map((op) => (op.points ? { ...op, points: op.points.map(([x, y]) => [x + dx, y + dy]) } : { ...op, x: op.x + dx, y: op.y + dy })) };
+}
+/** 종이를 most 장까지 써서 가장 크게 나오는 놓기 → { paper, cols, rows }. sides: 종이의 [짧은 쪽, 긴 쪽] */
+export function bestSheets({ width, height }, [short, long], most, margin = 20) {
+  const ways = [];
+  for (const paper of [{ width: long, height: short }, { width: short, height: long }]) for (let cols = 1; cols <= most; cols += 1) for (let rows = 1; rows * cols <= most; rows += 1) ways.push({ paper, cols, rows, k: Math.min(((paper.width - margin * 2) * cols) / width, ((paper.height - margin * 2) * rows) / height) });
+  const top = Math.max(...ways.map(({ k }) => k));
+  return ways.filter(({ k }) => k > top * 0.97).sort((a, b) => a.cols * a.rows - b.cols * b.rows)[0]; // 크기가 거의 같으면 종이를 덜 씀
 }
 /** 종이 크기에 맞춰 늘이거나 줄임. tiles: 가로 몇 장 × 세로 몇 장에 나눠 그림 (붙이면 하나) → 쪽마다 ops */
 export function fitTo({ page, ops }, paper, { cols = 1, rows = 1, margin = 20, most = 1.6 } = {}) {

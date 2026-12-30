@@ -2,11 +2,11 @@
 import { drawPage, FAMILY, firstLook, makePdf, measurer } from '../../chat/js/paper.js';
 import { zip } from '../../pdf/js/office.js';
 import { zipLib } from '../../pdf/js/libs.js';
-import { safeName } from '../../pdf/js/ranges.js';
+import { safeName } from '../../pdf/js/output.js';
 import { dayOf, shelf } from '../../pdf/js/shelf.js';
 import { askOptions, busy, setupUi, showResult, toast } from '../../pdf/js/ui.js';
 import { ACCEPT, named, picInfo, readMap, xmindFiles } from './files.js';
-import { fitTo, layout, onPaper, opsOf, SHAPES, svgOf } from './layout.js';
+import { bestSheets, fitTo, layout, onPaper, opsOf, SHAPES, svgOf } from './layout.js';
 import { HUE_NAMES, MARKS, THEMES } from './look.js';
 import { SAMPLES } from './samples.js';
 import { count, find, fromOutline, fromText, has, leaf, MOST, move, newId, toMarkdown, toText, walk } from './tree.js';
@@ -286,14 +286,14 @@ function startRecall(from = null) {
   if (!deep) { toast('가지를 먼저 적어 주세요. 적은 가지를 가리고 외우는 곳이에요'); return; }
   const level = from ?? (deep > 1 ? 2 : 1);
   const all = ids.filter(([, depth]) => depth >= level).map(([id]) => id);
-  recall = { hidden: new Set(all), all: all.length, from: level, deep };
+  recall = { hidden: new Set(all), all: all.length, from: level, deep, folded: recall?.folded ?? new Set() };
   penEl.blur();
-  walk(map.root, (node) => { if (node.folded) { recall.folded ??= new Set(); recall.folded.add(node.id); node.folded = false; } }); // 접은 것도 펴서. 나갈 때 되돌림
+  walk(map.root, (node) => { if (node.folded) { recall.folded.add(node.id); node.folded = false; } }); // 접은 것도 펴서. 나갈 때 되돌림
   draw();
   if (from === null) view.fit(isTouch ? 0.6 : 0.5);
 }
 function endRecall() {
-  for (const id of recall.folded ?? []) nodeAt(id).node.folded = true;
+  for (const id of recall.folded) nodeAt(id).node.folded = true;
   recall = null;
   draw();
   rest();
@@ -327,6 +327,7 @@ function openWrite({ title, hint, text, go, run }) {
   $('text').setSelectionRange(0, 0);
   $('text').scrollTop = 0;
 }
+const tellCut = (why) => { $('cut').textContent = `${why} 앞의 가지 ${MOST}개만 넣었어요. 나머지는 나눠서 따로 만들어 주세요.`; $('cut').hidden = false; };
 const openPaste = (text = '') => openWrite({
   title: '글을 붙여넣으세요', go: '마인드맵으로 만들기', text,
   hint: '제목, 번호(1. 가.), 점(-), 들여 쓴 칸을 단계로 읽어요. 엑셀에서 복사한 칸도 돼요.',
@@ -334,7 +335,7 @@ const openPaste = (text = '') => openWrite({
     const top = fromText(words, '');
     if (!top.text) top.text = '가운데 주제';
     open({ root: top });
-    if (count(top) >= MOST) toast(`가지가 많아 앞의 ${MOST}개만 넣었어요`, false, 8000);
+    if (count(top) >= MOST) tellCut('글이 길어');
     else if (top.text === '가운데 주제') { chosen = top.id; startPen(); }
   },
 });
@@ -362,7 +363,8 @@ $('writeGo').addEventListener('click', () => {
 });
 
 /* ---------- 열기, 간직하기 ---------- */
-function open({ id = newId(), root: top, shape = 'both', theme = 'line' }, photos = new Map()) {
+const isNarrow = matchMedia('(max-width:760px)').matches; // 좁은 화면에서는 한쪽으로 뻗어야 가지가 안 잘림
+function open({ id = newId(), root: top, shape = isNarrow ? 'right' : 'both', theme = 'line' }, photos = new Map()) {
   for (const { url } of pics.values()) URL.revokeObjectURL(url);
   pics = photos;
   map = { id, root: top, shape: SHAPES[shape] ? shape : 'both', theme: THEMES[theme] ? theme : 'line' };
@@ -370,7 +372,7 @@ function open({ id = newId(), root: top, shape = 'both', theme = 'line' }, photo
   chosen = top.id;
   $('start').hidden = true;
   $('desk').hidden = false;
-  $('why').hidden = true;
+  $('why').hidden = $('cut').hidden = true;
   document.documentElement.classList.add('mm-lock');
   draw();
   view.fit(isTouch ? 0.7 : 0.6);
@@ -382,25 +384,26 @@ function keep() { clearTimeout(timer); timer = setTimeout(saveNow, 600); }
 const nameOf = (one) => one.root.text.split('\n')[0] || '이름 없는 마인드맵';
 async function saveNow() {
   clearTimeout(timer);
-  if (!map) return;
-  if (!map.root.kids.length && !past.length) return; // 열어만 본 빈 것
+  if (!map || (!map.root.kids.length && !past.length)) return; // 열어만 본 빈 것
   const used = new Set();
   const top = JSON.parse(JSON.stringify(map.root));
-  walk(top, (node) => { if (node.pic) used.add(node.pic.id); if (recall?.folded?.has(node.id)) node.folded = true; });
-  const list = ((await store.get('list')) ?? []).filter(({ id }) => id !== map.id);
-  const isKept = await store.put({ list: [{ id: map.id, name: nameOf(map), at: Date.now(), count: count(map.root) }, ...list], [map.id]: { ...map, root: top, pics: Object.fromEntries([...pics].filter(([id]) => used.has(id)).map(([id, { blob }]) => [id, blob])) } });
+  walk(top, (node) => { if (node.pic) used.add(node.pic.id); if (recall?.folded.has(node.id)) node.folded = true; });
+  const one = { ...map, root: top, pics: Object.fromEntries([...pics].filter(([id]) => used.has(id)).map(([id, { blob }]) => [id, blob])) }; // 넣는 사이에 다른 것을 열어도 섞이지 않게 미리 떠 둠
+  const list = ((await store.get('list')) ?? []).filter(({ id }) => id !== one.id);
+  const isKept = await store.put({ list: [{ id: one.id, name: nameOf(one), at: Date.now(), count: count(top) }, ...list], [one.id]: one });
   if (!isKept && !saveNow.isTold) { saveNow.isTold = true; toast('이 브라우저에는 남겨 둘 수 없어요. 나가기 전에 저장해 주세요', false, 9000); }
 }
 async function goHome() {
   endPen();
   if (recall) endRecall();
-  await saveNow();
+  const saving = saveNow();
   map = null;
   penEl.blur();
   $('desk').hidden = true;
   $('start').hidden = false;
   $('toast').hidden = true;
   document.documentElement.classList.remove('mm-lock');
+  await saving;
   await listMine();
 }
 async function listMine() {
@@ -427,15 +430,15 @@ async function openFile(file) {
     const all = count(one.root);
     if (all > MOST) { let left = MOST; const cut = (node) => { node.kids = node.kids.filter(() => (left -= 1) > 0); node.kids.forEach(cut); }; cut(one.root); }
     open(one, new Map(Object.entries(one.pics ?? {}).map(([id, { bytes, type }]) => { const blob = new Blob([bytes], { type }); return [id, { blob, url: URL.createObjectURL(blob) }]; })));
-    const says = [...(all > MOST ? [`가지가 ${all}개라 앞의 ${MOST}개만 열었어요`] : []), ...(one.lost.length ? [`${one.lost.join(', ')}은 옮기지 못했어요`] : [])];
-    if (says.length) toast(says.join('. '), false, 9000);
+    if (all > MOST) tellCut(`가지가 ${all}개라`);
+    if (one.lost.length) toast(`${one.lost.join(', ')}은 옮기지 못했어요`, false, 9000);
   };
   if (maps.length === 1) { show(maps[0]); return; }
   askOptions({ name: `마인드맵이 ${maps.length}장 들어 있어요`, button: '열기', fields: [{ name: 'at', label: '어느 것을 열까요?', type: maps.length > 5 ? 'select' : 'radio', start: '0', options: maps.map((one, i) => [String(i), `${one.name || one.root.text || `${i + 1}번째`} (가지 ${count(one.root)}개)`]) }] }, ({ at }) => show(maps[Number(at)]));
 }
 
 /* ---------- 저장 ---------- */
-const PAPERS = { a4: { width: 595, height: 842 }, a3: { width: 842, height: 1191 } };
+const PAPERS = { a4: [595, 842], a3: [842, 1191] };
 const KINDS = [['png', '그림 (카톡·과제·PPT에 넣기)'], ['pdf', 'PDF (인쇄하기)'], ['xmind', 'XMind 파일 (다른 프로그램에서 이어 고치기)'], ['svg', 'SVG (아무리 키워도 깨끗한 그림)'], ['md', '글 (제목과 점으로 정리한 글)']];
 function saveAs() {
   endPen();
@@ -444,7 +447,7 @@ function saveAs() {
     fields: [
       { name: 'kind', label: '종류', type: 'radio', start: recall ? 'pdf' : 'png', options: recall ? KINDS.slice(0, 2) : KINDS },
       { name: 'paper', label: '종이', type: 'select', start: 'a4', options: [['a4', 'A4'], ['a3', 'A3']], when: ({ kind }) => kind === 'pdf' },
-      { name: 'tiles', label: '크기', type: 'select', start: '1', options: [['1', '한 장에 다 담기'], ['2', '4장에 나눠 크게 (이어 붙이기)'], ['3', '9장에 나눠 크게 (이어 붙이기)']], when: ({ kind }) => kind === 'pdf' },
+      { name: 'tiles', label: '크기', type: 'select', start: '1', options: [['1', '한 장에 다 담기'], ['4', '4장까지 나눠 크게 (이어 붙이기)'], ['9', '9장까지 나눠 크게 (이어 붙이기)']], when: ({ kind }) => kind === 'pdf' },
     ],
   }, async (v) => {
     const file = await busy('만드는 중', () => fileOf(v));
@@ -474,12 +477,20 @@ async function fileOf({ kind, paper, tiles }) {
     const blob = await new Promise((ok) => { canvas.toBlob(ok, 'image/png'); });
     return { name: `${name}.png`, blob };
   }
-  const n = Number(tiles);
-  const [short, long] = [PAPERS[paper].width, PAPERS[paper].height];
-  const sheet = page.width >= page.height ? { width: long, height: short } : { width: short, height: long };
-  const { pages, scale } = fitTo({ page, ops: ready }, sheet, { cols: n, rows: n });
+  const { paper: sheet, cols, rows } = bestSheets(page, PAPERS[paper], Number(tiles));
+  const { pages: whole, scale } = fitTo({ page, ops: ready }, sheet, { cols, rows });
+  const pages = cols * rows > 1 ? whole.map((one) => one.map((op) => (op.op === 'photo' ? trimPhoto(op, sheet) : op))) : whole;
   const isTiny = SIZES[2] * scale < 6;
-  return { name: `${name}.pdf`, note: `${paper.toUpperCase()} ${pages.length}장${isTiny ? '. 글씨가 작아요. 여러 장에 나눠 크게 저장하면 잘 보여요' : ''}`, blob: await makePdf(pages, nameOf(map), () => true, { page: sheet }), look: await firstLook(pages, sheet, 1.4) };
+  return { name: `${name}.pdf`, note: `${paper.toUpperCase()} ${pages.length}장${cols * rows > 1 ? ` (가로 ${cols}장, 세로 ${rows}장으로 이어 붙이기)` : ''}${isTiny ? '. 글씨가 작아요. 여러 장에 나눠 크게 저장하면 잘 보여요' : ''}`, blob: await makePdf(pages, nameOf(map), () => true, { page: sheet }), look: await firstLook(pages, sheet, 1.4) };
+}
+/** 이어 붙이는 종이의 여백을 넘은 사진은 잘라 냄 (넘은 곳은 옆 종이에 나옴) */
+function trimPhoto(op, sheet, margin = 20) {
+  const [x, y] = [Math.max(op.x, margin), Math.max(op.y, margin)];
+  const [w, h] = [Math.min(op.x + op.w, sheet.width - margin) - x, Math.min(op.y + op.h, sheet.height - margin) - y];
+  const [kx, ky] = [op.image.width / op.w, op.image.height / op.h];
+  const image = make('canvas', { width: Math.max(1, Math.round(w * kx)), height: Math.max(1, Math.round(h * ky)) });
+  image.getContext('2d').drawImage(op.image, (x - op.x) * kx, (y - op.y) * ky, image.width, image.height, 0, 0, image.width, image.height);
+  return { ...op, x, y, w, h, image, jpeg: Uint8Array.from(atob(image.toDataURL('image/jpeg', 0.9).split(',')[1]), (c) => c.charCodeAt(0)) };
 }
 const asUrl = (blob) => new Promise((ok) => { if (!blob) { ok(''); return; } const reader = new FileReader(); reader.onload = () => ok(reader.result); reader.readAsDataURL(blob); });
 /** 종이에 그릴 수 있게 사진을 풀어 둠 (PDF 에는 JPG 로) */

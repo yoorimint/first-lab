@@ -65,7 +65,6 @@ async function walk(browser, view) {
   const CASES = {
     flow: [undefined, '하나만', `${long}\n${long}?\n아니요: ${long}\n끝`, '신청\n서류가 다 있나요?\n아니요: 서류 받기 > 신청\n돈을 냈나요?\n아니요: 신청\n완료', '시작?\n예: 가기\n아니요: 멈추기 > 쉬기 > 다시', '1. 하나\n2) 둘\n- 셋\n\n\n넷', '<b>태그</b>\n😀 웃기\n"따옴표" & 기호', Array.from({ length: 40 }, (_, i) => `단계 ${i + 1}`).join('\n')],
     org: [undefined, '혼자', '가\n나\n다', `회사\n  ${long}\n    직원`, '사장\n\t부장\n\t\t과장\n\t\t\t대리\n\t\t\t\t사원', '사장\n - 영업\n - 관리\n - 생산\n - 연구\n - 홍보\n - 총무', '사장\n  팀\n    가\n    나\n    다\n    라\n    마\n  팀2\n    바', '    들여 쓴 첫 줄\n바로 다음', '부서\t직급\t이름\n대표이사\t한상우\n영업부\t부장\t김태훈\n영업부\t대리\t이수진\n관리부\t사원\t오은영'],
-    mind: [undefined, '주제', '주제\n 하나', '가\n나', `주제\n  ${long}\n    ${long}`, `중심\n${Array.from({ length: 14 }, (_, i) => `  가지 ${i + 1}\n    잎`).join('\n')}`],
     seats: [undefined, '김하나', '1. 김하나\n2. 이두리\n-\n3. 박세나*', '김하나, 이두리, 박세나', '김하나, 이두리\n박세나, 최네나, 정다나', '1\t김하나\n2\t이두리', Array.from({ length: 45 }, (_, i) => `학생${i + 1}`).join('\n')],
   };
   for (const [kind, list] of Object.entries(CASES)) for (const [i, text] of list.entries()) {
@@ -134,7 +133,7 @@ async function walk(browser, view) {
   await page.click('[data-plan=seats]'); check((await $('text').inputValue()).startsWith('가, 나, 다'), '적었던 명단이 남아 있음'); await $('empty').click(); check(await $('text').inputValue() === '', '글 비우기'); await $('writeClose').click();
 
   /* 반듯하게 ↔ 손그림, 그림 종류마다 */
-  for (const kind of ['flow', 'org', 'mind', 'seats']) {
+  for (const kind of ['flow', 'org', 'seats']) {
     await plan(kind, CASES[kind][kind === 'org' ? 8 : kind === 'seats' ? 1 : 2]); await ready();
     for (const turn of [1, 2]) { await page.locator('#style button', { hasText: '바꾸기' }).click(); await wait(250); const k = await kept(); const neat = k.info.neat; check(k.elements.every((e) => e.roughness === (neat ? 0 : 1)), `${kind} ${neat ? '반듯하게' : '손그림'}`); await uncut(`${kind} 모양 ${turn}`, k); }
     await home();

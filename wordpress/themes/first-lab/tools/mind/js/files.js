@@ -174,7 +174,7 @@ export async function readMap(name, bytes, { unzip, parser }) {
     return [{ name: bare, root: tops.length === 1 ? tops[0] : leaf(title || bare, { kids: tops }), shape: 'both', lost: [] }];
   }
   if (!text.trim()) throw new Error('파일에 적힌 글이 없어요');
-  return [{ name: bare, root: fromText(text, bare), shape: 'both', lost: [] }];
+  return [{ name: bare, root: fromText(text, bare), lost: [] }];
 }
 
 /** 맨 위가 비어 있으면 파일 이름을 줌 */
