@@ -1,0 +1,29 @@
+/* 녹음 잡음 없애기 도구. 나머지 모양은 PDF 도구의 tool.css 를 같이 씀 (pages.json 의 uses) */
+.hu .pt-quick{grid-template-columns:repeat(2,1fr);min-height:0;max-width:720px}
+.hu .pt-quick span{font-size:16px}
+.pt .hu-note{margin:14px 0 0;font-size:16.5px;line-height:1.6}
+.hu-desk{max-width:760px;margin:0 auto;padding:18px max(14px,4vw) 28px}
+.pt .hu-name{margin:0 0 12px;font-size:19px;font-weight:700;overflow-wrap:anywhere}
+.pt .hu-ears,.pt .hu-leaves{margin:0;padding:0;border:0;display:grid;grid-template-columns:1fr 1fr;gap:6px 14px}
+.pt .hu-leaves{margin-top:22px;grid-template-columns:repeat(3,auto);justify-content:start}
+.hu-ears legend,.hu-leaves legend{padding:0 0 4px;font-weight:600}
+.hu-wave{position:relative;margin-top:14px}
+.hu-wave canvas{display:block;width:100%;height:110px;background:#f2f4f8;border-radius:3px}
+.hu-wave input{position:absolute;inset:0;width:100%;height:100%;margin:0;background:none;cursor:pointer;appearance:none;-webkit-appearance:none}
+.hu-wave input::-webkit-slider-runnable-track{height:100%;background:none}
+.hu-wave input::-webkit-slider-thumb{-webkit-appearance:none;width:4px;height:110px;background:var(--red);border:0;border-radius:0}
+.hu-wave input::-moz-range-track{height:100%;background:none}
+.hu-wave input::-moz-range-thumb{width:4px;height:110px;background:var(--red);border:0;border-radius:0}
+.pt .hu-legend{display:flex;gap:14px;margin:6px 0 14px;font-size:16px;color:var(--soft)}
+.hu-legend i{display:inline-block;width:12px;height:12px;margin-right:5px}
+.hu-legend .is-voice{background:var(--blue)}
+.hu-legend .is-noise{background:#b9c2d3}
+.hu .hu-legend output{color:var(--ink);margin-left:auto;font-variant-numeric:tabular-nums}
+.pt .hu-play{width:100%;min-height:56px;font-size:18px;font-weight:700;background:var(--blue);border-color:var(--blue);color:#fff}
+.pt .hu-louder{margin-top:14px}
+.pt.hu #doneVideo{width:100%}
+@media (max-width:640px){
+  .hu .pt-quick{grid-template-columns:1fr}
+  .pt.hu .pt-quick button{min-height:70px}
+  .pt .hu-leaves{grid-template-columns:1fr}
+}

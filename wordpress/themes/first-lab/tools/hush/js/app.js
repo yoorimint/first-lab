@@ -1,0 +1,145 @@
+// 화면 묶기: 녹음 넣기 → 잡음 걷어 내기 → 견줘 듣기 → 저장
+import { fileSize } from '../../pdf/js/ranges.js';
+import { safeName } from '../../pdf/js/output.js';
+import { askOptions, busy, progress, setupUi, showResult, toast } from '../../pdf/js/ui.js';
+import { drawWave } from '../../mr/js/look.js';
+import { openPlayer } from '../../sound/js/play.js';
+import { writeSound } from '../../sound/js/save.js';
+import { long } from '../../video/js/long.js';
+import { openMovie, swapSound } from '../../video/js/movie.js';
+import { clock, length } from '../../video/js/plan.js';
+import { cleaners, isReady, sample, WEIGHT } from './libs.js';
+import { barsOf, gainsOf, isFaint, LEAVE, noteOf, RATE } from './plan.js';
+import { cleanAll, open } from './work.js';
+
+const $ = (id) => document.getElementById(id);
+const root = document.querySelector('.pt');
+const isPhone = () => matchMedia('(pointer: coarse)').matches;
+const LONGEST = () => (isPhone() ? 3600 : 3 * 3600); // 초
+const WHY_STOP = '이 파일은 열지 못했어요. 다른 파일을 골라 주세요';
+
+let work = null; // { name, file, picture, store, gains, bars }
+let at = 0; // 듣는 자리(초)
+
+/* ---------- 듣기 ---------- */
+/** 지금 고른 대로의 소리를 조금씩: 듣기와 저장이 같이 씀 */
+async function* soundOf(one, way, { from = 0, chunk = 5 } = {}) {
+  const { store } = one;
+  for (let spot = Math.round(from * RATE); spot < store.length; spot += chunk * RATE) {
+    const [left, right = left] = await store.take(spot, Math.min(chunk * RATE, store.length - spot), way);
+    yield [left, right];
+  }
+}
+const player = openPlayer({ make: soundOf, onTime: (t) => { at = t; showTime(); }, onEnd: () => { at = 0; showPlaying(); } });
+const picked = (name) => root.querySelector(`[name=${name}]:checked`).value;
+const isOriginal = () => picked('ear') === 'before';
+const wayOf = () => ({ leave: LEAVE[picked('leave')], gains: $('louder').checked ? work.gains : null });
+
+function play() {
+  if (at >= work.store.seconds - 0.1) at = 0;
+  player.play(work, isOriginal() ? { leave: 1, gains: null } : wayOf(), at, work.store.seconds).catch((e) => { console.warn(e); toast('소리를 틀지 못했어요. 다시 눌러 주세요'); });
+  showPlaying();
+}
+function pause() { player.stop(); showPlaying(); }
+/** 듣는 중에 바꾸면 그 자리에서 이어서 */
+function again() { if (player.playing) play(); refresh(); }
+
+function showTime() {
+  $('seek').value = at;
+  const now = clock(at).replace(/\.\d$/, '');
+  $('seek').setAttribute('aria-valuetext', now);
+  $('clock').textContent = `${now} / ${clock(work.store.seconds).replace(/\.\d$/, '')}`;
+}
+function showPlaying() {
+  $('play').textContent = player.playing ? '멈추기' : isOriginal() ? '원래 소리 듣기' : '깨끗한 소리 듣기';
+  showTime();
+}
+function refresh() {
+  drawWave($('wave'), work.bars, { voice: 1, music: isOriginal() ? 1 : LEAVE[picked('leave')] });
+  showPlaying();
+}
+
+/* ---------- 걷어 내기 ---------- */
+const nameOf = (file) => file.name.normalize('NFC').replace(/\.\w{1,5}$/, '') || '녹음';
+function why(message) { $('why').textContent = message; $('why').hidden = !message; }
+
+async function take(file) {
+  if (!file) return;
+  if (work) pause();
+  why('');
+  let problem = '';
+  const opened = await busy('파일을 여는 중', () => open(file).catch((e) => { problem = /[가-힣]/.test(e.message) ? e.message : WHY_STOP; console.warn(e); }));
+  if (opened && opened.seconds > LONGEST()) problem = `${isPhone() ? '휴대폰에서는 1시간' : '한 번에 3시간'}까지 돼요. 이 파일은 ${length(opened.seconds)}예요. ${isPhone() ? 'PC에서 하거나 ' : ''}소리 자르기 도구로 나눠서 넣어 주세요`;
+  if (!opened || problem) { if (work) toast(problem); else why(problem); return; }
+  const team = await load();
+  if (!team) return;
+  const store = await long('잡음을 없애는 중', (watch) => cleanAll(opened, team, watch).catch((e) => { problem = /[가-힣]/.test(e.message) ? e.message : WHY_STOP; console.warn(e); }));
+  if (!store) { if (problem && !work) why(problem); else toast(problem || '그만뒀어요'); return; }
+  const { before, after } = store;
+  work = { name: nameOf(file), file, picture: opened.picture, store, gains: gainsOf(after), bars: barsOf(before, after) };
+  at = 0;
+  root.querySelector('[name=ear][value=after]').checked = true;
+  root.querySelector('[name=leave][value=all]').checked = true;
+  $('louder').checked = isFaint(after);
+  $('name').textContent = work.name;
+  $('note').textContent = noteOf(before, after);
+  $('note').hidden = !$('note').textContent;
+  $('seek').max = store.seconds;
+  $('start').hidden = true;
+  for (const id of ['work', 'bar']) $(id).hidden = false;
+  refresh();
+  $('work').scrollIntoView({ block: 'start' });
+}
+
+/** 부품은 처음 한 번만 받음 */
+async function load() {
+  const halt = new AbortController();
+  const first = !(await isReady());
+  return busy('준비하는 중', () => cleaners((r) => progress(r, first ? `처음 한 번만 부품을 받아요 (${Math.round(WEIGHT / 1e6)}MB)\n${Math.round(r * 100)}%` : '준비하는 중'), halt.signal)
+    .catch((e) => { if (halt.signal.aborted) return null; throw e; }), { stop: () => halt.abort() });
+}
+
+/* ---------- 저장 ---------- */
+const KINDS = { mp3: 'MP3 (어디서나 열려요)', m4a: 'M4A (크기가 작아요)', wav: 'WAV (편집용, 커요)' };
+function askSave() {
+  pause();
+  const { picture } = work;
+  askOptions({
+    name: '깨끗한 소리 저장하기', button: '저장하기',
+    fields: [{ name: 'kind', type: 'radio', label: '파일 종류', start: picture ? 'movie' : 'mp3', options: [...(picture ? [['movie', '동영상 (화면은 그대로, 소리만 바꿔요)']] : []), ...Object.entries(KINDS)] }],
+  }, async ({ kind }) => {
+    const way = wayOf();
+    const file = await long('파일을 만드는 중', (watch) => (kind === 'movie' ? movieFile(way, watch) : soundFile(way, kind, watch)));
+    if (file) showResult([file]);
+  });
+}
+const madeFile = (blob, end, note = '') => blob && { name: `${safeName(work.name)}_잡음제거.${end}`, blob, note: `길이 ${length(work.store.seconds)}, ${fileSize(blob.size)}${note}` };
+const isMono = () => work.store.sides === 1;
+
+async function soundFile(way, kind, watch) {
+  const bits = isMono() ? 96e3 : 192e3;
+  return madeFile(await writeSound(soundOf(work, way), { kind, title: work.name, total: work.store.seconds, mono: isMono(), ...(kind !== 'wav' && { bits }) }, watch), kind);
+}
+async function movieFile(way, watch) {
+  const { store, file } = work;
+  const { blob } = await swapSound(await openMovie(file), { rate: RATE, sides: store.sides, bits: isMono() ? 128e3 : 192e3, soundOf: (from, count) => store.take(Math.round(from * RATE), count, way) }, watch);
+  return madeFile(blob, 'mp4');
+}
+
+/* ---------- 잇기 ---------- */
+setupUi({});
+$('pick').addEventListener('click', () => $('file').click());
+$('other').addEventListener('click', () => { pause(); $('file').click(); });
+$('file').addEventListener('change', (e) => { const [file] = e.target.files; e.target.value = ''; take(file); }); // 같은 파일을 또 고를 수 있게 비움
+$('trySample').addEventListener('click', async () => { const file = await sample().catch(() => { toast('예시를 받지 못했어요. 인터넷 연결을 보고 다시 눌러 주세요'); }); take(file); });
+$('play').addEventListener('click', () => { if (player.playing) pause(); else play(); });
+$('seek').addEventListener('input', () => { const on = player.playing; player.stop(); at = Number($('seek').value); if (on) play(); else showPlaying(); });
+$('ears').addEventListener('change', () => { if (player.playing) again(); else { refresh(); play(); } });
+$('leaves').addEventListener('change', () => { root.querySelector('[name=ear][value=after]').checked = true; again(); });
+$('louder').addEventListener('change', () => { root.querySelector('[name=ear][value=after]').checked = true; again(); });
+$('save').addEventListener('click', askSave);
+addEventListener('beforeunload', (e) => { if (work) e.preventDefault(); });
+root.addEventListener('dragover', (e) => { e.preventDefault(); root.classList.add('is-over'); });
+root.addEventListener('dragleave', () => root.classList.remove('is-over'));
+root.addEventListener('drop', (e) => { e.preventDefault(); root.classList.remove('is-over'); take(e.dataTransfer.files[0]); });
+root.classList.add('is-ready');

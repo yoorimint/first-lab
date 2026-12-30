@@ -32,22 +32,27 @@ async function toEar(sides, rate) {
 }
 
 /** 조금씩 풀면서 읽음 (몇 시간짜리도 됨) */
-async function* bit(track, start) {
+async function* bit(track, start, ear) {
   const { AudioBufferSink } = await media();
   let [sides, rate, filled] = [null, 0, 0];
+  let begun = false;
   let next = start; // 다음에 와야 할 시각. 비어 있으면 조용한 소리로 메움 (자막 시각이 밀리지 않게)
-  const out = async (length) => { const got = await toEar(sides.map((s) => s.slice(0, length)), rate); filled = 0; return got; };
+  const out = async (length) => { const got = await ear(sides.map((s) => s.slice(0, length)), rate); filled = 0; return got; };
   for await (const { buffer, timestamp } of new AudioBufferSink(track).buffers()) {
     if (!sides || buffer.sampleRate !== rate || buffer.numberOfChannels !== sides.length) {
       if (filled) yield await out(filled);
       rate = buffer.sampleRate;
       sides = Array.from({ length: buffer.numberOfChannels }, () => new Float32Array(CHUNK * rate));
     }
-    let gap = Math.max(0, Math.round((timestamp - next) * rate));
-    if (gap < rate / 20) gap = 0;
+    const off = Math.round((timestamp - next) * rate); // 비었으면 +, 앞과 겹치면 -
+    const real = Math.abs(off) >= rate / 20 || !begun; // 아주 작은 어긋남은 모였을 때 한 번에 고침
+    begun = true;
+    let gap = real ? Math.max(0, off) : 0;
+    next += gap / rate;
     while (gap) { const n = Math.min(gap, CHUNK * rate - filled); sides.forEach((s) => s.fill(0, filled, filled + n)); filled += n; gap -= n; if (filled === CHUNK * rate) yield await out(filled); }
-    next = Math.max(next, timestamp) + buffer.duration;
-    for (let at = 0; at < buffer.length;) {
+    const early = real && off < 0 && off > -rate ? Math.min(buffer.length, -off) : 0; // 압축할 때 앞에 덧붙는 조용한 조각 (안 버리면 소리가 0.02초 늦어짐)
+    next += (buffer.length - early) / rate;
+    for (let at = early; at < buffer.length;) {
       const n = Math.min(buffer.length - at, CHUNK * rate - filled);
       sides.forEach((s, c) => s.set(buffer.getChannelData(c).subarray(at, at + n), filled));
       filled += n; at += n;
@@ -58,13 +63,13 @@ async function* bit(track, start) {
 }
 
 /** 한 번에 모두 풀어서 읽음 (조금씩 못 읽는 브라우저·파일) */
-async function* all(audio) {
+async function* all(audio, ear) {
   const sides = Array.from({ length: audio.numberOfChannels }, (_, c) => audio.getChannelData(c));
-  for (let at = 0; at < audio.length; at += CHUNK * RATE) yield toEar(sides.map((s) => s.slice(at, at + CHUNK * RATE)), RATE);
+  for (let at = 0; at < audio.length; at += CHUNK * audio.sampleRate) yield ear(sides.map((s) => s.slice(at, at + CHUNK * audio.sampleRate)), audio.sampleRate);
 }
 
-/** 파일 → { seconds, picture: 영상인지, chunks(): 소리 조각들 } */
-export async function openSource(file) {
+/** 파일 → { seconds, picture: 영상인지, chunks(): 소리 조각들 }. ear(쪽들, 빠르기): 읽은 조각을 어떤 꼴로 줄지, rate: 한 번에 풀 때의 빠르기 */
+export async function openSource(file, { ear = toEar, rate = RATE } = {}) {
   if (!file.size) throw new Error('빈 파일이에요. 다른 파일을 골라 주세요');
   const { ALL_FORMATS, BlobSource, Input } = await media();
   const input = new Input({ formats: ALL_FORMATS, source: new BlobSource(file) });
@@ -80,10 +85,10 @@ export async function openSource(file) {
   }
   if (seconds > LONGEST) throw new Error(`${LONGEST / 3600}시간까지만 돼요. 녹음 앱이나 동영상 도구에서 나눈 뒤 하나씩 넣어 주세요`);
   if (track) await readyToHear(track);
-  if (track && await track.canDecode().catch(() => false)) return { seconds: seconds - start, picture, chunks: () => bit(track, start) };
+  if (track && await track.canDecode().catch(() => false)) return { seconds: seconds - start, picture, chunks: () => bit(track, start, ear) };
   if (file.size > WHOLE * 1e6) throw new Error('이 브라우저에서 열기에는 파일이 너무 커요. 크롬을 최신으로 바꿔 열어 주세요');
   let audio;
-  try { audio = await new Offline(1, 1, RATE).decodeAudioData(await file.arrayBuffer()); } catch { throw new Error(whyNot(file)); }
+  try { audio = await new Offline(1, 1, rate).decodeAudioData(await file.arrayBuffer()); } catch { throw new Error(whyNot(file)); }
   if (audio.duration > LONGEST) throw new Error(`${LONGEST / 3600}시간까지만 돼요. 녹음을 나눈 뒤 하나씩 넣어 주세요`);
-  return { seconds: audio.duration, picture, chunks: () => all(audio) };
+  return { seconds: audio.duration, picture, chunks: () => all(audio, ear) };
 }

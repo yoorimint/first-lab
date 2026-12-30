@@ -94,14 +94,14 @@ const soundPart = async (movie, keep, bits) => {
   return { codec: 'aac', ...(bits && bits < movie.sound.bits * 0.8 && { quality: new Quality({ bitrate: bits }), forceTranscode: true }) };
 };
 
-async function redraw(movie, { from, to, width, height, fps, video, audio, sound, turn = 0, over }, watch) {
+async function redraw(movie, { from, to, width, height, fps, video, audio, sound, turn = 0, over, voice }, watch) {
   if (!movie.readable) throw new Error(UNREADABLE);
   const { Quality } = await media();
   const size = await drawable({ width, height }, video);
   const [w, h] = turn % 180 ? [size.height, size.width] : [size.width, size.height];
   const expect = ((video + (audio ?? 128e3)) * (to - from)) / 8;
   return remake(movie, {
-    from, to, type: 'video/mp4', format: await mp4(expect), audio: await soundPart(movie, sound, audio),
+    from, to, type: 'video/mp4', format: await mp4(expect), audio: voice ?? await soundPart(movie, sound, audio),
     video: {
       codec: 'avc', width: w, height: h, fit: 'contain', rotate: turn, quality: new Quality({ bitrate: video }), keyFrameInterval: 2, forceTranscode: true, allowTransformationMetadata: false,
       ...(movie.fps > fps * 1.1 && { frameRate: fps }), ...((movie.hdr || over) && { process: painter(over) }),
@@ -141,6 +141,22 @@ export async function cut(movie, { from, to, exact, sound, turn = 0 }, watch) {
 
 /** 장면마다 over(ctx, 초, canvas) 로 덧그린 새 영상 (자막 넣기) */
 export const paintOver = (movie, over, watch) => redraw(movie, { from: 0, to: movie.seconds, width: movie.width, height: movie.height, fps: movie.fps, video: keepBits(movie), sound: true, over }, watch);
+
+/** 그림은 그대로 두고 소리만 바꿈. soundOf(시작 초, 점 수) → 쪽마다의 점들 */
+export async function swapSound(movie, { rate, sides, bits, soundOf }, watch) {
+  await readySound('aac');
+  const { AudioSample, Quality } = await media();
+  const process = async (sample) => {
+    const lines = await soundOf(sample.timestamp - movie.start, sample.numberOfFrames);
+    const data = new Float32Array(sample.numberOfFrames * sides);
+    lines.forEach((line, c) => data.set(line, c * sample.numberOfFrames));
+    return new AudioSample({ data, format: 'f32-planar', numberOfChannels: sides, sampleRate: rate, timestamp: sample.timestamp });
+  };
+  const voice = { codec: 'aac', numberOfChannels: sides, sampleRate: rate, quality: new Quality({ bitrate: bits }), forceTranscode: true, process, processedNumberOfChannels: sides, processedSampleRate: rate };
+  const whole = { from: 0, to: movie.seconds };
+  if (!canCopy(movie)) return redraw(movie, { ...whole, width: movie.width, height: movie.height, fps: movie.fps, video: keepBits(movie), voice }, watch);
+  return remake(movie, { ...whole, type: 'video/mp4', format: await mp4(movie.size), video: {}, audio: voice, copy: { shiftTolerance: Infinity } }, watch);
+}
 
 /** 소리만 꺼내기 */
 export async function takeSound(movie, { from, to, kind }, watch) {

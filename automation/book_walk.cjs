@@ -5,7 +5,7 @@ const { execFileSync } = require('child_process');
 const fs = require('fs');
 const path = require('path');
 
-const [url, dir, jar, docs] = process.argv.slice(2);
+const [url, dir, jar, docs, part] = process.argv.slice(2); // part: rest 면 글자 모양 조합(가장 오래 걸림)은 건너뜀
 fs.mkdirSync(dir, { recursive: true });
 let bad = 0;
 let books = 0;
@@ -68,7 +68,7 @@ const squash = (text) => text.replace(/\s/g, '');
   const queue = [];
 
   /* ---------- 제목 모양 × 글자 부호 × 줄바꿈 × 끊긴 줄 ---------- */
-  for (const [head, of] of Object.entries(HEADS)) for (const [code, encode] of Object.entries(CODES)) for (const [end, mark] of Object.entries(NEWLINES)) for (const cut of [false, true]) {
+  for (const [head, of] of Object.entries(part === 'rest' ? {} : HEADS)) for (const [code, encode] of Object.entries(CODES)) for (const [end, mark] of Object.entries(NEWLINES)) for (const cut of [false, true]) {
     const tag = `${head}~${code}~${end}~${cut ? '끊긴 줄' : '보통'}`;
     try {
       const raw = story(of);
@@ -197,12 +197,12 @@ const squash = (text) => text.replace(/\s/g, '');
   /* ---------- 여러 파일 ---------- */
   const three = [1, 2, 10].map((n) => put(`연재 ${n}권.txt`, story((k) => `제${(n - 1) * 4 + k}화`)));
   await load(three);
-  check('세 파일을 이름 차례로 한 권으로', (await toc()).length === 12 && (await toc())[4] === '제5화' && (await toc())[8] === '제37화', (await toc()).join('|'));
+  check('세 파일을 이름 차례로 한 권으로', (await toc()).length === 15 && (await toc())[5] === '2권' && (await toc())[6] === '제5화' && (await toc())[11] === '제37화', (await toc()).join('|'));
   queue.push(['합친 책', await save()]);
   await page.setInputFiles('#file', []); // '파일 더 넣기'
   const [chooser] = await Promise.all([page.waitForEvent('filechooser'), page.click('#more')]);
   await chooser.setFiles(put('덧붙임.txt', lines(5).join('\n')));
-  await page.waitForFunction(() => document.querySelectorAll('#toc li').length === 13, null, { timeout: 20000 }).then(() => check('파일을 뒤에 이어 붙임', true), () => check('파일을 뒤에 이어 붙임', false));
+  await page.waitForFunction(() => document.querySelectorAll('#toc li').length === 16, null, { timeout: 20000 }).then(() => check('파일을 뒤에 이어 붙임', true), () => check('파일을 뒤에 이어 붙임', false));
   await load(three, 'each');
   const [each] = await Promise.all([page.waitForEvent('download'), page.click('#doneSave')]);
   const zip = path.join(dir, 'each.zip');
@@ -232,6 +232,7 @@ const squash = (text) => text.replace(/\s/g, '');
 
   /* ---------- 한글·워드·PDF·EPUB 문서 ---------- */
   for (const name of docs ? fs.readdirSync(docs).filter((x) => /\.(hwpx?|docx|pdf|epub)$/i.test(x)) : []) {
+    if (/^빈/.test(name)) { await load(path.join(docs, name)); check(`${name}: 속이 비었다고 알림`, /빈|비었/.test(await page.textContent('#why')) && !(await page.isVisible('#work'))); continue; }
     try { await load(path.join(docs, name)); check(`${name}: 열림`, await page.isVisible('#work'), await page.textContent('#why')); console.log('    ', (await toc()).slice(0, 8).join(' | ')); queue.push([name, await save()]); } catch (e) { check(`${name}: 끝까지`, false, e.message.split('\n')[0]); }
   }
   judge(queue.splice(0));

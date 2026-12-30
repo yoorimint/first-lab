@@ -205,3 +205,9 @@ export async function openCleaner(ort, models) {
     return outs.map((out) => listenTo(out, frames, length));
   };
 }
+
+/** 들고 있기 좋게 16비트로 (쪽을 차례로 이어 붙임) */
+export function toInts(before, after) {
+  const pack = (lines) => { const n = lines[0].length; const out = new Int16Array(n * lines.length); lines.forEach((line, c) => { for (let i = 0; i < n; i += 1) out[c * n + i] = Math.max(-32768, Math.min(32767, Math.round(line[i] * 32768))); }); return out; };
+  return { before: pack(before), after: pack(after) };
+}
