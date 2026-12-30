@@ -67,7 +67,8 @@ export async function showStrip(movie) {
 export function setupStrip(hooks) {
   on = hooks;
   const strip = $('strip');
-  const timeAt = (e) => { const box = strip.getBoundingClientRect(); return clamp((e.clientX - box.left) / box.width, 0, 1) * seconds; };
+  const spot = (e) => { const box = strip.getBoundingClientRect(); return ((e.clientX - box.left) / box.width) * seconds; }; // 띠 바깥도 셈 (손잡이는 띠 밖으로 튀어나와 있음)
+  const timeAt = (e) => clamp(spot(e), 0, seconds);
   const follow = (e, move) => {
     e.preventDefault();
     strip.setPointerCapture(e.pointerId);
@@ -87,10 +88,10 @@ export function setupStrip(hooks) {
       return;
     }
     e.target.closest('[data-edge]').focus({ preventScroll: true });
-    const gap = range[edge] - timeAt(e); // 손잡이 가운데가 아닌 곳을 잡아도 튀지 않게
+    const gap = range[edge] - spot(e); // 손잡이 가운데가 아닌 곳을 잡아도 튀지 않게
     const near = (SNAP / strip.clientWidth) * seconds;
     follow(e, (m) => {
-      const t = timeAt(m) + gap;
+      const t = clamp(spot(m) + gap, 0, seconds);
       pick({ [edge]: t < near ? 0 : t > seconds - near ? seconds : t }, edge);
       on.seek(range[edge]);
     });

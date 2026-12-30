@@ -39,6 +39,8 @@ function bytesOf(text, kind) {
   }
   return new Uint8Array(out);
 }
+/** 글을 옛 한글 바이트(CP949)로. 못 적는 글자가 있으면 null */
+export const cp949Of = (text) => bytesOf(text, 'korean');
 const TRIES = [['west', 'utf-8'], ['west', 'euc-kr'], ['korean', 'utf-8']];
 /** 이름 하나를 되살림. 확실하지 않으면 그대로 */
 export function mend(name) {

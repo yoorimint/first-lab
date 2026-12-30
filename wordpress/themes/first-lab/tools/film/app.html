@@ -1,0 +1,68 @@
+<div class="pt fm alignfull" data-task="{type}">
+  <section id="start" class="pt-start" aria-label="시작하기">
+    <div class="pt-hello">
+      <p class="pt-ask" id="askJob">어떤 영상을 만들까요?</p>
+      <div class="pt-quick" role="group" aria-labelledby="askJob">
+        <button type="button" id="last" hidden><b>지난번 것 이어서</b><span id="lastName"></span></button>
+        <button type="button" data-start="video"><b>영상 자르고 이어 붙이기</b><span>하나도, 여러 개도 돼요</span></button>
+        <button type="button" data-start="photo"><b>사진으로 영상 만들기</b><span>음악과 글을 넣어요</span></button>
+        <button type="button" data-start="both"><b>영상에 음악·글 넣기</b><span>쇼츠·릴스 모양도 돼요</span></button>
+      </div>
+      <p class="fm-note" id="lastNote" hidden>지난번 것은 이 브라우저에만 있어요. <button type="button" id="forget">지우기</button></p>
+      <p class="fm-note fm-drop">영상과 사진을 여기로 끌어다 놓아도 돼요.</p>
+    </div>
+    <noscript><p class="pt-say">자바스크립트를 켜야 쓸 수 있어요.</p></noscript>
+  </section>
+  <input type="file" id="files" multiple hidden>
+  <input type="file" id="tune" accept="audio/*,.mp3,.m4a,.wav,video/*" hidden>
+
+  <section id="work" class="fm-desk" aria-label="만들기" hidden>
+    <div class="fm-left">
+      <div class="fm-top"><div class="fm-screen"><canvas id="view" role="img" aria-label="미리보기"></canvas></div>
+      <div class="fm-play"><button type="button" id="play">재생</button><input type="range" id="seek" min="0" max="1" step="0.01" value="0" aria-label="보는 곳"><output id="time"></output></div></div>
+      <div id="clips" class="fm-clips" role="group" aria-label="장면 고르기"></div>
+      <div class="fm-row fm-tools"><button type="button" id="more">영상·사진 더 넣기</button><button type="button" id="card">글 화면 넣기</button><button type="button" id="undo">되돌리기</button>
+        <label>화면 모양 <select id="shape"><option value="first">첫 장면 모양대로</option><option value="wide">가로 (유튜브·TV)</option><option value="tall">세로 (쇼츠·릴스)</option><option value="square">정사각형</option><option value="feed">인스타 세로 4:5</option></select></label></div>
+      <p class="pt-hint" id="overlap" hidden></p>
+    </div>
+    <div class="fm-right">
+      <section aria-labelledby="clipName">
+        <h2 class="fm-title" id="clipName"></h2>
+        <div id="trim">
+          <div id="strip" class="vd-strip"><canvas id="film"></canvas><i class="vd-off vd-off-a"></i><i class="vd-off vd-off-b"></i><i class="vd-now"></i>
+            <button type="button" role="slider" data-edge="from" aria-label="시작" aria-valuemin="0"></button><button type="button" role="slider" data-edge="to" aria-label="끝" aria-valuemin="0"></button></div>
+          <div class="fm-row fm-times"><span>시작</span><div class="vd-time"><button type="button" data-step="from -0.1" aria-label="시작을 조금 앞으로">−</button><input id="from" autocomplete="off" aria-label="시작 시간"><button type="button" data-step="from 0.1" aria-label="시작을 조금 뒤로">+</button></div>
+            <span>끝</span><div class="vd-time"><button type="button" data-step="to -0.1" aria-label="끝을 조금 앞으로">−</button><input id="to" autocomplete="off" aria-label="끝 시간"><button type="button" data-step="to 0.1" aria-label="끝을 조금 뒤로">+</button></div></div>
+          <p class="pt-hint" id="trimInfo">빨간 손잡이를 끌어 앞뒤를 잘라요.</p>
+        </div>
+        <div class="fm-row" id="stayBox"><label>보이는 시간 <select id="stay"><option value="2">2초</option><option value="3">3초</option><option value="4">4초</option><option value="5">5초</option><option value="7">7초</option><option value="10">10초</option></select></label><button type="button" id="stayAll">모든 사진에 똑같이</button></div>
+        <div class="fm-row fm-tools"><button type="button" id="split">여기서 둘로 나누기</button><button type="button" id="left">앞으로 옮기기</button><button type="button" id="right">뒤로 옮기기</button><button type="button" id="drop">이 장면 지우기</button></div>
+        <label class="fm-field" for="words">이 장면에 보일 글 (안 적어도 돼요)</label>
+        <textarea id="words" rows="2" maxlength="200" placeholder="예: 첫째 날, 바닷가에서"></textarea>
+        <button type="button" id="textAll" hidden>이 글을 모든 장면에 넣기</button>
+        <details id="wordBox"><summary>글 자리와 크기</summary><div class="fm-row">
+          <label>자리 <select id="place"><option value="low">아래</option><option value="middle">가운데</option><option value="high">위</option></select></label>
+          <label>크기 <select id="size"><option value="0.8">작게</option><option value="1">보통</option><option value="1.5">크게</option><option value="2">아주 크게</option></select></label>
+          <label>모양 <select id="look"><option value="edge">흰 글씨, 검은 테두리</option><option value="band">검은 띠 위 흰 글씨</option><option value="yellow">노란 글씨</option><option value="plain">흰 글씨만</option></select></label>
+          <button type="button" id="wordAll">글 모양만 모든 장면에 맞추기</button></div></details>
+        <details id="soundBox"><summary>소리·빠르기·돌리기</summary><div class="fm-row">
+          <label id="volumeBox">이 장면 소리 <select id="volume"><option value="0">끄기</option><option value="0.4">작게</option><option value="1">그대로</option><option value="1.8">크게</option></select></label>
+          <label id="speedBox">빠르기 <select id="speed"><option value="0.5">반으로 느리게</option><option value="1">그대로</option><option value="1.5">1.5배</option><option value="2">2배</option><option value="4">4배</option></select></label>
+          <button type="button" id="turn">옆으로 돌리기</button><label id="colorBox">바탕색 <select id="color"><option value="#111318">검정</option><option value="#1b3a6b">남색</option><option value="#8e2f2f">벽돌색</option><option value="#24523f">초록</option><option value="#5a4a78">보라</option></select></label></div></details>
+      </section>
+      <section aria-labelledby="allName">
+        <h2 class="fm-title" id="allName">영상 전체</h2>
+        <div class="fm-row"><button type="button" id="pickTune">배경 음악 넣기</button><span id="tuneBox" hidden><label>음악 크기 <select id="tuneVolume"><option value="0.15">아주 작게</option><option value="0.4">작게</option><option value="1">보통</option><option value="1.8">크게</option></select></label><button type="button" id="dropTune">음악 빼기</button></span>
+          <label id="ownBox">영상 원래 소리 <select id="own"><option value="1">그대로</option><option value="0.4">작게</option><option value="0">모두 끄기</option><option value="" hidden>장면마다 다름</option></select></label></div>
+        <p class="pt-hint" id="tuneName" hidden></p>
+        <details><summary>빈 곳 채우기·장면 넘어가는 모양</summary><div class="fm-row">
+          <label>모양이 안 맞는 곳 <select id="fill"><option value="blur">흐린 배경으로 채우기</option><option value="crop">꽉 채우기 (가장자리가 잘림)</option><option value="black">검게 두기</option></select></label>
+          <label>다음 장면으로 <select id="join"><option value="cut">바로 바뀌기</option><option value="fade">서서히 겹치며 바뀌기</option></select></label>
+          <label class="pt-choice"><input type="checkbox" id="motion"> 사진을 천천히 움직이기</label></div></details>
+      </section>
+    </div>
+  </section>
+
+  <div id="bar" class="pt-bar fm-bar" role="group" aria-label="저장" hidden><button type="button" id="home">처음으로</button><output id="total"></output><button type="button" id="save" class="pt-main">MP4로 저장</button></div>
+
+{ui}</div>

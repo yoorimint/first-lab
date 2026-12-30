@@ -1,0 +1,51 @@
+<div class="pt uz alignfull" data-task="{type}">
+  <section id="start" class="pt-start" aria-label="시작하기">
+    <div class="pt-hello">
+      <p class="pt-ask" id="askJob">무엇을 할까요?</p>
+      <div class="pt-quick" role="group" aria-labelledby="askJob">
+        <button type="button" data-start="open"><b>압축 풀기</b><span>ZIP·알집·7Z·RAR 모두</span></button>
+        <button type="button" data-start="pack"><b>압축하기</b><span>여러 파일을 하나로</span></button>
+        <button type="button" data-start="lock"><b>비밀번호 걸어 압축</b><span>아는 사람만 열게</span></button>
+        <button type="button" data-start="split"><b>나눠서 압축</b><span>메일에 들어가는 크기로</span></button>
+      </div>
+      <p class="uz-note"><button type="button" id="again" hidden>하던 것으로 돌아가기</button></p>
+      <p class="uz-note uz-drop">파일이나 폴더를 여기로 끌어다 놓아도 돼요.</p>
+    </div>
+    <noscript><p class="pt-say">자바스크립트를 켜야 쓸 수 있어요.</p></noscript>
+  </section>
+  <input type="file" id="pickAny" multiple hidden>
+  <input type="file" id="pickFolder" webkitdirectory hidden>
+
+  <section id="opened" class="uz-desk" aria-labelledby="zipName" hidden>
+    <button type="button" id="up" hidden>바깥 압축으로 돌아가기</button>
+    <h2 class="uz-title" id="zipName" tabindex="-1"></h2>
+    <p class="pt-hint" id="zipInfo"></p>
+    <div class="uz-warn" id="zipWarn" role="status" hidden><span id="zipSays"></span><button type="button" id="morePieces" class="pt-main">나머지 조각 고르기</button></div>
+    <div class="uz-tools" id="zipTools"><input type="search" id="find" placeholder="이름으로 찾기" aria-label="이름으로 찾기" autocomplete="off"><label class="pt-choice"><input type="checkbox" id="allBox"> <span>모두 고르기</span></label></div>
+    <div id="tree"></div>
+  </section>
+
+  <section id="packing" class="uz-desk" aria-labelledby="packTitle" hidden>
+    <h2 class="uz-title" id="packTitle">압축할 파일</h2>
+    <div class="uz-options">
+      <label class="pt-field">압축 파일 이름<input id="packName" autocomplete="off"></label>
+      <label class="pt-field">종류<select id="packKind"><option value="zip">ZIP (어디서나 열림)</option><option value="7z">7Z (더 작게)</option></select></label>
+      <label class="pt-field" id="limitBox">나누기<select id="packLimit"><option value="0">나누지 않기</option><option value="10">10MB씩</option><option value="20">20MB씩</option><option value="25">25MB씩 (지메일·네이버)</option><option value="50">50MB씩</option><option value="100">100MB씩</option><option value="300">300MB씩 (카톡)</option></select></label>
+      <label class="pt-field">비밀번호 (안 적으면 없음)<input id="packPassword" autocomplete="off" autocapitalize="off" spellcheck="false"></label>
+      <label class="pt-field" id="strongBox" hidden>비밀번호 방식<select id="packStrong"><option value="">프로그램 없이 열림 (윈도우·맥)</option><option value="1">더 튼튼하게 (알집·반디집 필요)</option></select></label>
+    </div>
+    <p class="pt-hint" id="packHint"></p>
+    <div class="uz-tools"><button type="button" id="moreFiles">파일 더 넣기</button><button type="button" id="moreFolder">폴더 넣기</button></div>
+    <ul class="uz-pack" id="packList"></ul>
+  </section>
+
+  <div class="pt-bar" id="bar" hidden><div><button type="button" id="home">처음으로</button><output id="total"></output><button type="button" id="second" hidden>다운로드로 받기</button><button type="button" id="go" class="pt-main">모두 풀기</button></div></div>
+
+  <dialog id="see" aria-labelledby="seeName">
+    <h2 class="pt-title" id="seeName" tabindex="-1" autofocus></h2>
+    <div id="seeBody"></div>
+    <label class="pt-choice"><input type="checkbox" id="seePick"> <span>이 파일 고르기</span></label>
+    <div class="pt-actions"><button type="button" id="seePrev">이전</button><button type="button" id="seeNext">다음</button><button type="button" id="seeTab" hidden>새 창에서 열기</button><button type="button" id="seeSave">이 파일만 저장</button><button type="button" id="seeClose">닫기</button></div>
+  </dialog>
+  {ui}
+</div>

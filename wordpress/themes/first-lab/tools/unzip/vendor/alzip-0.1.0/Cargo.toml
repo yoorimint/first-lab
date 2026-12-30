@@ -1,0 +1,18 @@
+[package]
+name = "alzip"
+version = "0.1.0"
+edition = "2021"
+
+[lib]
+crate-type = ["cdylib"]
+
+[dependencies]
+unalz = { path = "/home/user/alkegi/unalz" }
+unegg = { path = "/home/user/alkegi/unegg" }
+
+[profile.release]
+opt-level = 3
+lto = true
+codegen-units = 1
+panic = "abort"
+strip = true
