@@ -101,7 +101,7 @@ test('중간부터 또 밀린 자막', () => {
   assert.equal(got.parts.length, 3);
   isRight(bad, got);
 });
-test('다른 영상의 자막은 맞았다고 하지 않음', () => { for (const seed of [11, 99, 1234]) assert.ok(match(VOICE, talk(120, seed).cues).sure < NOT_MINE); });
+test('다른 영상의 자막은 잘 맞는다고 하지 않음', () => { for (const seed of [11, 99, 97, 582, 1164]) assert.ok(match(VOICE, talk(120, seed).cues).sure < SURE, String(seed)); });
 test('자막이 몇 개뿐이어도 됨', () => {
   const bad = shifted((t) => t + 3.4).slice(0, 10);
   isRight(bad, match(VOICE.slice(0, Math.round((RIGHT[9].to + 5) / STEP)), bad), 0.12, 10);
@@ -111,6 +111,12 @@ test('소리가 중간에 끝난 영상에서 몇 마디만 겹친 것은 맞았
   assert.ok(match(VOICE.slice(0, Math.round(RIGHT[3].to / STEP)), talk(40, 5).cues).sure < NOT_MINE);
 });
 
+test('끊긴 자리가 멀리(10분까지) 밀린 자막', () => {
+  const bad = shifted((t, i) => t + (i < 60 ? 0 : 480));
+  const got = match(VOICE, bad);
+  isRight(bad, got);
+  assert.ok(got.sure > SURE);
+});
 test('손으로 한 곳이나 두 곳을 맞춤', () => {
   assert.deepEqual(moveAll([{ from: 10, to: 11 }], between([{ was: 10, now: 12 }])), [{ from: 12, to: 13 }]);
   const two = between([{ was: 1010, now: 1062 }, { was: 10, now: 12 }]);

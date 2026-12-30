@@ -47,11 +47,11 @@ export function polish(cues, { notes, names, looks, short }) {
 /* ---------- 안내 ---------- */
 const way = (seconds) => (Math.abs(seconds) < 0.15 ? '' : `${spell(seconds)} ${seconds < 0 ? '당겼어요' : '늦췄어요'}`);
 export const SURE = 1.8; // 이보다 덜 확실하면 확인해 달라고 함 (영화 두 편을 섞어 180번: 제 자막 1.93부터, 남의 자막 1.59까지)
-export const NOT_MINE = 1.5; // 이보다 낮으면 다른 영상의 자막
+export const NOT_MINE = 1.6; // 이보다 낮으면 다른 영상의 자막
 const FEW = 8; // 자막이 이보다 적으면 0.5초쯤 틀릴 수 있음
 /** 맞춘 결과를 한두 문장으로 */
-export function explain({ rate, parts, sure, weak }, cues) {
-  const doubt = weak && sure >= SURE ? '확실하지 않은 곳이 있어요. 그 앞뒤를 눌러서 확인해 주세요.' : sure < SURE ? '확실하지는 않아요. 다른 영상의 자막일 수도 있으니 몇 군데 눌러서 확인해 주세요.' : cues.length < FEW ? '자막이 적어서 조금 틀릴 수 있어요. 눌러서 확인해 주세요.' : '';
+export function explain({ rate, parts, sure }, cues) {
+  const doubt = sure < SURE ? '확실하지는 않아요. 다른 영상의 자막일 수도 있으니 몇 군데 눌러서 확인해 주세요.' : cues.length < FEW ? '자막이 적어서 조금 틀릴 수 있어요. 눌러서 확인해 주세요.' : '';
   const check = doubt || '두세 군데 눌러서 확인해 보세요.';
   if (parts.length > 1) {
     const each = parts.map(({ since, shift }, i) => `${i ? `${clock(cues.find(({ from }) => from >= since).from * rate + shift)}부터` : '처음은'} ${way(shift) || '그대로'}`);

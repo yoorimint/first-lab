@@ -131,8 +131,8 @@ function join(parts, count) {
 const whole = (shift) => [{ since: -Infinity, shift }];
 
 /**
- * voice: STEP 초마다 말소리일 가능성(0~1), cues: 자막 → { rate, parts: [{ since: 이 시각의 자막부터, shift }], sure, weak }
- * 새 시각 = 옛 시각 × rate + shift. sure 는 다른 자리에 두었을 때보다 몇 배 잘 맞는지 (1 이면 아무 데나 둔 것과 같음), weak 는 자리가 의심스러운 토막이 있는지
+ * voice: STEP 초마다 말소리일 가능성(0~1), cues: 자막 → { rate, parts: [{ since: 이 시각의 자막부터, shift }], sure }
+ * 새 시각 = 옛 시각 × rate + shift. sure 는 다른 자리에 두었을 때보다 몇 배 잘 맞는지 (1 이면 아무 데나 둔 것과 같음)
  */
 export function match(voice, cues) {
   const best = listener(voice, Math.max(...cues.map(({ to }) => to)) * Math.max(...RATES) + REACH);
@@ -155,10 +155,12 @@ export function match(voice, cues) {
   const now = moveAll(cues, answer);
   const heard = now.filter(({ from }) => from < voice.length * STEP).length;
   const { score, second } = best(now, 1);
-  // 토막 하나만 따로 놓아 봐도 그 자리여야 믿을 만함
-  const weak = answer.parts.length > 1 && answer.parts.some(({ since }, i, all) => Math.abs(best(moveAll(cues.filter(({ from }) => from >= since && from < (all[i + 1]?.since ?? Infinity)), answer), 1).shift) > 5);
+  const solid = answer.parts.length === 1 ? 1 : answer.parts.reduce((sum, { since }, i, all) => {
+    const own = cues.filter(({ from }) => from >= since && from < (all[i + 1]?.since ?? Infinity));
+    return sum + (Math.abs(best(moveAll(own, answer), 1).shift) < 5 ? own.length / cues.length : 0);
+  }, 0); // 따로 놓아 봐도 그 자리인 토막의 몫. 남의 자막은 잘게 나누면 억지로 맞음
   if (answer.rate === 1) for (const part of answer.parts) if (Math.abs(part.shift) < ALREADY) part.shift = 0;
-  return { ...answer, weak, sure: heard < Math.min(FEW, cues.length / 2) ? 0 : score / Math.max(second, 0.01) }; // 몇 마디만 겹치면 우연히도 맞음 (중간에 끊긴 영상)
+  return { ...answer, sure: heard < Math.min(FEW, cues.length / 2) ? 0 : 1 + (score / Math.max(second, 0.01) - 1) * solid }; // 몇 마디만 겹치면 우연히도 맞음 (중간에 끊긴 영상)
 }
 
 /** 맞춘 결과를 자막에 */
