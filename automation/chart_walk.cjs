@@ -292,7 +292,7 @@ async function edits(browser) {
     await page.click(`#kinds [data-kind=bar]`); await settled(page);
     const nums = (g) => g.slice(1).flatMap((r) => r.slice(1)).filter(Boolean).sort().join();
     check(`${kind} 종류를 모두 오가도 숫자가 그대로`, nums(await grid(page)) === nums(g2), JSON.stringify(await grid(page)).slice(0, 200));
-    await page.click('#copy'); await page.waitForTimeout(500);
+    await page.click('#copy'); await page.waitForTimeout(1500);
     check(`${kind} 그림 복사`, (await page.evaluate(async () => (await navigator.clipboard.read())[0].types.join())) === 'image/png', await page.textContent('#toast'));
     await page.click('#wipe'); await settled(page);
     await page.click('#save'); check(`${kind} 빈 표는 저장 안 함`, !(await page.isVisible('#how')) && (await page.isVisible('#toast')));

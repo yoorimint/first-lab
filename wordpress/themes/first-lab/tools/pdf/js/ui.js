@@ -65,8 +65,11 @@ export function askOptions(task, run) {
     const el = form.elements[f.name];
     return [f.name, f.type === 'check' ? el.checked : f.type === 'number' ? Number(el.value) : el.value];
   }));
-  const refresh = () => { const v = values(); fields.forEach((f, i) => { $('askFields').children[i].hidden = f.when ? !f.when(v) : false; }); };
-  form.oninput = refresh;
+  const refresh = () => { const v = values(); return fields.filter((f, i) => { const row = $('askFields').children[i]; const was = row.hidden; row.hidden = f.when ? !f.when(v) : false; return was && !row.hidden; }); };
+  form.oninput = () => { // 새로 나온 칸이 창 아래에 숨어 있지 않게
+    const [shown] = refresh();
+    if (shown) $('askFields').children[fields.indexOf(shown)].scrollIntoView({ block: 'nearest' });
+  };
   refresh();
   form.onsubmit = (e) => {
     e.preventDefault();
@@ -94,7 +97,9 @@ function fieldRow(f, start) {
     ? make('select', { name: f.name }, ...f.options.map(([value, text]) => make('option', { value, textContent: text, selected: value === start })))
     : make('input', { name: f.name, type: f.type, value: start, placeholder: f.placeholder ?? '', autocomplete: f.type === 'password' ? 'new-password' : 'off' });
   if (f.type === 'text' && start) control.addEventListener('focus', () => control.select(), { once: true }); // 미리 채운 이름은 바로 덮어쓰게
-  if (f.type === 'number') { control.min = typeof f.min === 'function' ? f.min() : f.min; control.max = typeof f.max === 'function' ? f.max() : f.max; control.required = true; }
+  if (f.type === 'number') {
+    control.addEventListener('wheel', () => control.blur(), { passive: true }); // 창을 내리려고 휠을 굴렸는데 숫자가 바뀌던 것 (2026-12-31 방문자: 3명이 2명으로)
+    control.min = typeof f.min === 'function' ? f.min() : f.min; control.max = typeof f.max === 'function' ? f.max() : f.max; control.required = true; }
   return make('label', { className: 'pt-field' }, f.label, control);
 }
 

@@ -166,8 +166,8 @@ export async function makePdf(pages, title, onPage, { page: paper = PAGE } = {})
 }
 
 /** 저장 창에 보여 줄 첫 쪽 그림 */
-export function firstLook(pages, page = PAGE) {
+export function firstLook(pages, page = PAGE, scale = 1.6) {
   const canvas = document.createElement('canvas');
-  drawPage(pages[0], canvas, 1.6, { page });
+  drawPage(pages[0], canvas, scale, { page });
   return new Promise((ok) => { canvas.toBlob(ok, 'image/png'); });
 }
