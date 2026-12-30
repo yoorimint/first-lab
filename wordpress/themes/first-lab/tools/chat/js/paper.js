@@ -3,7 +3,7 @@
 import { pdfLib } from '../../pdf/js/libs.js';
 import { PAGE } from './layout.js';
 
-const FAMILY = '"Apple SD Gothic Neo","Noto Sans KR","Noto Sans CJK KR","Malgun Gothic",sans-serif';
+export const FAMILY = '"Apple SD Gothic Neo","Noto Sans KR","Noto Sans CJK KR","Malgun Gothic",sans-serif';
 const DPI = 200;
 const SCALE = DPI / 72;
 /** 모양 없는 글꼴 (312바이트). 안 보이는 글자층에만 씀 */
