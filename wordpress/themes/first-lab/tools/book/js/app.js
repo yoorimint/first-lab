@@ -114,7 +114,7 @@ function refresh() {
   chapters = chaptersOf(book.blocks, book.cuts);
   here = Math.max(0, Math.min(here, chapters.length - 1));
   const named = chapters.filter(({ title }) => title).length;
-  $('count').textContent = named ? `목차 ${named}개` : '나누지 않은 한 편';
+  $('count').textContent = named ? `목차 ${named}개${named < chapters.length ? ' + 앞 글' : ''}` : '나누지 않은 한 편';
   $('toc').replaceChildren(...chapters.map((chapter, i) => make('li', { className: ['is-top', 'is-top', 'is-deep', 'is-deeper'][deepest() > 1 ? chapter.level : 0] ?? '' }, make('button', { type: 'button', onclick: () => go(i) }, chapter.title || (chapters.length > 1 ? '(맨 앞 글)' : '(책 전체)'), ' ', make('small', { textContent: sizeOf(chapter) })))));
   $('tocAll').hidden = $('toc').scrollHeight <= $('toc').clientHeight + 4 && !$('toc').classList.contains('is-all');
   unfold($('toc').classList.contains('is-all'));
@@ -124,7 +124,7 @@ function refresh() {
 function unfold(all) {
   $('toc').classList.toggle('is-all', all);
   $('tocAll').setAttribute('aria-expanded', String(all));
-  $('tocAll').textContent = all ? '목차 접기' : `목차 ${chapters.length}개 모두 펼치기`;
+  $('tocAll').textContent = all ? '목차 접기' : `목차 모두 펼치기 (${chapters.length}줄)`;
 }
 const deepest = () => Math.max(1, ...chapters.map(({ level }) => level));
 const lettersIn = (chapter) => chapter.blocks.reduce((sum, i) => sum + book.blocks[i].text.length, 0);

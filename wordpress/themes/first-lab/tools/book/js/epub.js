@@ -98,7 +98,7 @@ export function bookFiles({ title, author = '', publisher = '', isbn = '', price
 
   const nodes = tree(toc);
   const nav = (list) => `<ol>\n${list.map(({ title: t, href, kids }) => `<li><a href="${href}">${esc(t)}</a>${kids.length ? `\n${nav(kids)}` : ''}</li>`).join('\n')}\n</ol>`;
-  const first = toc[0].href;
+  const first = pages[0]?.href ?? toc[0].href; // 제목 없는 앞 글도 건너뛰지 않게
   put('nav.xhtml', page('차례', `<nav epub:type="toc" id="toc"><h1>차례</h1>\n${nav(nodes)}\n</nav>\n<nav epub:type="landmarks" hidden="hidden"><ol>${cover ? '<li><a epub:type="cover" href="cover.xhtml">표지</a></li>' : ''}<li><a epub:type="bodymatter" href="${first}">본문</a></li></ol></nav>`, lang), XHTML, { name: 'nav', props: 'nav' });
   const uid = isbn ? `urn:isbn:${isbn.replace(/\D/g, '').slice(0, 13)}` : `urn:uuid:${id}`;
   let order = 0;

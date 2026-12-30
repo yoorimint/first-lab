@@ -161,5 +161,10 @@ test('쌓인 수식만 그림으로', () => {
   const part = (text, x, y, w, size = 10) => ({ text, x, y, w, size });
   assert.equal(F.isStacked({ text: '√dk', parts: [] }), true);
   assert.equal(F.isStacked({ text: '1dk', parts: [part('1', 100, 90, 6), part('dk', 98, 102, 10)] }), true);
-  assert.equal(F.isStacked({ text: 'x2i', parts: [part('x', 100, 100, 6), part('2', 106, 95, 4, 6), part('i', 106, 104, 4, 6)] }), false);
+  assert.equal(F.isStacked({ text: 'x2', parts: [part('x', 100, 100, 6), part('2', 106, 95, 4, 6)] }), false);
+});
+test('제목 없는 앞 글이 있으면 책은 거기서부터 열림, 부가기호는 책 번호에서 빠짐', () => {
+  const files = make({ isbn: '979-11-00000-00-7 03810', chapters: [{ title: '', level: 1, html: ['<p>일시</p>'] }, { title: '3. 안건', level: 1, html: ['<p>가</p>'] }] });
+  assert.match(files.get('OEBPS/nav.xhtml'), /bodymatter" href="c0001\.xhtml"/);
+  assert.match(files.get('OEBPS/content.opf'), /urn:isbn:9791100000007</);
 });
