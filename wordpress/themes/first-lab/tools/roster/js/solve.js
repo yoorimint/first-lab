@@ -3,7 +3,8 @@ import { cyclesFor, rowsBy } from './cycle.js';
 import { canFollow, canOf, check, isNight, needOf, OFF, offGoal } from './rules.js';
 
 /** 어긴 것의 무게. 큰 것부터 지킴 */
-const COST = { short: 900, order: 1200, run: 700, nights: 700, rest: 500, chief: 800, over: 450, extra: 10, offLess: 90, offMore: 30, offOver: 110, nightEven: 45, kindEven: 5, redEven: 14, oneNight: 60, oneWork: 26, oneOff: 14, change: 5, soon: 240 };
+const LONG_OFF = 3; // 이보다 길게 몰아 쉬면 다른 때 몰아서 일하게 됨
+const COST = { short: 900, order: 1200, run: 700, nights: 700, rest: 500, chief: 800, over: 450, extra: 10, offLess: 90, offMore: 30, offOver: 110, nightEven: 45, kindEven: 5, redEven: 14, oneNight: 60, oneWork: 26, oneOff: 14, longOff: 9, change: 5, soon: 240 };
 
 /** plan·days·fixed(사람마다 정해진 칸, 빈 칸은 '') → 풀 준비 */
 function prepare(plan, days, fixed) {
@@ -37,11 +38,14 @@ function rowCost(q, p, row) {
   const past = tail[p];
   const T = past.length;
   let [cost, run, nights, off, reds, rested] = [0, 0, 0, 0, 0, 99];
+  let idle = 0; // 이어서 쉰 날
   let last = -99; // 당직: 지난 당직에서 며칠
   const by = new Array(S + 1).fill(0);
   for (let i = -T; i < D; i += 1) {
     const now = i < 0 ? past[i + T] : row[i];
     const prev = i === -T ? 0 : i <= 0 ? past[i + T - 1] : row[i - 1];
+    idle = now ? 0 : idle + 1;
+    if (idle > LONG_OFF && i >= 0 && !rules.isDuty) cost += COST.longOff * (idle - LONG_OFF);
     if (now) {
       if (i >= 0) {
         by[now] += 1;

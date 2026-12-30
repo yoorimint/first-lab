@@ -11,7 +11,7 @@ export const KINDS = {
   two: { name: '2교대', note: '주간·야간', shifts: [shift('주', '주간', '08:00', '20:00', 0), shift('야', '야간', '20:00', '08:00', 2)], need: { 주: [2, 2], 야: [2, 2] }, rules: { run: 4, nights: 2, rest: 1, fill: '' }, sample: 8 },
   crew: { name: '조별 교대', note: '4조 3교대 · 3조 2교대', hasCycle: true, sample: 8 },
   shop: { name: '매장', note: '카페·편의점', way: '오픈·마감 두 번', other: 'day',  shifts: [shift('오', '오픈', '09:00', '15:00', 0), shift('마', '마감', '15:00', '22:00', 1)], need: { 오: [1, 2], 마: [1, 2] }, rules: { run: 5, nights: 0, rest: 0, fill: '' }, sample: 5 },
-  day: { name: '매장', way: '아침·오후·밤 세 번', isPart: true, shifts: [shift('아', '아침', '07:00', '15:00', 0), shift('오', '오후', '15:00', '23:00', 1), shift('밤', '밤', '23:00', '07:00', 2)], need: { 아: [1, 1], 오: [1, 1], 밤: [1, 1] }, rules: { run: 5, nights: 5, rest: 1, fill: '' }, sample: 6 },
+  day: { name: '매장', way: '아침·오후·밤 세 번', isPart: true, shifts: [shift('아', '아침', '07:00', '15:00', 0), shift('오', '오후', '15:00', '23:00', 1), shift('밤', '밤', '23:00', '07:00', 2)], need: { 아: [1, 1], 오: [1, 1], 밤: [1, 1] }, rules: { run: 5, nights: 3, rest: 1, fill: '' }, sample: 6 },
   guard: { name: '경비', note: '24시간 격일', hasCycle: true, shifts: [shift('당', '당번', '07:00', '07:00', 2)], need: { 당: [1, 1] }, rules: { run: 1, nights: 1, rest: 1, fill: '', isDuty: true }, sample: 6 },
   duty: { name: '당직', note: '하루 한 명', shifts: [shift('당', '당직', '18:00', '09:00', 2)], need: { 당: [1, 1] }, rules: { run: 1, nights: 1, rest: 1, fill: '', isDuty: true, isBlank: true }, sample: 6 }, // isBlank: 낮에는 출근하므로 안 서는 날을 '휴'로 적지 않음
 };

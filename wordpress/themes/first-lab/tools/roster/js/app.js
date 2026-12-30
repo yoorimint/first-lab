@@ -90,13 +90,12 @@ function draw() {
   $('sayRules').textContent = plan.cycle ? `차례대로: ${plan.cycle.text.replace(/\s/g, '')}` : list([!plan.rules.isDuty && `이어서 ${plan.rules.run}일까지`, plan.rules.nights > 1 && `밤 ${plan.rules.nights}번까지`, plan.rules.rest > 0 && `${plan.rules.isDuty ? '당직' : '밤'} 뒤 ${plan.rules.rest}일 쉼`, goal !== null && `한 달 ${goal}일 쉼`, plan.rules.chief && '책임자 한 명씩']);
   $('sayShifts').textContent = plan.shifts.map(({ code, start, end }) => `${code} ${start}~${end}`).join(', ');
   drawLack(now);
-  $('tip').textContent = isMade() ? '맞바꾸기는 같은 날의 두 사람을 차례로 눌러요. 다른 것을 넣으려면 아래에서 먼저 고르고 칸을 누르세요. 손댄 칸은 다시 짜도 그대로예요.' : month().note ?? '쉬는 날 신청처럼 미리 정해진 것이 있으면 아래에서 골라 표에 칠하세요. 없으면 바로 짜도 돼요.';
+  $('tip').textContent = isMade() ? '맞바꾸기는 같은 날의 두 사람을 차례로 눌러요. 다른 것을 넣으려면 아래에서 먼저 고르고 칸을 누르세요. 손댄 칸은 다시 짜도 그대로예요.' : month().note ?? '쉬는 날 신청처럼 미리 정해진 것이 있으면 아래에서 골라 표에 칠하세요. 없으면 바로 짜도 돼요. 밤에 못 서는 사람이나 늘 쉬는 요일이 있는 사람은 표에서 이름을 누르세요.'.replace('밤에 못 서는 사람이나 ', plan.shifts.some(isNight) && !plan.rules.isDuty && !plan.cycle ? '밤에 못 서는 사람이나 ' : '');
   drawBrushes();
   drawGrid(now, rows, locks, bads);
   drawBads(bads);
   $('go').textContent = isMade() ? '저장하기' : '자동으로 짜기';
   $('again').hidden = !isMade();
-  $('again').textContent = plan.cycle ? '다시 채우기' : '다시 짜기';
   store();
 }
 /** 사람이 모자라면 짜기 전에 알리고, 쉬는 날을 줄여서 되는 것이면 단추 하나로 */
@@ -487,8 +486,16 @@ const MOST_TAKES = 5;
 
 /* ---------- 저장 ---------- */
 const SAVES = [['xlsx', '엑셀 파일'], ['png', '그림 한 장 (카톡방에 올리기)'], ['pdf', 'PDF (인쇄하기)'], ['cards', '사람마다 달력 그림'], ['ics', '사람마다 휴대폰 달력에 넣는 파일']];
+const signsOf = (text = '') => text.split(/[,\s]+/).filter(Boolean);
 function saveAs() {
-  askOptions({ name: '무엇으로 저장할까요?', button: '저장하기', fields: [{ name: 'kind', label: '종류', type: 'radio', options: SAVES, start: hasTouch ? 'png' : 'xlsx' }] }, async ({ kind }) => {
+  const { plan } = team;
+  askOptions({ name: '무엇으로 저장할까요?', button: '저장하기', fields: [
+    { name: 'kind', label: '종류', type: 'radio', options: SAVES, start: hasTouch ? 'png' : 'xlsx' },
+    { name: 'title', label: '제목에 넣을 부서·가게 이름 (안 적어도 돼요)', type: 'text', start: plan.title, when: ({ kind }) => kind === 'pdf' },
+    { name: 'hasSign', label: '결재란 넣기', type: 'check', start: Boolean(plan.sign), when: ({ kind }) => kind === 'pdf' },
+    { name: 'sign', label: '결재 칸 이름', type: 'text', start: plan.sign || '담당, 팀장, 부장', when: ({ kind, hasSign }) => kind === 'pdf' && hasSign, check: (text) => (signsOf(text).length <= 5 ? '' : '다섯 칸까지 넣을 수 있어요') },
+  ] }, async ({ kind, title: name, hasSign, sign }) => {
+    if (kind === 'pdf') { Object.assign(plan, { title: name.trim(), sign: hasSign ? sign : '' }); store(); }
     const file = await busy('만드는 중', () => fileOf(kind));
     if (file) showResult([file], { save: true });
   });
@@ -498,10 +505,10 @@ async function fileOf(kind) {
   const { rows } = month();
   const name = safeName(title());
   const names = plan.people.map((person, p) => (plan.cycle ? `${person.name} (${crewOf(plan, p) + 1}조)` : person.name));
-  const all = { title: title(), plan, rows, days, names, kept: JSON.stringify({ version: 1, plan: team.plan, month: month(), tails: plan.people.map(({ tail }) => tail) }) };
+  const all = { title: title(), plan, rows, days, names, kept: JSON.stringify({ version: 1, id: team.id, plan: team.plan, month: month(), tails: plan.people.map(({ tail }) => tail) }) };
   if (kind === 'xlsx') return { name: `${name}.xlsx`, blob: new Blob([await toXlsx(all)], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }) };
   const measure = measurer();
-  if (kind === 'pdf') { const pages = tablePages(all, measure, { isWall: true }); return { name: `${name}.pdf`, note: `A4 가로 ${pages.length}장. 파일을 열어 인쇄를 누르면 종이로 나와요`, blob: await makePdf(pages, title(), () => true, { page: WIDE }), look: await firstLook(pages, WIDE) }; }
+  if (kind === 'pdf') { const pages = tablePages(all, measure, { isWall: true, sign: signsOf(plan.sign) }); return { name: `${name}.pdf`, note: `A4 가로 ${pages.length}장. 파일을 열어 인쇄를 누르면 종이로 나와요`, blob: await makePdf(pages, title(), () => true, { page: WIDE }), look: await firstLook(pages, WIDE) }; }
   if (kind === 'png') {
     const pages = tablePages(all, measure);
     const pieces = await Promise.all(pages.map(async (ops, i) => ({ name: `${name}${pages.length > 1 ? `_${i + 1}` : ''}.png`, blob: await firstLook([ops], trim(ops), 2.4) })));
@@ -550,7 +557,9 @@ function showStart(isHome) {
   $('why').hidden = true;
   $('toast').hidden = true;
   const olds = shelf.load().slice(0, MOST_OLDS);
-  $('olds').replaceChildren(...olds.map((one, i) => make('button', { type: 'button', className: i ? '' : 'pt-main', textContent: `${one.plan.title || `${one.plan.people[0].name} 등 ${one.plan.people.length}명`} ${one.plan.month}월 ${sheetName(one.plan)} 이어서 하기`, onclick: () => { [team, past] = [one, []]; $('undo').disabled = true; enter(); } })));
+  const names = olds.map(({ plan }) => `${plan.title || `${plan.people[0].name} 등 ${plan.people.length}명`} ${plan.month}월 ${sheetName(plan)}`);
+  const when = ({ savedAt }) => new Date(savedAt).toLocaleString('ko', { month: 'numeric', day: 'numeric', hour: 'numeric', minute: '2-digit' });
+  $('olds').replaceChildren(...olds.map((one, i) => make('button', { type: 'button', className: i ? '' : 'pt-main', textContent: `${names[i]} 이어서 하기${names.indexOf(names[i]) !== names.lastIndexOf(names[i]) && one.savedAt ? ` (${when(one)}에 쓰던 것)` : ''}`, onclick: () => { [team, past] = [one, []]; $('undo').disabled = true; enter(); } })));
   root.scrollIntoView();
 }
 /** 직접 적은 차례에 맞는 근무: 주·야가 있으면 2교대 */
@@ -601,28 +610,61 @@ function keptIn(sheets) {
     return isRight ? one : null;
   } catch { return null; }
 }
-/** 저장한 뒤 엑셀에서 고친 칸은 고친 대로 (손댄 칸으로) */
-function takeEdits({ plan, month: own }, sheets) {
+/** 저장한 뒤 엑셀에서 고친 것을 kept 에 옮김: 칸(손댄 칸으로), 바꾼 이름, 더하거나 지운 사람 → 무엇을 옮겼는지 글들 */
+function takeEdits(kept, sheets) {
+  const { plan, month: own, tails } = kept;
   const read = sheets.filter(({ name }) => name !== KEPT).map(({ grid }) => readRoster(grid, plan.shifts)).find(Boolean);
-  if (!read) return 0;
-  let edits = 0;
-  plan.people.forEach(({ name }, p) => {
-    const row = read.people.find((one) => one.name === name || one.name.startsWith(`${name} (`))?.row;
-    own.rows[p].forEach((value, d) => { const now = row?.[d]; if (now && now !== value) { own.rows[p][d] = now; own.locks[p][d] = true; edits += 1; } });
+  if (!read) return [];
+  const bare = (name) => (plan.cycle ? name.replace(/\s*\(\d+조\)$/, '') : name);
+  const now = read.people.map(({ name, row }) => ({ name: bare(name), row }));
+  const was = plan.people.map(({ name }) => name);
+  const isNew = ({ name }) => !was.includes(name);
+  const says = [];
+  if (now.length === was.length) now.forEach((one, p) => { // 줄 수가 같고 그 자리만 이름이 다르면 이름을 바꾼 것
+    if (!isNew(one) || now.some(({ name }) => name === was[p])) return;
+    says.push(`${was[p]} → ${one.name}`);
+    plan.people[p].name = one.name;
   });
-  return edits;
+  const names = plan.people.map(({ name }) => name);
+  const gone = names.filter((name) => !now.some((one) => one.name === name));
+  const added = now.filter(({ name }) => !names.includes(name));
+  const stay = names.flatMap((name, p) => (gone.includes(name) ? [] : [p]));
+  let edits = 0;
+  const rows = stay.map((p) => {
+    const { row } = now.find(({ name }) => name === names[p]);
+    return own.rows[p].map((value, d) => {
+      const next = row[d] || (plan.rules.isBlank && value !== LEAVE ? OFF : '');
+      if (next === value || (!value && next === OFF)) return value;
+      edits += 1;
+      own.locks[p][d] = Boolean(row[d]);
+      return next;
+    });
+  });
+  const length = own.rows[0].length;
+  const more = added.map(({ row }) => Array.from({ length }, (_, d) => row[d] || ''));
+  plan.people = [...stay.map((p) => plan.people[p]), ...added.map(({ name }) => ({ name }))];
+  kept.tails = [...stay.map((p) => tails[p]), ...added.map(() => undefined)];
+  Object.assign(own, { rows: [...rows, ...more], locks: [...stay.map((p) => own.locks[p]), ...more.map((row) => row.map(Boolean))], names: plan.people.map(({ name }) => name) });
+  if (edits) says.unshift(`고친 칸 ${edits}개`);
+  if (added.length) says.push(`더한 사람 ${added.map(({ name }) => name).join(', ')}`);
+  if (gone.length) says.push(`뺀 사람 ${gone.join(', ')}`);
+  return says;
 }
 function askKept(kept, sheets) {
-  const { plan } = kept;
+  const { plan, id } = kept;
+  const key = keyOf(plan);
+  const before = JSON.stringify(kept.month.rows);
   const edits = takeEdits(kept, sheets);
   askOptions({
-    name: `${plan.year}년 ${plan.month}월 ${sheetName(plan)}를 찾았어요`, button: '열기', hint: `규칙과 신청해 둔 날도 그대로 살아나요.${edits ? ` 엑셀에서 고친 ${edits}칸도 고친 대로 들어가요.` : ''}`,
+    name: `${plan.year}년 ${plan.month}월 ${sheetName(plan)}를 찾았어요`, button: '열기', hint: `규칙과 신청해 둔 날도 그대로 살아나요.${edits.length ? ` 엑셀에서 고친 것도 넣었어요: ${edits.join(', ')}` : ''}`,
     fields: [{ name: 'how', label: '무엇을 할까요?', type: 'radio', options: [['next', '이 표에 이어서 다음 달 짜기'], ['fix', '이 표를 고치기']], start: 'next' }],
   }, ({ how }) => {
     plan.people.forEach((person, p) => { person.tail = kept.tails[p]; });
     [past, takes] = [[], []];
     $('undo').disabled = true;
-    team = { id: String(Date.now()), plan, months: { [keyOf(plan)]: kept.month } };
+    const old = shelf.load().find((one) => one.id === id); // 저장한 뒤 여기서 더 고친 것이 없으면 같은 표로 이어 씀
+    const isSame = old && JSON.stringify(old.months[key]?.rows) === before;
+    team = { id: isSame ? id : String(Date.now()), plan, months: { ...(isSame ? old.months : {}), [key]: kept.month } };
     if (how === 'next') Object.assign(plan, moveMonth(plan, 1));
     brush = OFF;
     enter();

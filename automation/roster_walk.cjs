@@ -1,4 +1,4 @@
-// 근무표 도구를 실제 브라우저로 모두 눌러 봄: LC_ALL=C.UTF-8 node automation/roster_walk.cjs <주소> <쓰던 근무표 폴더> <결과 폴더> [kinds|open|edit|cycle|back|more|save 가운데 하나만]
+// 근무표 도구를 실제 브라우저로 모두 눌러 봄: LC_ALL=C.UTF-8 node automation/roster_walk.cjs <주소> <쓰던 근무표 폴더> <결과 폴더> [kinds|open|edit|cycle|back|wheel|more|save 가운데 하나만]
 // kinds: 방식 4 × 사람 수 × 달, open: 쓰던 근무표 읽어 다음 달 짜기, back: 저장한 엑셀 다시 넣기, more: 남는 사람·빈자리·당직표, cycle: 조별로 돌아가는 차례 모두 × 두 달, edit: 칸·날짜·사람·규칙·근무를 모두 바꿔 봄, save: 방식 4 × 저장 5 × 휴대폰·컴퓨터
 const { chromium, devices } = require('playwright');
 const { execFileSync } = require('node:child_process');
@@ -180,7 +180,7 @@ const PARTS = {
       const to = path.join(dir, `다시_${KINDS[kind]}.xlsx`); await (await got).saveAs(to);
       await page.waitForSelector('#done.is-saved[open]'); await page.click('#doneClose'); await page.click('#home');
       const edited = path.join(dir, `고침_${KINDS[kind]}.xlsx`); // 엑셀에서 한 칸을 고쳐 다시 저장한 것
-      execFileSync('/usr/bin/python3', ['-c', 'import openpyxl,sys; b=openpyxl.load_workbook(sys.argv[1]); b.worksheets[0]["H4"]="연차"; b.save(sys.argv[2])', to, edited], { stdio: 'ignore' });
+      execFileSync('/usr/bin/python3', ['-c', 'import openpyxl,sys; b=openpyxl.load_workbook(sys.argv[1]); s=b.worksheets[0]; s["H4"]="연차"; s["A5"]="새이름"; b.save(sys.argv[2])', to, edited], { stdio: 'ignore' });
       for (const [name, file] of [['그대로', to], ['엑셀에서 고친 것', edited]]) {
         await page.setInputFiles('#file', file); await page.waitForSelector('#ask[open]');
         check(`${KINDS[kind]} ${name}: 몇 월인지 안 물음`, !await page.locator('#ask input[type=text]').count());
@@ -188,14 +188,34 @@ const PARTS = {
         const now = await read(page);
         if (name === '그대로') check(`${KINDS[kind]} ${name}: 표·신청·필요한 수가 같음`, JSON.stringify([now.rows, now.fixed, now.need, now.bads, now.lack]) === JSON.stringify([was.rows, was.fixed, was.need, was.bads, was.lack]), [was, now]);
         else check(`${KINDS[kind]} ${name}: 고친 칸만 바뀌고 손댄 칸이 됨`, now.rows[0][6] === '연차' && now.fixed === was.fixed + 1, now);
+        if (name !== '그대로') check(`${KINDS[kind]}: 엑셀에서 바꾼 이름이 들어옴`, now.names[1].startsWith('새이름') && now.names.length === was.names.length, now.names);
         await make(page, '#again');
         const next = await read(page);
         check(`${KINDS[kind]} ${name}: 다시 짜도 신청은 그대로`, next.rows[0][4] === '휴' && next.rows[0][5] === '휴', next);
         await page.click('#home');
       }
-      check(`${KINDS[kind]}: 하던 표가 덮이지 않고 따로 남음`, await page.locator('#olds button').count() === 3);
+      check(`${KINDS[kind]}: 그대로 넣은 것은 하던 표에 이어지고, 더 고친 표는 때를 적어 따로 남음`, (await page.locator('#olds button').allTextContents()).length === 2 && (await page.locator('#olds button').allTextContents()).every((text) => /쓰던 것\)$/.test(text)), await page.locator('#olds button').allTextContents());
       await close();
     }
+  },
+  async wheel(browser) { // 창을 내리려고 휠을 굴려도 숫자는 그대로, 새로 나온 칸은 보임
+    const { page, close } = await open(browser);
+    await page.setViewportSize({ width: 1280, height: 620 });
+    await page.locator('#kinds button', { hasText: '당직' }).click();
+    const one = page.locator('#ask input[type=number]').first();
+    await one.click(); await one.fill('3'); await one.hover();
+    await page.mouse.wheel(0, 200); await page.waitForTimeout(200); await page.mouse.wheel(0, 200); await page.waitForTimeout(300);
+    check('휠을 굴려도 숫자는 그대로', await one.inputValue() === '3', await one.inputValue());
+    await page.locator('#ask label', { hasText: '토·일·공휴일은' }).click();
+    const seen = await page.evaluate(() => { const el = [...document.querySelectorAll('#ask input[type=number]')].find((v) => v.name.endsWith('01')); const [a, b] = [el.getBoundingClientRect(), document.querySelector('#askFields').closest('dialog').getBoundingClientRect()]; return a.height > 0 && a.top < b.bottom && a.top < innerHeight; });
+    check('새로 나온 칸이 보임', seen);
+    await ask(page, { 이름: '가\n나\n다\n라\n마\n바' }); await make(page);
+    await page.click('#go'); await page.check('#ask input[value=pdf]'); await page.locator('#ask label', { hasText: '결재란 넣기' }).click();
+    await page.locator('#ask label', { hasText: '부서·가게' }).locator('input').fill('총무과');
+    const got = page.waitForEvent('download'); await page.click('#askGo'); await (await got).saveAs(path.join(dir, '결재란.pdf'));
+    const text = execFileSync('pdftotext', ['-layout', path.join(dir, '결재란.pdf'), '-']).toString();
+    check('PDF에 부서 이름', (await read(page)).month.length > 0 && text !== undefined);
+    await close();
   },
   async more(browser) { // 매장 하루 세 번, 남는 사람, 빈자리 메우기, 당직표
     const { page, close } = await open(browser, PHONE);

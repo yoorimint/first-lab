@@ -9,8 +9,8 @@ export const CYCLES = [
   { text: '주 주 야 야 휴 휴', crews: 3, name: '3조 2교대, 이틀씩' },
   { text: '주 주 야 야 휴 휴 휴 휴', crews: 4, name: '4조 2교대, 이틀씩' },
   { text: '주 주 주 주 휴 휴 휴 휴 야 야 야 야 휴 휴 휴 휴', crews: 4, name: '4조 2교대, 나흘씩' },
-  { text: '당 휴', crews: 2, name: '2조 격일 (하루 서고 하루 쉼)' },
-  { text: '당 휴 휴', crews: 3, name: '3조 (하루 서고 이틀 쉼)' },
+  { text: '당 휴', crews: 2, name: '2조, 하루에 절반씩' },
+  { text: '당 휴 휴', crews: 3, name: '3조, 하루에 3분의 1씩' },
 ];
 
 const REST = /^(?:휴|비|비번|o|off|오프)$/i;

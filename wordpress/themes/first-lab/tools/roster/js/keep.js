@@ -6,5 +6,5 @@ const isTeam = (one) => Boolean(one?.id && one.plan?.people?.length && one.month
 export function load() { try { const all = JSON.parse(localStorage.getItem(KEY)); return Array.isArray(all) ? all.filter(isTeam) : []; } catch { return []; } }
 export function save(team) {
   const months = Object.fromEntries(Object.entries(team.months).sort(([a], [b]) => (a < b ? 1 : -1)).slice(0, MONTHS));
-  try { localStorage.setItem(KEY, JSON.stringify([{ ...team, months }, ...load().filter(({ id }) => id !== team.id)].slice(0, TEAMS))); return true; } catch { return false; }
+  try { localStorage.setItem(KEY, JSON.stringify([{ ...team, months, savedAt: Date.now() }, ...load().filter(({ id }) => id !== team.id)].slice(0, TEAMS))); return true; } catch { return false; }
 }

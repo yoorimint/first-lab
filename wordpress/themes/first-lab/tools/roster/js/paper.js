@@ -8,6 +8,7 @@ export const CARD = { width: 360, height: 420 };
 const INK = '#17191e';
 const LINE = '#b8bdc9';
 const SIDE = 24;
+const SIGN = 52; // 결재 칸 너비
 const rect = (x, y, w, h, fill, stroke) => ({ op: 'rect', x, y, w, h, fill, ...(stroke ? { stroke } : {}) });
 /** 칸 가운데에 글. 넘치면 글씨를 줄임 */
 function words(measure, text, x, y, w, h, { size, bold = false, color = INK, left = false }) {
@@ -20,14 +21,17 @@ const dayColor = ({ week, holiday, isRed }) => (holiday || week === 0 ? RED : we
 
 /** 그림으로 저장할 때: 그린 데까지만 남긴 크기 */
 export const trim = (ops) => ({ width: WIDE.width, height: Math.ceil(Math.max(...ops.map(({ y, h = 0 }) => y + h))) + SIDE - 6 });
-/** 한 달 표 → 쪽들. 사람이 많으면 쪽을 나눔. isWall: 벽에 붙이는 종이라 줄과 글씨를 키워 한 장을 채움 */
-export function tablePages({ title, plan, rows, days, names = plan.people.map(({ name }) => name) }, measure, { isWall = false } = {}) {
+/** 한 달 표 → 쪽들. 사람이 많으면 쪽을 나눔. isWall: 벽에 붙이는 종이라 줄과 글씨를 키워 한 장을 채움, sign: 결재 칸 이름들 */
+export function tablePages({ title, plan, rows, days, names = plan.people.map(({ name }) => name) }, measure, { isWall = false, sign = [] } = {}) {
   const { shifts, people } = plan;
   const counts = sumsOf(plan);
-  const [name, sum] = [62, 19];
+  const [name, sum] = [62, plan.rules.isBlank ? 32 : 19];
   const cell = (WIDE.width - SIDE * 2 - name - sum * counts.length) / days.length;
-  const [top, head] = [58, 30];
-  const room = WIDE.height - top - head - SIDE - shifts.length * 14 - 8;
+  const [top, head] = [sign.length ? 82 : 58, 30];
+  const isPlain = plan.rules.isBlank && days.every((day, d) => shifts.every(({ code }) => countDay(rows, d, code) === needOf(plan, day, code))); // 날마다 '1' 만 늘어서는 줄은 뺌
+  const times = isWall ? 20 : 0;
+  const room = WIDE.height - top - head - SIDE - (isPlain ? 0 : shifts.length * 14) - times - 8;
+  const signs = sign.length * SIGN;
   const tall = Math.max(14, Math.min(isWall ? 62 : 26, room / Math.max(1, Math.min(people.length, Math.floor(room / 14)))));
   const per = Math.max(1, Math.floor(room / tall));
   const size = Math.min(17, Math.max(9.5, tall * 0.42));
@@ -35,8 +39,10 @@ export function tablePages({ title, plan, rows, days, names = plan.people.map(({
   for (let from = 0; from < people.length; from += per) {
     const ops = [];
     const box = (x, y, w, h, fill, text, how) => { ops.push(rect(x, y, w, h, LINE), rect(x + 0.4, y + 0.4, w - 0.4, h - 0.4, fill)); if (text) ops.push(words(measure, text, x, y, w, h, how)); };
-    ops.push(words(measure, title, SIDE, 22, WIDE.width - SIDE * 2, 26, { size: 18, bold: true }));
-    if (people.length > per) ops.push(words(measure, `${from / per + 1} / ${Math.ceil(people.length / per)}`, WIDE.width - SIDE - 60, 26, 60, 20, { size: 10 }));
+    ops.push(words(measure, title, SIDE, sign.length ? 34 : 22, WIDE.width - SIDE * 2 - signs, 26, { size: 18, bold: true }));
+    sign.forEach((who, i) => { const x = WIDE.width - SIDE - signs + i * SIGN; box(x, 18, SIGN, 16, '#eef1f7', who, { size: 10 }); box(x, 34, SIGN, 40, '#fff'); });
+    if (signs) ops.push(rect(WIDE.width - SIDE, 18, 0.5, 56, LINE), rect(WIDE.width - SIDE - signs, 74, signs + 0.5, 0.5, LINE));
+    if (people.length > per) ops.push(words(measure, `${from / per + 1} / ${Math.ceil(people.length / per)}`, sign.length ? SIDE : WIDE.width - SIDE - 60, 26, 60, 20, { size: 10 }));
     box(SIDE, top, name, head, '#eef1f7', '이름', { size: 10, bold: true });
     days.forEach((day, d) => {
       const x = SIDE + name + d * cell;
@@ -53,9 +59,10 @@ export function tablePages({ title, plan, rows, days, names = plan.people.map(({
       counts.forEach((code, c) => box(SIDE + name + days.length * cell + c * sum, y, sum, tall, '#fff', String(sumIn(count, code)), { size: Math.min(13, size) }));
     });
     const under = top + head + Math.min(per, people.length - from) * tall + 6;
-    shifts.forEach((one, i) => {
+    if (isWall) ops.push(words(measure, shifts.map((one) => `${one.code === one.name ? '' : `${one.code} `}${one.name} ${one.start}~${one.end}`).join('     '), SIDE, under + (isPlain ? 0 : shifts.length * 14), WIDE.width - SIDE * 2, times, { size: 13, bold: true, left: true }));
+    if (!isPlain) shifts.forEach((one, i) => {
       const y = under + i * 14;
-      ops.push(words(measure, `${one.name} ${one.start}~${one.end}`, SIDE, y, name, 13, { size: 8, left: true }));
+      ops.push(words(measure, isWall ? `${one.name} 인원` : `${one.name} ${one.start}~${one.end}`, SIDE, y, name, 13, { size: 8, left: true }));
       days.forEach((day, d) => { const n = countDay(rows, d, one.code); ops.push(words(measure, String(n), SIDE + name + d * cell, y, cell, 13, { size: 9.5, bold: n < needOf(plan, day, one.code), color: n < needOf(plan, day, one.code) ? RED : '#5b6170' })); });
     });
     const end = SIDE + name + days.length * cell + counts.length * sum;

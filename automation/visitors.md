@@ -486,3 +486,19 @@
 | wonjae | pc | 한글 메일머지를 써 본 공무원. 칸이 많은 실제 민원 서식 |
 
 첫 점수: yunseo 8, sangchul 7, hyejin 4, okja 7, minho 9, jungah 8, daeho 7, kyungsoo 6, sujin 7, wonjae 8. 고친 뒤 다시 온 여섯은 hyejin 9, okja 8, sujin 8, sangchul 8, kyungsoo 8, daeho 8. 남은 바람은 이름표 크기 고르기(hyejin).
+
+## 근무표 자동 짜기 (shift-schedule)
+| 이름 | 화면 | 사람과 하려는 일 |
+|---|---|---|
+| mikyung | pc | 병동 수간호사. 14명, 신청 11칸, 경력자 6명, 임신 간호사 밤 빼기. 쉬는 날이 고른지 셈 |
+| junsu | phone | 카페 사장. 알바 다섯 명, 학교 가는 요일이 있음. 카톡방에 올림 |
+| deoksu | small | 60대 경비반장. 24시간씩 하루 2명. 종이로 뽑아 벽에 |
+| sora | pc | 쓰던 1월 엑셀을 넣고 2월을 이어 짬 |
+| kihoon | pc | 공장 생산 관리. 3조 2교대, 연차로 빈자리 메우기 |
+| hyunjoo | pc | 구청 직원. 설 연휴가 낀 2월 당직표, 부장은 휴일을 빼야 함. 결재에 올림 |
+| taeho | phone | 보안팀장. 4조 2교대, 대원마다 휴대폰 달력 |
+| kihoon2 | pc | 다시 온 공장 담당. 다음 달 이어 짜기 |
+| kyungsoo | pc | 의심 많음. 저장한 엑셀을 고쳐 다시 넣고 신청이 지켜지는지 봄 |
+| malsook | small | 60대 편의점 점주. 하루 세 번 한 명씩, 밤 못 하는 사람 둘 |
+
+첫 점수: mikyung 8, junsu 9, deoksu 7, sora 8, kihoon 5(고친 뒤 9), hyunjoo 7, taeho 8, kyungsoo 6, malsook 6. 고친 뒤 다시 온 다섯은 mikyung 9, deoksu 9, hyunjoo 9, kyungsoo 8, malsook 8. 그 뒤 엑셀에서 바꾼 이름 살리기, 결재란, 몰아 쉬는 날 줄이기를 더함.
