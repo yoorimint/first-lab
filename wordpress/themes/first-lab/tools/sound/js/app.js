@@ -5,11 +5,11 @@ import { askOptions, busy, progress, reason, setupUi, showResult, toast } from '
 import { long } from '../../video/js/long.js';
 import { clock, length, seconds as readTime } from '../../video/js/plan.js';
 import { quieter } from './libs.js';
-import { cutRange, dropFile, files, gainOf, keepRange, moveFile, NEW_WORK, newPart, RING, tighten, timeline, weightOf } from './plan.js';
+import { cutRange, dropFile, files, gainOf, keepRange, KINDS, moveFile, NEW_WORK, newPart, RING, tighten, timeline, weightOf } from './plan.js';
 import { openPlayer } from './play.js';
 import { saveSound } from './save.js';
 import { openSound, PEAKS } from './source.js';
-import { chosen, isWhole, look, pick, playhead, seen, setupWave, showWave, zoom, zoomed } from './wave.js';
+import { chosen, isWhole, look, pick, playhead, reveal, seen, setupWave, showWave, zoom, zoomed } from './wave.js';
 
 const $ = (id) => document.getElementById(id);
 const root = document.querySelector('.sn');
@@ -33,19 +33,24 @@ const HINT = {
   cut: '그림 위를 끌어서 남길 곳이나 지울 곳을 고르세요. 빨간 손잡이로 조금씩 맞출 수 있어요.',
   ring: '가장 소리가 큰 곳 29초를 골라 뒀어요. 다른 곳이 좋으면 그림 위를 끌어서 다시 고르세요.',
   join: '차례대로 이어 붙였어요. 아래에서 순서와 사이를 바꿀 수 있어요.',
-  clear: '잡음을 줄이고 크기를 고르게 맞췄어요. 듣고 나서 저장하세요.',
+  clear: '잡음을 줄이고 크기를 고르게 맞췄어요. "원래 소리 듣기"와 견줘 보세요.',
+  alone: '아래 "파일 더 넣기"로 이을 파일을 더 넣으세요.',
+  pull: '영상에서 소리를 꺼냈어요. 그대로 저장하면 돼요. 일부만 쓰려면 그림 위를 끌어 고르세요.',
 };
 let offered = null; // 벨소리로 미리 골라 준 곳. 바꾸면 안내도 바뀜
-const hintNow = (whole, { from, to }) => { if (offered && offered.from === from && offered.to === to) return HINT.ring; if (whole) return HINT[job === 'ring' ? 'cut' : job]; return '이대로 저장하면 고른 곳만 저장돼요. 이 부분을 빼려면 "고른 곳 지우기"를 누르세요.'; };
+const hintNow = (whole, { from, to }) => { if (offered && offered.from === from && offered.to === to) return HINT.ring; if (whole) return HINT[{ ring: 'cut', clear: work.clean.length ? 'clear' : 'cut', join: files(work).length > 1 ? 'join' : 'alone' }[job] ?? job]; return '이대로 저장하면 고른 곳만 저장돼요. 이 부분을 빼려면 "고른 곳 지우기"를 누르세요.'; };
 function render(all = false) {
   halt();
   showWave(work, { peaksOf, gainFor, all, nameOf: (key) => sourceOf(key).name });
   const list = files(work);
   $('soundList').replaceChildren(...list.map((f, i) => make('li', {}, make('b', { textContent: sourceOf(f.key).name }), make('span', { textContent: length(f.seconds) }),
-    ...(list.length > 1 ? [make('button', { type: 'button', textContent: '앞으로', disabled: !i, onclick: () => change(moveFile(work, i, -1), true) }), make('button', { type: 'button', textContent: '뒤로', disabled: i === list.length - 1, onclick: () => change(moveFile(work, i, 1), true) }), make('button', { type: 'button', textContent: '빼기', onclick: () => change(dropFile(work, i), true) })] : []))));
+    ...(list.length > 1 ? [make('button', { type: 'button', textContent: '앞으로', disabled: !i, onclick: () => change(moveFile(work, i, -1), true) }), make('button', { type: 'button', textContent: '뒤로', disabled: i === list.length - 1, onclick: () => change(moveFile(work, i, 1), true) }), make('button', { type: 'button', textContent: '빼기', onclick: () => change(dropFile(work, i), true) }), make('label', { className: 'pt-choice' }, make('input', { type: 'checkbox', checked: work.clean.includes(f.key), onchange: (e) => setClean([f.key], e.target.checked) }), '잡음 줄이기')] : []))));
   $('joinBox').hidden = list.length < 2;
   for (const k of ['level', 'fadeIn', 'fadeOut', 'join']) $(k).value = work[k];
-  $('clean').checked = work.clean;
+  const keys = [...new Set(list.map((f) => f.key))];
+  $('clean').checked = keys.length > 0 && keys.every((k) => work.clean.includes(k));
+  $('raw').hidden = !work.clean.length;
+  root.classList.toggle('is-join', job === 'join');
   $('undo').disabled = !past.length;
   showRange();
   if (at > timeline(work).total) at = 0;
@@ -80,14 +85,16 @@ function undo() {
   render(true);
   pick(was.range);
 }
+const setClean = (keys, on) => change({ ...work, clean: [...work.clean.filter((k) => !keys.includes(k)), ...(on ? keys : [])] });
 function halt() { player.stop(); $('listen').textContent = '듣기'; }
-async function play() {
+/** raw: 잡음 줄이기를 뺀 소리로 (견줘 보게) */
+async function play(raw = false) {
   if (player.playing) { halt(); return; }
   const { from, to } = chosen();
   const begin = at > from + 0.05 && at < to - 0.05 ? at : from;
-  if (work.clean && !(await busy('잡음 줄이는 부품을 받는 중', async () => { await quieter(); return true; }))) return;
+  if (!raw && work.clean.length && !(await busy('잡음 줄이는 부품을 받는 중', async () => { await quieter(); return true; }))) return;
   $('listen').textContent = '멈추기';
-  player.play(work, sourceOf, begin, to).catch((e) => { halt(); toast(reason(e), false, 8000); });
+  player.play(raw ? { ...work, clean: [] } : work, sourceOf, begin, to).catch((e) => { halt(); toast(reason(e), false, 8000); });
 }
 const replay = () => { if (player.playing) { halt(); play(); } };
 
@@ -116,7 +123,7 @@ async function add(list) {
   const next = { ...work, parts: [...work.parts, ...parts] };
   if (timeline(next).total > LONGEST) { toast('모두 더해 네 시간까지만 돼요', false, 7000); return; }
   if (first) {
-    work = { ...next, ...{ ring: { fadeOut: 2, level: 'loud' }, clear: { clean: true, level: 'even' }, join: { level: parts.length > 1 ? 'even' : 'keep' } }[job] };
+    work = { ...next, ...{ ring: { fadeOut: 2, level: 'loud' }, clear: { clean: parts.map((p) => p.key), level: 'even' }, join: { level: parts.length > 1 ? 'even' : 'keep' } }[job] };
     [past, at, saved] = [[], 0, true];
     $('start').hidden = true;
     $('work').hidden = $('bar').hidden = false;
@@ -125,6 +132,7 @@ async function add(list) {
     root.scrollIntoView({ block: 'start' });
     return;
   }
+  if (job === 'clear') next.clean = [...work.clean, ...parts.map((p) => p.key)];
   change(next, true);
 }
 /** 가장 소리가 큰 곳 (노래면 대개 후렴) */
@@ -154,7 +162,7 @@ function askSave() {
   const size = (kind) => fileSize(weightOf(kind, to - from));
   askOptions({ name: '파일로 저장', hint: job === 'ring' && isApple ? (to - from >= 29.95 ? '아이폰에 바로 넣으려면 30초보다 짧아야 해요. ' : '') + '받은 파일을 파일 앱에서 열고 공유 단추를 눌러 "벨소리로 사용"을 고르세요 (iOS 26부터)' : '', button: '만들기', fields: [
     ...(isWhole() ? [] : [{ name: 'what', type: 'radio', label: '무엇을', start: 'part', options: [['part', `고른 곳만 (${length(to - from)})`], ['all', `전체 (${length(total)})`]] }]),
-    { name: 'kind', type: 'radio', label: '형식', start: 'mp3', options: [['mp3', `MP3: 어디서나 열림 (약 ${size('mp3')})`], ['m4a', 'M4A: 아이폰·맥'], ['wav', `WAV: 편집용, 큼 (약 ${size('wav')})`], ['m4r', 'M4R: 컴퓨터로 옮겨 넣는 아이폰 벨소리']] },
+    { name: 'kind', type: 'radio', label: '형식', start: 'mp3', options: [['mp3', `MP3: 어디서나 열림 (약 ${size('mp3')})`], ['small', `작은 MP3: 강의·회의 녹음용 (약 ${size('small')})`], ['m4a', `M4A: 아이폰·맥 (약 ${size('m4a')})`], ['wav', `WAV: 편집용, 큼 (약 ${size('wav')})`], ['m4r', 'M4R: 컴퓨터로 옮겨 넣는 아이폰 벨소리']] },
   ] }, save);
 }
 async function save({ what, kind }) {
@@ -162,23 +170,24 @@ async function save({ what, kind }) {
   const part = what === 'part' ? keepRange(work, from, to) : work;
   const seconds = timeline(part).total;
   if (kind === 'm4r' && seconds > 40.5) { toast('아이폰 벨소리는 40초까지예요. 30초 안쪽으로 골라 주세요', false, 7000); return; }
-  if (work.clean && !(await busy('잡음 줄이는 부품을 받는 중', async () => { await quieter(); return true; }))) return;
+  if (work.clean.length && !(await busy('잡음 줄이는 부품을 받는 중', async () => { await quieter(); return true; }))) return;
   const first = sourceOf(files(part)[0].key).name;
-  const name = `${safeName(first)}${{ ring: '_벨소리', join: files(part).length > 1 ? '_합침' : '', clear: '_또렷하게' }[job] ?? (what === 'part' ? '_자름' : '_편집')}`;
+  const name = `${safeName(first)}${{ ring: '_벨소리', join: files(part).length > 1 ? '_합침' : '', clear: part.clean.length ? '_또렷하게' : undefined, pull: what === 'part' ? undefined : '' }[job] ?? (what === 'part' ? '_자름' : past.length ? '_편집' : '')}`;
   const blob = await long('파일을 만드는 중', (watch) => saveSound(part, sourceOf, { kind, title: first }, watch));
   if (!blob) return;
   saved = true;
-  showResult([{ name: `${name}.${kind}`, blob, note: `${length(seconds)}, ${fileSize(blob.size)}` }]);
+  showResult([{ name: `${name}.${KINDS[kind].ext}`, blob, note: `${length(seconds)}, ${fileSize(blob.size)}` }]);
 }
 
 /* ---------- 이벤트 ---------- */
 setupUi({ undo });
-setupWave({ seek(t) { at = t; playhead(t); if (player.playing) { const { from, to } = chosen(); if (t < from || t > to) pick({ from: 0, to: seen().total }); halt(); play(); } }, change: showRange, picked(edge) { at = edge === 'to' ? Math.max(chosen().from, chosen().to - 3) : chosen().from; playhead(at); replay(); } });
+setupWave({ seek(t) { at = t; playhead(t); if (player.playing) { const { from, to } = chosen(); if (t < from || t > to) pick({ from: 0, to: seen().total }); halt(); play(); } }, change: showRange, picked(edge) { at = edge === 'to' && player.playing ? Math.max(chosen().from, chosen().to - 3) : chosen().from; playhead(at); replay(); } });
 let adding = false;
 for (const b of root.querySelectorAll('[data-start]')) b.addEventListener('click', () => { adding = false; job = b.dataset.start; $('files').click(); });
 $('more').addEventListener('click', () => { adding = true; $('files').click(); });
 $('files').addEventListener('change', () => { const list = [...$('files').files]; $('files').value = ''; if (!list.length) return; if (!adding) reset(); add(list); });
-$('listen').addEventListener('click', play);
+$('listen').addEventListener('click', () => play());
+$('raw').addEventListener('click', () => { halt(); play(true); });
 $('keep').addEventListener('click', () => { const { from, to } = chosen(); at = 0; change(keepRange(work, from, to), true); toast('고른 곳만 남겼어요', true); });
 $('cut').addEventListener('click', () => { const { from, to } = chosen(); at = Math.max(0, from - 2); change(cutRange(work, from, to), true); toast('고른 곳을 지웠어요. 들어 보세요', true); });
 $('all').addEventListener('click', () => { halt(); pick({ from: 0, to: seen().total }); at = 0; playhead(0); });
@@ -200,24 +209,24 @@ function quietOf() {
 }
 for (const k of ['level', 'join']) $(k).addEventListener('change', () => change({ ...work, [k]: $(k).value }));
 for (const k of ['fadeIn', 'fadeOut']) $(k).addEventListener('change', () => change({ ...work, [k]: Number($(k).value) }));
-$('clean').addEventListener('change', () => change({ ...work, clean: $('clean').checked }));
+$('clean').addEventListener('change', () => setClean([...new Set(work.parts.map((p) => p.key))], $('clean').checked));
 $('closer').addEventListener('click', () => { const { from, to } = chosen(); zoom(true, at > from && at < to ? at : from); showRange(); playhead(at); });
 $('farther').addEventListener('click', () => { const { a, b } = seen(); zoom(false, (a + b) / 2); showRange(); playhead(at); });
 $('scroll').addEventListener('input', () => { const { a, b, total } = seen(); look(Number($('scroll').value) * (total - (b - a))); playhead(at); });
 for (const b of root.querySelectorAll('[data-step]')) {
   const [edge, step] = b.dataset.step.split(' ');
-  b.addEventListener('click', () => pick({ [edge]: chosen()[edge] + Number(step) }, edge));
+  b.addEventListener('click', () => { pick({ [edge]: chosen()[edge] + Number(step) }, edge); reveal(edge); showRange(); });
 }
 for (const id of ['from', 'to']) {
   $(id).addEventListener('focus', () => $(id).select());
   $(id).addEventListener('keydown', (e) => { if (e.key === 'Enter') $(id).blur(); });
   $(id).addEventListener('input', () => { const t = readTime($(id).value); const { from, to } = chosen(); if (t !== null && (id === 'from' ? t < to : t > from)) pick({ [id]: t }, id); });
-  $(id).addEventListener('blur', () => { const t = readTime($(id).value); if (t === null) toast('시간은 1:23처럼 적어 주세요'); else if (Math.abs(t - chosen()[id]) >= 0.05) { pick({ [id]: t }, id); at = chosen().from; playhead(at); } showRange(); });
+  $(id).addEventListener('blur', () => { const t = readTime($(id).value); const { from, to } = chosen(); if (t === null) toast('시간은 1:23처럼 적어 주세요'); else if (id === 'from' ? t >= to : t <= from) toast(id === 'from' ? `시작은 끝(${clock(to)})보다 앞이어야 해요` : `끝은 시작(${clock(from)})보다 뒤여야 해요`); else if (Math.abs(t - chosen()[id]) >= 0.05) { pick({ [id]: t }, id); reveal(id); at = chosen().from; playhead(at); } showRange(); });
 }
 $('home').addEventListener('click', goHome);
 $('back').addEventListener('click', () => { $('start').hidden = true; $('work').hidden = $('bar').hidden = false; render(); root.scrollIntoView({ block: 'start' }); });
 $('save').addEventListener('click', askSave);
-addEventListener('keydown', (e) => { if (e.key === ' ' && !$('work').hidden && !e.target.closest('button,input,select,summary,dialog')) { e.preventDefault(); play(); } });
+addEventListener('keydown', (e) => { if (e.key === ' ' && !$('work').hidden && (e.target.dataset?.edge || !e.target.closest('button,input,select,summary,dialog'))) { e.preventDefault(); play(); } });
 if (matchMedia('(pointer:coarse)').matches) root.querySelector('.sn-drop').hidden = true;
 const hasFiles = (e) => e.dataTransfer?.types.includes('Files');
 addEventListener('dragover', (e) => { if (hasFiles(e)) { e.preventDefault(); root.classList.add('is-over'); } });

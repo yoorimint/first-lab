@@ -139,6 +139,7 @@ export function showResult(files, { save = false } = {}) {
   mainButton(asText ? 'doneCopy' : photos && touch ? 'doneShare' : touch && !$('doneEach').hidden ? 'doneEach' : 'doneSave');
   $('doneMore').hidden = !on.more || file.blob.type !== 'application/pdf' || file.closed;
   $('doneInApp').hidden = !isInApp();
+  $('done').classList.remove('is-saved');
   $('done').showModal();
   $('doneText').setSelectionRange(0, 0);
   $('doneText').scrollTop = 0;
@@ -174,6 +175,7 @@ function saved(files) {
   $('doneTitle').textContent = '저장했어요';
   $('donePlace').textContent = savedPlace();
   $('doneSave').textContent = results[0].pieces ? (files === results ? '묶음 다시 저장하기' : saveWord(results[0])) : '다시 저장하기';
+  $('done').classList.add('is-saved'); // 저장 단추는 제자리에: 닫으려다 또 저장하지 않게
   mainButton('doneClose'); // 저장 단추가 여전히 크면 저장이 안 된 줄 앎
 }
 

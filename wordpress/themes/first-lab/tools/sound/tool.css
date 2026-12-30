@@ -11,8 +11,8 @@
 .sn-wave [data-edge=to]::before{inset:-4px -18px -4px 0}
 .pt .sn-wave [data-edge=from]{left:var(--from);margin-left:-24px;border-radius:6px 0 0 6px}
 .pt .sn-wave [data-edge=to]{left:var(--to);border-radius:0 6px 6px 0}
-.pt .sn-wave .is-out{display:none}
-.pt #scroll{display:block;width:calc(100% - 48px);height:34px;margin:2px 24px 0;accent-color:var(--ink)}
+.pt .sn-wave .is-out{opacity:0;pointer-events:none} /* 화면 밖이어도 Tab 으로는 갈 수 있게 */
+.pt #scroll{display:block;width:calc(100% - 48px);height:34px;margin:8px 24px 0;accent-color:var(--ink)}
 .sn-row{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;padding:8px 0}
 .pt .sn-row label{display:inline-flex;gap:8px;align-items:center;font-size:15px}
 .pt .sn-row select{width:auto;max-width:100%;margin:0}
@@ -24,7 +24,8 @@
 .sn-more{display:grid;grid-template-columns:1fr 1fr;gap:24px 32px;padding-top:18px}
 .pt .sn-title{margin:0 0 6px;padding:0 0 6px;border:0;border-bottom:2px solid var(--ink);font-size:18px;line-height:1.35;font-weight:700}
 .pt .sn-files{margin:0;padding:0;list-style:none}
-.pt.sn .sn-files li{display:flex;gap:8px;align-items:center;margin:0;padding:6px 0;border-bottom:1px solid var(--line)}
+.pt.sn.is-join #fileBox{order:-1}
+.pt.sn .sn-files li{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:0;padding:6px 0;border-bottom:1px solid var(--line)}
 .sn-files b{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600}
 .sn-files span{color:var(--soft);white-space:nowrap}
 .pt .sn-files button{flex:none;width:auto;min-width:58px;padding:6px 8px;font-size:14px}

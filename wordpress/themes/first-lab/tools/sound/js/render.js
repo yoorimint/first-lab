@@ -1,5 +1,6 @@
 // 소리 만들기: 조각들을 이어 몇 초씩 내놓음. 듣기와 저장이 같이 씀 (그래서 들은 대로 저장됨)
 import { media } from '../../video/js/libs.js';
+import { resample } from '../../video/js/resample.js';
 import { valueAt } from '../../film/js/plan.js';
 import { quieter } from './libs.js';
 import { envelope, gainOf, loudness, timeline } from './plan.js';
@@ -8,13 +9,11 @@ export const RATE = 48000;
 const FRAME = 480; // RNNoise 가 한 번에 듣는 양
 const WARM = 0.5; // 잡음을 익히게 앞에서 미리 들려주는 길이(초)
 const EDGE = 0.05; // 다시 재는(리샘플) 이음매를 없애려고 앞뒤로 더 읽는 길이(초)
-const Offline = window.OfflineAudioContext ?? window.webkitOfflineAudioContext;
 
 /** 파일의 [from, to) 초 → [왼쪽, 오른쪽] (RATE). 없는 곳은 조용함 */
 async function pull({ track, start }, from, to) {
   const { AudioBufferSink } = await media();
   const length = Math.max(1, Math.round((to - from) * RATE));
-  const context = new Offline(2, length, RATE);
   const begin = Math.max(0, from - EDGE);
   let whole = null;
   for await (const { buffer, timestamp } of new AudioBufferSink(track).buffers(start + begin, start + to + EDGE)) {
@@ -26,11 +25,9 @@ async function pull({ track, start }, from, to) {
     for (let c = 0; c < whole.numberOfChannels; c += 1) whole.copyToChannel(buffer.getChannelData(c).subarray(skip, skip + whole.length - put), c, put);
   }
   if (!whole) return [new Float32Array(length), new Float32Array(length)];
-  const node = new AudioBufferSourceNode(context, { buffer: whole });
-  node.connect(context.destination);
-  node.start(Math.max(0, begin - from), Math.max(0, from - begin));
-  const out = await context.startRendering();
-  return [out.getChannelData(0), out.getChannelData(1)];
+  const lines = Array.from({ length: whole.numberOfChannels }, (_, c) => whole.getChannelData(c));
+  const [left, right = left.slice()] = resample(lines, whole.sampleRate, RATE, (from - begin) * whole.sampleRate, length);
+  return [left, right];
 }
 
 /** 이어서 부르면 앞의 상태를 이어 쓰는 잡음 줄이개. 모델은 480점 늦게 내놓으므로 그만큼 더 읽어 맞춤 */
@@ -69,8 +66,7 @@ async function cleaner(source) {
 
 /** 넘치는 소리를 부드럽게 눌러 줌 (앞을 조금 미리 보고). 처음 LOOK 점은 늦게 나옴 */
 const LOOK = 240;
-const TOP = 0.97;
-function limiter() {
+function limiter(TOP) {
   const hold = [new Float32Array(LOOK), new Float32Array(LOOK)];
   let [gain, first] = [1, true];
   return ([left, right], last) => {
@@ -103,7 +99,7 @@ export async function* render(work, sourceOf, { from = 0, chunk = 5 } = {}) {
   const { spans, total } = timeline(work);
   const whole = envelope(work, total);
   const cleaners = new Map();
-  const press = limiter();
+  const press = limiter(work.level === 'even' ? 0.89 : 0.97); // 고르게 맞출 때는 유튜브·팟캐스트가 권하는 1dB 를 비움
   try {
     for (let a = from; a < total - 1e-6; a += chunk) {
       const b = Math.min(total, a + chunk);
@@ -115,9 +111,10 @@ export async function* render(work, sourceOf, { from = 0, chunk = 5 } = {}) {
         const source = sourceOf(part.key);
         const line = loudness(span, spans[i + 1], gainOf(work.level, source.loud));
         const [x, y] = [Math.max(a, start), Math.min(b, end)];
-        if (work.clean && !cleaners.has(part.id)) cleaners.set(part.id, await cleaner(source));
+        const noisy = work.clean.includes(part.key);
+        if (noisy && !cleaners.has(part.id)) cleaners.set(part.id, await cleaner(source));
         const [p, q] = [part.from + x - start, part.from + y - start];
-        const sound = work.clean ? await cleaners.get(part.id).pull(p, q) : await pull(source, p, q);
+        const sound = noisy ? await cleaners.get(part.id).pull(p, q) : await pull(source, p, q);
         const put = Math.round((x - a) * RATE);
         add(out, sound, put, a, line);
       }
@@ -141,8 +138,9 @@ function shape(out, a, line) {
     for (let k = 0; k < STEP && i + k < out[0].length; k += 1) { const g = v + ((w - v) * k) / STEP; out[0][i + k] *= g; out[1][i + k] *= g; }
   }
 }
-export function toBuffer([left, right]) {
-  const buffer = new AudioBuffer({ length: Math.max(1, left.length), numberOfChannels: 2, sampleRate: RATE });
+export function toBuffer([left, right], mono = false) {
+  const buffer = new AudioBuffer({ length: Math.max(1, left.length), numberOfChannels: mono ? 1 : 2, sampleRate: RATE });
+  if (mono) { buffer.copyToChannel(left.map((v, i) => (v + right[i]) / 2), 0); return buffer; }
   buffer.copyToChannel(left, 0);
   buffer.copyToChannel(right, 1);
   return buffer;

@@ -1,6 +1,7 @@
 // 소리 섞기: 장면들의 소리 + 배경 음악 → 몇 초씩 끊어서 (긴 영상도 메모리를 조금만 씀)
 import { squeeze } from '../../voice/js/sound.js';
 import { media } from '../../video/js/libs.js';
+import { toRate } from '../../video/js/resample.js';
 import { both, loudness, musicLoudness, turnOf, valueAt } from './plan.js';
 
 export const RATE = 48000;
@@ -19,7 +20,7 @@ async function read(track, start, from, to) {
     const [skip, put] = [Math.max(0, -at), Math.max(0, at)];
     for (let c = 0; c < out.numberOfChannels; c += 1) if (put < out.length && skip < buffer.length) out.copyToChannel(buffer.getChannelData(Math.min(c, buffer.numberOfChannels - 1)).subarray(skip, skip + out.length - put), c, put);
   }
-  return out;
+  return toRate(out, RATE);
 }
 
 /** 빠르기를 바꾼 장면은 통째로 만들어 둠 (높이는 그대로) */
@@ -54,7 +55,8 @@ export async function* mix(film, line, sourceOf) {
       for (const [t, v] of line) if (t > a) gain.gain.linearRampToValueAtTime(t > b ? valueAt(line, b) : v, Math.min(t, b) - a);
       const node = new AudioBufferSourceNode(context, { buffer });
       node.connect(gain).connect(context.destination);
-      node.start(Math.max(0, begin - a), Math.max(0, offset), long);
+      const onDot = (t) => Math.round(Math.max(0, t) * RATE) / RATE; // 점과 점 사이에서 시작하면 높은 소리가 깎임
+      node.start(onDot(begin - a), onDot(offset), long);
     };
     for (const [i, span] of spans.entries()) {
       const { clip, start, end } = span;

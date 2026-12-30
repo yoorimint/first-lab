@@ -110,7 +110,7 @@ const TESTS = {
       await begin(page, [file]);
       const key = path.basename(file)[0];
       check(`${name} 길이`, near(await lengthOf(page), SOURCE[key].seconds, 0.12), await lengthOf(page));
-      for (const kind of ['wav', 'mp3', 'm4a', 'm4r']) same(`${name} → ${kind}`, (await save(page, { kind })).file, workOf([[key]]));
+      for (const kind of ['wav', 'mp3', 'small', 'm4a', 'm4r']) same(`${name} → ${kind}`, (await save(page, { kind })).file, workOf([[key]]));
       await page.context().close();
     }
   },
@@ -176,7 +176,13 @@ const TESTS = {
     check('크게 보기', await page.isVisible('#scroll') && await page.isVisible('#farther'));
     await page.evaluate(() => { const s = document.querySelector('#scroll'); s.value = 0; s.dispatchEvent(new Event('input')); });
     await page.screenshot({ path: at('크게.png') });
+    const seenTo = () => page.evaluate(() => Number(document.querySelector('#scroll').value));
+    const before = await seenTo();
+    const grip = await page.locator('#wave [data-edge=to]').boundingBox(); const area = await page.locator('#wave').boundingBox();
+    if (grip) { await page.mouse.move(grip.x + 8, grip.y + 60); await page.mouse.down(); await page.mouse.move(area.x + area.width + 10, grip.y + 60, { steps: 5 }); await page.waitForTimeout(500); await page.mouse.up(); check('놓으면 손잡이가 화면 안에 있음', await page.locator('#wave [data-edge=to]:not(.is-out)').count() === 1); check('크게 본 채로 끝까지 끌면 그림이 따라감', await seenTo() > before && await value('to') > 6, `${before} ${await seenTo()} ${await value('to')}`); await page.fill('#to', '6'); await page.press('#to', 'Enter'); }
     for (let i = 0; i < 6 && await page.isVisible('#farther'); i += 1) await page.click('#farther');
+    await page.fill('#to', '3'); await page.press('#to', 'Enter');
+    check('끝을 시작보다 앞으로 적으면 알리고 그대로 둠', (await page.innerText('#toast')).includes('끝은 시작') && await value('to') === 6 && await value('from') === 4, `${await value('from')} ${await value('to')}`);
     check('작게 보기로 전체', !(await page.isVisible('#scroll')));
     check('보기만 바꾸면 고른 곳은 그대로', await value('from') === 4 && await value('to') === 6);
     const time = () => page.evaluate(() => parseFloat(document.querySelector('#wave').style.getPropertyValue('--now')) / 10);
@@ -241,6 +247,28 @@ const TESTS = {
       check(`잡음 줄이기 ${name}: 말은 남음`, 10 * Math.log10(mean(talk)) > -3, 10 * Math.log10(mean(talk)));
     }
     check('말소리 길이', long > 5);
+    await page.click('#raw'); await page.waitForTimeout(600);
+    check('원래 소리 듣기', (await page.textContent('#listen')) === '멈추기'); await page.click('#listen');
+    await page.uncheck('#clean');
+    check('끄면 안내와 단추도 바뀜', await page.isHidden('#raw') && !(await page.innerText('#hint')).includes('잡음'), await page.innerText('#hint'));
+    const off = await save(page); check('끄고 저장하면 이름에 또렷하게가 없음', !off.name.includes('또렷하게'), off.name);
+    await page.context().close();
+    // 말 뒤에 노래: 말만 잡음을 줄이면 노래는 그대로여야 함
+    const two = await open(browser);
+    await begin(two, [noisy, F.wav], 'join');
+    await two.selectOption('#level', 'keep');
+    await two.locator('#soundList li').first().getByText('잡음 줄이기').click();
+    check('파일 하나만 켜면 전체 칸은 꺼져 있음', !(await two.isChecked('#clean')));
+    const mixed = decode((await save(two)).file); const speech = clear.length;
+    const heard = [1.5, 4.5, 8.5].map((t) => hear(mixed, speech / RATE + t));
+    check('뒤의 노래는 그대로', heard.every((h, i) => near(h.hz, pitch('a', [1.5, 4.5, 8.5][i]), 6) && near(h.loud, 0.3, 0.02)), JSON.stringify(heard));
+    let hush = 0; let n = 0; for (let i = RATE; i + 2400 < speech; i += 2400) if (loudAt(clear, i) < 1e-7) { hush += loudAt(mixed, i); n += 1; }
+    if (n > 3) check('앞의 말은 잡음이 줄음', 10 * Math.log10(hush / n / 3e-4) < -20, 10 * Math.log10(hush / n / 3e-4));
+    await two.context().close();
+    const film = await open(browser);
+    await begin(film, [F.movie], 'pull');
+    const pulled = await save(film, { kind: 'mp3' });
+    check('동영상에서 소리 꺼내기', pulled.name === 'b영상.mp3' && near(decode(pulled.file).length / RATE, 6, 0.1), pulled.name);
   },
   /** 드문 파일 */
   async files(browser) {
@@ -258,6 +286,13 @@ const TESTS = {
       check(`${name} 파일과 멀쩡한 파일`, await page.isVisible('#work') && near(await lengthOf(page), 6, 0.1));
       await page.context().close();
     }
+    const high = Buffer.from(Float32Array.from({ length: 44100 * 4 }, (_, i) => 0.3 * Math.sin((2 * Math.PI * 16000 * i) / 44100)).buffer);
+    const ring = await open(browser);
+    await begin(ring, [make('높은 소리.wav', high)]);
+    await ring.selectOption('#level', 'keep');
+    const kept = hear(decode((await save(ring)).file), 2);
+    check('아주 높은 소리도 안 깎임', near(kept.loud, 0.3, 0.01) && near(kept.hz, 16000, 20), JSON.stringify(kept));
+    await ring.context().close();
     const short = await open(browser);
     await begin(short, [write('잘린.mp3', mp3.subarray(0, Math.round(mp3.length * 0.55)))]);
     check('뒤가 잘린 파일은 읽은 데까지', near(await lengthOf(short), 5.5, 0.3), await lengthOf(short));

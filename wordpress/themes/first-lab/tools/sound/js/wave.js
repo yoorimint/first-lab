@@ -1,5 +1,6 @@
 // 파형: 소리 크기를 그리고, 끌어서 고른 곳을 정함
 import { valueAt } from '../../film/js/plan.js';
+import { clock } from '../../video/js/plan.js';
 import { envelope, loudness, timeline } from './plan.js';
 import { PEAKS } from './source.js';
 
@@ -27,6 +28,22 @@ function peakBetween(x, y) {
   }
   return Math.min(1, top * valueAt(shape.whole, (x + y) / 2));
 }
+/** 아래쪽 시간 눈금. 글자가 겹치지 않는 간격으로 */
+const STEPS = [0.1, 0.2, 0.5, 1, 2, 5, 10, 15, 30, 60, 120, 300, 600, 1200, 1800, 3600];
+function drawRuler(ctx, w, h, at) {
+  const step = STEPS.find((s) => (s / (view.b - view.a)) * w >= 64) ?? 7200;
+  ctx.font = '12px Pretendard, sans-serif';
+  for (let n = Math.ceil(view.a / step); n * step <= view.b; n += 1) {
+    const x = at(n * step);
+    const text = step < 1 ? clock(n * step) : clock(n * step).replace(/\.0$/, '');
+    if (x + ctx.measureText(text).width + 6 > w) break;
+    ctx.fillStyle = 'rgba(255,255,255,.8)';
+    ctx.fillRect(x, h - 17, ctx.measureText(text).width + 7, 17);
+    ctx.fillStyle = '#5b606b';
+    ctx.fillRect(x, h - 17, 1, 17);
+    ctx.fillText(text, x + 4, h - 4);
+  }
+}
 function draw() {
   const canvas = $('picture');
   const { clientWidth: w, clientHeight: h } = canvas;
@@ -46,6 +63,7 @@ function draw() {
     ctx.fillStyle = t >= range.from - 1e-6 && t < range.to ? '#1746b8' : '#a9b1c0';
     ctx.fillRect(x, (h - tall) / 2, wide - 1, tall);
   }
+  drawRuler(ctx, w, h, at);
   ctx.fillStyle = '#5b606b';
   for (const { start } of shape.spans.slice(1)) if (start > view.a && start < view.b) ctx.fillRect(at(start), 0, 1, h);
   ctx.font = '600 12px Pretendard, sans-serif';
@@ -97,6 +115,11 @@ export function zoom(more, center) {
   look(center - long / 2, long);
 }
 export function look(a, long = view.b - view.a) { const start = clamp(a, 0, total - long); view = { a: start, b: start + long }; draw(); }
+/** 크게 본 채로 손잡이가 화면 밖에 있으면 그쪽으로 넘김 */
+export function reveal(edge) {
+  const [t, long] = [range[edge], view.b - view.a];
+  if (t < view.a - 0.001 || t > view.b + 0.001) look(t - long * (edge === 'from' ? 0.2 : 0.8));
+}
 export const seen = () => ({ ...view, total });
 export function playhead(t) {
   const inside = t >= view.a && t <= view.b;
@@ -117,7 +140,12 @@ export function setupWave(hooks) {
     let dragged = false;
     const gap = edge ? range[edge] - begin : 0; // 손잡이 가운데가 아닌 곳을 잡아도 튀지 않게
     if (edge) e.target.closest('[data-edge]').focus({ preventScroll: true });
+    let [last, roll] = [e, 0];
+    /** 크게 본 채로 끝까지 끌면 그림이 따라 넘어감 */
+    const push = () => { const box = wave.getBoundingClientRect(); const x = (last.clientX - box.left) / box.width; const way = x > 0.985 ? 1 : x < 0.015 ? -1 : 0; if (dragged && way && zoomed()) { look(view.a + way * (view.b - view.a) * 0.03); move(last); } };
+    if (zoomed()) roll = setInterval(push, 60);
     const move = (m) => {
+      last = m;
       if (!dragged && Math.abs(m.clientX - x) < 5) return;
       dragged = true;
       const near = (8 / wave.clientWidth) * (view.b - view.a);
@@ -125,7 +153,7 @@ export function setupWave(hooks) {
       if (t < near) t = 0; else if (t > total - near) t = total;
       if (edge) pick({ [edge]: t }, edge); else pick({ from: Math.min(begin, t), to: Math.max(begin, t) });
     };
-    const done = () => { wave.removeEventListener('pointermove', move); for (const n of ['pointerup', 'pointercancel']) wave.removeEventListener(n, done); if (!dragged && !edge) on.seek(clamp(begin, 0, total)); else if (dragged) on.picked(edge); };
+    const done = () => { clearInterval(roll); wave.removeEventListener('pointermove', move); for (const n of ['pointerup', 'pointercancel']) wave.removeEventListener(n, done); if (!dragged && !edge) on.seek(clamp(begin, 0, total)); else if (dragged) { if (edge) reveal(edge); on.picked(edge); } };
     wave.addEventListener('pointermove', move);
     for (const n of ['pointerup', 'pointercancel']) wave.addEventListener(n, done);
   });
@@ -135,7 +163,9 @@ export function setupWave(hooks) {
     if (!edge || !step) return;
     e.preventDefault();
     pick({ [edge]: range[edge] + step }, edge);
+    reveal(edge);
     on.picked(edge);
   });
+  wave.addEventListener('focusin', (e) => { if (e.target.matches(':focus-visible') && e.target.dataset.edge) { reveal(e.target.dataset.edge); on.change(); } });
   new ResizeObserver(draw).observe($('picture'));
 }

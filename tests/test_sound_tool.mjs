@@ -72,3 +72,15 @@ test('크기 맞추기: 작은 녹음은 키우고 큰 것은 줄이되, 끝없�
   near(lufs([0.01, 0.01, 0.01, 0, 1e-9]), -0.691 - 20);
   assert.equal(lufs([0, 0]), -Infinity);
 });
+
+test('표본 수를 바꿔도 소리가 그대로 (높은 소리까지)', async () => {
+  const { resample } = await import(new URL('../wordpress/themes/first-lab/tools/video/js/resample.js', import.meta.url));
+  for (const [from, to] of [[44100, 48000], [22050, 48000], [16000, 48000], [96000, 48000], [48000, 44100]]) for (const share of [0.02, 0.4, 0.8]) {
+    const hz = (Math.min(from, to) / 2) * share;
+    const line = Float32Array.from({ length: from / 2 }, (_, i) => Math.sin((2 * Math.PI * hz * i) / from));
+    const [out] = resample([line], from, to, 0.25, Math.round(to / 2.5));
+    let [off, all] = [0, 0];
+    for (let n = 200; n < out.length - 200; n += 1) { const want = Math.sin(2 * Math.PI * hz * (0.25 / from + n / to)); off += (out[n] - want) ** 2; all += want ** 2; }
+    assert.ok(10 * Math.log10(off / all) < -50, `${from}→${to} ${hz}Hz ${10 * Math.log10(off / all)}`);
+  }
+});

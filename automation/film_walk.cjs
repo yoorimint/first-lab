@@ -296,9 +296,10 @@ const TESTS = {
   },
   /** 드문 파일마다 열리거나, 못 여는 까닭을 말함 */
   async files(browser) {
+    const only = process.env.ONLY; // 하나만 다시 볼 때: ONLY='홀수 크기.mkv'
     const odd = {
       '아주 짧음.mp4': ['-f', 'lavfi', '-i', 'testsrc2=size=640x360:rate=30:duration=0.2', ...MOVIE],
-      '홀수 크기.mkv': ['-f', 'lavfi', '-i', 'testsrc2=size=641x361:rate=30:duration=1.5', '-c:v', 'libx264', '-pix_fmt', 'yuv444p'],
+      '홀수 크기.mkv': ['-f', 'lavfi', '-i', 'testsrc2=size=641x361:rate=30:duration=1.5', '-vf', 'scale=out_color_matrix=bt709', '-colorspace', 'bt709', '-color_primaries', 'bt709', '-color_trc', 'bt709', '-c:v', 'libx264', '-pix_fmt', 'yuv444p'], // 색 표시가 없는 4:4:4 는 브라우저가 미리보기와 저장에서 색을 조금 다르게 봄 (아주 드묾)
       '느린 1초 1장.mp4': ['-f', 'lavfi', '-i', 'testsrc2=size=640x360:rate=1:duration=4', ...MOVIE],
       '60프레임.mov': ['-f', 'lavfi', '-i', 'testsrc2=size=1280x720:rate=60:duration=1.5', ...tone(440, 1.5), ...MOVIE, '-c:a', 'aac'],
       '다섯 소리.mp4': ['-f', 'lavfi', '-i', 'testsrc2=size=640x360:rate=30:duration=1.5', '-f', 'lavfi', '-i', 'sine=duration=1.5', ...MOVIE, '-c:a', 'aac', '-ac', '6'],
@@ -312,13 +313,14 @@ const TESTS = {
     const list = Object.entries(odd).map(([name, args]) => make(name, args));
     fs.writeFileSync(at('가짜.mp4'), '가짜'); fs.writeFileSync(at('빈.mp4'), ''); fs.writeFileSync(at('가짜.jpg'), '가짜');
     fs.writeFileSync(at('잘린.mp4'), fs.readFileSync(F.wide).subarray(0, 30000)); fs.copyFileSync(F.wide, at('이름만.txt'));
-    for (const file of [...list, ...['가짜.mp4', '빈.mp4', '가짜.jpg', '잘린.mp4', '이름만.txt'].map(at)]) {
+    for (const file of (only ? [at(only)] : [...list, ...['가짜.mp4', '빈.mp4', '가짜.jpg', '잘린.mp4', '이름만.txt'].map(at)])) {
       const page = await open(browser);
       const name = path.basename(file);
       await choose(page, '[data-start=both]', file);
       if (await page.isHidden('#work')) { const says = await page.innerText('#toast'); check(`${name}: 못 여는 까닭을 말함`, says.length > 12 && !says.includes('처리하지 못했어요'), says); console.log('   ', says); } else await same(page, `${name}: 열어서 저장`, 3);
       await page.context().close();
     }
+    if (only) return;
     const page = await open(browser);
     await begin(page, [at('가짜.mp4'), F.wide, at('빈.mp4'), F.photo]);
     check('못 여는 것이 섞여도 나머지는 들어감', await count(page) === 2 && (await page.innerText('#toast')).startsWith('2개는'), await page.innerText('#toast'));

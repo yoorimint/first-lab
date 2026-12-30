@@ -1,12 +1,12 @@
 // 소리 차례표: 어느 파일의 어디부터 어디까지를 차례로 잇는지 (화면 없이 검사하는 부분 — tests/test_sound_tool.mjs)
-// 작품(work) = { parts: [조각], join: 'none'|'gap'|'fade', fadeIn, fadeOut(초), level: 'keep'|'even'|'loud', clean: false|true }
+// 작품(work) = { parts: [조각], join: 'none'|'gap'|'fade', fadeIn, fadeOut(초), level: 'keep'|'even'|'loud', clean: [잡음을 줄일 파일의 key] }
 // 조각(part) = { id, key(어느 파일), from, to(초), volume }
 export const LEAST = 0.05; // 가장 짧은 조각(초)
 export const GAP = 1.5; // '사이를 띄우기'의 조용한 시간(초)
 const FADE = 2; // '겹쳐 잇기'의 겹치는 시간(초)
 const SOFT = 0.006; // 자른 자리에서 '톡' 소리가 나지 않게 살짝 줄이는 시간(초)
 
-export const NEW_WORK = { parts: [], join: 'none', fadeIn: 0, fadeOut: 0, level: 'keep', clean: false };
+export const NEW_WORK = { parts: [], join: 'none', fadeIn: 0, fadeOut: 0, level: 'keep', clean: [] };
 let count = 0;
 export const newPart = (key, seconds, from = 0) => ({ id: `${Date.now().toString(36)}-${(count += 1)}`, key, from, to: seconds, volume: 1 });
 const long = (p) => p.to - p.from;
@@ -112,6 +112,6 @@ export function lufs(blocks) {
 }
 
 /* ---------- 저장 ---------- */
-export const KINDS = { mp3: { ext: 'mp3', bits: 192e3 }, m4a: { ext: 'm4a', bits: 192e3 }, wav: { ext: 'wav', bits: 1411e3 }, m4r: { ext: 'm4r', bits: 192e3 } };
+export const KINDS = { mp3: { ext: 'mp3', bits: 192e3 }, small: { ext: 'mp3', bits: 64e3, mono: true }, m4a: { ext: 'm4a', bits: 192e3 }, wav: { ext: 'wav', bits: 1536e3 }, m4r: { ext: 'm4r', bits: 192e3 } };
 export const weightOf = (kind, seconds) => (KINDS[kind].bits * seconds) / 8;
 export const RING = 29; // 벨소리로 고르는 길이(초). 아이폰은 30초보다 짧아야 바로 벨소리로 정할 수 있음
