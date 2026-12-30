@@ -1,5 +1,5 @@
 // 소리·동영상 파일 → 모델이 듣는 소리(한 줄, 초당 16000점)를 조금씩
-import { media } from '../../video/js/libs.js';
+import { media, readyToHear } from '../../video/js/libs.js';
 import { RATE } from './hear.js';
 
 export const LONGEST = 3 * 3600; // 초
@@ -79,6 +79,7 @@ export async function openSource(file) {
     if (!track) throw new Error(picture ? NO_SOUND : whyNot(file));
   }
   if (seconds > LONGEST) throw new Error(`${LONGEST / 3600}시간까지만 돼요. 녹음 앱이나 동영상 도구에서 나눈 뒤 하나씩 넣어 주세요`);
+  if (track) await readyToHear(track);
   if (track && await track.canDecode().catch(() => false)) return { seconds: seconds - start, picture, chunks: () => bit(track, start) };
   if (file.size > WHOLE * 1e6) throw new Error('이 브라우저에서 열기에는 파일이 너무 커요. 크롬을 최신으로 바꿔 열어 주세요');
   let audio;

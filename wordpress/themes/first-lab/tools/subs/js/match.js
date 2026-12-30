@@ -54,7 +54,7 @@ function listener(voice, longest) {
     let top = 0;
     for (let i = 1; i < size; i++) if (mr[i] > mr[top]) top = i;
     let second = -Infinity;
-    const apart = 1 / step;
+    const apart = 5 / step; // 자막 몇 개 안에서 조금 움직인 것은 다른 자리로 안 침
     for (let i = 0; i < size; i++) { const far = Math.abs(i - top); if (Math.min(far, size - far) > apart && mr[i] > second) second = mr[i]; }
     return { shift: (top < length ? top : top - size) * step, score: mr[top] / scale, second: second / scale };
   };
@@ -84,6 +84,7 @@ function settle(cues, rate, shift, starts, near = NEAR) {
 const REACH = 90; // 앞뒤로 이만큼까지 (초)
 const GRID = 0.1;
 const COST = 5; // 밀림이 한 번 바뀔 때마다 치르는 값 (자막 열 개쯤이 더 잘 맞아야 바꿈)
+const FEW = 5;
 const LEAST = 10; // 한 토막에 있어야 하는 자막 수
 /** 자막마다 어디로 밀어야 잘 맞는지 보고, 몇 토막으로 나눠 밀지 정함 → [{ from: 자막 번호, shift }] */
 function pieces(cues, total, starts) {
@@ -113,51 +114,61 @@ function pieces(cues, total, starts) {
   for (let i = cues.length - 1; i >= 0; i--) { path[i] = k; k = back[i][k]; }
   const parts = [];
   path.forEach((lag, i) => { if (!i || lag !== path[i - 1]) parts.push({ from: i, shift: (lag - (lags - 1) / 2) * GRID }); });
-  return parts;
+  return { parts, points: Math.max(...score) };
+}
+/** 너무 짧은 토막은 앞에 붙임 */
+function join(parts, count) {
+  const out = [...parts];
+  const size = (i) => (out[i + 1]?.from ?? count) - out[i].from;
+  for (let small = 0; out.length > 1 && (small = out.findIndex((_, i) => size(i) < LEAST)) >= 0;) {
+    out.splice(small, 1);
+    if (!small) out[0].from = 0;
+  }
+  return out;
 }
 
+const whole = (shift) => [{ since: -Infinity, shift }];
+
 /**
- * voice: STEP 초마다 말소리일 가능성(0~1), cues: 자막 → { rate, parts: [{ from: 자막 번호, shift }], sure: 0~1 }
- * 새 시각 = 옛 시각 × rate + shift
+ * voice: STEP 초마다 말소리일 가능성(0~1), cues: 자막 → { rate, parts: [{ since: 이 시각의 자막부터, shift }], sure }
+ * 새 시각 = 옛 시각 × rate + shift. sure 는 다른 자리에 두었을 때보다 몇 배 잘 맞는지 (1 이면 아무 데나 둔 것과 같음)
  */
 export function match(voice, cues) {
-  const longest = Math.max(...cues.map(({ to }) => to)) * Math.max(...RATES);
-  const best = listener(voice, longest);
+  const best = listener(voice, Math.max(...cues.map(({ to }) => to)) * Math.max(...RATES) + REACH);
   const total = sums(voice);
   const starts = onsets(total);
-  const found = RATES.map((rate) => ({ rate, ...best(cues, rate) }));
+  const found = RATES.map((rate) => { const one = { rate, ...best(cues, rate) }; return { ...one, fine: settle(cues, rate, one.shift, starts) }; });
   const top = Math.max(...found.map(({ score }) => score));
-  const [winner] = found.filter(({ score }) => score > top - 0.02)
-    .map((one) => ({ ...one, fine: settle(cues, one.rate, one.shift, starts) }))
-    .sort((a, b) => b.fine.score + (b.rate === 1 ? 0.02 : 0) - a.fine.score - (a.rate === 1 ? 0.02 : 0));
-  const { rate, fine, score, second } = winner;
-  const moved = cues.map(({ from, to }) => ({ from: from * rate + fine.shift, to: to * rate + fine.shift }));
-  let parts = cues.length >= LEAST * 2 ? pieces(moved, total, starts) : [];
-  const size = (i) => (parts[i + 1]?.from ?? cues.length) - parts[i].from;
-  while (parts.length > 1) { // 너무 짧은 토막은 옆에 붙임
-    const small = parts.findIndex((_, i) => size(i) < LEAST);
-    if (small < 0) break;
-    parts.splice(small, 1);
-    if (!small) parts[0].from = 0;
+  const worth = ({ rate, fine }) => fine.score + (rate === 1 ? 0.02 : 0); // 비슷하면 빠르기는 그대로
+  const [winner] = found.filter(({ score }) => score > top - 0.02).sort((a, b) => worth(b) - worth(a));
+  const moved = ({ rate, fine }) => cues.map(({ from, to }) => ({ from: from * rate + fine.shift, to: to * rate + fine.shift }));
+
+  let answer = { rate: winner.rate, parts: whole(winner.fine.shift) };
+  if (cues.length >= LEAST * 2) {
+    // 중간이 밀린 자막은 빠르기가 다른 자막처럼 보이기도 해서, 빠르기 그대로인 쪽도 같이 재 봄
+    const tries = [...new Set([winner, found[0]])].map((one) => ({ one, now: moved(one) })).map((t) => ({ ...t, ...pieces(t.now, total, starts) }));
+    const { one, now, parts } = tries.reduce((a, b) => (b.points > a.points ? b : a));
+    const good = join(parts, cues.length);
+    answer = good.length === 1 && one === winner ? answer : { rate: one.rate, parts: good.map(({ from, shift }, i) => ({ since: i ? cues[from].from : -Infinity, shift: one.fine.shift + settle(now.slice(from, good[i + 1]?.from), 1, shift, starts, 0.6).shift })) };
   }
-  parts = parts.length > 1
-    ? parts.map(({ from, shift }, i) => ({ from, shift: fine.shift + settle(moved.slice(from, from + size(i)), 1, shift, starts, 0.6).shift }))
-    : [{ from: 0, shift: fine.shift }];
-  return { rate, parts, score, second, start: fine.score };
+  const now = moveAll(cues, answer);
+  const heard = now.filter(({ from }) => from < voice.length * STEP).length;
+  const { score, second } = best(now, 1);
+  return { ...answer, sure: heard < Math.min(FEW, cues.length / 2) ? 0 : score / Math.max(second, 0.01) }; // 몇 마디만 겹치면 우연히도 맞음 (중간에 끊긴 영상)
 }
 
 /** 맞춘 결과를 자막에 */
-export const moveAll = (cues, { rate, parts }) => cues.map((cue, i) => {
-  const { shift } = parts.findLast(({ from }) => from <= i);
+export const moveAll = (cues, { rate, parts }) => cues.map((cue) => {
+  const { shift } = parts.findLast(({ since }) => since <= cue.from);
   return { ...cue, from: cue.from * rate + shift, to: cue.to * rate + shift };
 }).filter(({ to }) => to > 0).map((cue) => ({ ...cue, from: Math.max(0, cue.from) }));
 
 /** 손으로 맞춘 두 곳 [{ was, now }] → 그 사이를 고르게 늘이거나 줄임. 한 곳이면 통째로 밂 */
 export function between(spots) {
   const [a, b] = [...spots].sort((p, q) => p.was - q.was);
-  if (!b || b.was - a.was < 1) return { rate: 1, parts: [{ from: 0, shift: a.now - a.was }] };
+  if (!b || b.was - a.was < 1) return { rate: 1, parts: whole(a.now - a.was) };
   const rate = (b.now - a.now) / (b.was - a.was);
-  return { rate, parts: [{ from: 0, shift: a.now - a.was * rate }] };
+  return { rate, parts: whole(a.now - a.was * rate) };
 }
 
 /** 두 자막을 한 자막으로: 둘째 말을 같은 때의 첫째 말 아래에. 짝이 없으면 따로 */

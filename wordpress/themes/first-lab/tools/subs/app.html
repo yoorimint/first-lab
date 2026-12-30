@@ -1,0 +1,52 @@
+<div class="pt sy alignfull" data-task="{type}">
+  <section id="start" class="pt-start" aria-label="할 일 고르기">
+    <div class="pt-hello">
+      <p class="pt-ask" id="askJob">자막을 어떻게 할까요?</p>
+      <p class="pt-cut" id="why" role="alert" hidden></p>
+      <div class="pt-quick" id="jobs" role="group" aria-labelledby="askJob">
+        <button type="button" data-job="auto"><b>싱크 자동으로 맞추기</b><span>영상 속 말소리를 듣고 맞춰요</span></button>
+        <button type="button" data-job="shift"><b>몇 초씩 당기고 늦추기</b><span>자막 파일만 있으면 돼요</span></button>
+        <button type="button" data-job="convert"><b>SMI·SRT 바꾸기</b><span>여러 개도 한꺼번에</span></button>
+        <button type="button" data-job="merge"><b>자막 두 개 합치기</b><span>한글과 영어를 같이 띄워요</span></button>
+        <button type="button" data-job="takeOut"><b>영상에서 자막 꺼내기</b><span>MKV 안에 든 자막</span></button>
+        <button type="button" id="trySample"><b>예시로 먼저 해 보기</b><span>3초 어긋난 요리 영상</span></button>
+      </div>
+      <div id="pair" class="sy-pair" hidden>
+        <button type="button" id="one"><b>1. 고르기</b><span></span></button>
+        <button type="button" id="two"><b>2. 고르기</b><span></span></button>
+        <p class="sy-note" id="pairNote"></p>
+        <button type="button" id="pairBack">다른 일 고르기</button>
+      </div>
+      <input type="file" id="file" hidden>
+    </div>
+    <noscript><p class="pt-say">자바스크립트를 켜야 쓸 수 있어요.</p></noscript>
+  </section>
+
+  <section id="work" class="pt-work" aria-label="자막 맞추기" hidden>
+    <div class="sy-desk">
+      <p class="sy-title" id="name"></p>
+      <p class="sy-state" id="state" role="status"></p>
+      <label class="sy-tongue" id="tongueBox" hidden>보고 고칠 자막<select id="tongue"></select></label>
+      <p class="pt-cut" id="noPlay" hidden></p>
+      <div class="sy-top">
+        <div class="sy-player" id="playerBox" hidden><video id="player" controls playsinline preload="metadata"></video><p id="over" class="sy-over" aria-hidden="true" hidden></p></div>
+        <div class="sy-nudge" role="group" aria-label="조금씩 옮기기">
+          <button type="button" data-by="-0.5">0.5초 빨리</button><button type="button" data-by="-0.1">0.1초 빨리</button><button type="button" data-by="0.1">0.1초 늦게</button><button type="button" data-by="0.5">0.5초 늦게</button>
+        </div>
+      </div>
+      <div class="sy-tools">
+        <button type="button" id="undo" hidden>되돌리기</button>
+        <button type="button" id="shift">몇 초 옮기기</button>
+        <button type="button" id="hand">직접 맞추기</button>
+        <button type="button" id="addFilm">영상 소리에 맞추기</button>
+        <button type="button" id="polish">자막 다듬기</button>
+      </div>
+      <ol class="sy-list" id="list"></ol>
+    </div>
+  </section>
+
+  <div id="bar" class="pt-bar" role="group" aria-label="저장" hidden>
+    <div id="mainBar"><button type="button" id="other">처음으로</button><button type="button" id="save" class="pt-main">저장하기</button></div>
+    <div id="handBar" hidden><p id="handSay"></p><button type="button" id="handEnd">그만하기</button></div>
+  </div>
+{ui}</div>

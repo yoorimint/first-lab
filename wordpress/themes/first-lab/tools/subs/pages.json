@@ -1,0 +1,22 @@
+{
+  "subtitle-sync": {
+    "type": "subs",
+    "uses": ["pdf"],
+    "group": "동영상·소리",
+    "title": "자막 싱크 맞추기 (SMI·SRT 변환·합치기)",
+    "menu": "자막 싱크 맞추기",
+    "short": "영상 속 말소리를 듣고 어긋난 자막을 맞춰요",
+    "seo_title": "자막 싱크 맞추기: 자동 싱크, SMI SRT 변환",
+    "description": "영상과 자막을 넣으면 말소리를 듣고 어긋난 자막을 자동으로 맞춥니다. 몇 초씩 밀기, SMI·SRT·VTT 변환, 자막 합치기, MKV 자막 추출까지 한곳에서 합니다.",
+    "app_name": "자막 싱크 맞추기 도구",
+    "category": "MultimediaApplication",
+    "features": [
+      "영상 속 말소리에 자막 자동으로 맞추기",
+      "뒤로 갈수록 밀리는 자막, 중간부터 밀리는 자막 고치기",
+      "자막 몇 초씩 당기고 늦추기",
+      "SMI·SRT·VTT·ASS 여러 개 한꺼번에 바꾸기",
+      "한글과 영어 자막 합치기",
+      "MKV 영상에서 자막 꺼내기"
+    ]
+  }
+}

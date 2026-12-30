@@ -22,7 +22,7 @@ function balance(text) {
     if (at < 0) return '';
     return open.splice(at).reverse().map((one) => `</${one}>`).join('');
   });
-  return (out + open.reverse().map((one) => `</${one}>`).join('')).replace(/<([ibu]|font)[^>]*>\s*<\/\1>/g, '');
+  return (out + open.reverse().map((one) => `</${one}>`).join('')).replace(/<([ibu]|font)[^>]*>\s*<\/\1>/g, '').trim();
 }
 export const tidy = (text) => balance(text.split('\n').map((line) => line.replace(/[ \t\u00a0]+/g, ' ').trim()).filter((line) => bare(line)).join('\n'));
 /** 꾸밈을 뺀 글 */
@@ -66,6 +66,11 @@ function readSmi(text) {
   });
 }
 
+/** ASS 한 마디의 꾸밈 → 기울임 따위만. 글이 아니라 그림이면 빈 글 */
+export function fromAss(raw) {
+  if (/\{[^}]*\\p[1-9]/.test(raw)) return '';
+  return raw.replace(/\{([^}]*)\}/g, (all, codes) => [...codes.matchAll(/\\([ibu])([01])(?!\d)/g)].map(([, tag, on]) => `<${on === '1' ? '' : '/'}${tag}>`).join('')).replace(/\\n/gi, '\n').replace(/\\h/g, ' ');
+}
 /** ASS·SSA */
 function readAss(text) {
   const events = text.slice(Math.max(0, text.search(/^\s*\[events\]/im)));
@@ -73,10 +78,7 @@ function readAss(text) {
   return [...events.matchAll(/^\s*dialogue\s*:(.*)$/gim)].flatMap(([, line]) => {
     const parts = line.split(',');
     const get = (name) => (name === 'text' ? parts.slice(order.indexOf('text')).join(',') : parts[order.indexOf(name)] ?? '');
-    const raw = get('text');
-    if (/\{[^}]*\\p[1-9]/.test(raw)) return []; // 글이 아니라 그림
-    const said = raw.replace(/\{([^}]*)\}/g, (all, codes) => [...codes.matchAll(/\\([ibu])([01])(?!\d)/g)].map(([, tag, on]) => `<${on === '1' ? '' : '/'}${tag}>`).join('')).replace(/\\n/gi, '\n').replace(/\\h/g, ' ');
-    return [{ from: secondsOf(get('start')), to: secondsOf(get('end')), text: said }];
+    return [{ from: secondsOf(get('start')), to: secondsOf(get('end')), text: fromAss(get('text')) }];
   });
 }
 
@@ -91,15 +93,15 @@ function readFrames(text) {
 const clean = (cues) => cues.map((cue) => ({ ...cue, text: tidy(cue.text) })).filter(({ from, to, text }) => bare(text) && Number.isFinite(from) && Number.isFinite(to)).map((cue) => ({ ...cue, to: Math.max(cue.to, cue.from + 0.1) })).sort((a, b) => a.from - b.from || a.to - b.to);
 const hangul = (cues) => cues.slice(0, 200).filter(({ text }) => /[가-힣]/.test(text)).length / Math.min(200, cues.length);
 
-/** 자막 글 → { kind, tracks: [{ name, cues }] }. 한국어가 앞에 오게 */
-export function read(raw) {
+/** 자막 글 → { kind, tracks: [{ name, cues }] }. 한국어가 앞에 오게. easy 면 비어 있어도 넘어감 */
+export function read(raw, easy = false) {
   const text = raw.replace(/^\ufeff/, '').replace(/\r\n?/g, '\n').replaceAll('\0', '');
   const [kind, tracks] = /<sync\b/i.test(text) ? ['smi', readSmi(text)]
     : /^\s*\[(?:script info|events|v4\+? styles)\]/im.test(text) ? ['ass', [{ name: '', cues: readAss(text) }]]
       : /^\{\d+\}\{\d*\}/m.test(text) ? ['sub', [{ name: '', cues: readFrames(text) }]]
         : [/^\s*WEBVTT/.test(text) ? 'vtt' : 'srt', [{ name: '', cues: readBlocks(text) }]];
   const good = tracks.map((track) => ({ ...track, cues: clean(track.cues) })).filter(({ cues }) => cues.length);
-  if (!good.length) throw new Error('자막 시각을 찾지 못했어요. SMI, SRT, VTT, ASS 자막 파일인지 확인해 주세요');
+  if (!good.length && !easy) throw new Error('자막 시각을 찾지 못했어요. SMI, SRT, VTT, ASS 자막 파일인지 확인해 주세요');
   return { kind, tracks: good.sort((a, b) => hangul(b.cues) - hangul(a.cues) || b.cues.length - a.cues.length) };
 }
 
