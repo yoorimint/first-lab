@@ -14,7 +14,7 @@
 .md-more summary::after{content:'펼치기';color:var(--blue);font-weight:400}
 .md-more[open] summary::after{content:'접기'}
 .md-more[open] summary{margin-bottom:12px}
-.pt .md-lead{display:-webkit-box;margin:0;overflow:hidden;-webkit-box-orient:vertical;-webkit-line-clamp:3}
+.pt .md-lead{display:-webkit-box;margin:0;overflow:hidden;-webkit-box-orient:vertical;-webkit-line-clamp:2}
 .pt .md-go{display:flex;flex-wrap:wrap;gap:8px;margin:0}
 .pt .md-go a{display:flex;flex:1 1 130px;align-items:center;justify-content:center;min-height:52px;padding:0 12px;border:1px solid var(--line);border-radius:6px;color:var(--ink);font-size:17px;font-weight:600;text-decoration:none}
 .md-more[open]{padding-bottom:6px}
@@ -35,4 +35,5 @@
   .md .pt-quick{grid-template-columns:1fr}
   .pt .md .pt-quick button{min-height:68px}
   .md .pt-bar button{padding-left:10px;padding-right:10px}
+  .pt .md-view{max-height:34vh}
 }

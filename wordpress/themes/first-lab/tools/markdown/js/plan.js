@@ -5,6 +5,7 @@ export const ORDERS = [
   ['', '문서만 (물어볼 말은 AI에서 적기)', ''],
   ['sum', '짧게 요약', '아래 문서를 요약해 주세요. 맨 위에 세 줄로 핵심을 적고, 그 아래에 중요한 숫자와 날짜, 조건을 목록으로 정리해 주세요.'],
   ['easy', '쉬운 말로 설명', '아래 문서를 이 분야를 모르는 사람도 알 수 있게 쉬운 말로 설명해 주세요. 어려운 낱말은 뜻을 풀어 주고, 나에게 어떤 영향이 있는지도 알려 주세요.'],
+  ['ko', '우리말로 번역', '아래 문서를 자연스러운 우리말로 빠짐없이 번역해 주세요. 제목과 표의 모양은 그대로 두고, 전문 용어는 처음 나올 때 원래 말을 괄호에 적어 주세요.'],
   ['todo', '할 일과 날짜 뽑기', '아래 문서에서 해야 할 일을 모두 뽑아 표로 정리해 주세요. 열은 할 일, 누가, 언제까지, 필요한 서류, 문서에서 그렇게 적힌 곳입니다.'],
   ['check', '빠진 것·이상한 것 찾기', '아래 문서에서 서로 맞지 않는 내용, 틀린 계산, 빠진 항목, 뜻이 분명하지 않은 문장을 찾아 주세요. 찾은 것마다 어느 부분인지 그대로 옮겨 적고 어떻게 고치면 좋을지 적어 주세요.'],
   ['risk', '계약서에서 불리한 조항 찾기', '아래 계약서에서 나에게 불리하거나 조심해야 할 조항을 찾아 주세요. 조항을 그대로 옮겨 적고, 왜 조심해야 하는지와 상대에게 어떻게 고쳐 달라고 할지를 적어 주세요.'],
@@ -13,13 +14,13 @@ export const ORDERS = [
   ['own', '직접 적기', ''],
 ];
 const HONEST = '문서에 없는 내용은 지어내지 말고 없다고 말해 주세요.';
-/** labels: 문서에 든 이름표들 (예: ['전화1', '이름1']) */
-const aboutLabels = (labels) => `${labels.slice(0, 2).map((one) => `[${one}]`).join(', ')}처럼 대괄호로 적힌 말은 개인정보를 가린 이름표이니 바꾸지 말고 그대로 써 주세요.`;
+/** labels: 문서에 든 이름표들 (예: ['전화1', '이름1']), same: 같은 사람을 가리키는 짝 [['이름3', '이름1']] */
+const aboutLabels = (labels, same) => `${labels.slice(0, 2).map((one) => `[${one}]`).join(', ')}처럼 대괄호로 적힌 말은 개인정보를 가린 이름표이니 바꾸지 말고 그대로 써 주세요.${same.map(([call, name]) => ` [${call}]은 [${name}]을 부르는 말입니다.`).join('')}`;
 const ended = (text) => (!text || /[.!?。…]$/.test(text) ? text : `${text}.`);
 /** 맨 앞에 붙일 말 */
-export function orderText({ order, own = '', labels = [] }) {
+export function orderText({ order, own = '', labels = [], same = [] }) {
   const say = order === 'own' ? ended(own.trim()) : ORDERS.find(([key]) => key === order)?.[2] ?? '';
-  return [say && (order === 'own' ? say : `${say} ${HONEST}`), labels.length > 0 && aboutLabels(labels)].filter(Boolean).join('\n');
+  return [say && (order === 'own' ? say : `${say} ${HONEST}`), labels.length > 0 && aboutLabels(labels, same)].filter(Boolean).join('\n');
 }
 
 /** 표가 끊기면 다음 묶음에도 제목 줄을 다시 붙임 */

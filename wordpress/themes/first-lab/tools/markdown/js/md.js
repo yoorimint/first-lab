@@ -20,7 +20,7 @@ export function parse(html) {
 const attr = (one, name) => new RegExp(`\\s${name}="([^"]*)"`).exec(one.attrs)?.[1] ?? '';
 
 /* ---------- 글 ---------- */
-const RAISED = { 0: '⁰', 1: '¹', 2: '²', 3: '³', 4: '⁴', 5: '⁵', 6: '⁶', 7: '⁷', 8: '⁸', 9: '⁹', '-': '⁻', '+': '⁺' };
+export const RAISED = { 0: '⁰', 1: '¹', 2: '²', 3: '³', 4: '⁴', 5: '⁵', 6: '⁶', 7: '⁷', 8: '⁸', 9: '⁹', '-': '⁻', '+': '⁺' };
 /** 표시는 글자에 붙여야 함: ' 굵게 ' → ' **굵게** ' */
 const wrap = (mark, text) => text.replace(/^(\s*)([^]*?)(\s*)$/, (_, a, word, b) => (word && /[\p{L}\p{N}]/u.test(word) ? `${a}${mark}${word}${mark}${b}` : text));
 const WRAPS = { b: '**', strong: '**', i: '*', em: '*', s: '~~' };

@@ -93,7 +93,7 @@ test('붙여 넣을 글', () => {
   assert.equal(orderText({ order: 'own', own: ' ' }), '');
   const parts = toPaste('가 '.repeat(1000), { order: 'easy', size: 900 });
   assert.ok(parts.length > 1 && /'네'라고만/.test(parts[0]) && !/쉬운 말/.test(parts[0]) && /쉬운 말/.test(parts.at(-1)));
-  assert.ok(ORDERS.length <= 9);
+  assert.ok(ORDERS.length <= 10);
 });
 
 const line = (y, ...cells) => ({ y, size: cells[0].size ?? 10, tail: cells.at(-1).tail ?? false, runs: cells.map(({ x = 50, w, text, size = 10 }) => ({ x, y, w: w ?? text.length * size, size, text })) });
@@ -155,4 +155,25 @@ test('회사 이름에 붙은 말은 떼고, 이름의 끝은 남김', () => {
 test('이름: 문장 속 다른 말은 이름이 아니고, 점장 열과 한 칸의 여러 이름은 이름', () => {
   assert.deepEqual(sorted('사용자는 근로자 명부를 만들고 근로자 위원회와 직원 현황을 살핀다. 주식회사 또는 주식회사로 바꾼다'), [[], []]);
   assert.deepEqual(sorted('| 지점 | 점장 |\n| --- | --- |\n| 서울 | 최민아 |\n| 부산 | 정우성, 한지수 |')[0], ['최민아', '정우성', '한지수']);
+});
+test('카톡: 말한 사람을 가리고, 성을 떼고 부른 말은 같은 사람이라고 알림', () => {
+  const text = '[김서준] [오후 7:01] 지호야 언제 와\n[엄마] [오후 7:02] 하나도 모르겠다\n2026. 12. 28. 오후 7:03, 박지호 : 서준아 나 늦어\n2026년 12월 28일 오후 7:04, 이하나 : 응';
+  const list = findSecrets(text);
+  const said = hide(text, list);
+  assert.ok(!/서준|지호|엄마|이하나/.test(said), said);
+  assert.match(said, /하나도 모르겠다/);
+  assert.equal(list.find(({ text: value }) => value === '서준').of, list.find(({ text: value }) => value === '김서준').label);
+  assert.equal(restore(said, list).text, text);
+  assert.match(orderText({ order: '', labels: ['이름1', '이름4'], same: [['이름4', '이름1']] }), /\[이름4\]은 \[이름1\]을 부르는 말입니다\.$/);
+});
+const { attachSmall } = await import(new URL('../wordpress/themes/first-lab/tools/markdown/js/small.js', import.meta.url));
+test('PDF: 지수와 아래 글자, 각주 번호는 제 글자에', () => {
+  const run = (text, x, y, size = 10, w = text.length * size * 0.5) => ({ text, x, y, w, size });
+  const { runs, count } = attachSmall([run('보통 글자가 많은 줄입니다', 50, 80), run('3.3 · 10', 50, 100), run('18', 90.5, 96, 7), run('d', 50, 120), run('model', 55.2, 121.5, 7), run('5', 50, 136, 6), run('각주 내용', 53.2, 140, 9), run('작은 글', 200, 160, 7)]);
+  assert.deepEqual(runs.map(({ text }) => text), ['보통 글자가 많은 줄입니다', '3.3 · 10¹⁸', 'd_model', '⁵ 각주 내용', '작은 글']);
+  assert.equal(count, 3);
+});
+test('PDF: 3.2.1 처럼 번호가 붙은 짧은 줄은 제목', () => {
+  const md = fromPages([{ lines: [line(50, { text: '3.2 자료 모으기' }), line(90, { text: '3.2.1 물어본 사람' }), line(130, { text: '1.1 계약 기간은 1년으로 한다' }), line(170, { text: '2.5 kg' })], width: 600 }]);
+  assert.equal(md, '#### 3.2 자료 모으기\n\n##### 3.2.1 물어본 사람\n\n1.1 계약 기간은 1년으로 한다\n\n2.5 kg');
 });

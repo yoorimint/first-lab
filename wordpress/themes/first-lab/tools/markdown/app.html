@@ -21,7 +21,11 @@
       <label class="pt-field">AI에게 시킬 일<select id="order"></select></label>
       <label class="pt-field" id="ownBox" hidden>시킬 말<textarea id="own" rows="3" placeholder="예) 이 공고에 내가 지원할 만한지 알려 주세요. 경력은 3년이에요"></textarea></label>
       <label class="pt-choice"><input type="checkbox" id="hide" checked><span id="hideSay">개인정보 가리기</span></label>
+      <div class="md-row"><p class="md-count" id="count" role="status"></p><button type="button" id="fix">글 고치기</button></div>
+      <p class="pt-hint md-lead" id="lead" hidden></p>
+      <pre class="md-view" id="view" tabindex="0" aria-label="복사될 글"></pre>
       <p class="pt-hint" id="hideHint"></p>
+      <p class="pt-hint" id="tableHint" hidden>세로줄(|)은 표라는 표시예요. AI는 이대로 잘 알아들어요</p>
       <details class="md-more" id="hideBox"><summary>가린 것 보기·더 가리기</summary>
         <label class="pt-field">더 가릴 이름이나 말 (쉼표로 나눠 적어요)<input type="text" id="words" autocomplete="off" placeholder="예) 김하늘, 한빛상사"></label>
         <ul class="md-list" id="list"></ul>
@@ -29,9 +33,6 @@
       <details class="md-more" id="sizeBox"><summary>글이 너무 길다고 나오면</summary>
         <label class="pt-field">나눠서 복사하기<select id="size"><option value="0">나누지 않기</option><option value="30000">3만 자씩</option><option value="10000">1만 자씩</option><option value="4000">4천 자씩</option></select></label>
       </details>
-      <div class="md-row"><p class="md-count" id="count" role="status"></p><button type="button" id="fix">글 고치기</button></div>
-      <p class="pt-hint md-lead" id="lead" hidden></p>
-      <pre class="md-view" id="view" tabindex="0" aria-label="복사될 글"></pre>
     </div>
   </section>
 

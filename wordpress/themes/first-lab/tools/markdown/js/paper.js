@@ -97,8 +97,13 @@ const goesOn = (before, text) => (/[\p{L},]$/u.test(before) && /^[a-z]/.test(tex
 /** 글머리표가 글과 떨어져 있어 칸 둘로 보인 줄 → 목록 한 줄 */
 const bulleted = (row) => (row.cells.length === 2 && /^[•·▪■□●○◦\-–\ue000-\uf8ff]$/u.test(row.cells[0].text.trim()) ? { ...row, cells: [{ ...row.cells[1], text: `- ${row.cells[1].text}` }] } : row);
 const hasTable = ({ cells }) => cells.some(({ text }) => text.includes('\u0003'));
+const isRow = (row) => row.cells.length > 1 && !hasTable(row);
+/** 표의 줄 사이에 바짝 끼어 있는 짧은 말 하나 ('(A)', '소계') */
+const isBetween = (row, next) => next && isRow(next) && !hasTable(row) && row.cells[0].text.length <= 8 && row.gap < row.size * 1.6 && next.gap < next.size * 1.6 && row.page === next.page;
 const BIG = 1.15; // 본문보다 이만큼 크면 제목
 const MARK = /^(?:[□○●◦ㅇ■▶▷※☞*·•\-–]|\(?\d+[.)]|[①-⑳])/;
+/** '3.2.1 자료 모으기' → 5단계 제목 (0이면 제목이 아님) */
+const depthOf = (text) => { const no = /^(\d{1,2}(?:\.\d{1,2}){1,3})\.? {1,3}[가-힣A-Z]\p{L}/u.exec(text); return no && text.length <= 70 && !/(?:[.,:;]|다|요|음|함)$/.test(text) ? Math.min(6, no[1].split('.').length + 2) : 0; };
 const TABLE = /\u0003(\d+)\u0003/g; // 스캔에서 칸째로 읽은 표가 들어갈 자리
 /** pages: [{ lines, width, tables?: [{ md, x, y, w }] 이미 읽은 표, grids?: 표 선(fillGrids) }] → 마크다운 */
 export function fromPages(raw) {
@@ -115,7 +120,7 @@ export function fromPages(raw) {
   const out = [];
   for (let i = 0; i < rows.length;) {
     let end = i;
-    while (end < rows.length && rows[end].cells.length > 1 && !hasTable(rows[end])) end += 1;
+    while (end < rows.length && (isRow(rows[end]) || (end > i && isBetween(rows[end], rows[end + 1])))) end += 1;
     if (end - i > 1) {
       out.push(tableOf(toGrid(rows.slice(i, end).map(({ cells }) => cells)).map((row) => row.map(glue))));
       i = end;
@@ -125,7 +130,7 @@ export function fromPages(raw) {
     const text = glue(row.cells.map((cell) => cell.text).join('  ').replace(new RegExp(`${WRAP}(?=[•▪●] )`, 'g'), '\n\n')).normalize('NFC').trim().replace(/^[•·▪●] ?(?=\S)/gm, '- ');
     if (hasTable(row)) out.push(text.replace(TABLE, (_, k) => `\n\n${tables[k].md}\n\n`).trim());
     else if (text && row.cells.length === 1 && !isHead(row) && out.length && !/^[#|]/.test(out.at(-1)) && goesOn(out.at(-1), text)) out.push(`${out.pop()} ${text}`);
-    else if (text) out.push(isHead(row) ? `${'#'.repeat(Math.min(3, heads.indexOf(Math.round(row.size)) + 1))} ${text}` : isChapter(text) ? `## ${text}` : text);
+    else if (text) out.push(isHead(row) ? `${'#'.repeat(Math.min(3, heads.indexOf(Math.round(row.size)) + 1))} ${text}` : isChapter(text) ? `## ${text}` : depthOf(text) && row.cells.length === 1 ? `${'#'.repeat(depthOf(text))} ${text}` : text);
     i += 1;
   }
   return tight(out.filter(Boolean).join('\n\n'));

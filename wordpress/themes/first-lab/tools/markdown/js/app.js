@@ -69,6 +69,7 @@ function reset() {
 /* ---------- 글 짜기 ---------- */
 const isHidden = ({ text, quiet }) => choice.get(text) ?? !quiet;
 const hidden = () => ($('hide').checked ? all.filter(isHidden) : []);
+const labelsOf = (list) => { const labels = list.map(({ label }) => label); return { labels, same: list.filter(({ of }) => of && labels.includes(of)).map(({ label, of }) => [label, of]) }; };
 /** ['이름1', '이름2', '전화1'] → '이름 2, 전화 1' */
 function countLabels(list) {
   const n = new Map();
@@ -90,13 +91,13 @@ function write(text = together(docs)) {
   const list = hidden();
   const order = $('order').value;
   $('ownBox').hidden = order !== 'own';
-  parts = toParts(hide(text, list), { order, own: $('own').value, size: Number($('size').value), labels: list.map(({ label }) => label) });
+  parts = toParts(hide(text, list), { order, own: $('own').value, size: Number($('size').value), ...labelsOf(list) });
   at = 0;
   $('gone').hidden = true; // 바꾼 글은 다시 복사해야 함
-  $('hideSay').textContent = `개인정보 가리기 (${list.length ? countLabels(list) : all.length ? '가린 것 없음' : '찾은 것 없음'})`;
+  $('hideSay').textContent = `개인정보 가리기 (${list.length ? `${countLabels(list)}${all.some(({ label }) => label.startsWith('이름')) ? '' : ', 이름은 못 찾음'}` : all.length ? '가린 것 없음' : '찾은 것 없음'})`;
   const firms = all.filter((one) => one.label.startsWith('회사') && !isHidden(one)).length;
   $('hideBox').hidden = !$('hide').checked;
-  $('hideHint').textContent = $('hide').checked ? `${firms ? '회사 이름은 그대로 뒀어요. ' : ''}빠진 이름이 있는지 아래 글을 한 번 보세요` : '이름과 번호가 그대로 들어가요';
+  $('hideHint').textContent = $('hide').checked ? `${firms ? '회사 이름은 그대로 뒀으니, 가리려면 아래 목록에서 고르세요. ' : ''}빠진 이름이 보이면 아래에서 더 가려 주세요` : '이름과 번호가 그대로 들어가요';
   show();
 }
 function show() {
@@ -105,7 +106,7 @@ function show() {
   const size = count(joined(parts[at]));
   $('copy').textContent = many ? `${at + 1}번째 복사하기` : '복사하기';
   $('count').textContent = many ? `${parts.length}번에 나눠 복사해요. 지금 ${at + 1}번째, ${size}자` : `복사될 글 ${size}자`;
-  if (/^\| --- /m.test(body)) $('count').textContent += '. | 기호는 표라는 표시예요';
+  $('tableHint').hidden = !/^\| --- /m.test(body);
   $('lead').textContent = lead && `맨 앞에 붙는 말: ${lead}`;
   $('lead').hidden = !lead;
   const cut = body.length > MOST_SHOWN;
@@ -139,6 +140,8 @@ async function copy() {
   if (!await copyText(joined(parts[at]))) { toast('이 브라우저에서는 복사가 막혀 있어요. 파일로 저장을 눌러 주세요'); return; }
   remember();
   if (at < parts.length - 1) { at += 1; show(); toast(`${at}번째를 복사했어요. AI에 붙여 넣고 와서 ${at + 1}번째를 복사하세요`, false, 7000); return; }
+  $('toast').hidden = true;
+  $('goneTitle').textContent = parts.length > 1 ? `${parts.length}번째까지 다 복사했어요. AI에 붙여 넣으세요` : '복사했어요. 이제 AI에 붙여 넣으세요';
   at = 0;
   show();
   $('goneSay').textContent = bareNote();
@@ -161,7 +164,7 @@ function showReturn() { $('return').hidden = !labels.length; }
 function save() {
   const { order, own } = { order: $('order').value, own: $('own').value };
   const list = hidden();
-  const [text] = toPaste(hide(together(docs), list), { order, own, labels: list.map(({ label }) => label) });
+  const [text] = toPaste(hide(together(docs), list), { order, own, ...labelsOf(list) });
   remember();
   const name = safeName($('name').textContent);
   showResult([{ name: `${name}_AI용.md`, blob: new Blob([text], { type: 'text/markdown' }), note: `${count(text)}자`, words: { title: bareNote() || (list.length ? `${countLabels(list)} 가렸어요` : '글 파일로 바꿨어요') } }]);
@@ -188,6 +191,7 @@ $('save').addEventListener('click', save);
 $('fix').addEventListener('click', fix);
 $('turnBack').addEventListener('click', turnBack);
 for (const id of ['hide', 'order', 'size']) $(id).addEventListener('change', () => write());
+$('answer').addEventListener('input', () => { const typed = Boolean($('answer').value.trim()); $('turnBack').classList.toggle('pt-main', typed); $('copy').classList.toggle('pt-main', !typed); }); // 빨간 단추는 지금 할 일 하나만
 $('own').addEventListener('input', () => write());
 $('words').addEventListener('input', refresh);
 for (const kind of ['dragover', 'dragleave', 'drop']) {

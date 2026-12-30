@@ -13,6 +13,7 @@ import { textOf } from '../../excel/js/cells.js';
 import { fromPlain, tableOf, toMarkdown } from './md.js';
 import { fromPages } from './paper.js';
 import { ruledIn, readPicture } from './scan.js';
+import { attachSmall, upright } from './small.js';
 
 export const ACCEPT = '.hwp,.hwpx,.docx,.docm,.pdf,.pptx,.ppsx,.xlsx,.xls,.xlsm,.csv,.epub,.html,.htm,.txt,.md,image/*';
 const OLD = { doc: '옛 워드 파일(.doc)이에요. 워드에서 .docx 로 저장한 뒤 넣어 주세요', ppt: '옛 파워포인트 파일(.ppt)이에요. .pptx 로 저장한 뒤 넣어 주세요', lock: '암호가 걸린 파일이에요. 원래 프로그램에서 암호를 푼 뒤 넣어 주세요' };
@@ -100,10 +101,11 @@ async function pptx(bytes) {
 const evened = (rows) => { const width = Math.max(0, ...rows.map((row) => row.length)); return rows.map((row) => Array.from({ length: width }, (_, c) => row[c] ?? '')); };
 
 /* ---------- PDF·사진 ---------- */
+const FORMULA = 30; // 지수·아래 글자가 이보다 많으면 수식이 많은 문서
 async function pdf(bytes, { name, askPassword, progress }) {
   const source = await unlock(bytes, name, askPassword);
   const pages = await pagesOf(source, (r) => progress(r, 'PDF 를 읽는 중'));
-  if (pages.some(({ lines }) => lines.length)) return { md: fromPages(pages) };
+  if (pages.some(({ lines }) => lines.length)) return { md: fromPages(pages), note: pages.reduce((n, { small }) => n + small, 0) > FORMULA ? '수식과 복잡한 표는 흐트러질 수 있어요. 숫자는 원본과 맞춰 보세요' : '' };
   return scanned(source.count, (i) => renderPage(source, { index: i, rotate: 0 }, { dpi: 200 }), progress);
 }
 function photo(_, { file, progress }) { return scanned(1, () => file, progress); }
@@ -131,14 +133,15 @@ async function pagesOf(source, progress) {
     const page = await source.view.getPage(i + 1);
     const { items } = await page.getTextContent();
     const view = page.getViewport({ scale: 1, rotation: (page.rotate + leanOf(items, page.getViewport({ scale: 1 }))) % 360 });
+    const { runs, count: small } = attachSmall(toRuns(upright(items, view), view));
     const gaps = items.filter(({ str, width }) => str && !str.trim() && width >= 0).map(({ transform: [, , , , e, f] }) => view.convertToViewportPoint(e, f));
-    const lines = toLines(toRuns(items, view)).map((line) => {
+    const lines = toLines(runs).map((line) => {
       const near = gaps.filter(([, y]) => Math.abs(y - line.y) < line.size * 0.5);
-      const runs = line.runs.map((run) => ({ ...run, tail: /\s$/.test(run.text) || near.some(([x]) => x > run.x + run.w - line.size * 0.3 && x < run.x + run.w + line.size) }));
-      const last = runs.at(-1);
-      return { ...line, runs, tail: last.tail || near.some(([x]) => x > last.x + last.w - line.size * 0.3) };
+      const own = line.runs.map((run) => ({ ...run, tail: /\s$/.test(run.text) || near.some(([x]) => x > run.x + run.w - line.size * 0.3 && x < run.x + run.w + line.size) }));
+      const last = own.at(-1);
+      return { ...line, runs: own, tail: last.tail || near.some(([x]) => x > last.x + last.w - line.size * 0.3) };
     });
-    out.push({ lines, width: view.width, grids: lines.length ? await ruledIn(page, view.rotation, lines) : [] });
+    out.push({ lines, small, width: view.width, grids: lines.length ? await ruledIn(page, view.rotation, lines) : [] });
     page.cleanup();
     progress((i + 1) / source.count);
     if (i % 10 === 9) await tick();

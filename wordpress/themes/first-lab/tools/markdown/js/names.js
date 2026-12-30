@@ -46,6 +46,14 @@ function firmName(said, text) {
   return less !== said && less.length > 1 && text.split(less).length > text.split(said).length ? less : said;
 }
 
+/** 카톡에서 내보낸 대화의 말한 사람: 컴퓨터 '[김하늘] [오후 7:01] …', 휴대폰 '2026. 12. 28. 오후 7:01, 김하늘 : …' */
+const TALKER = /^(?:\[([^\]\n]{1,20})\] \[(?:오전|오후) \d{1,2}:\d\d\]|\d{4}(?:\. ?|년 )\d{1,2}(?:\. ?|월 )\d{1,2}(?:\.|일) (?:오전|오후) \d{1,2}:\d\d, ([^:\n]{1,20}?) : )/;
+/** 성을 떼고 부른 말 '하늘아', '하늘이가' → [{ text: '하늘', of: '김하늘' }] */
+export function callsIn(text, people) {
+  return people.filter((name) => new RegExp(`^${NAME}$`).test(name)).map((name) => ({ text: name.slice(-2), of: name }))
+    .filter(({ text: given }) => new RegExp(`(?:^|[^가-힣])${given}(?:아|야|씨|님|네|랑|한테|이(?:가|는|랑|도|한테|네))(?![가-힣])`, 'm').test(text));
+}
+
 /** 글 전체 → [{ kind: '이름' | '회사', text }] */
 export function namesIn(text) {
   const out = [];
@@ -53,6 +61,8 @@ export function namesIn(text) {
   const flush = () => { if (rows.length) out.push(...inTable(rows)); rows = []; };
   for (const line of text.split('\n')) {
     if (/^\| .* \|$/.test(line)) { if (!/^\|(?: --- \|)+$/.test(line)) rows.push(line.slice(2, -2).split(' | ')); } else flush();
+    const talker = TALKER.exec(line);
+    if (talker) out.push({ kind: '이름', text: (talker[1] ?? talker[2]).trim() });
     for (const shape of SAID) for (const m of line.matchAll(shape)) if (!NOT.has(m[1]) && !WORDY.test(m[1])) out.push({ kind: '이름', text: m[1] });
     for (const m of line.matchAll(FIRM)) { const name = firmName(m[1] ?? m[2], text); if (!NOT_FIRM.test(name) && !NOT_FIRM.test(m[1] ?? m[2])) out.push({ kind: '회사', text: name }); }
   }

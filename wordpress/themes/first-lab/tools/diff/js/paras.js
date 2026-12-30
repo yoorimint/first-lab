@@ -66,7 +66,8 @@ export function bodyOnly(pages) {
 }
 /** 앞 글이 끝났고 '제3조', '①' 처럼 시작하면 새 문단. ('제36조, / 제43조에 따라' 처럼 넘어온 것은 아님) */
 const starts = (text, before) => Boolean(headOf(text)) && /(?:[.!?:;>」)\]]|음|함|임|것)$/.test(before);
-/** 표의 칸 안에서 줄이 넘어간 것: 윗줄 칸과 왼쪽 끝이 같고, 윗줄 칸이 다 찼고, 옆 칸을 안 넘으면 그 칸에 이음 */
+/** 표의 칸 안에서 줄이 넘어간 것: 윗줄 칸과 왼쪽 끝이 같고, 윗줄 칸이 다 찼고, 옆 칸을 안 넘으면 그 칸에 이음. 숫자 아래의 숫자는 다음 줄의 값 */
+const isNumber = (text) => /^[-+−]?[\d.,]+%?$/.test(text.trim());
 const wrapped = (right) => (out, one) => {
   const above = out.at(-1)?.cells ?? [];
   const { size } = one;
@@ -74,6 +75,7 @@ const wrapped = (right) => (out, one) => {
     const i = above.findIndex((cell) => Math.abs(cell.x - x) < size * 0.4);
     const edge = above[i + 1]?.x ?? right + 1;
     const word = (w * text.search(/\s|$/)) / Math.max(1, text.length); // 첫 낱말의 너비
+    if (i >= 0 && isNumber(text) && isNumber(above[i].text.split(WRAP).at(-1))) return null;
     return i >= 0 && x + w < edge && edge - above[i].x - above[i].w < word + size * 2.5 ? above[i] : null;
   };
   const homes = above.length > 1 && one.cells.length < above.length && one.gap < size * 2.1 && !headOf(one.cells[0].text) ? one.cells.map(homeOf) : [];
