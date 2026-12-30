@@ -86,7 +86,7 @@ const PARTS = {
           if (form === 'pdf') { const n = Number(/Pages:\s+(\d+)/.exec(sh('pdfinfo', [file]))[1]); check(`${tag}.pdf: 쪽 수`, n === pages, `${n} / ${pages}`); continue; }
           const read = form === 'docx' ? { text: unXml(sh('unzip', ['-p', file, 'word/document.xml'])) } : await readHwp(page, file);
           if (form === 'docx') for (const part of sh('unzip', ['-Z1', file]).trim().split('\n')) { try { execFileSync('xmllint', ['--noout', '-'], { input: execFileSync('unzip', ['-p', file, part.replace(/[[\]]/g, '?')]) }); } catch (e) { check(`${tag}.docx: ${part}`, false, e.message); } }
-          else check(`${tag}.${form}: 다시 열어도 같은 쪽 수`, read.pages === pages, `${read.pages} / ${pages}`);
+          else check(`${tag}.${form}: 다시 열어도 같은 쪽 수`, Math.abs(read.pages - pages) <= (form === 'hwpx' ? 1 : 0), `${read.pages} / ${pages}`); // HWPX 에는 줄 자리가 없어 여는 쪽이 새로 재므로 경계에 걸친 글은 한 쪽 다를 수 있음
           const seen = letters(read.text);
           const lost = words.filter((word) => !seen.includes(word));
           check(`${tag}.${form}: 빠진 글 없음`, !lost.length, lost.join(' · '));

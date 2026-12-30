@@ -3,7 +3,7 @@ import { docxFile, esc } from '../../pdf/js/office.js';
 import { safeName } from '../../pdf/js/output.js';
 import { askOptions, busy, progress, setupUi, showResult, toast } from '../../pdf/js/ui.js';
 import { drawPage, toPdf } from '../../hwp/js/convert.js';
-import { blankHwp, newHwpFile } from '../../hwp/js/engine.js';
+import { blankHwp, newHwpFile, openHwp } from '../../hwp/js/engine.js';
 import { tidy } from './clean.js';
 import { fillHwp, wordsIn } from './hwp.js';
 import { textOf, toBlocks } from './parse.js';
@@ -21,6 +21,7 @@ const WIDE = 1701;
 let raw = ''; // 붙여 넣은 글
 let lines = []; // 종이에 놓을 줄들
 let doc = null; // 미리 보기에 쓰는 한글 문서
+let hwp = null; // 그 문서의 파일
 let titled = false; // 제목을 손으로 고쳤는지
 let turn = 0; // 가장 나중에 시킨 그리기만 남김
 
@@ -76,12 +77,15 @@ async function render() {
   $('cut').textContent = cut.length ? `AI의 인사말 ${cut.length}줄을 뺐어요: “${short(cut[0])}”` : '';
   const made = await busy('문서를 만드는 중', async () => {
     const one = await blankHwp(wordsIn(next), (r) => progress(r, '한글 문서를 만드는 부품을 받는 중 (처음 한 번)'));
-    try { return await fillHwp(one, next, plan, async (r) => { progress(r, '문서를 만드는 중'); await new Promise((ok) => { setTimeout(ok); }); }); } catch (e) { one.free(); throw e; }
+    try { await fillHwp(one, next, plan, async (r) => { progress(r, '문서를 만드는 중'); await new Promise((ok) => { setTimeout(ok); }); });
+      const bytes = await newHwpFile(one, 'hwp');
+      return { bytes, doc: await openHwp(bytes) }; // 저장될 파일을 그대로 다시 열어 보여 줌
+    } finally { one.free(); }
   });
   if (!made) return false;
-  if (mine !== turn) { made.free(); return false; }
+  if (mine !== turn) { made.doc.free(); return false; }
   doc?.free();
-  [doc, lines] = [made, next];
+  [doc, hwp, lines] = [made.doc, made.bytes, next];
   if (!$('work').hidden) drawSheets();
   return true;
 }
@@ -119,14 +123,14 @@ function later() { clearTimeout(waiting); waiting = setTimeout(render, 600); }
 /* ---------- 저장·복사 ---------- */
 const mainForm = () => FORMS.find(([form]) => form === kept.form) ?? FORMS[0];
 function showMain() { $('save').textContent = mainForm()[2]; $('forms').textContent = mainForm()[0] === 'hwp' ? '워드·PDF' : '다른 형식'; }
-const nameOf = () => safeName($('title').value.trim() || short(textOf(lines.find(({ runs }) => runs)?.runs ?? [])).replace('…', '')) || 'AI_답';
+const nameOf = () => { const name = safeName($('title').value.trim() || short(textOf(lines.find(({ runs }) => runs)?.runs ?? [])).replace('…', '')); return name.length > 1 ? name : 'AI_답'; };
 async function save(form) {
   if (waiting) { clearTimeout(waiting); waiting = null; await render(); }
   if (form === 'rich' || form === 'text') { copy(form); return; }
   const plan = how();
   const file = await busy('파일을 만드는 중', async () => {
     if (form === 'docx') return new Blob([await docxFile(toWordBody(lines, plan, esc), [], { side: plan.side, number: plan.number })], { type: TYPES.docx });
-    return form === 'pdf' ? toPdf(doc, (r) => progress(r, 'PDF 를 만드는 중')) : new Blob([await newHwpFile(doc, form)], { type: TYPES[form] });
+    return form === 'pdf' ? toPdf(doc, (r) => progress(r, 'PDF 를 만드는 중')) : new Blob([form === 'hwp' ? hwp : await newHwpFile(doc, form)], { type: TYPES[form] });
   });
   if (file) showResult([{ name: `${nameOf()}.${form}`, blob: file, words: { title: `${doc.pageCount()}쪽 문서를 만들었어요` } }]);
 }

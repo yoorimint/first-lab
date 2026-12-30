@@ -21,18 +21,20 @@ export function noPicture(text, cell = false) {
   });
 }
 const wordy = (runs) => textOf(runs).replace(PICTURE, '').trim();
+const SERVED = /(?:정리|작성|구성|요약|비교|준비|번역|다듬|만들|바꿔|바꾸|짜|써|적)[가-힣]{0,3} ?(?:봤|보았|드렸|드립|드릴|드리겠)[가-힣]*[.!~]*$/; // '회의록 양식에 맞춰 정리해 드립니다'
+const OFFER = /^(?:Let me know|Would you like|Feel free)|(?:알려|말씀해|골라|공유해|보내) ?주시?면.*(?:더|맞춤|맞게|맞춰|다듬|바꿔|수정|반영|짜|만들).*(?:드릴게요|드리겠습니다|드릴 수 있|드려요)[^.!?]*[.!~]*$/;
 /** 인사말·맺음말인 토막의 번호들 */
 export function chatter(blocks) {
   const found = [];
   const first = blocks.findIndex(({ type }) => type !== 'rule');
   if (blocks[first]?.type === 'para' && blocks.length - first > 1) {
     const text = wordy(blocks[first].runs);
-    if (text.length < 160 && OPENER.test(text) && OPENED.test(text)) found.push(first);
+    if (text.length < 160 && ((OPENER.test(text) && OPENED.test(text)) || SERVED.test(text))) found.push(first);
   }
   for (let i = blocks.length - 1; i > first + 1; i -= 1) {
     if (blocks[i].type === 'rule') continue;
     const text = blocks[i].type === 'para' ? wordy(blocks[i].runs) : '';
-    if (text && text.length < 260 && CLOSER.test(text) && CLOSED.test(text)) found.push(i);
+    if (text && text.length < 260 && ((CLOSER.test(text) && CLOSED.test(text)) || OFFER.test(text))) found.push(i);
     else if (blocks[i].type === 'item' && found.length < 9) { // '원하시면' 뒤의 고를 것들
       let k = i;
       while (blocks[k]?.type === 'item') k -= 1;

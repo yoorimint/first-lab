@@ -19,9 +19,10 @@ export function runsOf(line, look = {}) {
     else if ((m = dollar(rest))) out.push({ tex: m[1].trim() });
     else if ((m = /^\\([\\`*_{}[\]()#+\-.!|~>$])/.exec(rest))) push(out, { ...look, text: m[1] });
     else if ((m = /^(`+)(.+?)\1(?!`)/s.exec(rest))) push(out, { ...look, code: true, text: m[2].replace(/^ (.+) $/, '$1') });
+    else if ((m = /^_{4,}/.exec(rest))) push(out, { ...look, text: m[0] }); // 답이나 이름을 적는 빈 줄
     else if ((m = /^\*\*\*(?=\S)(.+?)\*\*\*/s.exec(rest))) inner(m[1], { b: true, i: true });
     else if ((m = /^\*\*(?!\*)(.+?)\*\*(?!\*(?!\*))/s.exec(rest)) || (m = /^__(?=\S)(.+?)__(?![A-Za-z\d_])/s.exec(rest))) inner(m[1].trim() || m[1], { b: true });
-    else if ((m = /^\*(?=[^\s*])([^*\n]*?[^\s*])\*(?!\*)/.exec(rest))) inner(m[1], { i: true });
+    else if ((m = /^\*(?=[^\s*])([^*\n]*?[^\s*])\*(?!\*)/.exec(rest)) && !(/^\*\d/.test(rest) && /\d$/.test(out.at(-1)?.text ?? ''))) inner(m[1], { i: true });
     else if ((m = /^_(?=[^\s_])([^_\n]*?[^\s_])_(?![\p{L}\d_])/u.exec(rest)) && !/[\p{L}\d]$/u.test(out.at(-1)?.text ?? '')) inner(m[1], { i: true });
     else if ((m = /^~~(?=\S)(.+?)~~/s.exec(rest))) inner(m[1], { s: true });
     else if ((m = /^!\[([^\]]*)\]\([^)]*\)/.exec(rest))) push(out, { ...look, text: '' });
@@ -42,8 +43,9 @@ export const textOf = (runs) => runs.map((run) => run.text ?? run.tex).join('');
 
 /* ---------- 줄 → 토막 ---------- */
 const HEAD = /^ {0,3}(#{1,6})\s+(.*?)\s*#*\s*$/;
-const ITEM = /^(\s*)(?:([-*+•◦▪‣·])|(\d{1,3})[.)])\s+(.*)$/;
-const RULE = /^ {0,3}(?:(?:-\s*){3,}|(?:\*\s*){3,}|(?:_\s*){3,}|⸻|—{2,}|─{3,})\s*$/;
+const ITEM = /^(\s*)(?:([-*+•◦▪‣·])|(\d{1,3})([.)])|([가나다라마바사아자차카타파하])([.)]))\s+(.*)$/;
+const LETTERS = '가나다라마바사아자차카타파하';
+const RULE = /^ {0,3}(?:(?:-\s*){3,}|(?:\*\s*){3,}|_{3,5}|(?:_ ){2,}_|⸻|—{2,}|─{3,})\s*$/;
 const ROW = /^\s*\|.*\|\s*$|^[^|\n]+(?:\|[^|\n]*)+$/;
 const BAR = /^\s*\|?\s*:?-+:?\s*(?:\|\s*:?-+:?\s*)*\|?\s*$/;
 const width = (space) => [...space].reduce((n, c) => n + (c === '\t' ? 4 : 1), 0);
@@ -59,12 +61,18 @@ const cellsOf = (line) => {
 };
 const alignOf = (bar) => cellsOf(bar).map((one) => (/^:-+:$/.test(one) ? 'center' : /-:$/.test(one) ? 'right' : ''));
 
+/** '나.'는 바로 앞 목록에 '가.'가 있을 때만 번호로 봄 (문장 끝의 '…다. '와 헷갈리지 않게) */
+function follows(letter, out) {
+  if (letter === '가') return true;
+  for (let i = out.length - 1; i >= 0 && (out[i].type === 'item' || out[i].held); i -= 1) if (out[i].own?.[0] === LETTERS[LETTERS.indexOf(letter) - 1]) return true;
+  return false;
+}
 /** 마크다운 → 토막들 */
 export function toBlocks(raw) {
-  const lines = raw.replace(/^\ufeff/, '').replace(/\r\n?/g, '\n').normalize('NFC').split('\n');
+  const lines = raw.replace(/^\ufeff/, '').replace(/\r\n?/g, '\n').replace(/[\u200b\u2060\ufeff]/g, '').normalize('NFC').split('\n');
   const out = [];
   let para = [];
-  let deeps = []; // 목록의 들여쓴 폭들
+  let deeps = []; // 지금 목록의 윗 단계들 { wide 들여쓴 폭, kind 글머리표의 종류 }
   const flush = () => { if (para.length) out.push({ type: 'para', runs: runsOf(para.map((line) => line.trim()).join('\n')) }); para = []; };
   for (let i = 0; i < lines.length; i += 1) {
     const line = lines[i];
@@ -106,15 +114,19 @@ export function toBlocks(raw) {
       for (const block of toBlocks(own.join('\n'))) out.push(block.type === 'para' ? { type: 'quote', runs: block.runs } : block);
       continue;
     }
-    if ((m = ITEM.exec(line)) && !(para.length && m[3] && m[3] !== '1')) {
+    if ((m = ITEM.exec(line)) && !(para.length && m[3] && m[3] !== '1') && !(m[5] && !follows(m[5], out))) {
       flush();
       const wide = width(m[1]);
       const isNear = last?.type === 'item' || (last?.type === 'para' && last.held);
       if (!isNear) deeps = [];
-      while (deeps.length && deeps.at(-1) > wide) deeps.pop();
-      if (!deeps.length || wide > deeps.at(-1) + 1) deeps.push(wide);
-      const task = /^\[([ xX])\]\s+(.*)$/.exec(m[4]);
-      out.push({ type: 'item', deep: deeps.length - 1, no: m[3] ? Number(m[3]) : null, runs: runsOf(task ? `${task[1] === ' ' ? '☐' : '☑'} ${task[2]}` : m[4]) });
+      const kind = m[2] ? '-' : `${m[5] ? '가' : '1'}${m[4] ?? m[6]}`;
+      while (deeps.length && deeps.at(-1).wide > wide) deeps.pop();
+      const known = deeps.findLastIndex((one) => one.kind === kind && one.wide >= wide - 1);
+      if (known >= 0) deeps.length = known + 1; // 들여쓰지 않고 1. 가. 1) 로만 나눈 목록
+      else if (!deeps.length || wide > deeps.at(-1).wide + 1 || deeps.at(-1).kind !== '-') deeps.push({ wide, kind });
+      const task = /^\[([ xX])\]\s+(.*)$/.exec(m[7]);
+      const own = m[5] || m[4] === ')' ? { own: `${m[3] ?? m[5]}${m[4] ?? m[6]}` } : {};
+      out.push({ type: 'item', deep: deeps.length - 1, no: m[3] ? Number(m[3]) : m[5] ? LETTERS.indexOf(m[5]) + 1 : null, ...own, runs: runsOf(task ? `${task[1] === ' ' ? '☐' : '☑'} ${task[2]}` : m[7]) });
       continue;
     }
     if (last?.type === 'item' && !para.length && (/^\s{2,}/.test(line) || lines[i - 1]?.trim())) { // 목록 줄에 딸린 글

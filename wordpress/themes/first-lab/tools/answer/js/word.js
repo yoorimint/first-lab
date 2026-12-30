@@ -25,9 +25,10 @@ export function toWordBody(lines, { font, space, side = 1134 }, esc) {
     const wide = widths.map((part) => Math.floor(part * (PAGE - side * 2)));
     const edge = (name) => `<w:${name} w:val="single" w:sz="4" w:space="0" w:color="555555"/>`;
     const cell = (own, r, c) => `<w:tc><w:tcPr><w:tcW w:w="${wide[c]}" w:type="dxa"/>${r ? '' : '<w:shd w:val="clear" w:color="auto" w:fill="ECEFF4"/>'}<w:vAlign w:val="center"/></w:tcPr>${(own.length ? own : [[]]).map((runs) => para({ runs, size, bold: !r, align: r ? align[c] : 'center', space: 140, before: 1, after: 1 })).join('')}</w:tc>`;
-    return `<w:tbl><w:tblPr><w:tblW w:w="${wide.reduce((a, b) => a + b, 0)}" w:type="dxa"/><w:tblBorders>${['top', 'left', 'bottom', 'right', 'insideH', 'insideV'].map(edge).join('')}</w:tblBorders><w:tblLayout w:type="fixed"/><w:tblCellMar><w:left w:w="100" w:type="dxa"/><w:right w:w="100" w:type="dxa"/></w:tblCellMar></w:tblPr><w:tblGrid>${wide.map((w) => `<w:gridCol w:w="${w}"/>`).join('')}</w:tblGrid>${rows.map((row, r) => `<w:tr><w:trPr><w:cantSplit/>${r ? '' : '<w:tblHeader/>'}</w:trPr>${row.map((own, c) => cell(own, r, c)).join('')}</w:tr>`).join('')}</w:tbl>${para({ runs: [], size: 6, space: 100 })}`;
+    return `<w:tbl><w:tblPr><w:tblW w:w="${wide.reduce((a, b) => a + b, 0)}" w:type="dxa"/><w:tblBorders>${['top', 'left', 'bottom', 'right', 'insideH', 'insideV'].map(edge).join('')}</w:tblBorders><w:tblLayout w:type="fixed"/><w:tblCellMar><w:left w:w="100" w:type="dxa"/><w:right w:w="100" w:type="dxa"/></w:tblCellMar></w:tblPr><w:tblGrid>${wide.map((w) => `<w:gridCol w:w="${w}"/>`).join('')}</w:tblGrid>${rows.map((row, r) => `<w:tr><w:trPr><w:cantSplit/>${r ? '' : '<w:tblHeader/>'}</w:trPr>${row.map((own, c) => cell(own, r, c)).join('')}</w:tr>`).join('')}</w:tbl>`;
   };
-  return lines.map((line) => (line.kind === 'table' ? table(line) : para(line))).join('');
+  const blank = para({ runs: [], size: 4, space: 100 }); // 표끼리 붙거나 표로 끝나면 워드가 못 엶
+  return lines.map((line, i) => (line.kind === 'table' ? table(line) + (lines[i + 1]?.runs ? '' : blank) : para(line))).join('');
 }
 
 /** 한글·워드·메일에 붙여 넣으면 표와 굵은 글씨가 살아나는 웹 글 */

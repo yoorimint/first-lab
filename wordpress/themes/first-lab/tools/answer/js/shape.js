@@ -73,8 +73,9 @@ export function toLines(raw, how) {
   const chapter = [];
   let under = 0; // 지금 제목 아래의 글머리표 단계
   const step = (deep) => deep * look.step * size;
-  const markOf = (deep, no) => {
-    if (look.numbers) { counts.length = deep + 1; counts[deep] = (counts[deep] ?? 0) + 1; return NUMBERS[deep % NUMBERS.length](counts[deep]); }
+  const markOf = (deep, no, own) => {
+    if (look.numbers) { counts.length = deep + 1; counts[deep] = (counts[deep] ?? (no ?? 1) - 1) + 1; return NUMBERS[deep % NUMBERS.length](counts[deep]); }
+    if (own) return own;
     if (no !== null) return look.deep ? ring(no) : `${no}.`;
     return look.dots[Math.min(deep, look.dots.length - 1)];
   };
@@ -96,7 +97,7 @@ export function toLines(raw, how) {
     }
     if (block.type === 'item') {
       const deep = under + block.deep;
-      put({ kind: 'item', mark: markOf(look.deep ? deep : block.deep, block.no), runs: block.runs, size, left: step(look.deep ? deep : block.deep + 0.5), before: isNear ? 0 : size * 0.2, after: size * 0.15 });
+      put({ kind: 'item', mark: markOf(look.deep ? deep : block.deep, block.no, block.own), runs: block.runs, size, left: step(look.deep ? deep : block.deep + 0.5), before: isNear ? 0 : size * 0.2, after: size * 0.15 });
       return;
     }
     if (look.numbers && counts.length > under) counts.length = under; // 문단이나 표가 끼면 다음 목록은 처음부터
@@ -107,6 +108,7 @@ export function toLines(raw, how) {
     else if (block.type === 'math') for (const node of linesOf(parseMath(block.tex))) out.push({ kind: 'math', runs: [{ tex: block.tex, node }], mark: '', size, align: 'center', left: 0, hang: 0, before: size * 0.3, after: size * 0.3 });
     else if (block.type === 'table') out.push(tableLine(block, { size: Math.max(9, Math.min(size - 1, 12)), left: 0 }));
   });
+  out.forEach((line, i) => { if (out[i - 1]?.kind === 'table') line.before = Math.max(line.before, size * 0.7); });
   return out.map((line) => (line.runs ? { ...line, runs: line.runs.map((run) => (run.tex !== undefined && !run.node ? { ...run, node: parseMath(run.tex) } : run)) } : line));
 }
 
@@ -121,23 +123,29 @@ export function alignsOf(rows, given = []) {
     return own.length && own.every((text) => widthOf(text) <= 5) ? 'center' : 'left';
   });
 }
+const ROOM = 420; // A4 본문의 폭 (pt)
+const PAD = 1.6; // 칸 안쪽 여백 (글자 수)
 /** 열마다 폭의 몫 (합이 1). 긴 글이 있는 열은 넓게, 짧은 열은 글이 안 꺾이게 */
 export function widthsOf(rows, size = 10) {
-  const cols = rows[0].map((_, c) => {
+  const cols = rows[0].map((_, c) => { // least 낱말이 안 쪼개지는 폭, snug 짧은 칸은 한 줄에 드는 폭, most 넉넉한 폭
     const lines = rows.map((row) => textOf(row[c]).split('\n').map(widthOf)).flat();
     const words = rows.flatMap((row) => textOf(row[c]).split(/\s+/).map(widthOf));
     const line = Math.max(...lines, 2);
-    return { least: (line <= 10 ? line : Math.min(9, Math.max(...words, 2))) + 1.6, most: Math.min(34, line) + 1.6 };
+    const word = Math.min(9, Math.max(...words, 2));
+    return { least: word + PAD, snug: (line <= 10 ? line : word) + PAD, most: Math.min(34, line) + PAD };
   });
-  const ROOM = 420 / size; // A4 한 줄에 들어가는 글자 수쯤
-  const least = cols.reduce((n, one) => n + one.least, 0);
-  const most = cols.reduce((n, one) => n + one.most, 0);
-  const share = most <= ROOM || most === least ? 1 : Math.max(0, Math.min(1, (ROOM - least) / (most - least)));
-  const wide = cols.map((one) => one.least + (one.most - one.least) * share);
+  const room = ROOM / size;
+  const sumOf = (key) => cols.reduce((n, one) => n + one[key], 0);
+  const [from, to] = sumOf('snug') <= room ? ['snug', 'most'] : ['least', 'snug'];
+  const [low, high] = [sumOf(from), sumOf(to)];
+  const share = high <= room || high === low ? 1 : Math.max(0, Math.min(1, (room - low) / (high - low)));
+  const wide = cols.map((one) => one[from] + (one[to] - one[from]) * share);
   const sum = wide.reduce((a, b) => a + b, 0);
-  return wide.map((one) => one / sum);
+  return Object.assign(wide.map((one) => one / sum), { tight: sumOf('least') > room });
 }
-function tableLine({ rows, align }, more) {
+function tableLine({ rows, align }, { size: want, ...more }) {
+  let size = want; // 칸이 많으면 숫자가 쪼개지지 않을 때까지 글씨를 줄임
+  while (size > 7 && widthsOf(rows, size).tight) size -= 0.5;
   const cells = rows.map((row) => row.map((runs) => splitLines(runs.map((run) => (run.tex !== undefined ? { ...run, node: parseMath(run.tex) } : run)))));
-  return { kind: 'table', rows: cells, align: alignsOf(rows, align), widths: widthsOf(rows, more.size), before: 0, after: 0, ...more };
+  return { kind: 'table', rows: cells, align: alignsOf(rows, align), widths: [...widthsOf(rows, size)], size, before: 0, after: 0, ...more };
 }
