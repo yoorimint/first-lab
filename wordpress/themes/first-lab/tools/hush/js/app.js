@@ -18,7 +18,7 @@ const isPhone = () => matchMedia('(pointer: coarse)').matches;
 const LONGEST = () => (isPhone() ? 3600 : 3 * 3600); // 초
 const WHY_STOP = '이 파일은 열지 못했어요. 다른 파일을 골라 주세요';
 
-let work = null; // { name, file, picture, store, gains, bars }
+let work = null; // { name, file, picture, store, gains }
 let at = 0; // 듣는 자리(초)
 
 /* ---------- 듣기 ---------- */
@@ -55,7 +55,10 @@ function showPlaying() {
   showTime();
 }
 function refresh() {
-  drawWave($('wave'), work.bars, { voice: 1, music: isOriginal() ? 1 : LEAVE[picked('leave')] });
+  const { before, after } = work.store;
+  const wide = $('wave').clientWidth;
+  Object.assign($('wave'), { width: wide * 2, height: 220 }); // 막대가 화면의 점에 딱 맞아야 얼룩지지 않음
+  drawWave($('wave'), barsOf(before, after, Math.floor(wide / 3)), { voice: 1, music: isOriginal() ? 1 : LEAVE[picked('leave')] });
   showPlaying();
 }
 
@@ -76,7 +79,7 @@ async function take(file) {
   const store = await long('잡음을 없애는 중', (watch) => cleanAll(opened, team, watch).catch((e) => { problem = /[가-힣]/.test(e.message) ? e.message : WHY_STOP; console.warn(e); }));
   if (!store) { if (problem && !work) why(problem); else toast(problem || '그만뒀어요'); return; }
   const { before, after } = store;
-  work = { name: nameOf(file), file, picture: opened.picture, store, gains: gainsOf(after), bars: barsOf(before, after) };
+  work = { name: nameOf(file), file, picture: opened.picture, store, gains: gainsOf(after) };
   at = 0;
   root.querySelector('[name=ear][value=after]').checked = true;
   root.querySelector('[name=leave][value=all]').checked = true;
@@ -100,7 +103,7 @@ async function load() {
 }
 
 /* ---------- 저장 ---------- */
-const KINDS = { mp3: 'MP3 (어디서나 열려요)', m4a: 'M4A (크기가 작아요)', wav: 'WAV (편집용, 커요)' };
+const KINDS = { mp3: 'MP3 (어디서나 열려요)', m4a: 'M4A (아이폰 녹음과 같은 종류예요)', wav: 'WAV (편집용, 커요)' };
 function askSave() {
   pause();
   const { picture } = work;
@@ -139,6 +142,7 @@ $('leaves').addEventListener('change', () => { root.querySelector('[name=ear][va
 $('louder').addEventListener('change', () => { root.querySelector('[name=ear][value=after]').checked = true; again(); });
 $('save').addEventListener('click', askSave);
 addEventListener('beforeunload', (e) => { if (work) e.preventDefault(); });
+addEventListener('resize', () => { if (work) refresh(); });
 root.addEventListener('dragover', (e) => { e.preventDefault(); root.classList.add('is-over'); });
 root.addEventListener('dragleave', () => root.classList.remove('is-over'));
 root.addEventListener('drop', (e) => { e.preventDefault(); root.classList.remove('is-over'); take(e.dataTransfer.files[0]); });
