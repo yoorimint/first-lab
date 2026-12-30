@@ -171,10 +171,11 @@ function slide(A, B, e, before, after) {
   }
   for (const key of ['a0', 'a1', 'b0', 'b1']) e[key] += best[1];
 }
-/** 글자 at 앞이 낱말 사이인지 */
+/** 글자 at 앞이 낱말 사이인지 (괄호 앞뒤도) */
 export function gapAt({ para, spot, paras }, at) {
   if (at <= 0 || at >= para.length || para[at] !== para[at - 1]) return true;
-  return /\s/.test(paras[para[at]].slice(spot[at - 1] + 1, spot[at]));
+  const text = paras[para[at]];
+  return /\s/.test(text.slice(spot[at - 1] + 1, spot[at])) || /[([{「『《<（［]/.test(text[spot[at]]) || /[)\]}」』》>）］]/.test(text[spot[at - 1]]);
 }
 const REACH = 14; // 띄어쓰기 없이 이어진 글이면 이보다 멀리는 안 넓힘
 /** '계약자[는→가]' 를 '계약자는 → 계약자가' 로 */

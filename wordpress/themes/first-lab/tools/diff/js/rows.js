@@ -1,5 +1,5 @@
 // 달라진 토막 → 문단끼리 나란히 놓은 줄. 화면 없이 검사할 수 있는 계산만
-import { edits, gapAt, lay, same } from './match.js';
+import { edits, lay, same } from './match.js';
 
 /** PDF 처럼 줄이 끊긴 자리. 붙는지 띄는지는 상대 문서를 보고 정함 */
 export const WRAP = '\u000b';
@@ -18,7 +18,7 @@ export function compare(before, after, option = {}) {
   Object.assign(B, relay(B, two));
   const list = edits(A, B, blocks, option);
   const rows = toRows(A, B, list);
-  if (!option.inner) findMoves(rows, option);
+  if (!option.inner) { rows.splice(0, rows.length, ...rows.flatMap((row) => split(row, option))); findMoves(rows, option); }
   labels(rows);
   const kept = blocks.reduce((n, [, , size]) => n + size, 0);
   const count = { change: 0, add: 0, cut: 0, move: 0 };
@@ -95,21 +95,57 @@ function toRows(A, B, list) {
 const digits = (paras) => paras.flat().filter(({ on }) => on).map(({ text }) => text.replace(/\D/g, '')).join('/');
 export const textOf = (paras) => paras.map((para) => para.map(({ text }) => text).join('')).join('\n');
 
-/** 문단 여럿이 통째로 바뀐 토막: 닮은 것끼리 짝지음. 안 닮은 것은 빠진 것과 새로 든 것으로 */
+/** 문단이 통째로 바뀐 토막: 닮은 것끼리 짝지음. 안 닮은 것은 빠진 것과 새로 든 것으로 */
 function pairUp(A, B, e, mark) {
-  const cut = (side, from, to) => { const out = []; let at = from; for (let k = from + 1; k <= to; k += 1) if (side.ends.has(k)) { out.push({ from: at, to: k, text: String.fromCharCode(...side.codes.subarray(at, Math.min(k, at + 3000))) }); at = k; } return out; };
+  const cut = (side, from, to) => { const out = []; let at = from; for (let k = from + 1; k <= to; k += 1) if (side.ends.has(k)) { out.push({ to: k, text: String.fromCharCode(...side.codes.subarray(at, Math.min(k, at + 3000))) }); at = k; } return out; };
   const [olds, news] = [cut(A, e.a0, e.a1), cut(B, e.b0, e.b1)];
-  if (olds.length === 1 && news.length === 1) { mark(e.a1, e.b1); return; }
-  const near = olds.length * news.length < 40000 ? olds.map((x) => news.map((y) => { const s = alike(x.text, y.text); return s > 0.3 ? s : 0; })) : [];
-  const best = Array.from({ length: olds.length + 1 }, () => new Float64Array(news.length + 1));
-  for (let x = olds.length - 1; x >= 0; x -= 1) for (let y = news.length - 1; y >= 0; y -= 1) best[x][y] = Math.max(best[x + 1][y], best[x][y + 1], near[x]?.[y] ? near[x][y] + best[x + 1][y + 1] : 0);
-  let [x, y] = [0, 0];
   let [i, j] = [e.a0, e.b0];
-  while (x < olds.length || y < news.length) {
-    if (near[x]?.[y] && best[x][y] === near[x][y] + best[x + 1][y + 1]) { [i, j] = [olds[x].to, news[y].to]; x += 1; y += 1; } else if (x < olds.length && (y >= news.length || best[x][y] === best[x + 1][y])) { i = olds[x].to; x += 1; } else { j = news[y].to; y += 1; }
+  for (const [x, y] of pairs(olds.map(({ text }) => text), news.map(({ text }) => text))) {
+    if (olds[x]) i = olds[x].to;
+    if (news[y]) j = news[y].to;
     mark(i, j);
   }
 }
+const SHORT = 15;
+/** 짝지어 견줄 만한 두 문단인가. 표의 칸처럼 짧은 글은 안 닮아도 같은 자리면 바뀐 것으로 */
+function nearness(a, b, alone) {
+  const s = alike(flat(a), flat(b));
+  if (s > 0.3) return s;
+  const [p, q] = [headOf(a), headOf(b)];
+  return (p && p === q) || (alone && Math.min(a.length, b.length) < SHORT) ? Math.max(s, 0.1) : 0;
+}
+/** 글 목록 둘 → 차례를 지키며 짝지은 [몇째, 몇째]. 짝이 없으면 -1 */
+function pairs(olds, news) {
+  const alone = olds.length === news.length;
+  const near = olds.length * news.length < 40000 ? olds.map((x, i) => news.map((y, j) => nearness(x, y, alone && i === j))) : [];
+  const best = Array.from({ length: olds.length + 1 }, () => new Float64Array(news.length + 1));
+  for (let x = olds.length - 1; x >= 0; x -= 1) for (let y = news.length - 1; y >= 0; y -= 1) best[x][y] = Math.max(best[x + 1][y], best[x][y + 1], near[x]?.[y] ? near[x][y] + best[x + 1][y + 1] : 0);
+  const out = [];
+  for (let x = 0, y = 0; x < olds.length || y < news.length;) {
+    if (near[x]?.[y] && best[x][y] === near[x][y] + best[x + 1][y + 1]) out.push([x++, y++]);
+    else if (x < olds.length && (y >= news.length || best[x][y] === best[x + 1][y])) out.push([x++, -1]);
+    else out.push([-1, y++]);
+  }
+  return out;
+}
+/**
+ * 여러 문단이 한 줄에 묶였거나 딴 문단끼리 짝지어진 줄을 나눔.
+ * 한 문단을 둘로 나눈 것(글은 그대로)이면 안 나눔
+ */
+function split(row, option) {
+  if (row.kind !== 'change') return [row];
+  const [olds, news] = [row.old, row.now].map((paras) => paras.map((para) => textOf([para])));
+  const list = pairs(olds, news);
+  const kept = (para) => para.reduce((n, { text, on }) => n + (on ? 0 : flat(text).length), 0) / Math.max(1, flat(textOf([para])).length);
+  const stray = list.filter(([x, y]) => x < 0 || y < 0);
+  if (!stray.length ? list.length < 2 : stray.some(([x, y]) => kept(x < 0 ? row.now[y] : row.old[x]) > 0.5)) return [row];
+  return list.flatMap(([x, y]) => {
+    if (x < 0) return whole('add', news[y]);
+    if (y < 0) return whole('cut', olds[x]);
+    return compare([olds[x]], [news[y]], { ...option, inner: true }).rows;
+  });
+}
+const whole = (kind, text) => ({ kind, old: kind === 'cut' ? [[{ text, on: true }]] : [], now: kind === 'add' ? [[{ text, on: true }]] : [], numbers: /\d/.test(text) });
 /** 두 글이 닮은 정도 (두 글자씩 겹치는 몫) */
 export function alike(a, b) {
   if (a === b) return 1;
@@ -148,14 +184,18 @@ function parts(side, from, to, marks) {
 
 /* ---------- 자리를 옮긴 문단, 조문 이름 ---------- */
 const LONG = 12; // 이보다 짧은 글은 옮긴 것인지 알 수 없음
+const GRAM = 6;
 function findMoves(rows, option) {
-  const news = rows.filter(({ kind, now }) => kind === 'add' && flat(textOf(now)).length >= LONG);
+  const body = (paras) => flat(textOf(paras).replace(HEAD, ''));
+  const news = rows.filter(({ kind, now }) => kind === 'add' && body(now).length >= LONG).map((row) => ({ row, text: body(row.now) }));
+  const index = new Map(); // 여섯 글자 묶음 → 그 글이 든 새 문단들
+  news.forEach(({ text }, n) => { for (let i = 0; i + GRAM <= text.length; i += 1) { const k = text.slice(i, i + GRAM); const at = index.get(k); if (!at) index.set(k, [n]); else if (at.length < 8 && at.at(-1) !== n) at.push(n); } });
   for (const row of rows) {
-    if (row.kind !== 'cut') continue;
-    const text = flat(textOf(row.old));
+    const text = row.kind === 'cut' ? body(row.old) : '';
     if (text.length < LONG) continue;
-    const body = (paras) => flat(textOf(paras).replace(HEAD, ''));
-    const to = news.find((one) => one.kind === 'add' && (flat(textOf(one.now)) === text || alike(body(one.now), body(row.old)) > 0.8));
+    const votes = new Map();
+    for (let i = 0; i + GRAM <= text.length; i += 1) for (const n of index.get(text.slice(i, i + GRAM)) ?? []) votes.set(n, (votes.get(n) ?? 0) + 1);
+    const to = [...votes].sort((a, b) => b[1] - a[1]).slice(0, 3).map(([n]) => news[n]).find((one) => one.row.kind === 'add' && alike(one.text, text) > 0.8)?.row;
     if (!to) continue;
     const inner = compare(row.old.map((para) => textOf([para])), to.now.map((para) => textOf([para])), { ...option, inner: true });
     const [old, now] = ['old', 'now'].map((side) => inner.rows.flatMap((one) => one[side]));
@@ -175,4 +215,3 @@ function labels(rows) {
     row.label = row.now.length ? last.now : last.old;
   }
 }
-export { gapAt };
