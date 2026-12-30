@@ -160,17 +160,17 @@ const TESTS = {
     await page.click('#undo');
     await page.click('#all');
     await choose(page, '#more', [F.wavb]);
-    check('더 넣기', near(await lengthOf(page), 16, 0.1) && await page.locator('#fileList li').count() === 2, await lengthOf(page));
-    await page.locator('#fileList li').nth(1).getByText('앞으로').click();
+    check('더 넣기', near(await lengthOf(page), 16, 0.1) && await page.locator('#soundList li').count() === 2, await lengthOf(page));
+    await page.locator('#soundList li').nth(1).getByText('앞으로').click();
     same('순서 바꿔 저장', (await save(page)).file, workOf([['b'], ['a']]));
     await pickRange(page, 5, 8);
     await page.click('#cut');
     same('이은 자리에 걸쳐 지우기', (await save(page)).file, workOf([['b', 0, 5], ['a', 2, 10]]));
-    await page.locator('#fileList li').nth(0).getByText('빼기').click();
+    await page.locator('#soundList li').nth(0).getByText('빼기').click();
     same('파일 빼기', (await save(page)).file, workOf([['a', 2, 10]]));
     let times = 0;
     while (await page.isEnabled('#undo') && times < 30) { await page.click('#undo'); times += 1; }
-    check('끝까지 되돌리면 처음 그대로', near(await lengthOf(page), 10, 0.05) && await page.locator('#fileList li').count() === 1, await lengthOf(page));
+    check('끝까지 되돌리면 처음 그대로', near(await lengthOf(page), 10, 0.05) && await page.locator('#soundList li').count() === 1, await lengthOf(page));
     await pickRange(page, 4, 6);
     for (let i = 0; i < 3; i += 1) if (await page.isEnabled('#closer')) await page.click('#closer');
     check('크게 보기', await page.isVisible('#scroll') && await page.isVisible('#farther'));
@@ -180,14 +180,14 @@ const TESTS = {
     check('작게 보기로 전체', !(await page.isVisible('#scroll')));
     check('보기만 바꾸면 고른 곳은 그대로', await value('from') === 4 && await value('to') === 6);
     const time = () => page.evaluate(() => parseFloat(document.querySelector('#wave').style.getPropertyValue('--now')) / 10);
-    await page.click('#play'); await page.waitForTimeout(1100);
+    await page.click('#listen'); await page.waitForTimeout(1100);
     const now = await time();
     check('듣기: 고른 곳부터', now > 4.3 && now < 5.6, now);
-    await page.waitForFunction(() => document.querySelector('#play').textContent === '듣기', null, { timeout: 5000 });
+    await page.waitForFunction(() => document.querySelector('#listen').textContent === '듣기', null, { timeout: 5000 });
     check('듣기: 고른 곳 끝에서 멈춤', near(await time(), 4, 0.05), await time());
-    await page.click('#play'); await page.waitForTimeout(400); await page.click('#play'); await page.waitForTimeout(100);
+    await page.click('#listen'); await page.waitForTimeout(400); await page.click('#listen'); await page.waitForTimeout(100);
     const still = await time(); await page.waitForTimeout(400);
-    check('멈추기', still === await time() && (await page.textContent('#play')) === '듣기');
+    check('멈추기', still === await time() && (await page.textContent('#listen')) === '듣기');
     await page.click('#home'); await page.click('#back');
     check('처음으로 갔다 돌아오기', near(await lengthOf(page), 10, 0.05) && await page.isVisible('#work'));
     await page.context().close();
@@ -207,6 +207,7 @@ const TESTS = {
     check('벨소리: 큰 곳을 고름', near(ring, 40, 1), ring);
     const got = await save(song, { kind: 'm4r', what: 'part' });
     check('벨소리 이름과 길이', /_벨소리\.m4r$/.test(got.name) && near(decode(got.file).length / RATE, 29, 0.1), got.name);
+    await song.fill('#to', '1:02'); check('시간을 적는 대로 고른 곳이 바뀜', (await song.innerText('#total')).startsWith('고른 곳') && !(await song.innerText('#hint')).includes('골라 뒀어요') && (await song.innerText('#save')) === '고른 곳만 저장', await song.innerText('#total'));
     await song.click('#all'); await song.click('#save'); await song.check('#ask [name=kind][value=m4r]', { force: true }); await song.click('#askGo'); await song.waitForTimeout(300);
     check('긴 아이폰 벨소리는 까닭을 알림', /40초/.test(await song.textContent('#toast')), await song.textContent('#toast'));
     await song.context().close();
@@ -263,7 +264,7 @@ const TESTS = {
     await short.context().close();
     const many = await open(browser);
     await begin(many, Array.from({ length: 30 }, (_, i) => (i % 2 ? F.m4a : F.mp3)), 'join');
-    check('서른 개 잇기', near(await lengthOf(many), 240, 2) && await many.locator('#fileList li').count() === 30, await lengthOf(many));
+    check('서른 개 잇기', near(await lengthOf(many), 240, 2) && await many.locator('#soundList li').count() === 30, await lengthOf(many));
     const all = await save(many, { kind: 'mp3' });
     check('서른 개 저장', near(decode(all.file).length / RATE, 240, 2));
     await many.context().close();

@@ -11,12 +11,14 @@ let on = { undo() {}, saved() {}, more: null, close() {} };
 /* ---------- 알림 ---------- */
 let toastTimer;
 /** undoable: true 면 '되돌리기' 단추, 글이면 그 이름의 단추 */
+let shownAt = 0;
 export function toast(message, undoable = false, stay = undoable ? 6000 : 4200) {
   const el = $('toast');
   el.replaceChildren(message);
   if (undoable) el.append(Object.assign(document.createElement('button'), { type: 'button', textContent: undoable === true ? '되돌리기' : undoable, onclick: () => { el.hidden = true; on.undo(); } }));
   ([...root.querySelectorAll('dialog[open]')].at(-1) ?? root).append(el); // 창이 떠 있으면 그 위에
   el.hidden = false;
+  shownAt = performance.now();
   clearTimeout(toastTimer);
   toastTimer = setTimeout(() => { el.hidden = true; root.append(el); }, stay);
 }
@@ -175,8 +177,15 @@ function saved(files) {
   mainButton('doneClose'); // 저장 단추가 여전히 크면 저장이 안 된 줄 앎
 }
 
+/** 되돌리기 알림이 떠 있는데 다른 것을 하면 닫음: 나중에 누르면 엉뚱한 일이 되돌려짐. 화면에 되돌리기 단추가 따로 있는 도구만 */
+function dropOldUndo(e) {
+  const el = $('toast');
+  if (!el.hidden && el.querySelector('button') && !el.contains(e.target) && root.querySelector('#undo') && performance.now() - shownAt > 300) el.hidden = true;
+}
+
 export function setupUi(hooks) {
   on = { ...on, ...hooks };
+  for (const kind of ['click', 'change']) root.addEventListener(kind, dropOldUndo, true); // 눌린 일보다 먼저 (그 일이 띄우는 새 알림은 남게)
   $('askCancel').addEventListener('click', () => $('ask').close());
   $('pwCancel').addEventListener('click', () => $('pwBox').close(''));
   $('busy').addEventListener('cancel', (e) => e.preventDefault());

@@ -118,6 +118,18 @@ class ToolPagesTest(unittest.TestCase):
                 if spot:
                     self.assertIn(f'id="{spot}"', self.out["html"][target or slug], f"{slug} 글의 링크 #{spot}")
 
+    def test_borrowed_styles_do_not_hit_own_ids(self):
+        """12/30 소리 편집의 파일 목록 id 가 PDF 도구의 것(#fileList)과 같아, 가져다 쓴 모양이 섞여 휴대폰에서 이름이 두 글자만 보였음."""
+        for page in self.out["pages"].values():
+            screen = TOOLS / page["tool"] / "app.html"
+            if not screen.is_file():
+                continue
+            ids = set(re.findall(r'\bid="([^"]+)"', screen.read_text(encoding="utf-8")))
+            for other in page.get("uses", []):
+                css = re.sub(r"/\*.*?\*/|\{[^{}]*\}", " ", (TOOLS / other / "tool.css").read_text(encoding="utf-8"), flags=re.S)
+                with self.subTest(tool=page["tool"], uses=other):
+                    self.assertEqual(ids & set(re.findall(r"#([A-Za-z][\w-]*)", css)), set())
+
 
 class ToolFilesTest(unittest.TestCase):
     def test_calculation(self):

@@ -48,6 +48,17 @@ function draw() {
   }
   ctx.fillStyle = '#5b606b';
   for (const { start } of shape.spans.slice(1)) if (start > view.a && start < view.b) ctx.fillRect(at(start), 0, 1, h);
+  ctx.font = '600 12px Pretendard, sans-serif';
+  for (const { start, end, name } of shape.names) {
+    const [x, room] = [Math.max(0, at(start)), Math.min(w, at(end)) - Math.max(0, at(start)) - 10];
+    if (room < 30) continue;
+    let text = name;
+    while (text.length > 1 && ctx.measureText(text).width > room) text = `${text.replace('…', '').slice(0, -1)}…`;
+    ctx.fillStyle = 'rgba(255,255,255,.85)';
+    ctx.fillRect(x + 2, 2, ctx.measureText(text).width + 6, 17);
+    ctx.fillStyle = '#24272e';
+    ctx.fillText(text, x + 5, 15);
+  }
   for (const [id, t] of [['from', range.from], ['to', range.to]]) {
     const el = $('wave').querySelector(`[data-edge=${id}]`);
     $('wave').style.setProperty(`--${id}`, `${clamp(at(t) / w, 0, 1) * 100}%`);
@@ -57,12 +68,18 @@ function draw() {
   }
 }
 
+/** 파일이 둘 이상이면 어디부터 어느 파일인지 [{ start, end, name }] */
+function namesOn(spans, nameOf) {
+  const list = [];
+  for (const { part, start, end } of spans) { if (list.at(-1)?.key === part.key) list.at(-1).end = end; else list.push({ key: part.key, start, end, name: nameOf(part.key) }); }
+  return list.length > 1 ? list : [];
+}
 /** 작품이 바뀜. gainFor(part) → 배. whole 이면 모두 고름 */
-export function showWave(work, { peaksOf, gainFor, all = false }) {
+export function showWave(work, { peaksOf, gainFor, nameOf, all = false }) {
   const line = timeline(work);
   const before = total;
   total = Math.max(0.1, line.total);
-  shape = { spans: line.spans, whole: envelope(work, total), peaksOf, lines: line.spans.map((s, i) => loudness(s, line.spans[i + 1], gainFor(s.part))) };
+  shape = { spans: line.spans, names: namesOn(line.spans, nameOf), whole: envelope(work, total), peaksOf, lines: line.spans.map((s, i) => loudness(s, line.spans[i + 1], gainFor(s.part))) };
   if (all || Math.abs(before - total) > 0.01) { range = { from: 0, to: total }; view = { a: 0, b: total }; }
   draw();
 }

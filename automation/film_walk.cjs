@@ -218,6 +218,10 @@ const TESTS = {
     await page.click('#split');
     check('둘로 나누기', await count(page) === 4 && Math.abs(await totalOf(page) - 8) < 0.1);
     await page.click('#drop');
+    await page.waitForTimeout(400);
+    await page.click('#undo');
+    check('되돌리면 지난 되돌리기 알림이 닫힘', await page.isHidden('#toast') && await count(page) === 4);
+    await page.click('#drop');
     check('이 장면 지우기', await count(page) === 3 && Math.abs(await totalOf(page) - 7) < 0.1, await totalOf(page));
     await pickClip(page, 0);
     for (let i = 0; i < 2; i += 1) await page.click('#right');

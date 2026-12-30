@@ -24,23 +24,25 @@ let at = 0; // 듣는 곳(초)
 let saved = true;
 const sources = new Map(); // key → 연 파일
 const sourceOf = (key) => sources.get(key);
-const player = openPlayer({ onTime: (t) => { at = t; playhead(t); follow(t); }, onEnd: () => { $('play').textContent = '듣기'; at = chosen().from; playhead(at); } });
+const player = openPlayer({ onTime: (t) => { at = t; playhead(t); follow(t); }, onEnd: () => { $('listen').textContent = '듣기'; at = chosen().from; playhead(at); } });
 
 /* ---------- 보여 주기 ---------- */
 const peaksOf = (key) => sourceOf(key).peaks;
 const gainFor = (part) => gainOf(work.level, sourceOf(part.key).loud);
 const HINT = {
-  cut: '빨간 손잡이를 끌거나 그림 위를 끌어서 남길 곳을 고르세요. 고른 곳만 저장돼요.',
+  cut: '그림 위를 끌어서 남길 곳이나 지울 곳을 고르세요. 빨간 손잡이로 조금씩 맞출 수 있어요.',
   ring: '가장 소리가 큰 곳 29초를 골라 뒀어요. 다른 곳이 좋으면 그림 위를 끌어서 다시 고르세요.',
   join: '차례대로 이어 붙였어요. 아래에서 순서와 사이를 바꿀 수 있어요.',
   clear: '잡음을 줄이고 크기를 고르게 맞췄어요. 듣고 나서 저장하세요.',
 };
+let offered = null; // 벨소리로 미리 골라 준 곳. 바꾸면 안내도 바뀜
+const hintNow = (whole, { from, to }) => { if (offered && offered.from === from && offered.to === to) return HINT.ring; if (whole) return HINT[job === 'ring' ? 'cut' : job]; return '이대로 저장하면 고른 곳만 저장돼요. 이 부분을 빼려면 "고른 곳 지우기"를 누르세요.'; };
 function render(all = false) {
   halt();
-  showWave(work, { peaksOf, gainFor, all });
+  showWave(work, { peaksOf, gainFor, all, nameOf: (key) => sourceOf(key).name });
   const list = files(work);
-  $('fileList').replaceChildren(...list.map((f, i) => make('li', {}, make('b', { textContent: sourceOf(f.key).name }), make('span', { textContent: length(f.seconds) }),
-    ...(list.length > 1 ? [make('button', { type: 'button', textContent: '앞으로', disabled: !i, onclick: () => change(moveFile(work, i, -1), true) }), make('button', { type: 'button', textContent: '빼기', onclick: () => change(dropFile(work, i), true) })] : []))));
+  $('soundList').replaceChildren(...list.map((f, i) => make('li', {}, make('b', { textContent: sourceOf(f.key).name }), make('span', { textContent: length(f.seconds) }),
+    ...(list.length > 1 ? [make('button', { type: 'button', textContent: '앞으로', disabled: !i, onclick: () => change(moveFile(work, i, -1), true) }), make('button', { type: 'button', textContent: '뒤로', disabled: i === list.length - 1, onclick: () => change(moveFile(work, i, 1), true) }), make('button', { type: 'button', textContent: '빼기', onclick: () => change(dropFile(work, i), true) })] : []))));
   $('joinBox').hidden = list.length < 2;
   for (const k of ['level', 'fadeIn', 'fadeOut', 'join']) $(k).value = work[k];
   $('clean').checked = work.clean;
@@ -55,7 +57,8 @@ function showRange() {
   const whole = isWhole();
   $('keep').disabled = $('cut').disabled = $('all').disabled = whole;
   $('total').textContent = whole ? `전체 ${length(to - from)}` : `고른 곳 ${length(to - from)}`;
-  $('hint').textContent = HINT[job];
+  $('save').textContent = whole ? '파일로 저장' : '고른 곳만 저장';
+  $('hint').textContent = hintNow(whole, { from, to });
   const { a, b, total } = seen();
   $('scroll').hidden = $('farther').hidden = !zoomed();
   $('scroll').value = total - (b - a) > 0 ? a / (total - (b - a)) : 0;
@@ -77,13 +80,13 @@ function undo() {
   render(true);
   pick(was.range);
 }
-function halt() { player.stop(); $('play').textContent = '듣기'; }
+function halt() { player.stop(); $('listen').textContent = '듣기'; }
 async function play() {
   if (player.playing) { halt(); return; }
   const { from, to } = chosen();
   const begin = at > from + 0.05 && at < to - 0.05 ? at : from;
   if (work.clean && !(await busy('잡음 줄이는 부품을 받는 중', async () => { await quieter(); return true; }))) return;
-  $('play').textContent = '멈추기';
+  $('listen').textContent = '멈추기';
   player.play(work, sourceOf, begin, to).catch((e) => { halt(); toast(reason(e), false, 8000); });
 }
 const replay = () => { if (player.playing) { halt(); play(); } };
@@ -118,7 +121,7 @@ async function add(list) {
     $('start').hidden = true;
     $('work').hidden = $('bar').hidden = false;
     render(true);
-    if (job === 'ring') pick(liveliest(RING));
+    if (job === 'ring') { pick(liveliest(RING)); offered = isWhole() ? null : chosen(); showRange(); }
     root.scrollIntoView({ block: 'start' });
     return;
   }
@@ -149,7 +152,7 @@ function askSave() {
   const { from, to } = chosen();
   const { total } = timeline(work);
   const size = (kind) => fileSize(weightOf(kind, to - from));
-  askOptions({ name: '파일로 저장', hint: job === 'ring' && isApple ? '받은 파일을 파일 앱에서 열고 공유 단추를 눌러 "벨소리로 사용"을 고르세요 (iOS 26부터)' : '', button: '저장하기', fields: [
+  askOptions({ name: '파일로 저장', hint: job === 'ring' && isApple ? (to - from >= 29.95 ? '아이폰에 바로 넣으려면 30초보다 짧아야 해요. ' : '') + '받은 파일을 파일 앱에서 열고 공유 단추를 눌러 "벨소리로 사용"을 고르세요 (iOS 26부터)' : '', button: '만들기', fields: [
     ...(isWhole() ? [] : [{ name: 'what', type: 'radio', label: '무엇을', start: 'part', options: [['part', `고른 곳만 (${length(to - from)})`], ['all', `전체 (${length(total)})`]] }]),
     { name: 'kind', type: 'radio', label: '형식', start: 'mp3', options: [['mp3', `MP3: 어디서나 열림 (약 ${size('mp3')})`], ['m4a', 'M4A: 아이폰·맥'], ['wav', `WAV: 편집용, 큼 (약 ${size('wav')})`], ['m4r', 'M4R: 컴퓨터로 옮겨 넣는 아이폰 벨소리']] },
   ] }, save);
@@ -175,7 +178,7 @@ let adding = false;
 for (const b of root.querySelectorAll('[data-start]')) b.addEventListener('click', () => { adding = false; job = b.dataset.start; $('files').click(); });
 $('more').addEventListener('click', () => { adding = true; $('files').click(); });
 $('files').addEventListener('change', () => { const list = [...$('files').files]; $('files').value = ''; if (!list.length) return; if (!adding) reset(); add(list); });
-$('play').addEventListener('click', play);
+$('listen').addEventListener('click', play);
 $('keep').addEventListener('click', () => { const { from, to } = chosen(); at = 0; change(keepRange(work, from, to), true); toast('고른 곳만 남겼어요', true); });
 $('cut').addEventListener('click', () => { const { from, to } = chosen(); at = Math.max(0, from - 2); change(cutRange(work, from, to), true); toast('고른 곳을 지웠어요. 들어 보세요', true); });
 $('all').addEventListener('click', () => { halt(); pick({ from: 0, to: seen().total }); at = 0; playhead(0); });
@@ -208,6 +211,7 @@ for (const b of root.querySelectorAll('[data-step]')) {
 for (const id of ['from', 'to']) {
   $(id).addEventListener('focus', () => $(id).select());
   $(id).addEventListener('keydown', (e) => { if (e.key === 'Enter') $(id).blur(); });
+  $(id).addEventListener('input', () => { const t = readTime($(id).value); const { from, to } = chosen(); if (t !== null && (id === 'from' ? t < to : t > from)) pick({ [id]: t }, id); });
   $(id).addEventListener('blur', () => { const t = readTime($(id).value); if (t === null) toast('시간은 1:23처럼 적어 주세요'); else if (Math.abs(t - chosen()[id]) >= 0.05) { pick({ [id]: t }, id); at = chosen().from; playhead(at); } showRange(); });
 }
 $('home').addEventListener('click', goHome);

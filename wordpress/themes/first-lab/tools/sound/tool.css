@@ -17,14 +17,14 @@
 .pt .sn-row label{display:inline-flex;gap:8px;align-items:center;font-size:15px}
 .pt .sn-row select{width:auto;max-width:100%;margin:0}
 .pt .sn-play{gap:8px;padding-top:14px}
-.pt .sn-play #play{min-width:96px;background:var(--ink);border-color:var(--ink);color:#fff}
+.pt .sn-play #listen{min-width:96px;background:var(--ink);border-color:var(--ink);color:#fff}
 .sn-time{display:flex}
 .pt .sn-time button{width:42px;padding:0;font-size:22px;touch-action:manipulation}
 .pt .sn-time input{width:84px;min-height:44px;margin:0;padding:0;font:inherit;font-size:16px;text-align:center;border:solid var(--line);border-width:1px 0;border-radius:0;font-variant-numeric:tabular-nums}
 .sn-more{display:grid;grid-template-columns:1fr 1fr;gap:24px 32px;padding-top:18px}
 .pt .sn-title{margin:0 0 6px;padding:0 0 6px;border:0;border-bottom:2px solid var(--ink);font-size:18px;line-height:1.35;font-weight:700}
 .pt .sn-files{margin:0;padding:0;list-style:none}
-.pt .sn-files li{display:flex;gap:8px;align-items:center;margin:0;padding:6px 0;border-bottom:1px solid var(--line)}
+.pt.sn .sn-files li{display:flex;gap:8px;align-items:center;margin:0;padding:6px 0;border-bottom:1px solid var(--line)}
 .sn-files b{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600}
 .sn-files span{color:var(--soft);white-space:nowrap}
 .pt .sn-files button{flex:none;width:auto;min-width:58px;padding:6px 8px;font-size:14px}
@@ -40,7 +40,7 @@
 @media (max-width:560px){
   .pt .sn-play{display:grid;grid-template-columns:auto 1fr 1fr;gap:8px 10px}
   .pt .sn-time{grid-column:2/-1}
-  .pt .sn-play :is(#play,#farther){grid-column:1/3}
+  .pt .sn-play :is(#listen,#farther){grid-column:1/3}
   .pt .sn-play :is(#closer){grid-column:3;grid-row:1;padding-inline:6px}
   .pt .sn-play #farther{grid-column:1/-1}
   .pt .sn-time input{flex:1;width:auto}
@@ -48,3 +48,4 @@
   .pt.sn .sn-bar .pt-main{padding:8px 16px}
   .pt.sn .sn-bar output{white-space:normal;font-size:14px;line-height:1.3}
 }
+@media (max-width:600px){.pt.sn .sn-files li{display:grid;grid-template-columns:repeat(3,1fr)}.sn-files b{grid-column:span 2}.sn-files span{text-align:right}}
