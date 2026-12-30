@@ -12,3 +12,7 @@ export async function readySound(codec) {
   const { canEncodeAudio } = await media();
   if (!(await canEncodeAudio(codec))) await (codec === 'mp3' ? addMp3() : addAac());
 }
+
+/** 영화 파일에 흔한 돌비 소리(AC-3)는 부품을 더 받아야 풀림 */
+const addDolby = once(async () => (await import(at('mediabunny-ac3-1.66.8/ac3.js'))).registerAc3Decoder());
+export const readyToHear = async (track) => { if (/^e?ac3$/.test(await track.getCodec() ?? '')) await addDolby(); };

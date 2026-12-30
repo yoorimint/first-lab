@@ -134,7 +134,15 @@ export async function openPaper(bytes, { name, askPassword, progress }) {
   const scanned = pages.every((p) => !p.blocks.length);
   if (scanned) {
     const read = await readable(source, (ratio) => progress(ratio, '사진 속 글자를 읽고 있어요'));
-    if (read) { source = { ...await openPdf(read, name) }; await readAll(); }
+    if (read) {
+      // 읽은 글자는 자리와 뜻을 아는 데만 쓰고, 저장은 원래 사진 위에 (안 보이는 원문 글자가 번역본에 섞이지 않게)
+      const photo = source;
+      const photos = [...pages];
+      source = { ...await openPdf(read, name) };
+      await readAll();
+      source = photo;
+      pages.forEach((page, i) => { page.shows = []; page.ink = photos[i].ink; page.blocks.forEach((block) => block.tokens.forEach((token) => { token.shows = []; token.rules = []; })); });
+    }
   }
   if (pages.every((p) => !p.blocks.length)) throw new Error('이 PDF에서 읽을 수 있는 글자를 찾지 못했어요');
   const units = chain(pages.map((p) => p.blocks)).map(unitOf);

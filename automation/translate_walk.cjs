@@ -13,7 +13,7 @@ let bad = 0;
 const check = (label, ok, more = '') => { if (!ok) bad += 1; console.log(ok ? '좋음' : '나쁨', label, ok ? '' : more); return ok; };
 const run = (tool, args) => execFileSync(tool, args, { maxBuffer: 1e9, encoding: 'utf8', stdio: ['pipe', 'pipe', 'pipe'] });
 const file = (name) => path.join(from, name);
-const WRONG = { 'empty.txt': '빈', 'spaces.txt': '찾지 못했어요', 'fake.docx': '깨졌거나', 'fake.pdf': '', 'old.hwp': 'PDF', 'movie.smi': '.srt', 'photo.jpg': '사진', 'blank.docx': '찾지 못했어요', 'numbers.xlsx': '찾지 못했어요', 'empty.pdf': '' };
+const WRONG = { 'empty.txt': '빈', 'spaces.txt': '찾지 못했어요', 'fake.docx': '깨졌거나', 'fake.pdf': '', 'old.hwp': 'PDF', 'movie.smi': '찾지 못했어요', 'photo.jpg': '사진', 'blank.docx': '찾지 못했어요', 'numbers.xlsx': '찾지 못했어요', 'empty.pdf': '' };
 const SKIP = ['locked.pdf', ...Object.keys(WRONG)];
 
 async function open(browser, options = { viewport: { width: 1366, height: 860 } }) {
@@ -85,7 +85,7 @@ async function every(browser) {
         const out = textOf(saved);
         const korean = (out.match(/[가-힣]/g) ?? []).length;
         const latin = (out.match(/[a-z]{3,}/g) ?? []).join('').length;
-        check(`${name} → ${way}`, korean > 5 && (way !== 'same' || korean > latin * 0.5 || /de\.txt|long/.test(name)), `한글 ${korean} 영어 ${latin}`);
+        check(`${name} → ${way}`, korean > 5 && (way !== 'same' || korean > latin * (/scan/.test(name) ? 3 : 0.5) || /de\.txt|long/.test(name)), `한글 ${korean} 영어 ${latin}`);
       } catch (e) { check(`${name} → ${way}`, false, e.message.split('\n')[0]); }
     }
   }

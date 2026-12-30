@@ -8,7 +8,8 @@ const at = (name) => import(new URL(`js/${name}.js`, TOOL));
 const { calm, halves, isStray, languageOf, easy, formally, polish, polishTagged, rejoin, shortWord, unecho, worthSaying } = await at('words');
 const { toBlocks, toStrips, chain, inOrder, isFormula, referencesIn, seat, TOKENS } = await at('blocks');
 const { cut, translate, putAll } = await at('talk');
-const { decode, openSubtitles, openText } = await at('plain');
+const { openSubtitles, openText } = await at('plain');
+const { decode } = await import(new URL('../wordpress/themes/first-lab/tools/pdf/js/decode.js', import.meta.url));
 const read = (path) => fs.readFileSync(new URL(path, TOOL), 'utf8');
 
 test('어느 나라 말인지 알아냄', () => {

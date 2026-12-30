@@ -77,6 +77,7 @@ export function askOptions(task, run) {
     run(v);
   };
   $('ask').showModal();
+  if (fields[0]?.type === 'radio') form.querySelector('input:checked')?.focus({ preventScroll: true }); // 첫 칸에 테두리가 생기면 둘 다 고른 것처럼 보임
 }
 
 function fieldRow(f, start) {
