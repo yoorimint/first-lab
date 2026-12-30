@@ -156,7 +156,7 @@ class ToolFilesTest(unittest.TestCase):
         """'파일과 내용은 서버로 보내지 않음' 약속: 보내는 코드·바깥 주소가 들어오면 막음 (문서 규격 이름표 주소는 빼고 봄)."""
         for app in APPS:
             for path in (TOOLS / app / "js").glob("*.js"):
-                js = re.sub(r"http://(?:schemas\.openxmlformats\.org/|www\.w3\.org/2000/svg)", "", path.read_text(encoding="utf-8"))
+                js = re.sub(r"http://(?:schemas\.openxmlformats\.org/|www\.w3\.org/(?:2000/svg|1999/xhtml)|www\.daisy\.org/z3986/2005/ncx/|www\.idpf\.org/200[67]/op[fs]|purl\.org/dc/elements/1\.1/)", "", path.read_text(encoding="utf-8"))
                 self.assertNotRegex(js, r"XMLHttpRequest|sendBeacon|WebSocket|https?://", path.name)
                 if path.parent.parent.name == "send" and path.name == "link.js":
                     self.assertEqual(js.count("fetch("), 1)

@@ -1,0 +1,41 @@
+<div class="pt er alignfull" data-task="{type}">
+  <section id="start" class="pt-start" aria-label="사진 넣기">
+    <div class="pt-hello">
+      <p class="pt-ask">무엇을 지우고 싶으세요? 사진을 넣어 주세요</p>
+      <div class="er-open"><button type="button" id="open" class="pt-main">사진 고르기</button><button type="button" id="sample">예시로 해 보기</button></div>
+      <p class="er-tip">지나가는 사람, 전깃줄, 쓰레기, 얼룩, 사진에 찍힌 날짜를 쓱쓱 칠하면 없어져요.</p>
+      <p class="er-tip" id="pasteTip">사진을 끌어다 놓거나 붙여 넣기(Ctrl+V)도 돼요.</p>
+      <input type="file" id="file" accept="image/*,.heic,.heif" hidden>
+    </div>
+    <noscript><p class="pt-say">자바스크립트를 켜야 쓸 수 있어요.</p></noscript>
+  </section>
+
+  <section id="work" class="pt-work" aria-label="지울 곳 칠하기" hidden>
+    <div class="er-tools">
+      <div class="er-row" id="tools" role="group" aria-label="칠하는 방법">
+        <button type="button" data-tool="brush">칠하기</button>
+        <button type="button" data-tool="loop">둘러싸기</button>
+        <button type="button" data-tool="rub" id="rub" disabled>칠 빼기</button>
+        <label id="sizeBox" class="er-size">붓 크기<input type="range" id="size" min="8" max="140"></label>
+        <button type="button" id="closer">크게 보기</button>
+        <button type="button" id="whole" hidden>전체 보기</button>
+        <button type="button" data-tool="move" id="move" hidden>옮기기</button>
+        <button type="button" id="none" hidden>모두 빼기</button>
+      </div>
+      <p class="er-say" id="say" role="status"></p>
+    </div>
+    <div class="er-stage"><canvas id="view" role="img" aria-label="지울 곳을 칠하는 사진"></canvas></div>
+  </section>
+
+  <div id="bar" class="pt-bar" role="group" aria-label="마무리" hidden>
+    <div>
+      <button type="button" id="other">다른 사진</button>
+      <button type="button" id="before" disabled>원래 사진 보기</button>
+      <button type="button" id="undo" disabled>되돌리기</button>
+      <button type="button" id="redo" disabled>다시 하기</button>
+      <button type="button" id="save" class="pt-main" hidden>저장하기</button>
+      <button type="button" id="go" class="pt-main" disabled>칠한 곳 지우기</button>
+    </div>
+  </div>
+  {ui}
+</div>
