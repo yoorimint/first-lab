@@ -10,25 +10,29 @@ const all = (doc, ns, name) => [...doc.getElementsByTagNameNS(ns, name)];
 const byNumber = (a, b) => a.localeCompare(b, 'en', { numeric: true });
 
 /** 압축 속 XML 을 열고 고친 것만 다시 적음 */
-async function openPackage(bytes) {
+async function openPackage(source) {
   const { unzipSync, zipSync, strFromU8, strToU8 } = await zipLib();
-  const files = unzipSync(bytes);
+  const files = unzipSync(source);
   const docs = new Map();
+  const bytes = () => {
+    const out = {};
+    for (const [name, data] of Object.entries(files)) { // 이미 줄인 그림·영상은 다시 줄이지 않음
+      const text = docs.has(name) ? HEAD + new XMLSerializer().serializeToString(docs.get(name).documentElement) : null;
+      out[name] = [text === null ? data : strToU8(text), { level: /\.(png|jpe?g|gif|mp4|mov|m4a|mp3|docx|xlsx|pptx|zip)$/i.test(name) ? 0 : 6 }];
+    }
+    return zipSync(out);
+  };
   return {
+    bytes,
+    read: (name) => files[name],
+    replace(name, data) { files[name] = data; },
     names: (pattern) => Object.keys(files).filter((name) => pattern.test(name)).sort(byNumber),
     xml(name) {
       if (!files[name]) return null;
       if (!docs.has(name)) docs.set(name, new DOMParser().parseFromString(strFromU8(files[name]).replace(/^\ufeff/, ''), 'application/xml'));
       return docs.get(name);
     },
-    pack(type) {
-      const out = {};
-      for (const [name, data] of Object.entries(files)) { // 이미 줄인 그림·영상은 다시 줄이지 않음
-        const text = docs.has(name) ? HEAD + new XMLSerializer().serializeToString(docs.get(name).documentElement) : null;
-        out[name] = [text === null ? data : strToU8(text), { level: /\.(png|jpe?g|gif|mp4|mov|m4a|mp3|docx|xlsx|pptx|zip)$/i.test(name) ? 0 : 6 }];
-      }
-      return new Blob([zipSync(out)], { type });
-    },
+    pack: (type) => new Blob([bytes()], { type }),
   };
 }
 const TYPE = { docx: 'wordprocessingml.document', pptx: 'presentationml.presentation', xlsx: 'spreadsheetml.sheet' };
@@ -39,6 +43,7 @@ export async function openWord(bytes) {
   const pack = await openPackage(bytes);
   const parts = ['word/document.xml', ...pack.names(/^word\/(header|footer)\d*\.xml$/), ...pack.names(/^word\/(footnotes|endnotes)\.xml$/)];
   const units = [];
+  const numbers = numbering(pack);
   for (const name of parts) {
     const doc = pack.xml(name);
     if (!doc) throw new Error('워드 파일 속을 읽지 못했어요. 워드에서 다시 저장한 뒤 넣어 주세요');
@@ -49,20 +54,21 @@ export async function openWord(bytes) {
   return {
     units,
     /** both: 원문 문단을 옅은 글씨로 위에 남김 */
-    save(put, { both = false } = {}) {
+    async save(put, { both = false } = {}) {
       const kept = new Map(); // 옮기기 전 문단의 사본
       if (both) for (const { home } of units) if (home && !kept.has(home)) kept.set(home, home.cloneNode(true));
       put();
-      for (const [home, copy] of kept) { if (home.parentNode && home.textContent !== copy.textContent) home.before(pale(copy)); }
+      for (const [home, copy] of kept) if (home.parentNode && home.textContent !== copy.textContent) { home.before(pale(copy)); below(home, numbers(home)); }
+      await syncBooks(pack, units);
       return pack.pack(mime('docx'));
     },
   };
 }
 /** 원문으로 남길 문단: 그림·쪽 나눔은 빼고 회색으로 */
 function pale(p) {
-  for (const name of ['drawing', 'pict', 'object', 'br', 'sectPr', 'bookmarkStart', 'bookmarkEnd', 'footnoteReference', 'endnoteReference', 'pageBreakBefore']) all(p, W, name).filter((el) => name !== 'br' || el.getAttributeNS(W, 'type')).forEach((el) => el.remove());
+  for (const name of ['drawing', 'pict', 'object', 'br', 'sectPr', 'bookmarkStart', 'bookmarkEnd', 'footnoteReference', 'endnoteReference']) all(p, W, name).filter((el) => name !== 'br' || el.getAttributeNS(W, 'type')).forEach((el) => el.remove());
   for (const el of [...p.getElementsByTagName('mc:AlternateContent')]) el.remove();
-  unnumber(p);
+  spacing(p, 'after');
   for (const run of all(p, W, 'r')) {
     let props = all(run, W, 'rPr')[0];
     if (!props) { props = p.ownerDocument.createElementNS(W, 'w:rPr'); run.prepend(props); }
@@ -75,16 +81,52 @@ function pale(p) {
   return p;
 }
 
-/** 원문 문단에는 번호를 매기지 않음 (옮긴 문단과 두 번 세지 않게) */
-function unnumber(p) {
-  const make = (name, value) => { const el = p.ownerDocument.createElementNS(W, `w:${name}`); if (value !== undefined) el.setAttributeNS(W, 'w:val', value); return el; };
-  let props = all(p, W, 'pPr')[0];
-  if (!props) { props = make('pPr'); p.prepend(props); }
-  all(props, W, 'numPr').forEach((el) => el.remove());
-  const number = make('numPr');
-  number.append(make('ilvl', '0'), make('numId', '0'));
-  const early = [...props.children].filter((c) => ['pStyle', 'keepNext', 'keepLines', 'pageBreakBefore', 'framePr', 'widowControl'].includes(c.localName)).at(-1);
-  if (early) early.after(number); else props.prepend(number);
+/* 문단 속성은 정해진 차례로만 넣을 수 있음 */
+const ORDER = ['pStyle', 'keepNext', 'keepLines', 'pageBreakBefore', 'framePr', 'widowControl', 'numPr', 'suppressLineNumbers', 'pBdr', 'shd', 'tabs', 'suppressAutoHyphens', 'kinsoku', 'wordWrap', 'overflowPunct', 'topLinePunct', 'autoSpaceDE', 'autoSpaceDN', 'bidi', 'adjustRightInd', 'snapToGrid', 'spacing', 'ind'];
+const child = (el, name) => [...el?.children ?? []].find((c) => c.namespaceURI === W && c.localName === name);
+const make = (p, name, values = {}) => { const el = p.ownerDocument.createElementNS(W, `w:${name}`); for (const [key, value] of Object.entries(values)) el.setAttributeNS(W, `w:${key}`, value); return el; };
+/** 문단 속성 하나를 찾거나 제자리에 새로 넣음 */
+function prop(p, name) {
+  let props = child(p, 'pPr');
+  if (!props) { props = make(p, 'pPr'); p.prepend(props); }
+  let one = child(props, name);
+  if (one) return one;
+  one = make(p, name);
+  const before = [...props.children].filter((c) => ORDER.indexOf(c.localName) >= 0 && ORDER.indexOf(c.localName) < ORDER.indexOf(name)).at(-1);
+  if (before) before.after(one); else props.prepend(one);
+  return one;
+}
+/** 원문과 옮긴 문단이 한 쌍으로 붙어 보이게 사이를 없앰 */
+function spacing(p, side) {
+  const el = prop(p, 'spacing');
+  el.removeAttributeNS(W, `${side}Autospacing`);
+  el.setAttributeNS(W, `w:${side}`, '0');
+}
+/** 원문 바로 아래 문단: 번호는 원문에만 두고 (두 번 세지 않게) 들여쓰기만 맞춤 */
+function below(p, indent) {
+  spacing(p, 'before');
+  child(child(p, 'pPr'), 'pageBreakBefore')?.remove();
+  if (indent === null) return;
+  const number = prop(p, 'numPr');
+  number.replaceChildren(make(p, 'ilvl', { val: '0' }), make(p, 'numId', { val: '0' }));
+  if (!child(child(p, 'pPr'), 'ind')) prop(p, 'ind').setAttributeNS(W, 'w:left', indent);
+}
+/** 문단 → 번호가 매겨진 문단이면 들여 쓴 만큼, 아니면 null */
+function numbering(pack) {
+  const val = (el, name) => child(el, name)?.getAttributeNS(W, 'val');
+  const [styles, lists] = ['word/styles.xml', 'word/numbering.xml'].map((name) => pack.xml(name));
+  const byId = (doc, tag, key) => new Map(doc ? all(doc, W, tag).map((el) => [el.getAttributeNS(W, key), el]) : []);
+  const [style, num, base] = [byId(styles, 'style', 'styleId'), byId(lists, 'num', 'numId'), byId(lists, 'abstractNum', 'abstractNumId')];
+  const listOf = (props, deep = 0) => child(props, 'numPr') ?? (deep < 9 && val(props, 'pStyle') ? styled(val(props, 'pStyle'), deep) : null);
+  const styled = (id, deep) => { const one = style.get(id); return one && (child(child(one, 'pPr'), 'numPr') ?? (val(one, 'basedOn') ? styled(val(one, 'basedOn'), deep + 1) : null)); };
+  return (p) => {
+    const list = listOf(child(p, 'pPr'));
+    const id = list && val(list, 'numId');
+    if (!id || id === '0') return null;
+    const level = [...base.get(val(num.get(id), 'abstractNumId'))?.children ?? []].find((c) => c.localName === 'lvl' && c.getAttributeNS(W, 'ilvl') === (val(list, 'ilvl') ?? '0'));
+    const ind = child(child(level, 'pPr'), 'ind');
+    return ind?.getAttributeNS(W, 'left') || ind?.getAttributeNS(W, 'start') || '720';
+  };
 }
 
 /* ---------- 파워포인트 ---------- */
@@ -96,7 +138,7 @@ export async function openSlides(bytes) {
   for (const [i, name] of inOrder(pack, slides).entries()) for (const p of all(pack.xml(name), A, 'p')) units.push(...segments(p, KINDS.drawing).map((one) => ({ ...one, place: `${i + 1}장` })));
   for (const name of pack.names(/^ppt\/(diagrams\/(data|drawing)\d*|notesSlides\/notesSlide\d+)\.xml$/)) for (const p of all(pack.xml(name), A, 'p')) units.push(...segments(p, KINDS.drawing).map((one) => ({ ...one, place: /notes/.test(name) ? '발표자 메모' : '도형' })));
   units.push(...charts(pack, /^ppt\/charts\/chart(Ex)?\d+\.xml$/));
-  return { units, save(put) { put(); return pack.pack(mime('pptx')); } };
+  return { units, async save(put) { put(); await syncBooks(pack, units); return pack.pack(mime('pptx')); } };
 }
 /** 파일 번호가 아니라 화면에 나오는 차례로 */
 function inOrder(pack, slides) {
@@ -107,12 +149,29 @@ function inOrder(pack, slides) {
 
 /** 그래프의 제목·항목 이름 */
 const C = 'http://schemas.openxmlformats.org/drawingml/2006/chart';
-const simple = (node, more = {}) => ({ text: node.textContent, send: node.textContent, html: false, put(said) { node.textContent = said; }, ...more });
+const simple = (node, more = {}) => ({ text: node.textContent, send: node.textContent, html: false, node, put(said) { node.textContent = said; }, ...more });
 function charts(pack, pattern) {
   return pack.names(pattern).flatMap((name) => [
     ...all(pack.xml(name), A, 'p').flatMap((p) => segments(p, KINDS.drawing)),
     ...all(pack.xml(name), C, 'strCache').flatMap((cache) => all(cache, C, 'v')).map((v) => simple(v)),
   ].map((one) => ({ ...one, place: '그래프' })));
+}
+
+/** 그래프에 딸린 엑셀도 같은 말로. 안 그러면 '데이터 편집'을 열 때 그래프가 원문으로 돌아감 */
+async function syncBooks(pack, units) {
+  const said = new Map(units.filter((u) => u.node && u.node.textContent !== u.text).map((u) => [u.text, u.node.textContent]));
+  if (!said.size) return;
+  for (const name of pack.names(/\/embeddings\/[^/]*\.xlsx$/)) {
+    let book;
+    try { book = await openPackage(pack.read(name)); } catch { continue; } // 다른 형식이면 그대로 둠
+    for (const file of book.names(/^xl\/(sharedStrings|worksheets\/sheet\d+)\.xml$/)) for (const el of [...all(book.xml(file), S, 'si'), ...all(book.xml(file), S, 'is')]) {
+      const [head, ...rest] = all(el, S, 't');
+      const ko = said.get([head, ...rest].map((t) => t?.textContent ?? '').join(''));
+      if (ko) { head.textContent = ko; rest.forEach((t) => { t.textContent = ''; }); }
+    }
+    for (const file of book.names(/^xl\/tables\/table\d+\.xml$/)) for (const el of all(book.xml(file), S, 'tableColumn')) { const ko = said.get(el.getAttribute('name')); if (ko) el.setAttribute('name', ko); } // 표의 제목 칸과 이름이 다르면 엑셀이 고치겠다고 물음
+    pack.replace(name, book.bytes());
+  }
 }
 
 /* ---------- 엑셀 ---------- */

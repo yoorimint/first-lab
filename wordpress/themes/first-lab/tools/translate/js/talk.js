@@ -1,6 +1,6 @@
 // 토막들을 모아 일꾼에게 나눠 맡기고, 돌아온 글을 다듬어 담음
 import { plainOf } from './runs.js';
-import { calm, halves, isStray, polish, shortWord, worthSaying } from './words.js';
+import { calm, halves, isStray, polish, polishTagged, shortWord, worthSaying } from './words.js';
 
 const BATCH = 1400; // 한 번에 맡길 글자 수: 크면 빠르고, 작으면 화면에 빨리 나옴
 const LONGEST = 1800; // 문장부호 없이 이보다 길면 나눠 맡김
@@ -60,8 +60,8 @@ export async function translate(units, lang, team, { onPart = () => {}, dropped 
   }
 }
 function finish(unit, ko, source) {
-  unit.said = unit.html ? ko : polish(ko, source);
-  unit.ko = unit.first = unit.html ? polish(unit.plain?.(ko) ?? plainOf(ko), source).trim() : unit.said.trim();
+  unit.said = unit.html ? polishTagged(ko, source) : polish(ko, source);
+  unit.ko = unit.first = unit.html ? polish(unit.plain?.(unit.said) ?? plainOf(unit.said), source).trim() : unit.said.trim();
   unit.whole = unit.html && !/<b /.test(ko); // 꼬리표 없이 돌아온 글은 한 모양으로
 }
 

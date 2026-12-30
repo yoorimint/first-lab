@@ -30,6 +30,7 @@
     <div id="making" class="tl-making" hidden><progress id="ratio" max="1" value="0" aria-label="옮긴 만큼"></progress><button type="button" id="halt">그만두기</button></div>
     <div id="result" hidden>
       <p class="tl-tip">기계가 옮긴 글이라 틀린 곳이 있어요. 금액, 날짜, 약, 계약 내용은 원문과 견줘 보고, 고칠 곳은 눌러서 바로 고치세요.</p>
+      <button type="button" id="look" hidden>번역된 문서 모양 보기</button>
       <div class="tl-tools"><input type="search" id="find" placeholder="원문이나 번역에서 찾기" aria-label="원문이나 번역에서 찾기" autocomplete="off"><button type="button" id="swap">낱말 한꺼번에 바꾸기</button></div>
       <ol class="tl-list" id="list"></ol>
       <button type="button" id="more" hidden>더 보기</button>
@@ -37,4 +38,9 @@
   </section>
 
   <div id="bar" class="pt-bar" role="group" aria-label="할 일" hidden><div><button type="button" id="home">처음으로</button><button type="button" id="second" hidden>파일로 저장하기</button><button type="button" id="go" class="pt-main">한국어로 번역하기</button></div></div>
+  <dialog id="sheet" aria-labelledby="sheetTitle">
+    <h2 class="pt-title" id="sheetTitle">번역된 문서</h2>
+    <div class="tl-sheet"><canvas id="page" role="img" aria-label="옮긴 문서"></canvas></div>
+    <div class="pt-actions tl-turn"><button type="button" id="back">앞 쪽</button><span id="sheetNow" role="status"></span><button type="button" id="next">다음 쪽</button><button type="button" id="sheetClose" class="pt-main">닫기</button></div>
+  </dialog>
 {ui}</div>

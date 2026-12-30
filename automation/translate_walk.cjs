@@ -136,6 +136,11 @@ async function edit(browser) {
   check('이어서 다른 방법으로 저장', /약정/.test(both) && /Agreement/.test(both));
   const again = textOf(await saveAs(page, 'same'));
   check('다시 저장해도 같음', again === first, `${again.length} ${first.length}`);
+  await put(page, 'deck.pptx');
+  await translate(page);
+  const deck = await saveAs(page, 'same');
+  const book = run('python3', ['-c', 'import sys, io, zipfile, openpyxl\nz = zipfile.ZipFile(sys.argv[1])\nprint([[c.value for c in r] for n in z.namelist() if "embeddings/" in n for r in openpyxl.load_workbook(io.BytesIO(z.read(n))).active.iter_rows()])', deck]);
+  check('그래프에 딸린 엑셀도 한국어', /[가-힣]/.test(book) && !/[a-z]{4,}/.test(book), book);
   await page.selectOption('#tongue', 'ja');
   check('원문 말을 바꾸면 다시 번역하게', /번역하기/.test(await text(page, 'go')));
   await page.click('#toast button');
@@ -175,6 +180,12 @@ async function phone(browser) {
   check('휴대폰: 옆으로 넘치지 않음', wide <= 0, wide);
   const small = await page.$$eval('.pt button', (all) => all.filter((b) => b.offsetParent && (b.offsetHeight < 44 || b.offsetWidth < 44)).map((b) => b.textContent));
   check('휴대폰: 단추가 충분히 큼', !small.length, small.join());
+  await page.click('#look');
+  await page.waitForFunction(() => /1쪽/.test(document.querySelector('#sheetNow').textContent), null, { timeout: 60000 });
+  await page.waitForTimeout(800);
+  check('휴대폰: 저장 전에 문서 모양 보기', await page.evaluate(() => { const c = document.querySelector('#page'); const { data } = c.getContext('2d').getImageData(0, 0, c.width, c.height); let dark = 0; for (let i = 0; i < data.length; i += 4) dark += data[i] < 100; return dark > 500; }));
+  await page.screenshot({ path: path.join(dir, 'look.png') });
+  await page.click('#sheetClose');
   check('휴대폰: PDF 저장', /가습기/.test(textOf(await saveAs(page, 'same'))));
 }
 

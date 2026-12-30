@@ -5,12 +5,12 @@ import { decode, openSubtitles, openText } from './plain.js';
 
 const text = (blob) => (typeof blob === 'string' ? new Blob(['\ufeff', blob], { type: 'text/plain' }) : blob);
 const SAME = (label) => ({ id: 'same', label });
-const BOTH = (label) => ({ id: 'both', label, both: true });
-const TABLE = { id: 'table', label: '원문과 번역을 두 칸으로 (엑셀)' };
+const BOTH = (label) => ({ id: 'both', label, both: true, tag: '한국어+원문' });
+const TABLE = { id: 'table', tag: '원문과_번역', label: '원문과 번역을 두 칸으로 (엑셀)' };
 
 /** ways: 저장 방법. 첫 번째가 기본 */
 const KINDS = [
-  { match: /\.pdf$/i, kind: 'pdf', open: openPaper, ways: [SAME('원래 모양 그대로 PDF'), { id: 'word', label: '원문 아래 번역을 단 워드', as: 'word', ext: 'docx' }, TABLE] },
+  { match: /\.pdf$/i, kind: 'pdf', open: openPaper, ways: [SAME('원래 모양 그대로 PDF'), { id: 'word', label: '원문 아래 번역을 단 워드', as: 'word', ext: 'docx', tag: '한국어+원문' }, TABLE] },
   { match: /\.(docx|docm|dotx)$/i, kind: 'docx', open: openWord, zip: true, ways: [SAME('원래 모양 그대로 워드'), BOTH('원문 아래 번역을 단 워드'), TABLE] },
   { match: /\.(pptx|ppsx|potx|pptm)$/i, kind: 'pptx', open: openSlides, zip: true, ways: [SAME('원래 모양 그대로 파워포인트'), TABLE] },
   { match: /\.(xlsx|xlsm|xltx)$/i, kind: 'xlsx', open: openSheets, zip: true, ways: [SAME('원래 모양 그대로 엑셀'), TABLE] },

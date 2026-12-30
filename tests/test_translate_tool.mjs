@@ -5,8 +5,8 @@ import { test } from 'node:test';
 
 const TOOL = new URL('../wordpress/themes/first-lab/tools/translate/', import.meta.url);
 const at = (name) => import(new URL(`js/${name}.js`, TOOL));
-const { calm, halves, isStray, languageOf, polish, rejoin, shortWord, worthSaying } = await at('words');
-const { toBlocks, toStrips, chain, inOrder, isFormula, TOKENS } = await at('blocks');
+const { calm, halves, isStray, languageOf, polish, polishTagged, rejoin, shortWord, worthSaying } = await at('words');
+const { toBlocks, toStrips, chain, inOrder, isFormula, seat, TOKENS } = await at('blocks');
 const { cut, translate, putAll } = await at('talk');
 const { decode, openSubtitles, openText } = await at('plain');
 const read = (path) => fs.readFileSync(new URL(path, TOOL), 'utf8');
@@ -48,6 +48,19 @@ test('옮긴 뒤 띄어쓰기와 부호, 메일 주소', () => {
   assert.equal(polish('이용할 수 있습니다.', 'It is available.'), '이용할 수 있습니다.');
 });
 
+test('방문자가 찾은 것: 베낀 주소·이름, 되풀이, 화면과 다른 마침표, 업무 말', () => {
+  assert.equal(polish('코드는 https://github.com/tenorflow/tensor2tsenor 에 있습니다.', 'Code: https://github.com/tensorflow/tensor2tensor .'), '코드는 https://github.com/tensorflow/tensor2tensor 에 있습니다.');
+  assert.equal(polish('tensor2tsenor 를 구현하여', 'implementing tensor2tensor'), 'tensor2tensor 를 구현하여');
+  assert.equal(polish('단어 당 당 당 당 당 비교', 'compare per word'), '단어 당 비교');
+  assert.ok(isStray('단어 당 당 당 당 당 비교', 'compare per word', 'ja'));
+  assert.equal(polishTagged('<b id="0">위험:</b><b id="1"> 계속될 수 있습니다.</b>', 'Risk: it may continue'), '<b id="0">위험:</b><b id="1"> 계속될 수 있습니다</b>');
+  assert.equal(polishTagged('책임을지지 <b id="1">않습니다.</b>', 'Not liable.'), '책임을 지지 <b id="1">않습니다.</b>');
+  assert.equal(polish('코드가 없는 교련', 'Cordless drill'), '무선 드릴');
+  assert.equal(polish('경찰 훈련', 'police drill'), '경찰 훈련');
+  assert.equal(polish('여기서 뭐하는거야?', 'What are you doing here?'), '여기서 뭐하는 거야?');
+  for (const keep of ['[3] Denny Britz, Anna Goldie, and Quoc V. Le. Massive exploration. CoRR, 2017.', 'Dyer et al. (2016) [8]', 'Vinyals & Kaiser el al. (2014) [37]']) assert.equal(worthSaying(keep, 'en'), false, keep);
+});
+
 test('영어 문장이 그대로 남으면 알아채고 반으로 나눔', () => {
   assert.ok(isStray('그렇습니다. Recurrent models typically factor computation along the symbol positions.', 'Recurrent models…', 'en'));
   assert.ok(!isStray('Northwind Tools Inc. 와 Hanbit Trading Co., Ltd. 사이의 계약입니다.', 'This agreement…', 'en'));
@@ -76,6 +89,13 @@ test('글머리표 목록과 표의 칸은 따로', () => {
   assert.equal(texts(table).length, 4);
   assert.equal(texts([run(50, 100, 'Blade guard for the smaller'), run(50, 113, 'Handle that folds in the middle')], { rules: [{ x0: 40, x1: 300, y: 104 }] }).length, 2, '사이에 가로줄');
 });
+test('칸이 셋 넘는 표는 다음 행과 섞지 않고, 칸에 안 들어가면 원문을 남김', () => {
+  const row = (y, cells) => cells.map((text, i) => run(50 + i * 160, y, text));
+  assert.equal(texts([...row(100, ['Dyer model', 'semi-supervised', '91.3']), ...row(113, ['Huang model', 'semi-supervised', '91.3'])]).length, 6);
+  const [cell] = toBlocks(toStrips(row(100, ['Training', 'params', 'BLEU'])), page);
+  assert.equal(seat('매개변수입니다', [cell], [{ w: 14, h: 12 }], () => 0.9), null);
+  assert.equal(seat('학습', [cell], [{ w: 40, h: 12 }], () => 0.9).lines.length, 1);
+});
 test('루트와 첨자는 글과 같은 줄의 수식 하나로', () => {
   const math = (x, y, text, size, font) => run(x, y, text, { w: text.length * size * 0.5, size, font });
   const [strip] = toStrips([run(50, 100, 'divide each by '), math(126, 92, '√', 10, 'CMSY10'), math(134, 100, 'd', 10, 'CMMI10'), math(139, 102, 'k', 7, 'CMMI7'), run(146, 100, ' and apply a softmax')]);
@@ -99,7 +119,7 @@ test('자막: 두 줄로 나뉜 문장도 시각은 그대로', async () => {
   await translate(doc.units, 'en', team((t) => (/Run/.test(t) ? '뛰어!' : '이렇게 끝날 줄은 정말 몰랐어.')));
   const out = await doc.save(() => putAll(doc.units), {});
   assert.deepEqual(out.match(/\d\d:\d\d:\d\d,\d{3} --> \d\d:\d\d:\d\d,\d{3}/g), srt.match(/\d\d:\d\d:\d\d,\d{3} --> \d\d:\d\d:\d\d,\d{3}/g));
-  assert.match(out, /뛰어!/);
+  assert.match(out, /<i>뛰어!<\/i>/);
   assert.ok(!/never/.test(out));
   assert.match(await doc.save(() => putAll(doc.units), { both: true }), /never[\s\S]*몰랐어/);
 });

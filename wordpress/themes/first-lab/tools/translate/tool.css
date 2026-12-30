@@ -26,6 +26,12 @@
 .pt .tl-list .tl-to:empty::before{content:"비워 두면 원문 그대로 저장돼요";color:var(--soft)}
 .pt .tl-list mark{background:#ffe58a;color:inherit}
 .tl #more{width:100%;margin-top:14px}
+.tl #look{width:100%;margin-bottom:12px}
+.pt.tl #sheet{width:min(94vw,900px)}
+.tl-sheet{max-height:68vh;margin-top:12px;overflow:auto;border:1px solid var(--line)}
+.tl-sheet canvas{display:block;width:100%;height:auto}
+.tl-turn span{min-width:72px;text-align:center;font-size:16px}
+.tl-turn .pt-main{margin-left:auto}
 @media (max-width:480px){
   .tl-tools{flex-direction:column}
   .tl .pt-bar button{padding-inline:12px}

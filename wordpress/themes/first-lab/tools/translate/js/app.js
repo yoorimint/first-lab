@@ -3,6 +3,7 @@ import { xlsx } from '../../pdf/js/office.js';
 import { safeName } from '../../pdf/js/output.js';
 import { dayOf } from '../../pdf/js/shelf.js';
 import { askOptions, askPassword, busy, progress, reason, setupUi, showResult, toast } from '../../pdf/js/ui.js';
+import { openPdf, renderPage } from '../../pdf/js/view.js';
 import { forget, keep, keptFile, keptWork, refill } from './keep.js';
 import { sample, toFetch, toSimple, translators } from './libs.js';
 import { ACCEPT, openFile, openPaste } from './open.js';
@@ -84,7 +85,7 @@ async function ready() {
   const stopped = new Promise((ok) => { quit.signal.onabort = () => ok(null); });
   return busy('준비하는 중', async () => {
     const size = Math.round(await toFetch(lang) / 1e6);
-    return Promise.race([stopped, translators(lang, (r) => progress(r, r >= 1 ? '거의 준비됐어요' : size ? `번역 부품을 받는 중 (처음 한 번만 ${size}MB)` : '준비하는 중'), quit.signal)]);
+    return Promise.race([stopped, translators(lang, (r) => progress(r, r >= 1 ? '거의 준비됐어요' : size ? `번역 프로그램을 받는 중 (처음 한 번만 ${size}MB)` : '준비하는 중'), quit.signal)]);
   }, { stop: () => quit.abort() });
 }
 
@@ -136,12 +137,13 @@ function draw() {
   $('making').hidden = !running;
   $('tongue').disabled = running;
   $('result').hidden = !some;
+  $('look').hidden = doc.kind !== 'pdf' || running;
   const copy = doc.pasted && some;
   Object.assign($('go'), { textContent: !some ? '한국어로 번역하기' : copy ? '번역한 글 복사하기' : '저장하기', disabled: running });
   $('second').hidden = !some || running || (all && !copy);
   $('second').textContent = all ? '파일로 저장하기' : '이어서 번역하기';
   list();
-  if (untouched() && !running) toFetch(lang).then((n) => { if (n && doc && untouched() && !running) $('info').textContent += `. 처음 한 번만 번역 부품 ${Math.round(n / 1e6)}MB를 받아요`; }, () => {});
+  if (untouched() && !running) toFetch(lang).then((n) => { if (n && doc && untouched() && !running) $('info').textContent += `. 처음 한 번만 번역 프로그램 ${Math.round(n / 1e6)}MB를 받아요. 와이파이가 좋아요`; }, () => {});
 }
 
 const wanted = () => $('find').value.trim().toLowerCase();
@@ -201,8 +203,8 @@ function save() {
     const chosen = doc.ways.find((w) => w.id === way);
     const base = safeName(doc.name.replace(/\.\w+$/, ''));
     const file = await busy('저장할 파일을 만드는 중', async () => (way === 'table'
-      ? { name: `${base}_원문과_번역.xlsx`, blob: new Blob([await xlsx([{ name: '원문과 번역', plain: true, rows: [['원문', '한국어'], ...done().map((u) => [u.text.trim(), u.ko || u.text.trim()])] }])], { type: XLSX }) }
-      : { name: `${base}_한국어.${doc.extension(chosen)}`, blob: await build(chosen) }));
+      ? { name: `${base}_${chosen.tag}.xlsx`, blob: new Blob([await xlsx([{ name: '원문과 번역', plain: true, rows: [['원문', '한국어'], ...done().map((u) => [u.text.trim(), u.ko || u.text.trim()])] }])], { type: XLSX }) }
+      : { name: `${base}_${chosen.tag ?? '한국어'}.${doc.extension(chosen)}`, blob: await build(chosen) }));
     if (!file) return;
     if (way !== 'table' && !doc.pasted) await freshen(); // 저장하며 문서 속 글을 갈아 끼웠으므로, 다시 저장할 때를 위해 새로 엶
     showResult([{ ...file, words: { title: '한국어 문서를 만들었어요' } }], { save: true });
@@ -219,6 +221,27 @@ async function copy() {
   const text = await (await build({})).text();
   const ok = await navigator.clipboard?.writeText(text.replace(/^\ufeff/, '')).then(() => true, () => false);
   if (ok) { safe = true; toast('번역한 글을 복사했어요. 붙여 넣을 곳에 붙이세요'); } else showResult([{ name: '번역.txt', blob: new Blob(['\ufeff', text], { type: 'text/plain' }), text }]);
+}
+
+/* ---------- 옮긴 PDF 를 저장 전에 보기 ---------- */
+let sheet = null; // { source, at }
+async function look() {
+  const source = await busy('문서를 만드는 중', async () => openPdf(new Uint8Array(await (await build({})).arrayBuffer()), doc.name));
+  if (!source) return;
+  sheet = { source, at: 0 };
+  $('sheet').showModal();
+  turn(0);
+}
+async function turn(step) {
+  const mine = sheet;
+  sheet.at = Math.min(Math.max(sheet.at + step, 0), sheet.source.count - 1);
+  const index = sheet.at;
+  $('sheetNow').textContent = `${index + 1} / ${sheet.source.count}쪽`;
+  $('back').disabled = !index;
+  $('next').disabled = index === sheet.source.count - 1;
+  const alive = () => sheet === mine && mine.at === index;
+  await renderPage(sheet.source, { index, rotate: 0 }, { width: Math.min(1600, $('page').parentElement.clientWidth * 2), canvas: $('page'), alive });
+  if (alive()) $('page').setAttribute('aria-label', `옮긴 문서 ${index + 1}쪽`);
 }
 
 /* ---------- 이어 하기 ---------- */
@@ -274,6 +297,11 @@ $('halt').onclick = halt;
 $('more').onclick = () => { shown += PAGE * 2; list(); };
 $('find').oninput = () => { shown = PAGE; list(); };
 $('swap').onclick = swap;
+$('look').onclick = look;
+$('back').onclick = () => turn(-1);
+$('next').onclick = () => turn(1);
+$('sheetClose').onclick = () => $('sheet').close();
+$('sheet').onclose = () => { sheet = null; };
 $('tongue').onchange = () => {
   const old = lang;
   lang = $('tongue').value;

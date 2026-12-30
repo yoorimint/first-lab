@@ -17,7 +17,7 @@ d=docx.Document(); s=d.sections[0]; s.page_width=Cm(21); s.page_height=Cm(29.7);
 t=d.add_heading('MistAir 200 Humidifier',0); d.add_paragraph('Quick Start Guide')
 d.add_heading('Before you begin',1); d.add_paragraph('Thank you for choosing the MistAir 200. Please read this guide carefully and keep it for future reference. The humidifier adds moisture to dry indoor air and works best in rooms of up to 20 square meters.')
 d.add_heading('Safety instructions',1)
-for x in ['Do not immerse the base in water. Water inside the base may cause electric shock.','Unplug the power cord before you clean or refill the tank.','Keep the product out of reach of children and pets.','Use only clean tap water. Do not add oils or detergents to the tank.']: d.add_paragraph(x,style='List Bullet')
+for x in ['Do not immerse the product in water. Water inside the product may cause electric shock.','Unplug the power cord before you clean or refill the tank.','Keep the product out of reach of children and pets.','Use only clean tap water. Do not add oils or detergents to the tank.']: d.add_paragraph(x,style='List Bullet')
 d.add_heading('Specifications',1); r=[['Item','Details'],['Tank capacity','2.5 liters'],['Running time','Up to 12 hours on the low setting'],['Power consumption','25 W'],['Weight','1.8 kg (without water)']]
 t=d.add_table(len(r),2); t.style='Light Grid Accent 1'
 for i,a in enumerate(r):

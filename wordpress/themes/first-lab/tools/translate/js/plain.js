@@ -22,6 +22,11 @@ export function openText(raw) {
 
 const TIME = /^\s*(?:\d+:)?\d{1,2}:\d{2}[.,]\d{1,3}\s*-->/;
 const strip = (text) => text.replace(/<\/?(?:i|b|u|font|c|v|ruby|rt)[^>]*>|\{\\[^}]*\}/gi, '');
+/** 자막 하나를 통째로 감싼 표시(기울임·색·말하는 사람) → [앞, 뒤] */
+function lookOf(raw) {
+  const [, open, body, end] = raw.match(/^((?:<[^/>][^>]*>)+)([\s\S]*?)((?:<\/[^>]+>)*)$/) ?? [];
+  return open && !/<|^\s*[-–]/.test(body) ? [open, end] : ['', ''];
+}
 /** 자막: 시간 줄은 두고 말만. 한 문장이 여러 자막에 나뉘어 있으면 이어서 옮긴 뒤 길이대로 다시 나눔 */
 export function openSubtitles(raw) {
   const text = raw.replace(/^\ufeff/, '').replace(/\r\n?/g, '\n');
@@ -31,7 +36,7 @@ export function openSubtitles(raw) {
     if (!TIME.test(lines[i])) continue;
     const from = i + 1;
     while (i + 1 < lines.length && lines[i + 1].trim()) i += 1;
-    if (i >= from) cues.push({ from, to: i, text: strip(lines.slice(from, i + 1).join('\n')).trim() });
+    if (i >= from) cues.push({ from, to: i, look: lookOf(lines.slice(from, i + 1).join('\n').trim()), text: strip(lines.slice(from, i + 1).join('\n')).trim() });
   }
   if (!cues.length) throw new Error('자막 시간을 찾지 못했어요. SRT나 VTT 자막 파일인지 확인해 주세요');
   const units = [];
@@ -58,7 +63,7 @@ export function openSubtitles(raw) {
       const out = [];
       let at = 0;
       for (const cue of cues) {
-        out.push(...lines.slice(at, cue.from), ...(cue.said === null ? lines.slice(cue.from, cue.to + 1) : [cue.said, ...(both ? lines.slice(cue.from, cue.to + 1) : [])]));
+        out.push(...lines.slice(at, cue.from), ...(cue.said === null ? lines.slice(cue.from, cue.to + 1) : [cue.look[0] + cue.said + cue.look[1], ...(both ? lines.slice(cue.from, cue.to + 1) : [])]));
         at = cue.to + 1;
       }
       return [...out, ...lines.slice(at)].join('\r\n');
@@ -73,7 +78,9 @@ function share(ko, group) {
   let from = 0;
   group.forEach((cue, i) => {
     seen += cue.text.length;
-    const to = i === group.length - 1 ? words.length : Math.max(from + (words.length - from > 0 ? 1 : 0), Math.round((words.length * seen) / total));
+    const about = Math.round((words.length * seen) / total);
+    const rest = [0, 1, -1, 2, -2].map((d) => about + d).find((n) => n > from && n < words.length && /[,.!?]$/.test(words[n - 1])); // 가까이에 쉼표가 있으면 거기서
+    const to = i === group.length - 1 ? words.length : rest ?? Math.max(from + (words.length - from > 0 ? 1 : 0), about);
     cue.said = fold(words.slice(from, to).join(' '));
     from = to;
   });

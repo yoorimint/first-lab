@@ -29,9 +29,13 @@ const KEEP = [
   /^[^a-z]*\d[^a-z]*$/, // 'AB-1234', 'SKU 00812' 같은 번호
   /^[A-Z]{1,5}(?:[/&.-][A-Z]{1,4})*\.?$/, // USB, N/A, Q&A
 ];
+/** 참고 문헌 한 줄. 옮기면 원문을 찾을 수 없어짐: '[3] Denny Britz, … 2017.' */
+const REFERENCE = /^\s*\[\d+\]\s+\p{Lu}[\s\S]*\b(?:19|20)\d{2}\b/u;
+const CITED = /^\p{Lu}[\p{L}\s.,&'’-]{1,60}\((?:19|20)\d{2}[a-z]?\)\s*(?:\[\d+\])?$/u; // 표 속 'Dyer et al. (2016) [8]'
 /** 옮길 글인지. 숫자·주소·이미 한글인 것은 그대로 둠 */
 export function worthSaying(text, lang) {
   const bare = text.trim();
+  if (REFERENCE.test(bare) || CITED.test(bare)) return false;
   if (!SOURCE[lang].test(bare) || (lang === 'en' && !/[a-z]/.test(bare) && KEEP.some((one) => one.test(bare))) || KEEP.slice(0, 2).some((one) => one.test(bare))) return false;
   return count(bare, HANGUL) <= count(bare, LATIN) + count(bare, HAN) + count(bare, KANA);
 }
@@ -42,7 +46,7 @@ const SHORT = {
     item=품목|items=품목|description=내용|remarks=비고|remark=비고|note=참고|notes=참고|no.=번호|no=번호|date=날짜|due date=기한|invoice=송장|invoice no.=송장 번호|invoice number=송장 번호|invoice date=송장 날짜|
     po number=발주 번호|purchase order=발주서|quotation=견적서|packing list=포장 명세서|name=이름|address=주소|phone=전화|tel=전화|email=이메일|e-mail=이메일|fax=팩스|contact=연락처|signature=서명|title=직함|position=직책|department=부서|company=회사|
     customer=고객|supplier=공급업체|seller=판매자|buyer=구매자|bill to=청구처|ship to=배송지|status=상태|yes=예|no,=아니요|page=쪽|abstract=초록|references=참고 문헌|acknowledgements=감사의 글|acknowledgments=감사의 글|appendix=부록|
-    warning=경고|caution=주의|danger=위험|contents=차례|table of contents=차례|index=찾아보기|specifications=사양|features=특징|troubleshooting=문제 해결|warranty=보증|model=모델|weight=무게|size=크기|color=색상|q&a=질의응답|
+    running time=사용 시간|run time=사용 시간|sales=매출|revenue=매출|growth=성장률|market share=시장 점유율|warning=경고|caution=주의|danger=위험|contents=차례|table of contents=차례|index=찾아보기|specifications=사양|features=특징|troubleshooting=문제 해결|warranty=보증|model=모델|weight=무게|size=크기|color=색상|q&a=질의응답|
     january=1월|february=2월|march=3월|april=4월|may=5월|june=6월|july=7월|august=8월|september=9월|october=10월|november=11월|december=12월|
     jan=1월|feb=2월|mar=3월|apr=4월|jun=6월|jul=7월|aug=8월|sep=9월|oct=10월|nov=11월|dec=12월|mon=월|tue=화|wed=수|thu=목|fri=금|sat=토|sun=일`,
   ja: '数量=수량|単価=단가|金額=금액|合計=합계|小計=소계|消費税=소비세|納期=납기|備考=비고|品名=품명|品番=품번|型番=모델 번호|単位=단위|日付=날짜|氏名=이름|住所=주소|電話番号=전화번호|会社名=회사명|見積書=견적서|請求書=청구서|注文書=주문서|納品書=납품서|目次=차례|注意=주의|警告=경고|危険=위험|仕様=사양|保証書=보증서|定休日=정기 휴무|取扱説明書=사용 설명서|契約書=계약서|甲=갑|乙=을',
@@ -83,6 +87,8 @@ const FIXES = [
   [/([를]|[으]로|대상으로)(하지|하는|하여|합니다|하고|하며)/g, '$1 $2'],
   [/(책임을|의무를|영향을|도움을)(지지|지며|집니다|주지|줍니다|받지|받습니다)/g, '$1 $2'],
   [/(\d) %/g, '$1%'],
+  [/알게(되|된|돼)/g, '알게 $1'],
+  [/([는은할될갈볼을]) ?거(야|예요|죠)(?=[\s.,!?]|$)/g, '$1 거$2'], // '하는거야'
   [/(^|\s)(\d{1,2}월) (\d{4})(?=$|[^\d년])/g, '$1$3년 $2'], // '2월 2027'
   [/([가-힣]+) (된|됨|됩니다|되었습니다|되지|되는|되어|되고)(?=[\s.,)]|$)/g, (all, word, end) => (/^(?:잘|다|안|못|덜|더|꼭|이미|아직|수|것|게|지|도|만)$|[이가은는도만게지]$/.test(word) ? all : word + end)], // '누락 된'
   [/([가-힣]{2})를(?=[가-힣]{2})/g, '$1를 '], // '가이드를주의 깊게'
@@ -93,33 +99,75 @@ const FIXES = [
 const tidy = (ko) => FIXES.reduce((text, [from, to]) => text.replace(from, to), ko);
 
 const ADDRESS = /[^\s<>()[\]]+@[A-Za-z\d-]+(?:\.[A-Za-z\d-]+)+/g;
-/** 메일 주소까지 한글로 옮긴 것을 원래대로 */
-function restore(text, source) {
-  const real = source.match(ADDRESS) ?? [];
-  const said = text.match(ADDRESS) ?? [];
+const SITE = /(?:https?:\/\/|www\.)[^\s<>()가-힣]*[^\s<>()가-힣.,;:]/g;
+/** 메일·홈페이지 주소까지 옮긴 것을 원래대로 */
+const restore = (text, source) => [ADDRESS, SITE].reduce((out, kind) => {
+  const real = source.match(kind) ?? [];
   let i = 0;
-  return real.length && real.length === said.length ? text.replace(ADDRESS, () => real[i++]) : text;
+  return real.length && real.length === out.match(kind)?.length ? out.replace(kind, () => real[i++]) : out;
+}, text);
+
+/** 한두 글자를 고쳐 같은 말이 되는지 */
+function close(a, b, most) {
+  if (Math.abs(a.length - b.length) > most) return false;
+  let row = Array.from({ length: b.length + 1 }, (_, i) => i);
+  for (let i = 1; i <= a.length; i++) {
+    const next = [i];
+    for (let k = 1; k <= b.length; k++) next.push(Math.min(row[k] + 1, next[k - 1] + 1, row[k - 1] + (a[i - 1] === b[k - 1] ? 0 : 1)));
+    row = next;
+  }
+  return row[b.length] <= most;
+}
+const WORD = /[A-Za-z][A-Za-z\d]{4,}/g;
+/** 로마자로 남긴 이름을 잘못 베낀 것을 원문대로: 'tensor2tsenor' → 'tensor2tensor' */
+function spell(text, source) {
+  const real = [...new Set(source.match(WORD) ?? [])];
+  const known = new Set(real.map((w) => w.toLowerCase()));
+  return text.replace(WORD, (word) => (known.has(word.toLowerCase()) ? word : real.find((w) => close(word.toLowerCase(), w.toLowerCase(), word.length > 6 ? 2 : 1)) ?? word));
 }
 
+/** 모델이 자주 틀리는 말: [원문에 있으면, 이렇게 옮긴 것을, 이렇게] */
+const TERMS = [
+  [/\bTransformers?\b(?=.*\b(?:model|attention|encoder|decoder|layers?|network)\b)|\bthe Transformer\b|^Transformer \(/is, /변압기/g, '트랜스포머'],
+  [/\bcordless\b/i, /코드가 ?없는|무선의/g, '무선'],
+  [/\b(?:power|electric|cordless|hammer|impact) drill|\bdrill bits?\b/i, /교련|훈련/g, '드릴'],
+  [/\bmanagement team\b/i, /관리 ?팀/g, '경영진'],
+  [/\bshare of (?:visitors|users|customers|sales)\b/i, /의 몫/g, ' 비중'],
+];
+const terms = (text, source) => TERMS.reduce((out, [when, from, to]) => (when.test(source) ? out.replace(from, to) : out), text);
+
+const AGAIN = /(\S{1,12})(?:\s+\1){3,}/g;
+/** 같은 말을 되풀이하는지: '당 당 당 당' */
+const isLooping = (ko, source) => ko.search(AGAIN) >= 0 && source.search(AGAIN) < 0;
+
 /** 옮기지 못하고 영어 문장이 그대로 남았는지 (낱말 여섯 개가 이어짐) */
-export const isStray = (ko, source, lang) => lang === 'en' && /[a-z]/.test(source) && /[A-Za-z][a-z'’-]*(?:[ ,]+[a-z][a-z'’-]*){5}/.test(ko);
+export const isStray = (ko, source, lang) => isLooping(ko, source) || (lang === 'en' && /[a-z]/.test(source) && /[A-Za-z][a-z'’-]*(?:[ ,]+[a-z][a-z'’-]*){5}/.test(ko));
 
 /** 문장 하나씩, 그래도 길면 쉼표·이음말에서 한 번 더 나눔. 꼬리표를 가르지는 않음 */
 export function halves(text) {
-  const spots = [...text.matchAll(/[.!?;:]\s+(?=[A-Z<(“"])|,\s+|\s(?=(?:and|which|that|where|while|because|but|to|with)\s)/g)].map((m) => m.index + m[0].length)
+  const spots = [...text.matchAll(/[.!?;:]\s+(?=[A-Z<(“"])|[。！？]|,\s+|\s(?=(?:and|which|that|where|while|because|but|to|with)\s)/g)].map((m) => m.index + m[0].length)
     .filter((i) => (text.slice(0, i).match(/<b /g) ?? []).length === (text.slice(0, i).match(/<\/b>/g) ?? []).length && i > text.length * 0.2 && i < text.length * 0.8);
   if (!spots.length) return [text];
-  const ends = spots.filter((i) => /[.!?;:]\s+$/.test(text.slice(0, i)));
+  const ends = spots.filter((i) => /[.!?;:]\s+$|[。！？]$/.test(text.slice(0, i)));
   const cut = (ends.length ? ends : spots).reduce((a, b) => (Math.abs(b - text.length / 2) < Math.abs(a - text.length / 2) ? b : a));
   return [text.slice(0, cut).trim(), text.slice(cut).trim()];
 }
 
+/** 띄어쓰기·주소·이름·되풀이를 바로잡음 */
+const mend = (ko, source) => { const text = terms(spell(restore(tidy(ko), source), source), source); return isLooping(text, source) ? text.replace(AGAIN, '$1') : text; };
+const ends = (source) => /[.。!?！？]["')\]]?$/.test(source.trim()) && !/\bNo\.$/.test(source.trim());
+/** 꼬리표(<b id>)가 든 글도 화면에 보이는 것과 똑같이 다듬음 */
+export function polishTagged(ko, source) {
+  const text = mend(ko, source);
+  return ends(source) ? text : text.replace(/([가-힣])\.((?:\s|<\/b>)*)$/, '$1$2');
+}
+
 /** 원문 끝의 부호와 앞뒤 빈칸을 되살림. 제목에 붙은 마침표, 약자에 붙은 조사도 뗌 */
 export function polish(ko, source) {
-  let text = restore(tidy(ko.trim()), source);
+  let text = mend(ko.trim(), source);
   text = text.replace(/([A-Za-z0-9.)])(?:은|는|이|가|을|를)$/, '$1');
   if (/^\s*\d+(?:\.\d+)*\s/.test(source)) text = text.replace(/^(\d+(?:\.\d+)*)(?=[가-힣])/, '$1 '); // '2 Background' → '2배경'
-  if (!/[.。!?！？]["')\]]?$/.test(source.trim()) || /\bNo\.$/.test(source.trim())) text = text.replace(/([가-힣])\.$/, '$1');
+  if (!ends(source)) text = text.replace(/([가-힣])\.$/, '$1');
   return source.match(/^\s*/)[0] + text + source.match(/\s*$/)[0];
 }
 

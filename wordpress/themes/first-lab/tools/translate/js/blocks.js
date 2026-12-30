@@ -131,6 +131,7 @@ function follows(block, strip, rules) {
   const inset = strip.x - block.x; // 왼쪽 끝에서 들어간 만큼
   if (!middle && (inset < -strip.size * 3 || inset > strip.size * (LIST.test(block.lines[0].text) ? 3.5 : 0.9))) return false;
   if (overlap(last, strip) < Math.min(last.w, strip.w) * 0.5) return false;
+  if (strip.beside > 2 && strip.beside >= last.beside) return false; // 칸 수가 같은 다음 줄은 표의 다음 행
   if (strip.beside > 2 || last.beside > 2) return SMALL.test(strip.text) && !ENDS.test(last.text); // 표의 칸
   const wide = Math.max(...block.lines.map(right));
   const word = (strip.text.trim().match(/^\S+/)?.[0].length ?? 0) * (strip.w / Math.max(1, strip.text.length));
@@ -222,7 +223,7 @@ export function chain(pages) {
   return groups;
 }
 
-const PLAIN = /\b(?:the|of|and|is|are|to|in|for|we|by|with|that|this|be|as|on|a|an|from|or|where|which)\b/i;
+const PLAIN = /\b(?:the|of|and|is|are|to|in|for|we|by|with|that|this|be|as|on|a|an|from|or|where|which|at|while|not|can|it|has|have|was|were|our|all|if|when|than|into|using|use)\b/i;
 /** 그 문단이 글이 아니라 수식·기호·숫자 뭉치인지 */
 export function isFormula(text) {
   if (TOKEN.test(text)) {
@@ -258,30 +259,30 @@ export function wrap(text, widthAt, measure, hang = 0) {
   return lines;
 }
 
-/** 한 문단(상자 여럿일 수 있음)에 들어갈 글자 크기와 줄 자리 → { size, lines: [{ page, x, y, text }] }
+/** 한 문단(상자 여럿일 수 있음)에 들어갈 글자 크기와 줄 자리 → { size, lines: [{ page, x, y, text }] }. 너무 좁아 들어가지 않으면 null (원문을 남김)
     room: 상자마다 { w, h } 늘려 써도 되는 자리. y 는 글자의 바닥 줄 */
 export function seat(text, boxes, room, measure) {
   const { size: full } = boxes[0];
   const mark = text.match(LIST)?.[0] ?? '';
   const hang = [...mark].reduce((n, c) => n + measure(c), 0);
-  let best = null;
-  for (let scale = 1; scale >= 0.5; scale -= 0.04) {
+  const cell = boxes[0].lines[0].beside > 2 ? boxes[0].lines.length : 0; // 표의 칸: 원문보다 한 줄까지만 늘리고 낱말 가운데서 끊지 않음
+  for (let scale = 1; scale >= (cell ? 0.6 : 0.5); scale -= 0.04) {
     const size = full * scale;
     const pitch = Math.max(size * 1.28, Math.min(boxes[0].pitch, size * 1.6));
     const counts = boxes.map((box, i) => Math.max(1, Math.floor((room[i].h - size * 1.2) / pitch + 1.001)));
     const boxOf = (n) => { let i = 0; let left = n; while (i < boxes.length - 1 && left >= counts[i]) { left -= counts[i]; i += 1; } return [i, left]; };
     const lines = wrap(text, (n) => room[boxOf(n)[0]].w / size, measure, hang);
     const total = counts.reduce((a, b) => a + b, 0);
-    best = { size, lines: lines.map((line, n) => {
+    if (lines.length > total || (cell && (lines.length > cell + 1 || lines.map((l) => l.text).join(' ') !== text.split(/\s+/).filter(Boolean).join(' ')))) continue;
+    return { size, lines: lines.map((line, n) => {
       const [i, row] = boxOf(n);
       const box = boxes[i];
       const w = line.w * size;
       const x = box.align === 'center' ? box.x + (box.w - w) / 2 : box.align === 'right' ? box.x + box.w - w : box.x + (n ? hang * size : 0);
       return { page: box.page, x, y: box.y + box.size * 0.95 + row * pitch, w, text: line.text, last: n === lines.length - 1, box };
     }) };
-    if (lines.length <= total) break;
   }
-  return best;
+  return null;
 }
 
 /** 상자가 오른쪽·아래로 얼마나 더 써도 되는지 (다른 상자나 종이 끝에 닿기 전까지) */

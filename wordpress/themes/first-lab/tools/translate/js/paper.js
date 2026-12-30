@@ -156,15 +156,19 @@ async function redraw(source, doc, pages, units, lib, tell) {
   const planted = plantFont(doc, font, lib);
   const missing = (text) => [...text].map((c) => (c === ' ' || TOKEN.test(c) || font.glyphOf(c) ? c : STAND_IN[c] ?? '')).join('');
   const seats = pages.map(() => []);
+  const written = new Set();
   for (const unit of units) {
     const room = unit.boxes.map((b) => roomOf(b, pages[b.page].blocks, pages[b.page]));
     const full = unit.boxes[0].size;
     const measure = (c) => (TOKEN.test(c) ? unit.tokens[tokenIndex(c)].w / full : font.widthOf(c));
-    const { size, lines } = seat(missing(unit.placed), unit.boxes, room, measure);
+    const seated = seat(missing(unit.placed), unit.boxes, room, measure);
+    if (!seated) continue;
+    const { size, lines } = seated;
+    written.add(unit);
     for (const line of lines) seats[line.page].push({ ...line, size, full, measure, tokens: unit.tokens });
   }
   for (const [i, page] of pages.entries()) {
-    const boxes = units.flatMap((u) => u.boxes.filter((b) => b.page === i));
+    const boxes = [...written].flatMap((u) => u.boxes.filter((b) => b.page === i));
     if (!boxes.length) continue;
     const covers = clearText(doc.getPage(i), page, boxes, lib);
     dropLinks(doc.getPage(i), page, boxes, lib);
@@ -195,6 +199,7 @@ function clearText(page, { shows, ink }, boxes, lib) {
     backs.set(show.index, show.back);
     if (show.hidden) home.cover = true; else home.ink += Math.abs(show.to[0] - show.from[0]);
   }
+  for (const block of boxes) for (const token of block.tokens) for (const show of token.shows) if (show.index !== undefined) backs.set(show.index, show.back); // 루트 속 글자처럼 줄 밖으로 나간 수식도
   for (const a of areas) if (a.ink < a.block.lines.reduce((n, l) => n + l.w, 0) * 0.4) a.cover = true;
   const { context } = page.doc;
   const wrapped = join([new TextEncoder().encode('q\n'), erase(bytes, found, backs, boxes.flatMap((b) => b.tokens.flatMap((t) => t.rules))), new TextEncoder().encode(`\n${'Q\n'.repeat(Math.max(0, depth) + 1)}`)]);
