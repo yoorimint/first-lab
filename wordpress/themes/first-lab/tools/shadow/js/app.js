@@ -46,7 +46,7 @@ function show(id) {
   if (root.getBoundingClientRect().top < 0 || id !== 'start') root.scrollIntoView({ block: 'start' });
 }
 const wordFor = (id, count) => { const n = seenCount(kept, id); return !n ? `${count}문장` : n < count ? `${count}문장 중 ${n}문장 했어요` : '다 했어요'; };
-const HOW = '듣고 → 따라 말하고 → 원래 소리와 견줘 봐요';
+const HOW = $('todaySay').textContent;
 function home() {
   run = null;
   const due = dueKeys(kept).length;
@@ -116,6 +116,7 @@ function line(at, first = false) {
 }
 /** at 번째 문장을 화면에 */
 function fill(at) {
+  $('hardSay').textContent = HARD;
   turn += 1;
   run.at = at;
   mine = null;
@@ -195,14 +196,17 @@ async function speak() {
 }
 
 const secondsOf = ({ wave, rate }) => wave.length / rate;
+const HARD = $('hardSay').textContent;
+/** 원래 소리의 몇 배 걸렸는지 → 할 말 */
+const paceOf = (times) => (times > 1.6 ? '낱말 사이를 조금 더 이어서 말해 보세요.' : times > 1.25 ? '원래보다 조금 느려요.' : times > 0.85 ? '빠르기가 비슷해요.' : times > 0.7 ? '원래보다 조금 빨라요.' : '조금 더 천천히, 끝까지 말해 보세요.');
 async function showSpoken(sound, now) {
   finished();
   stage('done');
   $('compare').hidden = false;
-  $('words').hidden = $('resultSay').hidden = true;
+  $('words').hidden = $('resultSay').hidden = $('wordsSay').hidden = true;
   const [first, second] = [secondsOf(sound), secondsOf(mine)];
-  const slow = second / first;
-  $('advice').textContent = `원래 ${first.toFixed(1)}초, 나 ${second.toFixed(1)}초. ${slow > 1.6 ? '낱말 사이를 조금 더 이어서 말해 보세요.' : slow < 0.7 ? '조금 더 천천히, 끝까지 말해 보세요.' : '빠르기가 비슷해요.'}`;
+  $('advice').textContent = `원래 ${first.toFixed(1)}초, 나 ${second.toFixed(1)}초. ${paceOf(second / first)}`;
+  $('spokenSay').hidden = false;
   draw($('picture'), sound, mine);
   const ready = await earReady();
   if (now !== turn) return;
@@ -227,7 +231,7 @@ async function checkSpoken(now = turn) {
   }
   if (now !== turn || spoken !== mine) return;
   if (!team) { $('resultSay').hidden = true; if (trouble && trouble.name !== 'AbortError') toast(reason(trouble), false, 9000); return; }
-  $('check').hidden = true;
+  $('check').hidden = $('spokenSay').hidden = true;
   const pad = new Float32Array(EAR * 0.3); // 앞뒤에 조용한 틈이 있어야 첫 낱말을 안 놓침
   const wave = await resample(spoken, EAR);
   const words = await team.hear(Float32Array.from([...pad, ...wave, ...pad]), 'en');
@@ -243,6 +247,8 @@ function showWords(list, score, say) {
   $('resultSay').hidden = $('words').hidden = false;
   $('resultSay').textContent = !right ? say.none : right === list.length ? say.all : say.some(right, list.length);
   $('resultSay').classList.toggle('is-good', score >= GOOD);
+  $('spokenSay').hidden = true;
+  $('wordsSay').hidden = right === list.length;
   $('words').replaceChildren(...list.flatMap(({ text, ok, heard }, i) => {
     const el = ok ? make('span', { textContent: text }) : make('span', { className: 'is-off' }, make('b', { textContent: text }), make('small', { textContent: heard || '못 들음' }));
     return [i ? ' ' : '', el];
@@ -258,6 +264,7 @@ function judge(key, score) {
   else if (!good && !kept.cards[key]) { markHard(kept, key); run.hard.add(key); }
   if (!good) run.hard.add(key); else run.hard.delete(key);
   $('hard').checked = Boolean(kept.cards[key]);
+  $('hardSay').textContent = good ? HARD : '잘 안 된 문장이라 내일 다시 나와요 (끄면 안 나와요)';
   save();
 }
 
@@ -315,6 +322,7 @@ async function hearAll() {
   if (playingAll) { hush(); return; }
   playingAll = true;
   $('hearAll').textContent = '멈추기';
+  let heard = false; // 끝 문장까지 들었는지
   const awake = await navigator.wakeLock?.request('screen').catch(() => null);
   try {
     for (let at = run.at; run && at < run.items.length; at += 1) {
@@ -324,7 +332,9 @@ async function hearAll() {
       if (now !== turn || !(await play(sound)) || now !== turn) break;
       await new Promise((ok) => { setTimeout(ok, 500); });
       if (now !== turn) break;
+      heard = at === run.items.length - 1;
     }
+    if (heard) { fill(0); toast('다 들었어요. 이제 첫 문장부터 해 보세요'); }
   } catch (e) { toast(reason(e), false, 7000); console.warn(e); } finally { playingAll = false; $('hearAll').textContent = '끝까지 이어 듣기'; awake?.release().catch(() => {}); }
 }
 

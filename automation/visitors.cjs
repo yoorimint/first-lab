@@ -65,7 +65,7 @@ if (who !== 'serve') {
     let words = null; // 말할 소리
     let mic = null;
     const start = async () => {
-      if (!words || !mic) return;
+      if (!words || !mic?.out.stream.getTracks().some((track) => track.readyState === 'live')) return; // 앞 문장에서 쓰고 끈 마이크에는 말하지 않음
       const node = new AudioBufferSourceNode(mic.context, { buffer: await mic.context.decodeAudioData(Uint8Array.from(atob(words), (c) => c.charCodeAt(0)).buffer) });
       words = null;
       node.connect(mic.out);

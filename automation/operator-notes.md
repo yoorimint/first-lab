@@ -426,3 +426,10 @@
   - 방문자: 첫 점수 9·9·8·8·6, 고친 뒤 온 사람들 8·7·8·9·8점. 고친 것: 저장을 두 번 누름, 옛 통화 녹음이 안 열림, 소리 없는 파일도 '저장했어요'로 끝남, 못 연 까닭이 8초 만에 사라지고 예시가 내 파일처럼 남음, 그림이 정도에 따라 안 바뀜, 고른 것이 다음 파일에 안 이어짐, 다음 도구에서 107MB 를 말없이 받음.
   - 막은 것: tests/test_hush_tool.mjs, tests/test_old_phone.mjs, automation/hush_walk.cjs (형식 20여 가지 × 저장 종류, 정도 × 키우기 × 종류, 거절·그만두기·이어 가기, 휴대폰). tests/test_tools.py 는 새 검사 파일을 폴더에서 스스로 찾음(이름을 적어 두는 방식이라 지우개·전자책·잡음 검사가 빠져 있었음).
 - (12/30) 뺀 후보: 사진 속 글자 번역(manga-image-translator 1만★). 있는 번역 모델로 재 보니 '包邮 → 포장된 우편물', '胸围 → 붕사'처럼 짧은 문구가 많이 틀려 파파고 이미지 번역보다 나을 것이 없음.
+- (12/30) 다음 ㉗ 영어 쉐도잉 `/english-shadowing/` (tools/shadow). 별점 4만의 everyone-can-use-english, 2만 4천의 qwerty-learner, 1만 1천의 earthworm 계열. 준비한 대화를 듣고 따라 말하면 어느 낱말이 안 들렸는지와 억양 그림을 보여 주고, 안 된 문장은 다음 날 다시 나옴. 내 영상·음성도 문장으로 나눔.
+  - 대화 소리는 우리 '글을 목소리로' 도구의 Supertonic 으로 만들어 저장소에 넣어 둠: `automation/make_shadow_sounds.cjs` (문장마다 받아쓰기로 다시 들어 글과 같은 것만). 대화 글을 고치면 이것을 다시 돌려야 하고, 안 돌리면 tests/test_shadow_tool.mjs 가 막음.
+  - 막은 것: tests/test_shadow_tool.mjs, automation/shadow_walk.cjs (대화 전부, 말하기·받아 적기·날짜·내 파일·휴대폰).
+  - 뺀 후보: 책을 오디오북으로(기기에서 만들면 듣는 시간만큼 걸림), 브라우저 오피스(받을 것이 407MB).
+- (12/30) 다음 ㉘ 문서를 AI용 글로 `/document-to-markdown/` (tools/markdown). 별점 20만 5천의 microsoft/markitdown, 8만 9천의 MinerU, 7만 2천의 docling 이 하는 일. 다른 점은 한글 파일이 되고, 개인정보를 [전화1] 같은 이름표로 가렸다가 AI 의 답에서 되돌려 주는 것.
+  - 스캔·사진은 '사진 속 표를 엑셀로'의 인식기를 씀(선이 있는 표를 칸째로). PDF 도구의 인식기로는 한 장에 30초가 넘고 표가 무너졌는데 8초로 줄고 표가 맞음.
+  - 막은 것: tests/test_markdown_tool.mjs, automation/markdown_walk.cjs (문서 형식 전부 × 시킬 일 × 나누기: 복사된 글에 가린 값이 남는지, 되돌리면 원래 글과 같은지, 나눠도 빠진 줄이 없는지).

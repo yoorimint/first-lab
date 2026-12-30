@@ -86,6 +86,10 @@ const PARTS = {
     check('앞 문장', await text(page, 'spot') === '2 / 10');
     await page.keyboard.press('ArrowRight');
     check('오른쪽 화살표로 다음', await text(page, 'spot') === '3 / 10');
+    for (let i = 0; i < 6; i += 1) await page.keyboard.press('ArrowRight');
+    await page.click('#hearAll');
+    await page.waitForFunction(() => document.querySelector('#spot').textContent === '1 / 10', null, { timeout: 30000 });
+    check('이어 듣기: 다 들으면 첫 문장으로', /다 들었어요/.test(await text(page, 'toast')) && await text(page, 'hearAll') === '끝까지 이어 듣기');
     await page.click('#hearAll');
     await page.click('#leave');
     await page.waitForTimeout(1500);

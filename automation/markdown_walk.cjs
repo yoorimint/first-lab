@@ -30,7 +30,9 @@ async function put(page, files, password = '') {
       return !document.querySelector('#busy').open && (seen('#why') || seen('#toast') || (seen('#work') && document.querySelector('#name').textContent)) && 'done';
     }, null, { timeout: 240000 }).then((h) => h.jsonValue());
     if (now === 'done') return;
-    if (password) { await page.fill('#pwText', password); await page.click('#pwBox .pt-main'); } else await page.click('#pwCancel');
+    if (!password) { await page.click('#pwCancel'); return; }
+    await page.fill('#pwText', password);
+    await page.click('#pwBox .pt-main');
     await page.waitForTimeout(200);
   }
 }
@@ -50,7 +52,7 @@ const PARTS = {
     const { page, close } = await open(browser);
     const kinds = {};
     for (const name of names) {
-      await put(page, path.join(from, name), /1234/.test(name) ? '1234' : '');
+      await put(page, path.join(from, name), '1234');
       const expected = !/^못-/.test(name);
       if (await page.isVisible('#start')) { check(`${name}: ${expected ? '열림' : '까닭을 알림'}`, !expected && /[가-힣]{4}/.test(await page.textContent('#why')), await page.textContent('#why')); continue; }
       kinds[path.extname(name)] = (kinds[path.extname(name)] ?? 0) + 1;
@@ -151,6 +153,9 @@ const PARTS = {
     await put(page, two[0]);
     check('파일 더 넣기', /외 3개/.test(await page.textContent('#name')));
     await page.click('#other');
+    await put(page, path.join(from, '암호1234.pdf'));
+    await page.waitForTimeout(500);
+    check('암호를 안 적고 닫으면 그대로', await page.isVisible('#start') && !(await page.isVisible('#busy')));
     await page.evaluate(() => { const data = new DataTransfer(); data.setData('text/plain', '전화 010-2222-3333'); document.body.dispatchEvent(new ClipboardEvent('paste', { clipboardData: data, bubbles: true })); });
     check('Ctrl+V 로 바로', /\[전화1\]/.test(await shown()));
     await close();

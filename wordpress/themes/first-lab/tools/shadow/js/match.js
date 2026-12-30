@@ -14,6 +14,7 @@ const SAME = Object.entries({
   "i'm": 'i am', "you're": 'you are', "we're": 'we are', "they're": 'they are', "it's": 'it is', "that's": 'that is', "what's": 'what is', "there's": 'there is', "here's": 'here is', "she's": 'she is', "he's": 'he is', "how's": 'how is', "who's": 'who is', "where's": 'where is', "let's": 'let us',
   "i've": 'i have', "you've": 'you have', "we've": 'we have', "they've": 'they have', "i'll": 'i will', "you'll": 'you will', "we'll": 'we will', "it'll": 'it will', "that'll": 'that will', "they'll": 'they will', "she'll": 'she will', "he'll": 'he will', "i'd": 'i would', "you'd": 'you would', "we'd": 'we would', "they'd": 'they would',
   "don't": 'do not', "doesn't": 'does not', "didn't": 'did not', "won't": 'will not', "can't": 'can not', cannot: 'can not', "isn't": 'is not', "aren't": 'are not', "wasn't": 'was not', "weren't": 'were not', "haven't": 'have not', "hasn't": 'has not', "hadn't": 'had not', "shouldn't": 'should not', "wouldn't": 'would not', "couldn't": 'could not',
+  im: 'i am', ive: 'i have', dont: 'do not', cant: 'can not', didnt: 'did not', doesnt: 'does not', youre: 'you are', thats: 'that is', whats: 'what is', theyre: 'they are',
   gonna: 'going to', wanna: 'want to', gotta: 'got to', okay: 'ok', 'o\'clock': 'oclock', wifi: 'wi fi', anytime: 'any time', cancelled: 'canceled', mr: 'mister', mrs: 'missus', dr: 'doctor',
 });
 const same = new Map(SAME);

@@ -2,7 +2,7 @@
   <section id="start" class="pt-start" aria-label="연습할 것 고르기">
     <div class="sh-today">
       <h2 class="pt-title" id="todayTitle">영어 한 문장씩 듣고 따라 말하기</h2>
-      <p class="pt-hint" id="todaySay">듣고 → 따라 말하고 → 원래 소리와 견줘 봐요</p>
+      <p class="pt-hint" id="todaySay">듣고 따라 말하면 원래 소리와 견줘 줘요. 말하기 어려운 곳에서는 받아 적기로 해도 돼요</p>
       <button type="button" id="go" class="pt-main">첫 대화 시작하기</button>
     </div>
     <div class="pt-hello">
@@ -42,14 +42,16 @@
     <form id="writeBox" hidden><label class="pt-field">들리는 대로 영어로 적기<input type="text" id="typed" lang="en" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="done"></label><button type="submit" id="checkTyped" class="pt-main sh-big">맞춰 보기</button></form>
     <div id="result" class="sh-result" tabindex="-1" hidden>
       <p id="resultSay" class="sh-say" role="status"></p>
+      <p id="spokenSay" class="sh-say" hidden>잘 녹음됐어요. 두 소리를 번갈아 들어 보세요</p>
       <p id="words" class="sh-words" lang="en"></p>
+      <p id="wordsSay" class="pt-hint" hidden>빨간 낱말 아래의 작은 글씨는 실제로 들린(적은) 말이에요</p>
       <p id="advice" class="pt-hint"></p>
       <div id="compare">
         <canvas id="picture" role="img" aria-label="위는 원래 소리, 아래는 내 목소리. 막대는 크기, 선은 높낮이"></canvas>
         <div class="sh-row"><button type="button" id="hearFirst">원래 소리</button><button type="button" id="hearMine">내 목소리</button></div>
       </div>
       <button type="button" id="check" hidden>내 발음을 컴퓨터가 알아듣는지 보기 (처음 한 번 107MB)</button>
-      <label class="pt-choice sh-hard"><input type="checkbox" id="hard"><span>어려운 문장으로 표시 (내일 다시 나와요)</span></label>
+      <label class="pt-choice sh-hard"><input type="checkbox" id="hard"><span id="hardSay">어려운 문장으로 표시 (내일 다시 나와요)</span></label>
       <div class="sh-row"><button type="button" id="again">다시 하기</button><button type="button" id="next" class="pt-main">다음 문장</button></div>
     </div>
     <div class="sh-foot"><button type="button" id="before">앞 문장</button><button type="button" id="skip">건너뛰기</button><button type="button" id="hearAll">끝까지 이어 듣기</button><button type="button" id="fix" hidden>받아쓴 글 고치기</button><button type="button" id="korean" hidden>우리말 뜻 붙이기 (처음 한 번 39MB)</button></div>
