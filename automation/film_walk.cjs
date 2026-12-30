@@ -13,7 +13,12 @@ const check = (label, ok, more = '') => { if (!ok) bad += 1; console.log(ok ? '�
 const run = (tool, args) => execFileSync(tool, ['-v', 'error', ...args], { maxBuffer: 1e9 });
 
 /* ---------- 시험용 파일 ---------- */
-const make = (name, args) => { if (!fs.existsSync(at(name))) run('ffmpeg', ['-y', ...args, at(name)]); return at(name); };
+/** 표본. 만드는 법이 바뀌면 새로 만듦 */
+const make = (name, args) => {
+  const [how, note] = [JSON.stringify(args), at(`${name}.how`)];
+  if (!fs.existsSync(at(name)) || !fs.existsSync(note) || fs.readFileSync(note, 'utf8') !== how) { run('ffmpeg', ['-y', ...args, at(name)]); fs.writeFileSync(note, how); }
+  return at(name);
+};
 const COLOR = ['-vf', 'scale=out_color_matrix=bt709:out_range=tv,format=yuv420p', '-colorspace', 'bt709', '-color_primaries', 'bt709', '-color_trc', 'bt709', '-color_range', 'tv']; // 색 표시가 없는 작은 영상은 브라우저가 볼 때와 풀 때 색을 조금 다르게 어림함
 const MOVIE = [...COLOR, '-c:v', 'libx264', '-preset', 'veryfast'];
 const tone = (hz, long) => ['-f', 'lavfi', '-i', `sine=frequency=${hz}:sample_rate=48000:duration=${long},volume=4`];

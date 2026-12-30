@@ -1,0 +1,128 @@
+// 붙여 넣은 글·엑셀 칸 → 그래프가 쓰는 표. 표의 모양: 첫 줄은 이름(계열), 첫 칸은 항목. 칸은 모두 글자
+import { parseCsv } from '../../excel/js/open.js';
+
+const TIMES = { 만: 1e4, 억: 1e8, 조: 1e12, 천: 1e3 };
+const EMPTY = /^[-–—·.]?$|^(?:n\/?a|없음|미상|결측|null)$/i;
+const NUMBER = /^([₩$€£¥]?)\s*([-+−△▲▽▼]?)\s*([₩$€£¥]?)\s*((?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d+)?|\.\d+)\s*([천만억조]?)\s*([^\d\s,.][^\d]{0,7})?$/;
+
+/** 칸 하나 → { value, unit }. 빈칸은 value null, 숫자가 아니면 null */
+export function readCell(text) {
+  let t = String(text ?? '').normalize('NFKC').replace(/[\s\u00a0\u200b]+/g, ' ').trim();
+  if (EMPTY.test(t)) return { value: null, unit: '' };
+  const bracket = /^\((.+)\)$/.exec(t); // 회계에서 쓰는 (1,234) 는 음수
+  if (bracket) t = bracket[1].trim();
+  const m = NUMBER.exec(t);
+  if (!m) return null;
+  const [, a, sign, b, digits, times, unit = ''] = m;
+  const size = Number(digits.replaceAll(',', '')) * (TIMES[times] ?? 1);
+  const minus = Boolean(bracket) || /[-−△▽▼]/.test(sign); // △ 는 관공서 표에서 줄었다는 뜻
+  return { value: minus ? -size : Number(size.toPrecision(15)), unit: (unit.trim() || (a || b ? { '₩': '원', '$': '달러', '€': '유로', '£': '파운드', '¥': '엔' }[a || b] : '')) };
+}
+const isNumber = (text) => { const c = readCell(text); return Boolean(c) && c.value !== null; };
+const blank = (text) => !String(text ?? '').trim();
+
+const DATE = /^(?:(?:19|20)?\d{2}\s*[-./년]\s*\d{1,2}(?:\s*[-./월]\s*\d{1,2}\s*[.일]?|\s*월)?|\d{1,2}\s*[/월]\s*\d{1,2}\s*일?)$/;
+const YEAR = /^['’]?(?:19|20)\d{2}\s*(?:년(?:도)?|학년도)?$/;
+const STEP = /^(?:(?:제\s*)?\d{1,3}\s*(?:월|일|시|분|초|주|주차|분기|회|회차|차|학년|학기|교시|일차|개월|번째)|[1-4]\s*[Qq]|[Qq]\s*[1-4]|(?:(?:19|20)?\d{2}년?\s*)?(?:[1-4]\s*분기|[Qq][1-4]|상반기|하반기)|[월화수목금토일](?:요일)?|(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\.?)$/i;
+const isTime = (text) => { const t = String(text).trim(); return YEAR.test(t) || DATE.test(t) || STEP.test(t); };
+/** 연도·월·날짜처럼 차례가 있는 이름들인지 */
+export const timeLike = (names) => names.length > 1 && names.every(isTime);
+const counting = (cells) => cells.length > 2 && cells.every((c, i) => Number(c) === Number(cells[0]) + i); // 1, 2, 3 …
+
+const TOTAL = /^(?:합\s*계|총\s*계|소\s*계|누\s*계|총\s*합(?:\s*계)?|계|total|sum)$/i;
+
+/** 글 → 칸들. 엑셀에서 복사한 것(탭)·CSV·'이름 123' 처럼 띄어 쓴 것 */
+export function readText(text) {
+  const body = String(text).replace(/^\ufeff/, '').replace(/\r\n?/g, '\n').replace(/\n+$/, '');
+  const lines = body.split('\n').filter((l) => l.trim());
+  if (!lines.length) return [];
+  if (body.includes('\t') || lines.filter((l) => /[,;|]/.test(l.replace(/\d,(?=\d{3}(?!\d))/g, ''))).length > lines.length / 2) {
+    const pairs = lines.map((l) => /^(.*[^\d,\s].*?),\s*(\d{1,3}(?:,\d{3})+)$/.exec(l.trim()));
+    if (pairs.every(Boolean)) return pairs.map((m) => [m[1].trim(), m[2]]); // '사과,1,200' 은 한 칸의 1,200
+    const guarded = body.includes('\t') ? body : body.replace(/(^|[^"\d,])(\d{1,3}(?:,\d{3})+)(?=[^\d,"]|$)/gm, (all, before, n) => (body.includes(';') || body.includes('|') ? all : before + n.replaceAll(',', '')));
+    return parseCsv(guarded).map((r) => r.map((c) => c.trim()));
+  }
+  return lines.map((l) => {
+    const m = /^(.*?\S)\s*[:=\s]\s*([-+−△▲(₩$]?\s*[\d.][\d,.]*\s*[)%]?[^\d\s]{0,4})$/.exec(l.trim());
+    const many = l.trim().split(/\s{2,}|\s(?=[-+−△(]?[\d.][\d,.]*[)%]?(?:\s|$))/).map((c) => c.trim()).filter(Boolean);
+    if (many.length > 2) return many;
+    return m ? [m[1].replace(/[:=]$/, '').trim(), m[2].trim()] : many.length > 1 ? many : l.trim().split(/\s+/).length > 1 && l.trim().split(/\s+/).every((c) => !isNumber(c)) ? l.trim().split(/\s+/) : [l.trim()];
+  });
+}
+
+/** 받은 칸들 → { grid, title, dropped }. 큰 제목 줄은 title 로, 합계 줄·칸은 빼고, 없는 이름 줄·항목 칸은 만들어 넣음 */
+export function settle(cells) {
+  let rows = cells.map((r) => r.map((c) => String(c ?? '').replace(/\s+/g, ' ').trim()));
+  const trim = () => {
+    rows = rows.filter((r) => r.some((c) => !blank(c)));
+    const wide = Math.max(0, ...rows.map((r) => r.length));
+    const used = Array.from({ length: wide }, (_, c) => c).filter((c) => rows.some((r) => !blank(r[c])));
+    rows = rows.map((r) => used.map((c) => r[c] ?? ''));
+  };
+  trim();
+  let title = '';
+  let unit = '';
+  while (rows.length > 2 && rows[0].length > 1 && rows[0].filter((c) => !blank(c)).length === 1 && !isNumber(rows[0].find((c) => !blank(c))) && (blank(rows[0][0]) ? rows[1].filter((c) => !blank(c)).length > 1 : true)) {
+    const only = rows.shift().find((c) => !blank(c));
+    const m = /^[([<]?\s*단위\s*[:：]?\s*([^)\]>]+)[)\]>]?$/.exec(only);
+    if (m) unit = m[1].trim(); else title ||= only;
+    trim();
+  }
+  if (!rows.length) return { grid: [], title, unit, dropped: 0 };
+  const rest = (r) => r.slice(1).filter((c) => !blank(c));
+  const single = rows[0].length === 1;
+  const [head, ...body] = rows;
+  const words = (single ? head : head.slice(1)).filter((c) => !blank(c));
+  const headed = body.length > 0 && (words.some((c) => !isNumber(c)) || (!single && body.some((r) => rest(r).some(isNumber)) && (words.length > 1 ? timeLike(words) || counting(words) : YEAR.test(words[0] ?? '') && !body.every((r) => YEAR.test(r[1] ?? '')))));
+  if (!headed) rows.unshift(rows[0].map((_, i) => (i || single ? (rows[0].length > 2 ? `값 ${i}` : '값') : '')));
+  const first = rows.slice(1).map((r) => r[0]);
+  const named = !single && (first.some((c) => !isNumber(c)) || timeLike(first) || counting(first) || (rows[0].length === 2 && blank(rows[0][0])));
+  if (!named) rows = rows.map((r, i) => [i ? String(i) : '', ...r]);
+  const before = rows.length + rows[0].length;
+  if (rows.length > 3) rows = rows.filter((r, i) => !i || !TOTAL.test(r[0]));
+  if (rows[0].length > 3) { const keep = rows[0].map((c, i) => !i || !TOTAL.test(c)); rows = rows.map((r) => r.filter((_, i) => keep[i])); }
+  return { grid: rows, title, unit, dropped: before - rows.length - rows[0].length };
+}
+
+/** 칸들 → { corner, labels, series: [{ name, values, at }], wrong: ['줄,칸'], unit }. 빈 줄·빈 칸은 없는 셈 침 */
+export function toData(grid) {
+  const wrong = [];
+  const units = new Map();
+  const rows = grid.map((r, i) => [r, i]).slice(1).filter(([r]) => r.some((c) => !blank(c)));
+  const cols = Array.from({ length: Math.max(0, ...grid.map((r) => r.length)) }, (_, c) => c).slice(1).filter((c) => !blank(grid[0]?.[c]) || rows.some(([r]) => !blank(r[c])));
+  let count = 0;
+  const series = cols.map((c, k) => ({
+    name: String(grid[0][c] ?? '').trim() || (cols.length > 1 ? `값 ${k + 1}` : '값'),
+    at: c,
+    values: rows.map(([r, i]) => {
+      const got = readCell(r[c]);
+      if (!got) { wrong.push(`${i},${c}`); return null; }
+      if (got.value !== null) { count += 1; if (got.unit) units.set(got.unit, (units.get(got.unit) ?? 0) + 1); }
+      return got.value;
+    }),
+  })).filter((s) => s.values.some((v) => v !== null) || !rows.length);
+  const [unit, times] = [...units].sort((a, b) => b[1] - a[1])[0] ?? ['', 0];
+  return { corner: String(grid[0]?.[0] ?? '').trim(), labels: rows.map(([r]) => String(r[0] ?? '').trim()), rows: rows.map(([, i]) => i), series, wrong, unit: times >= count * 0.6 ? unit : '' };
+}
+
+export const flip = (grid) => { const wide = Math.max(0, ...grid.map((r) => r.length)); return Array.from({ length: wide }, (_, c) => grid.map((r) => r[c] ?? '')); };
+
+/** 새로 들어온 표에 어울리는 그래프. 시간이 옆으로 놓였으면 돌려서(turned) */
+export function suit(grid) {
+  const across = (grid[0] ?? []).slice(1);
+  const down = grid.slice(1).map((r) => r[0]);
+  if (timeLike(across) && !timeLike(down) && across.length > 2) return { ...suit(flip(grid)), turned: true };
+  const { labels, series } = toData(grid);
+  const values = series.flatMap((s) => s.values).filter((v) => v !== null);
+  if (timeLike(labels) || (counting(labels) && labels.length > 6)) return { kind: labels.length > 4 ? 'line' : 'bar' };
+  if (series.length === 1 && labels.length > 1 && labels.length < 8 && values.every((v) => v >= 0) && Math.abs(values.reduce((a, b) => a + b, 0) - 100) < 0.6) return { kind: 'pie' };
+  if (labels.length > 12 || labels.some((l) => l.length > 9)) return { kind: 'side' };
+  return { kind: 'bar' };
+}
+
+/** 순위 경주에 쓸 모양: 줄이 때, 칸이 사람. 둘 다 때가 아니면 칸이 많은 쪽을 그대로 둠 */
+export function raceGrid(grid) {
+  const across = (grid[0] ?? []).slice(1);
+  const down = grid.slice(1).map((r) => r[0]);
+  return timeLike(across) && !timeLike(down) ? flip(grid) : grid;
+}

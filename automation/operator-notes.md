@@ -390,3 +390,6 @@
   - 막은 것: tests/test_sound_tool.mjs, automation/sound_walk.cjs (1초마다 음 높이가 다른 소리를 넣어, 저장한 파일의 순간마다 원본 어디인지·크기가 맞는지 견줌. 넣는 파일×저장 형식, 크기×잇기×처음×끝 모든 조합, 드문 파일, 한 시간 반 녹음).
 - (12/30) ⑲ 압축 풀기·압축하기 `/unzip/` (tools/unzip). PeaZip(8천★)·7-Zip(5천★) 계열. ZIP 은 zip.js, 7Z·RAR·TAR 은 7-Zip(wasm), 알집(ALZ·EGG)은 unalz·unegg(Rust, MIT)를 직접 wasm 으로 만듦 (만드는 법: vendor/README.md). 모두 js/worker.js 뒤에서 돌고, 푼 것은 브라우저 파일 창고(Blob)에 둬서 큰 파일도 됨.
   - 막은 것: tests/test_unzip_tool.mjs, automation/unzip_walk.cjs (다른 프로그램이 만든 형식 27가지, 비밀번호 12가지, 나뉜 압축, 도구가 만든 것을 7z·unzip·bsdtar 로 풀어 글자 하나까지 견줌. `SAMPLES=<폴더>` 로 알집·RAR 표본).
+    - ⑲ 방문자 10명 모두 끝까지 감(7~9점). 고친 것: 나뉜 압축에서 하나만 골라도 '나머지 조각 고르기'로 이어짐, 미리보기에서 바로 고르기, 저장 창 말을 하는 일대로('5개를 풀었어요 / 5개 모두 저장하기'), 문서인 척하는 프로그램은 미리보기에서도 '열지 마세요', 코드·설정 파일도 글로 보기, 비밀번호를 풀면 '잠김' 표시 없앰, 나누기 칸을 파일 목록 위로.
+    - 막은 것: tests/test_missing_names.mjs 에 문법 검사와 '몇 해 된 휴대폰에 없는 기능' 검사(Map.groupBy 따위) 추가. automation/film_walk.cjs 는 표본 만드는 법이 바뀌면 표본을 새로 만듦.
+- (12/30) 다음 ⑳ 그래프 만들기 `/chart-maker/` (tools/chart). 별점 6만 8천 ECharts·11만 D3 가 하는 일: 엑셀 표를 붙여 넣으면 그래프, 그림·고칠 수 있는 PPT·움직이는 영상(순위 경주)까지. '캡처에 화살표·번호 넣기'(ShareX·Flameshot)는 이미 모자이크 도구에 있어 안 만듦.
