@@ -29,6 +29,7 @@ export function wrap(runs, width, size, measure) {
 }
 export const DOT = (size) => size * 0.95; // 점과 글 사이
 const roomOf = (p, w, size) => w - (p.indent ?? 0) - (p.dot ? DOT(size) : 0);
+/** 이 글이 이 폭에서 차지하는 높이 */
 export function tall(paras, w, size, gap, measure) {
   return paras.reduce((n, p, i) => { const s = size * (p.size ?? 1); return n + wrap(p.runs, roomOf(p, w, s) * SAFE, s, measure).length * s * gap + (i ? (p.before ?? 0) * size : 0); }, 0);
 }
@@ -60,7 +61,8 @@ function head(page, t, measure) {
 /** 본문 자리. 사진이 있으면 왼쪽만 */
 const bodyBox = (page) => ({ x: M, y: 118, w: page.photo ? 470 : WIDE - M * 2, h: TALL - 118 - 44 });
 const side = (page) => (page.photo ? [{ op: 'photo', x: 560, y: 118, w: WIDE - 560 - M, h: TALL - 118 - 44, photo: page.photo }] : []);
-const bullets = (items) => items.map((x) => ({ runs: runsOf(x.text), dot: true, indent: x.level ? 26 : 0, size: x.level ? 0.86 : 1, before: x.level ? 0.28 : 0.6, faint: x.level > 0 }));
+/** 줄이 몇 개 없으면 크고 넉넉하게 */
+const bullets = (items, wide = items.length < 5) => items.map((x) => ({ runs: runsOf(x.text), dot: true, indent: x.level ? 26 : 0, size: x.level ? 0.86 : 1, before: x.level ? 0.28 : wide ? 0.95 : 0.6 }));
 
 const DRAW = {
   cover(page, t, o) {
@@ -82,24 +84,29 @@ const DRAW = {
   },
   list(page, t, o) {
     const plain = page.items.length === 1; // 문장 하나는 점 없이 크게
-    return [...head(page, t, o.measure), ...text(bodyBox(page), plain ? [{ runs: runsOf(page.items[0].text) }] : bullets(page.items), { most: plain ? 34 : 30, least: 11, color: t.ink, valign: plain ? 'middle' : 'top', ...o }), ...side(page)];
+    return [...head(page, t, o.measure), ...text(bodyBox(page), plain ? [{ runs: runsOf(page.items[0].text) }] : bullets(page.items), { most: page.items.length < 5 ? 34 : 30, least: 11, color: t.ink, valign: plain ? 'middle' : 'top', ...o }), ...side(page)];
   },
   cards(page, t, o) {
     const list = groups(page.items);
     const cols = page.photo ? (list.length > 3 ? 2 : 1) : list.length < 4 ? list.length : list.length === 4 ? 2 : 3;
     const rows = Math.ceil(list.length / cols);
     const box = bodyBox(page);
-    const [w, h] = [(box.w - (cols - 1) * 18) / cols, (box.h - (rows - 1) * 18) / rows];
+    const w = (box.w - (cols - 1) * 18) / cols;
+    const full = (box.h - (rows - 1) * 18) / rows;
+    const lean = rows === 1 && list.every((x) => x.under.length < 2 && x.text.length < 70); // 한 줄로 늘어선 짧은 상자는 아래가 텅 비지 않게 낮춤
+    const h = lean ? 270 : full;
+    if (lean) box.y += 30;
     const heads = list.map((x) => pair(x.text));
     const size = Math.min(...heads.map(([name]) => text({ x: 0, y: 0, w: w - 36, h: Math.min(64, h * 0.4) }, [bold(name)], { most: 28, ...o })[0]?.size ?? 28));
-    const small = Math.min(...list.map((x, i) => text({ x: 0, y: 0, w: w - 36, h: h * 0.58 - 14 }, [heads[i][1], ...x.under.map((u) => u.text)].filter(Boolean), { most: 23, ...o })[0]?.size ?? 23));
+    const named = Math.max(...heads.map(([name]) => tall([bold(name)], w - 36, size, GAP, o.measure))) + 12; // 이름 줄이 가장 높은 상자에 맞춰 설명이 나란하게
+    const small = Math.min(...list.map((x, i) => text({ x: 0, y: 0, w: w - 36, h: h - 36 - named }, [heads[i][1], ...x.under.map((u) => u.text)].filter(Boolean), { most: 25, ...o })[0]?.size ?? 25));
     return [...head(page, t, o.measure), ...list.flatMap((x, i) => {
       const [name, more] = heads[i];
       const [cx, cy] = [box.x + (i % cols) * (w + 18), box.y + Math.floor(i / cols) * (h + 18)];
       const rest = [more, ...x.under.map((u) => u.text)].filter(Boolean);
       return [rect(cx, cy, w, h, t.tint), rect(cx, cy, w, 5, t.main),
-        ...text({ x: cx + 18, y: cy + 18, w: w - 36, h: rest.length ? h * 0.38 : h - 36 }, [bold(name)], { most: size, color: t.ink, valign: rest.length ? 'top' : 'middle', ...o }),
-        ...text({ x: cx + 18, y: cy + 18 + h * 0.38, w: w - 36, h: h * 0.62 - 32 }, rest, { most: small, color: t.ink, ...o })];
+        ...text({ x: cx + 18, y: cy + 18, w: w - 36, h: rest.length ? named : h - 36 }, [bold(name)], { most: size, color: t.ink, valign: rest.length ? 'top' : 'middle', ...o }),
+        ...text({ x: cx + 18, y: cy + 18 + named, w: w - 36, h: h - 36 - named }, rest, { most: small, color: t.ink, ...o })];
     }), ...side(page)];
   },
   steps(page, t, o) {
@@ -125,7 +132,7 @@ const DRAW = {
       const fill = [t.main, t.second][i];
       return [rect(cx, 118, w, TALL - 162, t.tint), rect(cx, 118, w, 54, fill),
         ...text({ x: cx + 18, y: 122, w: w - 36, h: 46 }, [bold(x.text.replace(/\*\*/g, '').replace(/[:：]$/, ''))], { most: 26, color: i ? '#17191e' : t.on, align: 'center', valign: 'middle', ...o }),
-        ...text({ x: cx + 22, y: 192, w: w - 44, h: TALL - 192 - 62 }, bullets(x.under.map((u) => ({ ...u, level: 0 }))), { most: 27, color: t.ink, ...o })];
+        ...text({ x: cx + 22, y: 192, w: w - 44, h: TALL - 192 - 62 }, bullets(x.under.map((u) => ({ ...u, level: 0 }))), { most: 29, color: t.ink, ...o })];
     })];
   },
   number(page, t, o) {

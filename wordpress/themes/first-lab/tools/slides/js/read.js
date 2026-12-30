@@ -89,7 +89,7 @@ export function isNumbers(table) {
   return table.length > 2 && table.length < 14 && table[0].length > 1 && table[0].length < 6 && table[0].slice(1).every((c) => numberOf(c) === null || /^(?:19|20)\d\d년?$/.test(c)) && table.slice(1).every((r) => r.slice(1).every((c) => numberOf(c) !== null));
 }
 /** '35% 주문 시간이 줄었습니다', '하루 150명' 처럼 숫자가 주인공인 짧은 줄 */
-export const BIG = /^(?:약\s*)?([+\-−]?\d[\d,.]*\s?(?:%p?|퍼센트|배|명|건|개|원|만 ?원|억 ?원|억|조 ?원|시간|분|초|일|개월|년|회|위|점|곳|대|km|kg)?)\s*[:：\-–|]?\s+(.{2,40})$/;
+export const BIG = /^(?:약\s*)?([+\-−]?\d[\d,.]*\s?(?:%p?|퍼센트|배|명|건|개|원|만 ?원|억 ?원|억|조 ?원|시간|분|초|일|개월|주|년|회|번|위|점|곳|대|가지|종류?|마리|그루|잔|장|쪽|권|톤|km|kg)?)\s*[:：\-–|]?\s+(.{2,40})$/;
 
 /** 이 장을 무엇으로 그릴까 */
 function kindOf(page, i, count) {
