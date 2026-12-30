@@ -38,6 +38,7 @@ test('끊긴 줄 잇기', () => {
   assert.equal(count, 3);
   assert.equal(F.joinLines('This is a long sen-\ntence that goes on and on\nuntil the end.').text, 'This is a long sentence that goes on and on until the end.');
   assert.equal(F.joinLines(text).count, 0); // 두 번 눌러도 그대로
+  assert.equal(F.joinLines('This is a long line that ends here.\nShort one').count, 0);
   assert.equal(F.joinLines('사과\n배\n감').count, 0); // 짧은 목록은 안 이음
   assert.match(F.joinLines('가나다라마바사아자차\n카타파하가나다라마바', { glue: 'none' }).text, /차카/);
   assert.match(F.joinLines('가나다라마바사아자차\n카타파하가나다라마바', { glue: 'space' }).text, /차 카/);

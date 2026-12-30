@@ -10,13 +10,14 @@ export function joinLines(text, { glue = 'auto' } = {}) {
   const all = lines(text).map((l) => l.replace(/[ \t\u00a0]+$/, ''));
   const sizes = all.map((l) => l.length).filter((n) => n > 5).sort((a, b) => a - b);
   const full = sizes.length ? sizes[Math.floor(sizes.length * 0.85)] : 0;
+  const wide = sizes.filter((n) => n >= full * 0.8).length > 1; // 비슷하게 꽉 찬 줄이 둘 이상이어야 문장 끝에서도 이음
   const words = new Set(text.match(/[가-힣]{2,}/g) ?? []);
   const out = [];
   let count = 0;
   let last = ''; // 바로 앞 원래 줄
   for (const line of all) {
     const prev = out.at(-1);
-    const soft = prev !== undefined && prev.trim() && line.trim() && !BULLET.test(line) && last.length >= (ENDS.test(last) ? full * 0.8 : Math.max(8, full * 0.6));
+    const soft = prev !== undefined && prev.trim() && line.trim() && !BULLET.test(line) && (ENDS.test(last) ? wide && last.length >= full * 0.8 : last.length >= Math.max(8, full * 0.6));
     if (!soft) { out.push(line); last = line; continue; }
     const next = line.trimStart();
     if (/[A-Za-z]-$/.test(prev) && /^[a-z]/.test(next)) out[out.length - 1] = prev.slice(0, -1) + next;
