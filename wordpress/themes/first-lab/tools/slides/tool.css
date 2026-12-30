@@ -55,6 +55,7 @@
 @media (max-width:820px){
   .sl-desk{display:flex;flex-direction:column;padding-top:12px}
   .sl-text{display:flex;flex-direction:column}
+  .sl-desk.is-empty :is(.sl-view,.sl-looks){display:none} /* 글이 없으면 글 칸부터 */
   .sl-looks{order:9;margin-top:10px}
   .pt .sl-text textarea{height:38vh}
 }

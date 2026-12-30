@@ -19,7 +19,7 @@ export function timeline({ clips, join }) {
   let end = 0;
   const spans = clips.map((clip, i) => {
     const long = lengthOf(clip);
-    const fade = join === 'fade' && i ? Math.min(FADE, long / 2, lengthOf(clips[i - 1]) / 2) : 0;
+    const fade = join === 'fade' && i ? Math.min(FADE, Math.min(long, lengthOf(clips[i - 1])) * 0.49) : 0;
     const start = end - fade;
     end = start + long;
     return { clip, start, end, fade };

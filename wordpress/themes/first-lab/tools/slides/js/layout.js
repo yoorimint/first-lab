@@ -8,6 +8,14 @@ const M = 56; // 바깥 여백
 const GAP = 1.32; // 줄 간격
 const SAFE = 0.95; // 파워포인트 글꼴이 조금 넓어도 넘치지 않게
 
+/** 줄 끝의 빈칸을 뗌 (가운데 맞춤이 어긋나지 않게) */
+function rstrip(line) {
+  const last = line.at(-1);
+  if (!last?.text.endsWith(' ')) return;
+  if (last.text === ' ') { line.pop(); return; }
+  last.width *= 1 - 0.3 / last.text.length; // 빈칸은 글자의 3분의 1쯤
+  last.text = last.text.slice(0, -1);
+}
 /** 글을 폭에 맞춰 줄로. 낱말 단위, 낱말 하나가 폭보다 길면 글자에서 끊음 → [[{ text, bold, color, width }]] */
 export function wrap(runs, width, size, measure) {
   const lines = [[]];
@@ -21,7 +29,7 @@ export function wrap(runs, width, size, measure) {
     if (!word) continue;
     const w = measure(word, size, run.bold);
     if (/^\s+$/.test(word)) { if (used) push(' ', run, measure(' ', size, run.bold)); continue; }
-    if (used && used + w > width) { lines.push([]); used = 0; }
+    if (used && used + w > width) { rstrip(lines.at(-1)); lines.push([]); used = 0; }
     if (w <= width) { push(word, run, w); continue; }
     for (const c of word) { const cw = measure(c, size, run.bold); if (used + cw > width && used) { lines.push([]); used = 0; } push(c, run, cw); }
   }
@@ -33,8 +41,8 @@ const roomOf = (p, w, size) => w - (p.indent ?? 0) - (p.dot ? DOT(size) : 0);
 export function tall(paras, w, size, gap, measure) {
   return paras.reduce((n, p, i) => { const s = size * (p.size ?? 1); return n + wrap(p.runs, roomOf(p, w, s) * SAFE, s, measure).length * s * gap + (i ? (p.before ?? 0) * size : 0); }, 0);
 }
-/** '12만 원' 처럼 숫자와 단위는 떨어지지 않게 (안 끊기는 빈칸) */
-const bind = (runs) => runs.map((r) => ({ ...r, text: r.text.replace(/(\d[\d,]*(?:\.\d+)?[천만억조]*) (?=(?:원|명|건|개|시간|분|초|일|주|년|배|점|곳|대|가지|마리|잔|장|쪽|권|km|kg|cm|%)(?![a-z]))/g, '$1\u00a0') }));
+/** '12만 원', '밤 9시', '(5점 가운데)' 처럼 붙어 읽는 것은 떨어지지 않게 (안 끊기는 빈칸) */
+const bind = (runs) => runs.map((r) => ({ ...r, text: r.text.replace(/\([^()]{1,10}\)/g, (all) => all.replace(/ /g, '\u00a0')).replace(/(오전|오후|아침|낮|저녁|밤|새벽|약|총) (?=\d)/g, '$1\u00a0').replace(/(\d[\d,]*(?:\.\d+)?[천만억조]*) (?=(?:원|명|건|개|시간|분|초|일|주|년|배|점|곳|대|가지|마리|잔|장|쪽|권|km|kg|cm|%)(?![a-z]))/g, '$1\u00a0') }));
 /** 어색하게 끊긴 곳: 'cut' 낱말이 중간에서 잘림, 'lonely' 마지막 줄에 짧은 말 하나만 남음, 없으면 '' */
 function awkward(list, w, size, measure) {
   let lonely = '';
@@ -48,6 +56,7 @@ function awkward(list, w, size, measure) {
   }
   return lonely;
 }
+const TELLING = 44; // 숫자 장의 숫자가 이보다 작아지면 숫자답지 않음
 const SHRINK = 0.76; // 어색함을 없애려고 줄여도 되는 만큼
 const CLEAR = 24; // 외톨이 낱말을 없애려고 이보다 작게는 안 함 (뒷자리에서 안 보임)
 /** 상자에 들어가는 가장 큰 글자로. big: 이용자가 고른 글씨 크기 */
@@ -89,13 +98,37 @@ const groups = (items) => items.reduce((all, x) => { if (x.level && all.length) 
 function head(page, t, o) {
   const ink = t.frame === 'band' ? t.on : t.ink;
   const deco = t.frame === 'band' ? [rect(0, 0, WIDE, 92, t.main)] : t.frame === 'side' ? [rect(0, 0, 18, TALL, t.main)] : [rect(M, 90, WIDE - M * 2, 2, t.main)];
-  return [...deco, ...text({ x: M, y: t.frame === 'band' ? 18 : 28, w: WIDE - M * 2, h: 56 }, [bold(page.title)], { most: 32, color: ink, valign: 'middle', role: 'title', gap: 1.15, ...o })];
+  return [...deco, ...text({ x: M, y: t.frame === 'band' ? 8 : 12, w: WIDE - M * 2, h: 76 }, [bold(page.title)], { most: 32, color: ink, valign: 'middle', role: 'title', gap: 1.15, ...o })];
 }
 /** 본문 자리. 사진이 있으면 왼쪽만 */
 const bodyBox = (page) => ({ x: M, y: 118, w: page.photo ? 470 : WIDE - M * 2, h: TALL - 118 - 44 });
 const side = (page) => (page.photo ? [{ op: 'photo', x: 560, y: 118, w: WIDE - 560 - M, h: TALL - 118 - 44, photo: page.photo }] : []);
 /** 줄이 몇 개 없으면 크고 넉넉하게 */
 const bullets = (items, wide = items.length < 5) => items.map((x) => ({ runs: x.no ? [{ text: `${x.no}.\u00a0`, bold: true }, ...runsOf(x.text)] : runsOf(x.text), dot: !x.no, indent: x.level ? 26 : 0, size: x.level ? 0.86 : 1, before: x.level ? 0.28 : wide ? 0.95 : 0.6 }));
+
+/** wide: 다섯 개가 넘을 때 한 줄에 놓을 칸, name: 이름 글씨의 가장 큰 크기 */
+function cardsIn(wide, name, page, t, o) {
+  const list = groups(page.items);
+  const cols = page.photo ? (list.length > 3 ? 2 : 1) : list.length < 4 ? list.length : list.length === 4 ? 2 : wide;
+  const rows = Math.ceil(list.length / cols);
+  const box = bodyBox(page);
+  const w = (box.w - (cols - 1) * 18) / cols;
+  const full = (box.h - (rows - 1) * 18) / rows;
+  const cells = list.map((x) => { const [head, more] = pair(x.text); return { name: x.no ? `${x.no}. ${head}` : head, rest: [more, ...x.under.map((u) => u.text)].filter(Boolean) }; });
+  const inner = { x: 0, y: 0, w: w - 36 };
+  const names = alike(cells.map((c) => [{ ...inner, h: Math.min(76, full * 0.42) }, [bold(c.name)]]), { most: name, color: t.ink, role: 'name', ...o });
+  const named = Math.max(...names.map(([one]) => highOf(one, o))) + 6; // 이름 줄이 가장 높은 상자에 맞춰 설명이 나란하게
+  const rests = alike(cells.map((c) => [{ ...inner, h: full - 24 - named }, c.rest]), { most: 25, color: t.ink, ...o });
+  const h = Math.min(full, Math.max(rows > 1 ? 120 : 210, 36 + named + Math.max(0, ...rests.map(([one]) => highOf(one, o))) + 14)); // 상자를 글에 맞춰 낮춤
+  box.y += (box.h - h * rows - (rows - 1) * 18) * 0.3;
+  return [...head(page, t, o), ...cells.flatMap((c, i) => {
+    const [cx, cy] = [box.x + (i % cols) * (w + 18), box.y + Math.floor(i / cols) * (h + 18)];
+    const put = (one, y, high, valign = 'top') => ({ ...one, x: cx + 18, y, h: high, valign });
+    return [rect(cx, cy, w, h, t.tint), rect(cx, cy, w, 5, t.main),
+      ...names[i].map((one) => (c.rest.length ? put(one, cy + 14, named) : put(one, cy + 18, h - 36, 'middle'))),
+      ...rests[i].map((one) => put(one, cy + 14 + named, h - 24 - named))];
+  }), ...side(page)];
+}
 
 const DRAW = {
   cover(page, t, o) {
@@ -118,35 +151,22 @@ const DRAW = {
   list(page, t, o) {
     const plain = page.items.length === 1; // 문장 하나는 점 없이 크게
     const top = head(page, t, o);
-    const title = top.at(-1).size; // 제목이 길어 작아졌으면 본문이 제목보다 커지지 않게
+    const title = top.at(-1);
+    const limit = title && highOf(title, o) > title.size * 1.5 ? (title.size * (o.big > 1 ? 1.08 : 0.92)) / o.big : 99; // 제목이 두 줄이면 본문이 제목보다 커지지 않게
     const few = page.items.length < 4 && page.items.every((x) => x.text.length < 40);
-    const most = Math.min(few ? 40 : page.items.length < 5 ? 34 : 30, title < 30 ? title / o.big : 99);
+    const most = Math.min(few ? 40 : page.items.length < 5 ? 34 : 30, limit);
     const body = text(bodyBox(page), plain ? [{ runs: runsOf(page.items[0].text) }] : bullets(page.items), { most, color: t.ink, valign: plain ? 'middle' : 'top', ...o });
     for (const one of body) if (!plain) one.y += Math.min(46, Math.max(0, one.h - highOf(one, o)) * 0.22); // 줄이 적으면 조금 내려 아래만 비지 않게
     for (const one of body) one.h -= one.y - 118;
     return [...top, ...body, ...side(page)];
   },
+  /** 네 개 이상은 칸 수와 이름 크기를 바꿔 가며 놓아 보고 설명 글씨가 가장 큰 것 */
   cards(page, t, o) {
-    const list = groups(page.items);
-    const cols = page.photo ? (list.length > 3 ? 2 : 1) : list.length < 4 ? list.length : list.length === 4 ? 2 : 3;
-    const rows = Math.ceil(list.length / cols);
-    const box = bodyBox(page);
-    const w = (box.w - (cols - 1) * 18) / cols;
-    const full = (box.h - (rows - 1) * 18) / rows;
-    const cells = list.map((x) => { const [name, more] = pair(x.text); return { name: x.no ? `${x.no}. ${name}` : name, rest: [more, ...x.under.map((u) => u.text)].filter(Boolean) }; });
-    const inner = { x: 0, y: 0, w: w - 36 };
-    const names = alike(cells.map((c) => [{ ...inner, h: Math.min(76, full * 0.42) }, [bold(c.name)]]), { most: 28, color: t.ink, ...o });
-    const named = Math.max(...names.map(([one]) => highOf(one, o))) + 12; // 이름 줄이 가장 높은 상자에 맞춰 설명이 나란하게
-    const rests = alike(cells.map((c) => [{ ...inner, h: full - 36 - named }, c.rest]), { most: 25, color: t.ink, ...o });
-    const h = Math.min(full, Math.max(rows > 1 ? 120 : 210, 36 + named + Math.max(0, ...rests.map(([one]) => highOf(one, o))) + 14)); // 상자를 글에 맞춰 낮춤
-    box.y += (box.h - h * rows - (rows - 1) * 18) * 0.3;
-    return [...head(page, t, o), ...cells.flatMap((c, i) => {
-      const [cx, cy] = [box.x + (i % cols) * (w + 18), box.y + Math.floor(i / cols) * (h + 18)];
-      const put = (one, y, high, valign = 'top') => ({ ...one, x: cx + 18, y, h: high, valign });
-      return [rect(cx, cy, w, h, t.tint), rect(cx, cy, w, 5, t.main),
-        ...names[i].map((one) => (c.rest.length ? put(one, cy + 18, named) : put(one, cy + 18, h - 36, 'middle'))),
-        ...rests[i].map((one) => put(one, cy + 18 + named, h - 36 - named))];
-    }), ...side(page)];
+    const n = groups(page.items).length;
+    if (n < 4) return cardsIn(3, 28, page, t, o);
+    const tries = (n > 4 && !page.photo ? [3, 2] : [2]).flatMap((cols) => [28, 24, 20, 17, 14].map((name) => cardsIn(cols, name, page, t, o)));
+    const score = (ops) => Math.min(...ops.filter((x) => x.op === 'text' && x.role !== 'title').map((x) => (x.role === 'name' ? x.size * 0.95 : x.size)));
+    return tries.reduce((best, one) => (score(one) > score(best) + 0.5 ? one : best));
   },
   steps(page, t, o) {
     const list = groups(page.items).map((x) => { const [name, more] = pair(x.text); return [name, [more, ...x.under.map((u) => u.text)].filter(Boolean)]; });
@@ -181,13 +201,16 @@ const DRAW = {
   },
   number(page, t, o) {
     const list = groups(page.items).map((x) => bigOf(x.text) ?? [x.text, '']);
-    const w = (WIDE - M * 2 - (list.length - 1) * 24) / list.length;
-    const box = { x: 0, w: w - 10, h: 120 };
-    const numbers = alike(list.map(([n]) => [{ ...box, y: 180 }, [bold(n)]]), { most: 84, least: 14, color: t.main, align: 'center', valign: 'bottom', gap: 1.1, single: true, ...o });
-    const says = alike(list.map(([, say]) => [{ ...box, y: 318 }, [say]]), { most: 24, color: t.ink, align: 'center', ...o });
+    const room = WIDE - M * 2 - (list.length - 1) * 24;
+    const need = list.map(([n]) => o.measure(n, 84, true));
+    const least = Math.min(170, room / list.length);
+    const spare = room - least * list.length;
+    const widths = Math.max(...need) * (TELLING / 84) < room / list.length ? need.map(() => room / list.length) : need.map((n) => least + (spare * Math.max(0, n - least)) / need.reduce((all, one) => all + Math.max(0, one - least), 0)); // 긴 숫자가 있으면 그 칸을 넓게
+    const numbers = alike(list.map(([n], i) => [{ x: 0, w: widths[i] - 14, y: 180, h: 120 }, [bold(n)]]), { most: 84, least: 14, color: t.main, align: 'center', valign: 'bottom', gap: 1.1, single: true, ...o });
+    const says = alike(list.map(([, say], i) => [{ x: 0, w: widths[i] - 14, y: 318, h: 120 }, [say]]), { most: Math.min(24, (numbers.flat()[0].size * 0.62) / o.big), color: t.ink, align: 'center', ...o }); // 설명이 숫자보다 크지 않게
     return [...head(page, t, o), ...list.flatMap((_, i) => {
-      const cx = M + i * (w + 24);
-      return [...(i ? [rect(cx - 13, 190, 2, 220, t.faint)] : []), ...[...numbers[i], ...says[i]].map((one) => ({ ...one, x: cx + 5 }))];
+      const cx = M + widths.slice(0, i).reduce((n, w) => n + w + 24, 0);
+      return [...(i ? [rect(cx - 13, 190, 2, 220, t.faint)] : []), ...[...numbers[i], ...says[i]].map((one) => ({ ...one, x: cx + 7 }))];
     })];
   },
   quote(page, t, o) {

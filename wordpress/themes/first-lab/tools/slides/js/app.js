@@ -74,12 +74,13 @@ function showPage() {
   const page = slides[at];
   const none = !page;
   for (const id of ['strip', 'save', 'other', 'show', 'kind', 'pickPhoto', 'add', 'up', 'down', 'remove']) $(id).disabled = none;
+  $('work').classList.toggle('is-empty', none);
   $('undo').disabled = !past.length;
   $('clear').disabled = !text;
   $('where').textContent = none ? '글을 적으면 여기에 나와요' : `${at + 1} / ${slides.length}`;
   $('prev').disabled = none || at === 0;
   $('next').disabled = none || at === slides.length - 1;
-  if (none) { drawPage([{ op: 'rect', x: 0, y: 0, w: WIDE, h: TALL, fill: '#eef0f4' }], $('view'), 1, SIZE); $('dropPhoto').hidden = $('photoTip').hidden = $('memo').hidden = true; $('kind').replaceChildren(); return; }
+  if (none) { drawPage([{ op: 'rect', x: 0, y: 0, w: WIDE, h: TALL, fill: '#eef0f4' }], $('view'), 1, SIZE); $('dropPhoto').hidden = $('photoTip').hidden = $('memo').hidden = true; $('kind').replaceChildren(); $('pickPhoto').textContent = '사진 넣기'; return; }
   paint($('view'), at, 1440);
   $('view').setAttribute('aria-label', `${at + 1}번째 장: ${page.title}`);
   const kinds = kindsFor(page);
@@ -350,7 +351,7 @@ async function openText(file) {
   toast(`'${file.name}'에서 ${slides.length}장을 만들었어요`);
 }
 const pickText = () => $('file').click();
-function goHome() { $('start').hidden = false; $('work').hidden = $('bar').hidden = true; showLast(); }
+function goHome() { $('start').hidden = false; $('work').hidden = $('bar').hidden = true; showLast(); $('start').scrollIntoView({ block: 'start' }); }
 
 $('paste').addEventListener('click', () => begin(''));
 $('openFile').addEventListener('click', pickText);

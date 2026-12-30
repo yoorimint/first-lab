@@ -13,6 +13,18 @@ export function openPlayer(canvas, hooks) {
   let [now, playing, last, asked] = [0, false, 0, 0];
   let line = { spans: [], total: 0 };
 
+  /** 소리는 AudioContext 로 내보냄: 아이폰은 영상 태그의 소리 크기를 못 바꾸고, 태그는 원래보다 크게도 못 함 */
+  let gains = null;
+  function wire() {
+    if (gains) { gains.context.resume(); return; }
+    const Context = window.AudioContext ?? window.webkitAudioContext;
+    if (!Context) return;
+    if (navigator.audioSession) navigator.audioSession.type = 'playback'; // 아이폰이 무음이어도 들리게
+    const context = new Context();
+    gains = { context, of: new Map([...seats.map((s) => s.el), music].map((el) => { const gain = context.createGain(); context.createMediaElementSource(el).connect(gain).connect(context.destination); return [el, gain.gain]; })) };
+  }
+  const loud = (el, v) => { if (gains) gains.of.get(el).value = v; else el.volume = Math.min(1, v); };
+
   /** 이 장면을 맡은 영상 태그. 없으면 놀고 있는 자리에 앉힘 */
   function seat(clip, busy) {
     let one = seats.find((s) => s.id === clip.id);
@@ -50,10 +62,10 @@ export function openPlayer(canvas, hooks) {
       if (!el) continue;
       const i = line.spans.findIndex((s) => s.clip.id === scene.clip.id);
       el.muted = !scene.clip.volume;
-      el.volume = Math.min(1, Math.max(0, valueAt(loudness(line.spans[i], line.spans[i + 1]), now + 0.02)));
+      loud(el, Math.max(0, valueAt(loudness(line.spans[i], line.spans[i + 1]), now + 0.02)));
     }
     const { music: tune } = hooks.film();
-    if (tune) music.volume = Math.min(1, Math.max(0, valueAt(musicLoudness(line.total, tune.volume), now)));
+    if (tune) loud(music, Math.max(0, valueAt(musicLoudness(line.total, tune.volume), now)));
   }
   function tick(stamp) {
     if (!playing) return;
@@ -109,6 +121,7 @@ export function openPlayer(canvas, hooks) {
       if (!line.total) return;
       if (now >= line.total - 0.05) now = 0;
       asked += 1;
+      wire();
       for (const { el } of seats) if (el.src && el.paused) el.play().then(() => { if (!playing || !showing(line, now).some((s) => videoAt(s) === el)) el.pause(); }).catch(() => {}); // 아이폰은 누른 순간에 깨워 둔 것만 소리가 남
       const { music: tune } = hooks.film();
       if (tune) {

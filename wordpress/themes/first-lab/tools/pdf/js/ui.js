@@ -171,7 +171,7 @@ function saved(files) {
   else if (files.length > 1) $('doneInfo').textContent = `${files.length}개를 하나씩 저장했어요`;
   $('doneTitle').textContent = '저장했어요';
   $('donePlace').textContent = savedPlace();
-  $('doneSave').textContent = results[0].pieces ? saveWord(results[0]) : '다시 저장하기';
+  $('doneSave').textContent = results[0].pieces ? (files === results ? '묶음 다시 저장하기' : saveWord(results[0])) : '다시 저장하기';
   mainButton('doneClose'); // 저장 단추가 여전히 크면 저장이 안 된 줄 앎
 }
 

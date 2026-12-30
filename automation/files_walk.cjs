@@ -2,6 +2,7 @@
 // pc: 폴더에서 바로 바꾸기·되돌리기 (고르는 창은 못 누르니 브라우저 안의 비공개 폴더를 대신 건네줌). phone: 사본(ZIP)·압축 파일·엑셀. all: 일 × 설정 × 드문 이름을 폴더에서 바꾸고 되돌려 처음과 견줌
 // 하나라도 이상하면 '나쁨'과 종료코드 1
 const { execFileSync } = require('node:child_process');
+const { download } = require('./download.cjs');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
@@ -27,7 +28,7 @@ async function open(browser, option, errors) {
 }
 const closed = (page) => page.waitForFunction(() => !document.querySelector('dialog[open]'));
 async function take(page, button = '#go') {
-  const [file] = await Promise.all([page.waitForEvent('download', { timeout: 30000 }), page.click(button)]);
+  const file = await download(page, () => page.click(button), 30000);
   const to = at(file.suggestedFilename());
   await file.saveAs(to);
   await page.keyboard.press('Escape');
