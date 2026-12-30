@@ -2,6 +2,7 @@
 .mg-go{display:flex;flex-wrap:wrap;gap:10px}
 .pt .mg-go button{min-height:58px;padding:0 24px;font-size:19px}
 .pt .mg-or{margin:22px 0 10px;font-size:17px}
+.pt .mg-back{min-height:48px;margin-top:12px;padding:0 18px;border:2px solid #fff;border-radius:6px;background:transparent;color:#fff;font-size:17px;font-weight:700}
 .mg-forms{display:grid;grid-template-columns:repeat(5,1fr);gap:10px;max-width:860px}
 .pt .mg-forms button{min-height:56px;padding:8px;border:0;border-radius:6px;background:#fff;color:var(--ink);font-size:17px;font-weight:700}
 .mg-desk{display:grid;grid-template-columns:minmax(340px,480px) minmax(0,1fr);align-items:start;background:var(--blue)}
@@ -15,11 +16,11 @@
 .pt .mg-say{margin:0;color:var(--soft);font-size:16px;line-height:1.5}
 .mg-buttons{display:flex;flex-wrap:wrap;gap:8px}
 .pt .mg-box button{min-height:44px;padding:8px 12px;border:1px solid var(--line);border-radius:6px;background:#fff;color:var(--ink);font-size:16px;font-weight:600}
-.mg-table{max-height:330px;overflow:auto;border:1px solid var(--line);border-radius:6px}
+.mg-table{max-height:260px;overflow:auto;border:1px solid var(--line);border-radius:6px}
 .pt .mg-table table{width:auto;min-width:100%;margin:0;border-collapse:collapse;border:0;font-size:16px}
 .pt .mg-table :is(th,td){padding:0;border:1px solid var(--line);background:#fff;text-align:left}
 .pt .mg-table thead th{position:sticky;top:0;z-index:1;background:#eef3ff}
-.pt .mg-table input{width:100%;min-width:92px;min-height:42px;padding:6px 8px;border:0;border-radius:0;background:transparent;color:var(--ink);font-size:16px}
+.pt .mg-table input{width:100%;min-width:100%;min-height:42px;padding:6px 8px;border:0;border-radius:0;background:transparent;color:var(--ink);font-size:16px}
 .pt .mg-table thead input{font-weight:700}
 .pt .mg-table input:focus{outline:2px solid var(--blue);outline-offset:-2px}
 .pt .mg-table button{width:100%;min-width:48px;min-height:42px;padding:4px 8px;border:0;border-radius:0;color:var(--soft);font-size:14px;font-weight:400}
@@ -41,9 +42,11 @@
 .pt .mg-nav button:disabled{opacity:.45}
 .pt .mg-pick{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:8px 14px;margin:0;font-size:17px;font-weight:700}
 .pt .mg-pick button{min-height:44px;padding:0 16px;border:0;border-radius:6px;background:#fff;color:var(--ink);font-size:16px}
-.pt .mg-view [hidden]{display:none}
+.pt .mg-view [hidden],.pt .mg-side [hidden]{display:none}
+.pt .mg-view .pt-cut{margin:0;text-align:center}
+.pt .mg-box #unused button{min-height:40px;padding:4px 12px}
 .pt .mg-sheets{display:grid;gap:18px;justify-items:center;max-height:calc(100vh - 170px);margin:0;padding:0 6px 8px 0;overflow:auto;list-style:none}
-.pt .mg-sheets li{position:relative;width:100%;max-width:680px;margin:0;padding:0;background:#fff;box-shadow:5px 6px 0 rgb(0 0 0/.22)}
+.pt .mg-sheets li{position:relative;width:min(100%,680px,max(420px,calc((100vh - 180px)*var(--ratio,.707))));margin:0;padding:0;background:#fff;box-shadow:5px 6px 0 rgb(0 0 0/.22)}
 .mg-sheets canvas{display:block;width:100%;height:auto}
 .mg-view.is-picking canvas{cursor:pointer}
 .mg-mark{position:absolute;border-radius:3px;background:rgb(255 214 0/.42);box-shadow:0 0 0 1px rgb(160 120 0/.55);pointer-events:none}
@@ -53,6 +56,7 @@
   .mg-desk{grid-template-columns:minmax(0,1fr)}
   .mg-view{position:static}
   .pt .mg-sheets{max-height:none;overflow:visible;padding:0}
+  .pt .mg-sheets li{width:100%}
 }
 @media (max-width:760px){
   .mg-forms{grid-template-columns:repeat(2,1fr)}
@@ -60,6 +64,6 @@
   .mg-side{padding:14px 14px 20px}
   .mg-buttons button{flex:1 1 0}
   .mg-table{max-height:250px}
-  .mg .pt-bar>div{gap:6px;padding-left:10px;padding-right:10px}
-  .mg .pt-bar button{flex:1 1 auto;padding-left:6px;padding-right:6px;white-space:nowrap}
+  .mg .pt-bar>div{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+  .mg .pt-bar button{padding-left:6px;padding-right:6px;white-space:nowrap}
 }

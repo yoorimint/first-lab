@@ -6,10 +6,17 @@ import { hasMark, markOf, repeat, stemOf } from './fill.js';
 const parsed = (text) => JSON.parse(text || '{}');
 /** 자리 { sec, para, path } 에 쓰고 읽기 (표 안이면 path 로) */
 const put = (doc, { sec, para, path }, offset, text) => (path ? doc.insertTextInCellByPath(sec, para, path, offset, text) : doc.insertText(sec, para, offset, text));
+const cut = (doc, { sec, para, path }, offset, n) => (path ? doc.deleteTextInCellByPath(sec, para, path, offset, n) : doc.deleteText(sec, para, offset, n));
 const lengthAt = (doc, { sec, para, path }) => (path ? doc.getCellParagraphLengthByPath(sec, para, path) : doc.getParagraphLength(sec, para));
 export const textAt = (doc, at) => (at.path ? doc.getTextInCellByPath(at.sec, at.para, at.path, 0, lengthAt(doc, at)) : doc.getTextRange(at.sec, at.para, 0, lengthAt(doc, at)));
 export const caretAt = (doc, at, offset) => parsed(at.path ? doc.getCursorRectByPath(at.sec, at.para, at.path, offset) : doc.getCursorRect(at.sec, at.para, offset));
 export const layoutOf = (doc, page) => parsed(doc.getPageTextLayout(page)).runs;
+/** 문서의 구역마다 몇 쪽인지 */
+export function pagesIn(doc) {
+  const out = Array(doc.getSectionCount()).fill(0);
+  for (let i = 0; i < doc.pageCount(); i += 1) out[parsed(doc.getPageInfo(i)).sectionIndex] += 1;
+  return out;
+}
 /** 종이의 한 점 → { at, offset }. 글을 쓸 수 없는 곳이면 null */
 export function spotAt(doc, page, x, y) {
   try {
@@ -38,12 +45,31 @@ export function parasOf(doc) {
 }
 export const fieldsOf = (doc) => [...new Set(parsed(doc.getFieldList() || '[]').map(({ name }) => name).filter(Boolean))];
 
-/** 자리마다 자리표를 넣은 본보기. places: guess.js 의 자리들. 문서를 바꾸므로 따로 연 것을 줌 */
+/** 문단에서 낱말을 찾아 mark 로. 낱말 뒤에 먼저 넣고 지워야 글자 모양이 그 낱말을 따름 */
+function swap(doc, { at, text }, word, mark) {
+  const [chars, want] = [[...text], [...word]];
+  for (let i = chars.length - want.length; i >= 0; i -= 1) {
+    if (want.some((ch, k) => chars[i + k] !== ch)) continue;
+    put(doc, at, i + want.length, mark);
+    cut(doc, at, i, want.length);
+    chars.splice(i, want.length, ...mark);
+  }
+  return { at, text: chars.join('') };
+}
+/** 자리마다 자리표를 넣은 본보기. places: guess.js 의 자리들과 { kind: 'here', at, offset, text } (누른 곳만 바꿈). 문서를 바꾸므로 따로 연 것을 줌 */
 export async function makeStem(doc, places) {
-  const marked = places.map((place, k) => ({ ...place, mark: markOf(k) }));
+  const marked = places.map((place, k) => ({ ...place, mark: `${place.wrap?.[0] ?? ''}${markOf(k)}${place.wrap?.[1] ?? ''}` }));
   for (const { mark, text } of marked.filter(({ kind }) => kind === 'field')) doc.setFieldValueByName(text, mark);
-  for (const { mark, at, offset, lead = '' } of marked.filter(({ kind }) => kind === 'spot').sort((a, b) => b.offset - a.offset)) put(doc, at, offset, lead + mark);
-  for (const { mark, text } of marked.filter(({ kind }) => kind === 'word').sort((a, b) => b.text.length - a.text.length)) doc.replaceAll(text, mark, true);
+  for (const { kind, mark, at, offset, text, lead = '' } of marked.filter(({ at }) => at).sort((a, b) => b.offset - a.offset)) {
+    const size = kind === 'here' ? [...text].length : 0;
+    put(doc, at, offset + size, lead + mark);
+    if (size) cut(doc, at, offset, size);
+  }
+  let paras = parasOf(doc);
+  for (const { mark, text } of marked.filter(({ kind }) => kind === 'word').sort((a, b) => b.text.length - a.text.length)) {
+    paras = paras.map((para) => swap(doc, para, text, mark));
+    doc.replaceAll(text, mark, true); // 머리말처럼 화면의 글에 안 잡힌 곳
+  }
   const { strFromU8, unzipSync } = await zipLib();
   const touched = parasOf(doc).filter(({ text }) => hasMark(text)).map(({ at }) => at);
   const parts = Object.entries(unzipSync(doc.exportHwpx())).map(([name, bytes]) => [name, /^Contents\/(?:section\d+\.xml|header\.xml|content\.hpf)$/.test(name) ? strFromU8(bytes) : bytes]);

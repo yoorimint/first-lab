@@ -37,18 +37,26 @@ export function dateOf(text) {
   return m && month >= 1 && month <= 12 && d >= 1 && d <= new Date(Date.UTC(y, month, 0)).getUTCDate() ? [y, month, d] : null;
 }
 const isName = (text) => /^[가-힣]{2,4}$/.test(text.trim());
+/** 성으로 시작하는 두세 글자 (두 글자 성이면 네 글자까지) */
+export const PERSON = /^(?:(?:남궁|황보|제갈|선우|독고)[가-힣]{1,2}|[김이박최정강조윤장임한오서신권황안송전홍유고문양손배백허남심노하곽성차주우구민류나진지엄채원천방공현함변염여추도소석선설마길연위표명기반왕금옥육인맹제모은][가-힣]{1,2})$/;
+export const mostly = (values, test) => { const own = values.filter(Boolean); return own.length > 0 && own.filter((text) => test.test(text)).length >= own.length * 0.8; };
 
 /** 글의 모양들. fits: 이 열에 어울리는지, to: 바꾸기 (못 바꾸는 값은 그대로 둠) */
 export const LOOKS = {
-  as: { name: '그대로', to: (text) => text },
-  comma: { name: '1,234,000', fits: (text) => numberOf(text) >= 1000, to: (text) => numberOf(text)?.toLocaleString('ko-KR') ?? text },
-  won: { name: '일백이십삼만사천', fits: (text) => numberOf(text) >= 1000, to: (text) => (numberOf(text) === null ? text : wonOf(numberOf(text))) },
-  long: { name: '2027년 1월 5일', fits: (text) => Boolean(dateOf(text)), to: (text) => { const d = dateOf(text); return d ? `${d[0]}년 ${d[1]}월 ${d[2]}일` : text; } },
-  dots: { name: '2027. 1. 5.', fits: (text) => Boolean(dateOf(text)), to: (text) => { const d = dateOf(text); return d ? `${d.join('. ')}.` : text; } },
-  wide: { name: '홍 길 동', fits: isName, to: (text) => (isName(text) ? [...text.trim()].join(' ') : text) },
+  as: { to: (text) => text },
+  comma: { fits: (text) => numberOf(text) >= 1000, to: (text) => numberOf(text)?.toLocaleString('ko-KR') ?? text },
+  won: { fits: (text) => numberOf(text) >= 1000, to: (text) => (numberOf(text) === null ? text : wonOf(numberOf(text))) },
+  long: { fits: (text) => Boolean(dateOf(text)), to: (text) => { const d = dateOf(text); return d ? `${d[0]}년 ${d[1]}월 ${d[2]}일` : text; } },
+  dots: { fits: (text) => Boolean(dateOf(text)), to: (text) => { const d = dateOf(text); return d ? `${d.join('. ')}.` : text; } },
+  wide: { fits: isName, to: (text) => (isName(text) ? [...text.trim()].join(' ') : text) },
 };
 /** 이 값들에 쓸 만한 모양들. 띄어 쓴 이름은 이름 열에서만 */
 export function looksFor(values, isNames) {
   const own = values.map((text) => text.trim()).filter(Boolean);
   return Object.keys(LOOKS).filter((look) => look === 'as' || ((look !== 'wide' || isNames) && own.length && own.filter((text) => LOOKS[look].fits(text)).length >= own.length * 0.8));
+}
+/** 처음에 골라 둘 모양: 돈은 쉼표, 엑셀의 날짜(2027-01-05)는 우리말 날짜 */
+export function usualLook(values, name) {
+  if (/금액|회비|비용|요금|가격|급여|대금|총액|납부|관리비|(?:비|료|금|원)$/.test(name) && looksFor(values).includes('comma')) return 'comma';
+  return mostly(values, /^\d{4}-\d{2}-\d{2}$/) ? 'long' : 'as';
 }

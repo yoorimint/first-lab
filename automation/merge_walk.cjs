@@ -29,6 +29,7 @@ const WAYS = ['hwp', 'hwpx', 'pdf', 'each-hwp', 'each-pdf'];
 async function save(page, way, to) {
   const got = page.waitForEvent('download', { timeout: 240000 });
   if (way === 'hwp') await page.click('#save');
+  else if (way === 'pdf') await page.click('#savePdf');
   else { await page.click('#ways'); await page.check(`#ask input[value=${way}]`); await page.click('#askGo'); }
   const file = await got;
   await file.saveAs(to);
@@ -182,13 +183,15 @@ const makeDoc = (page, lines, table) => page.evaluate(async ([text, grid, base])
 }, [lines, table ?? null, BASE]);
 const LIST = [['성명', '상 이름', '금액', '생년월일'], ['김민수', '금상', '50000', '2001-03-05'], ['이서연', '은상', '1200000', '1999-11-20']];
 const OWN = [
-  ['중괄호', ['{{이름}} 님은 {{금액}}원, {{상이름}}'], null, 3, ['김민수님은50000원,금상', '이서연님은1200000원,은상']],
+  ['중괄호', ['{{이름}} 님은 {{금액}}원, {{상이름}}'], null, 3, ['김민수님은50,000원,금상', '이서연님은1,200,000원,은상']],
   ['작년 것', ['상장', '이름 이서연', '위 이서연은 은상을 받음'], null, 2, ['상장이름김민수위김민수는금상을받음', '상장이름이서연위이서연은은상을받음']],
   ['동그라미', ['위 ○○○을 칭찬합니다'], null, 1, ['위김민수를칭찬합니다', '위이서연을칭찬합니다']],
   ['홍길동', ['홍길동 귀하', '홍길동이 낼 돈'], null, 1, ['김민수귀하김민수가낼돈', '이서연귀하이서연이낼돈']],
-  ['표의 빈칸', ['신청서'], [['성명', '', '생년월일', ''], ['금 액', '', '비고', '']], 3, ['신청서성명김민수생년월일2001-03-05금액50000비고', '신청서성명이서연생년월일1999-11-20금액1200000비고']],
-  ['쌍점 뒤', ['성명:', '금액 :        (원)'], null, 2, ['성명:김민수금액:50000(원)', '성명:이서연금액:1200000(원)']],
+  ['표의 빈칸', ['신청서'], [['성명', '', '생년월일', ''], ['금 액', '', '비고', '']], 3, ['신청서성명김민수생년월일2001년3월5일금액50,000비고', '신청서성명이서연생년월일1999년11월20일금액1,200,000비고']],
+  ['쌍점 뒤', ['성명:', '금액 :        (원)'], null, 2, ['성명:김민수금액:50,000(원)', '성명:이서연금액:1,200,000(원)']],
   ['이름표 네 칸', [''], [['{{이름}}', '{{이름}}'], ['{{이름}}', '{{이름}}']], 1, ['김민수이서연']],
+  ['지난번 것', ['제 3 호', '금상', '한보람', '퍼스트초등학교장'], null, 3, ['제1호금상김민수퍼스트초등학교장', '제2호은상이서연퍼스트초등학교장']],
+  ['라벨 세 칸', [''], [['{{이름}} 귀하', '{{이름}} 귀하', '{{이름}} 귀하']], 1, ['김민수귀하이서연귀하']],
   ['자리 없음', ['아무 글도 없는 문서입니다'], null, 0, null],
 ];
 async function own(browser) {
@@ -222,6 +225,7 @@ async function screen(browser) {
       await idle(page);
       check(`${label}/${form}: 옆으로 안 넘침`, await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
       const small = await page.evaluate(() => [...document.querySelectorAll('.pt button, .pt select, .pt input')].filter((el) => el.checkVisibility() && el.type !== 'checkbox' && el.getBoundingClientRect().height < 40).map((el) => el.textContent || el.value));
+      check(`${label}/${form}: 자리마다 정해져 있음`, await page.locator('#places .is-open').count() === 0);
       check(`${label}/${form}: 작은 단추 없음`, !small.length, small.join());
       await page.click('#next', { timeout: 3000 }).catch(() => {});
       await idle(page);
@@ -249,6 +253,25 @@ async function screen(browser) {
   await page.fill('#list thead th:first-child input', '성명');
   await idle(page);
   check('열 이름을 바꿔도 자리가 이어짐', await page.locator('#places .is-open').count() === 0, await page.locator('#places').innerText());
+  /* 다른 서식에 다녀와도 명단과 글이 남음, 직함은 소속 뒤에 */
+  await page.fill('#places textarea', '새로 쓴 글');
+  await page.click('#other');
+  await page.locator('#forms button', { hasText: /^이름표$/ }).click();
+  await idle(page);
+  check('적어 둔 명단이 다음 서식으로', /김새봄/.test(await page.inputValue('#list tbody input')));
+  await page.click('#other');
+  await page.locator('#forms button', { hasText: /^상장$/ }).click();
+  await idle(page);
+  check('고쳐 쓴 글이 남음', await page.inputValue('#places textarea') === '새로 쓴 글', await page.inputValue('#places textarea'));
+  await page.fill('#places textarea', '아주 긴 글을 적습니다. '.repeat(60));
+  await idle(page);
+  check('쪽이 늘면 알림', /2쪽|3쪽/.test(await page.textContent('#over')) && await page.isVisible('#over'));
+  await page.click('#save');
+  await page.waitForSelector('#done.is-saved[open]');
+  check('저장 창에도 늘어난 사람', /늘어난/.test(await page.textContent('#doneInfo')), await page.textContent('#doneInfo'));
+  await page.click('#doneClose');
+  await page.fill('#places textarea', '짧은 글');
+  await idle(page);
   /* 빈 명단 */
   for (let i = 0; i < 3; i += 1) await page.locator('#list tbody tr button').first().click();
   await idle(page);
@@ -270,7 +293,18 @@ async function screen(browser) {
   writeFileSync(docx, 'x');
   await page.setInputFiles('#file', docx);
   check('워드는 어떻게 할지 알림', /워드/.test(await page.textContent('#why')));
+  await page.setInputFiles('#listFile', fake);
+  check('명단 자리에 한글 문서', /한글 문서/.test(await page.textContent('#toast')), await page.textContent('#toast'));
   await close();
+  const second = await open(browser);
+  await second.page.setInputFiles('#file', csv);
+  await idle(second.page);
+  check('명단을 먼저 넣어도 됨', /2명/.test(await second.page.textContent('#why')), await second.page.textContent('#why'));
+  await second.page.locator('#forms button', { hasText: /^상장$/ }).click();
+  await idle(second.page);
+  check('먼저 넣은 명단으로 채움', /오하나/.test(await second.page.textContent('#who')), await second.page.textContent('#who'));
+  await second.close();
+  return;
 }
 
 (async () => {

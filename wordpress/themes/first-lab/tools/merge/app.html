@@ -5,8 +5,9 @@
       <p class="pt-cut" id="why" role="alert" hidden></p>
       <div class="mg-go">
         <button type="button" id="open" class="pt-main">내 한글 파일로 만들기</button>
-        <input type="file" id="file" accept=".hwp,.hwpx" hidden>
+        <input type="file" id="file" accept=".hwp,.hwpx,.xlsx,.xls,.xlsm,.csv" hidden>
       </div>
+      <button type="button" id="back" class="mg-back" hidden>만들던 문서로 돌아가기</button>
       <p class="mg-or">파일이 없으면 준비된 서식으로 시작하세요</p>
       <div class="mg-forms" id="forms" role="group" aria-label="준비된 서식"></div>
     </div>
@@ -25,8 +26,9 @@
         <section class="mg-box" aria-labelledby="placeName">
           <div class="mg-head"><h2 id="placeName">2. 넣을 자리</h2></div>
           <p class="mg-say" id="placeSay"></p>
-          <ul id="places" class="mg-places"></ul>
           <button type="button" id="pickPlace">종이에서 자리 더하기</button>
+          <ul id="places" class="mg-places"></ul>
+          <p class="mg-say" id="unused" hidden><span id="unusedSay"></span> <button type="button" id="useMore">더 넣기</button></p>
           <label class="pt-choice" id="setsRow" hidden><input type="checkbox" id="sets"><span id="setsSay"></span></label>
         </section>
       </div>
@@ -35,10 +37,11 @@
           <button type="button" id="prev">이전</button><p id="who" role="status"></p><button type="button" id="next">다음</button>
         </div>
         <p class="mg-pick" id="picking" role="status" hidden>종이에서 바꿀 글자나 빈칸을 누르세요 <button type="button" id="pickDone">다 정했어요</button></p>
+        <p class="pt-cut" id="over" role="status" hidden></p>
         <ol id="sheets" class="mg-sheets"></ol>
       </div>
     </div>
   </section>
 
-  <div id="bar" class="pt-bar" role="group" aria-label="저장" hidden><div><button type="button" id="other">처음으로</button><button type="button" id="ways">PDF·한 명씩</button><button type="button" id="save" class="pt-main">한글로 저장</button></div></div>
+  <div id="bar" class="pt-bar" role="group" aria-label="저장" hidden><div><button type="button" id="other">처음으로</button><button type="button" id="ways">한 명씩·인쇄</button><button type="button" id="savePdf">PDF로 저장</button><button type="button" id="save" class="pt-main">한글로 저장</button></div></div>
 {ui}</div>

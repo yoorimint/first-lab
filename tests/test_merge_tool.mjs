@@ -3,9 +3,9 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 
 const at = (name) => import(new URL(`../wordpress/themes/first-lab/tools/merge/js/${name}.js`, import.meta.url));
-const { dateOf, endingOf, josaAfter, LOOKS, looksFor, wonOf } = await at('words');
+const { dateOf, endingOf, josaAfter, LOOKS, looksFor, usualLook, wonOf } = await at('words');
 const { fillXml, markOf, repeat, setsIn, stemOf } = await at('fill');
-const { columnFor, guess } = await at('guess');
+const { bestFor, columnFor, guess, nameColumn, wordAt } = await at('guess');
 const { cellsOf, fileNames, fromText } = await at('list');
 
 test('받침과 조사', () => {
@@ -25,6 +25,7 @@ test('날짜와 모양 고르기', () => {
   assert.deepEqual(looksFor(['장려상', '금상'], false), ['as'], '상 이름은 띄어 쓴 이름이 아님');
   assert.deepEqual(looksFor([]), ['as']);
   assert.equal(LOOKS.wide.to('홍길동'), '홍 길 동');
+  assert.deepEqual([[['50000'], '회비'], [['50000'], '우편번호'], [['1975-01-01'], '생년월일'], [['50,000'], '금액']].map((two) => usualLook(...two)), ['comma', 'as', 'long', 'comma']);
 });
 test('자리표 채우기: 글자 지키기, 줄바꿈, 조사, 글자 모양이 갈린 조사', () => {
   const [a, b] = [markOf(0), markOf(1)];
@@ -69,6 +70,28 @@ test('명단 읽기: 제목 줄이 있을 때와 없을 때, 이름만, 빈 칸'
   assert.deepEqual(cellsOf('가\t"첫 줄\n둘째 줄"\n나\t'), [['가', '첫 줄\n둘째 줄'], ['나', '']]);
   assert.deepEqual(fileNames(['가', '나', '가', '가']), ['가', '나', '가_2', '가_3']);
 });
+test('제목 없는 명단의 열 이름, 넣을 사람이 없는 칸', () => {
+  assert.deepEqual(fromText('이수빈\t010-2222-3333\t서울특별시 마포구 월드컵로 212\n이준영\t010-1111-2222\t경기도 수원시 광교로 145, 302동').cols, ['이름', '전화번호', '주소']);
+  const a = markOf(0);
+  const cell = `<hp:tc id="1"><hp:t>주소</hp:t><hp:t>${a} 귀하</hp:t></hp:tc>`;
+  assert.equal(fillXml(`<hp:tc id="0">${cell}${cell}<hp:t>제목</hp:t></hp:tc>`, (_, n) => (n ? null : '김민수')), '<hp:tc id="0"><hp:tc id="1"><hp:t>주소</hp:t><hp:t>김민수 귀하</hp:t></hp:tc><hp:tc id="1"><hp:t></hp:t><hp:t></hp:t></hp:tc><hp:t>제목</hp:t></hp:tc>');
+});
+test('자리 짐작: ○ 로 비운 글, 괄호, 지난번 문서', () => {
+  const homes = { cols: ['동호수', '세대주', '금액'], rows: [['101동 1203호', '정승현', '241000'], ['102동 204호', '강채원', '200000']] };
+  assert.equal(nameColumn(homes), 1);
+  const found = (lines, list = homes) => guess(lines.map((text) => ({ text })), [], list).map(({ text, col }) => [text, col]);
+  assert.deepEqual(found(['○○동 ○○호  ○○○ 님', '이번 달은 (금액)원입니다.']), [['(금액)', '금액'], ['○○동 ○○호', '동호수'], ['○○○', '세대주']]);
+  assert.deepEqual(found(['○○지방노동위원회 위원장 귀하', '연락처 (금액)']), [], '사람 이름이 아닌 ○○, 설명으로 적은 괄호');
+  const pupils = { cols: ['번호', '이름', '상 이름'], rows: [['1', '김민준', '금상'], ['2', '이서연', '은상']] };
+  assert.deepEqual(found(['제 3 호', '상     장', '은상', '5학년 2반', '한보람', '2027년 1월 8일', '퍼스트초등학교장'], pupils), [['은상', '상 이름'], ['한보람', '이름'], ['제 3 호', '번호']]);
+  assert.deepEqual(found(['신청서', '한보람', '김도윤'], pupils), [], '사람이 둘이면 짐작하지 않음');
+});
+test('누른 낱말과 거기에 어울리는 열', () => {
+  const pick = (text, at) => { const { from, to } = wordAt(text, at); return [...text].slice(from, to).join(''); };
+  assert.deepEqual([pick('이번 달은 (금액)원입니다', 8), pick('○○동 ○○호  ○○○ 님', 1), pick('○○동 ○○호  ○○○ 님', 11), pick('위 한보람은 상을', 3), pick('제 3 호', 2), pick('가  나', 2), pick('😀 홍길동, 끝', 3)], ['(금액)', '○○동 ○○호', '○○○', '한보람', '3', '', '홍길동']);
+  const list = { cols: ['동호수', '세대주', '금액'], rows: [['101동 1203호', '정승현', '241000']] };
+  assert.deepEqual([['', '성명'], ['한보람', ''], ['(금액)', ''], ['○○○', ''], ['3', ''], ['어쩌구', '']].map((two) => bestFor(...two, list)), ['세대주', '세대주', '금액', '세대주', '#no', '']);
+});
 test('자리 짐작: 표시해 둔 문서', () => {
   const list = { cols: ['성명', '상 이름', '금액'], rows: [['김민수', '금상', '50000']] };
   assert.equal(columnFor('이름', list.cols), 0);
@@ -82,4 +105,5 @@ test('자리 짐작: 한 사람 것으로 채워 둔 문서, ○○○, 표의 �
   const cell = (row, col) => ({ table: 't', row, col, colSpan: 1 });
   const found = guess([{ text: '성  명', cell: cell(0, 0), at: 'a' }, { text: '', cell: cell(0, 1), at: 'b' }, { text: '학년: ', at: 'c' }], [], list);
   assert.deepEqual(found.map(({ at: spot, offset, col }) => [spot, offset, col]), [['b', 0, '이름'], ['c', 3, '학년']]);
+  assert.deepEqual(guess([{ text: '신청인', cell: cell(0, 0), at: 'a' }, { text: '성명', cell: cell(0, 1), at: 'b' }, { text: '생년월일', cell: cell(0, 2), at: 'c' }], [], list).map(({ at: spot }) => spot), ['b'], '묶음 제목이 아니라 성명 칸');
 });

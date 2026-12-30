@@ -4,20 +4,33 @@ import { cellsOf, fromText, MOST_PEOPLE } from './list.js';
 const SHOWN = 200; // 이보다 많은 줄은 화면에 안 늘어놓음 (만들 때는 모두 씀)
 const make = (tag, props = {}, ...kids) => { const el = Object.assign(document.createElement(tag), props); el.append(...kids); return el; };
 
+/** 열의 너비: 가장 긴 글이 잘리지 않게 */
+const widthOf = (texts) => Math.min(260, Math.max(84, ...texts.map((text) => [...text].reduce((n, ch) => n + (ch > '\u0fff' ? 16.5 : 9.5), 26))));
+
+/** 예시가 든 칸은 누르면 모두 골라져, 바로 새로 쓸 수 있음 */
+export function overwrite(el, isExample) {
+  el.addEventListener('focus', () => { if (isExample()) setTimeout(() => el.setSelectionRange(0, el.value.length)); });
+  return el;
+}
+
 /** list: { cols, rows } 를 그 자리에서 고침. changed(왜): 'cell' 칸 하나, 'all' 통째 */
 export function setupTable(table, changed) {
   let list = { cols: [], rows: [] };
+  let example = new Set(); // 아직 안 고친 예시의 글
   const draw = () => {
+    const widths = list.cols.map((name, c) => widthOf([name, ...list.rows.slice(0, SHOWN).map((row) => row[c] ?? '')]));
     table.replaceChildren(
-      make('thead', {}, make('tr', {}, ...list.cols.map((name, c) => make('th', { scope: 'col' }, field(name, `${c + 1}번째 열 이름`, (text) => { list.cols[c] = text; }, -1, c))), make('th'))),
+      make('thead', {}, make('tr', {}, ...list.cols.map((name, c) => make('th', { scope: 'col' }, field(name, `${c + 1}번째 열 이름`, (text) => { list.cols[c] = text; }, -1, c, widths[c]))), make('th'))),
       make('tbody', {}, ...list.rows.slice(0, SHOWN).map((row, r) => make('tr', {},
-        ...list.cols.map((name, c) => make('td', {}, field(row[c] ?? '', `${r + 1}번째 줄 ${name}`, (text) => { row[c] = text; }, r, c))),
+        ...list.cols.map((name, c) => make('td', {}, field(row[c] ?? '', `${r + 1}번째 줄 ${name}`, (text) => { row[c] = text; }, r, c, widths[c]))),
         make('td', {}, make('button', { type: 'button', textContent: '빼기', ariaLabel: `${r + 1}번째 줄 빼기`, onclick: () => { list.rows.splice(r, 1); draw(); changed('all'); } })))),
       ...(list.rows.length > SHOWN ? [make('tr', {}, make('td', { colSpan: list.cols.length + 1, textContent: `아래로 ${list.rows.length - SHOWN}줄이 더 있어요. 문서는 모두 만들어요.` }))] : [])),
     );
   };
-  function field(value, label, write, r, c) {
+  function field(value, label, write, r, c, width) {
     const el = make('input', { type: 'text', value, ariaLabel: label, autocomplete: 'off' });
+    overwrite(el, () => example.has(el.value));
+    el.style.width = `${width}px`;
     el.addEventListener('input', () => { write(el.value.trim()); changed('cell'); });
     el.addEventListener('paste', (e) => {
       const text = e.clipboardData.getData('text/plain');
@@ -30,7 +43,7 @@ export function setupTable(table, changed) {
     });
     return el;
   }
-  const set = (next) => { list = { cols: [...next.cols], rows: next.rows.slice(0, MOST_PEOPLE).map((row) => next.cols.map((_, c) => row[c] ?? '')) }; draw(); };
+  const set = (next, isExample = false) => { example = new Set(isExample ? next.rows.flat() : []); list = { cols: [...next.cols], rows: next.rows.slice(0, MOST_PEOPLE).map((row) => next.cols.map((_, c) => row[c] ?? '')) }; draw(); };
   return {
     set,
     get: () => ({ cols: list.cols, rows: list.rows.filter((row) => row.some(Boolean)) }),

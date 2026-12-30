@@ -36,14 +36,20 @@ export function setsIn(xmls) {
   return [...count.values()].every((n) => n === many) && new Set(once).size === once.length ? many : 1;
 }
 
-/** 자리표를 값으로. say(자리 번호, 그 자리의 몇째인지) → 글 */
+const GONE = '\ue0ff'; // 넣을 사람이 없는 자리
+const CELL = /<hp:tc\b(?:(?!<hp:tc\b)[^])*?<\/hp:tc>/g; // 가장 안쪽 칸
+/** 넣을 사람이 없는 칸은 '귀하' 같은 글까지 비움 */
+const emptyCells = (xml) => (xml.includes(GONE) ? xml.replace(CELL, (cell) => (cell.includes(GONE) ? cell.replace(/<hp:t>[^]*?<\/hp:t>/g, '<hp:t></hp:t>') : cell)).replaceAll(GONE, '') : xml);
+/** 자리표를 값으로. say(자리 번호, 그 자리의 몇째인지) → 글, 넣을 사람이 없으면 null */
 export function fillXml(xml, say, seen = []) {
-  return xml.replace(SPOT, (_, mark, tags = '', josa = '') => {
+  return emptyCells(xml.replace(SPOT, (_, mark, tags = '', josa = '') => {
     const k = mark.charCodeAt(0) - FIRST;
     seen[k] = (seen[k] ?? -1) + 1;
-    const text = String(say(k, seen[k]) ?? '');
+    const said = say(k, seen[k]);
+    if (said === null) return GONE + tags + josa;
+    const text = String(said ?? '');
     return esc(text) + tags + (josa && text ? josaAfter(text, josa) : josa);
-  });
+  }));
 }
 
 const SECTION = /^Contents\/section(\d+)\.xml$/;
