@@ -18,14 +18,14 @@ const KINDS = [
   { match: /\.(srt|vtt)$/i, kind: 'srt', open: openSubtitles, ways: [SAME('한글 자막'), BOTH('한글과 원문을 같이 띄우는 자막'), TABLE] },
   { match: /\.(txt|md|text|log)$/i, kind: 'txt', open: openText, ways: [SAME('번역한 글 (TXT)'), BOTH('원문 아래 번역을 단 글 (TXT)'), TABLE] },
 ];
-const OLD = /\.(doc|ppt|xls|hwp|hwpx|pages|key|numbers|odt|odp|ods|rtf|epub|csv)$/i;
-const SAVE_AS = { doc: '워드에서 .docx', ppt: '파워포인트에서 .pptx', xls: '엑셀에서 .xlsx', csv: '엑셀에서 .xlsx', rtf: '워드에서 .docx', hwp: '한글에서 PDF', hwpx: '한글에서 PDF' };
+const OLD = /\.(doc|ppt|xls|hwp|hwpx|pages|key|numbers|odt|odp|ods|rtf|epub|csv|tsv|smi|ass|ssa)$/i;
+const SAVE_AS = { doc: '워드에서 .docx', ppt: '파워포인트에서 .pptx', xls: '엑셀에서 .xlsx', csv: '엑셀에서 .xlsx', rtf: '워드에서 .docx', hwp: '한글에서 PDF', hwpx: '한글에서 PDF', smi: '자막 프로그램에서 .srt', ass: '자막 프로그램에서 .srt', ssa: '자막 프로그램에서 .srt' };
 export const ACCEPT = { pdf: '.pdf,application/pdf', office: '.docx,.docm,.dotx,.pptx,.ppsx,.potx,.pptm,.xlsx,.xlsm,.xltx,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/vnd.openxmlformats-officedocument.presentationml.presentation,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', subtitle: '.srt,.vtt,.txt,.md' };
 
 /** → { units, save(put, way), ways, kind, … }. lang 을 안 주면 알아서 */
 export async function openFile(file, more) {
   const old = file.name.match(OLD)?.[1].toLowerCase();
-  if (old) throw new Error(`${file.name.match(OLD)[0]} 파일은 바로 못 열어요. ${SAVE_AS[old] ?? '원래 프로그램에서 PDF'}${/PDF$/.test(SAVE_AS[old] ?? 'PDF') ? '로' : ' 형식으로'} 저장한 뒤 넣어 주세요`);
+  if (old) throw new Error(`.${old} 파일은 바로 못 열어요. ${SAVE_AS[old] ?? '원래 프로그램에서 PDF'} 형식으로 저장한 뒤 넣어 주세요`);
   if (/^(image|audio|video)\//.test(file.type)) throw new Error(/^image/.test(file.type) ? '사진은 바로 못 옮겨요. 사진을 PDF로 만들어 넣으면 속의 영어를 읽어서 옮겨요' : '소리와 영상은 못 열어요. 자막 파일(SRT)이나 문서를 넣어 주세요');
   const type = KINDS.find((k) => k.match.test(file.name)) ?? (file.type === 'application/pdf' ? KINDS[0] : null);
   if (!type) throw new Error('PDF, 워드(docx), 파워포인트(pptx), 엑셀(xlsx), 자막(srt·vtt), 글(txt) 파일을 넣어 주세요');

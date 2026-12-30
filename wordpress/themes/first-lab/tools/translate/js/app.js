@@ -149,20 +149,20 @@ function rows() {
 function list() {
   const all = rows();
   const now = new Map([...$('list').children].map((li) => [li.unit, li]));
-  const next = all.slice(0, shown).map((unit) => { const old = now.get(unit); return old?.ko === unit.ko && old.word === wanted() ? old : row(unit); });
+  const next = all.slice(0, shown).map((unit, i, list) => { const old = now.get(unit); const place = i && list[i - 1].place === unit.place ? '' : unit.place ?? ''; return old?.ko === unit.ko && old.word === wanted() && old.place === place ? old : row(unit, place); });
   if (next.length !== $('list').children.length || next.some((li, i) => li !== $('list').children[i])) $('list').replaceChildren(...next);
   $('more').hidden = all.length <= shown;
   $('more').textContent = `${(all.length - shown).toLocaleString()}개 더 있어요. 더 보기`;
   if (some() && !all.length) $('list').replaceChildren(make('li', { textContent: '찾는 말이 없어요' }));
 }
 const some = () => done().length > 0;
-function row(unit) {
+function row(unit, place) {
   const to = make('p', { className: 'tl-to', contentEditable: EDITABLE, textContent: unit.ko, spellcheck: false });
   to.setAttribute('role', 'textbox');
   to.setAttribute('aria-label', `번역: ${unit.text.slice(0, 60)}`);
   to.oninput = () => { unit.ko = li.ko = to.textContent.replace(/\n+$/, ''); if (!unit.ko) to.replaceChildren(); safe = false; remember(); };
-  const li = make('li', {}, ...(unit.place ? [make('p', { className: 'tl-place', textContent: unit.place })] : []), make('p', { className: 'tl-from' }, ...marked(unit.text)), to);
-  return Object.assign(li, { unit, ko: unit.ko, word: wanted() });
+  const li = make('li', {}, ...(place ? [make('p', { className: 'tl-place', textContent: place })] : []), make('p', { className: 'tl-from' }, ...marked(unit.text)), to);
+  return Object.assign(li, { unit, ko: unit.ko, place, word: wanted() });
 }
 function marked(text) {
   const word = wanted();

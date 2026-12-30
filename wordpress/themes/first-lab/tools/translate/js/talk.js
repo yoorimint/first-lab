@@ -72,7 +72,8 @@ export function cut(text) {
   let rest = text;
   while (rest.length > LONGEST) {
     const head = rest.slice(0, LONGEST);
-    const spot = Math.max(...[/.*[.!?。！？]\s*/s, /.*[,;、，]\s*/s, /.*\s/s].map((r, i) => { const n = head.match(r)?.[0].length ?? 0; return n > LONGEST * 0.4 ? n - i : 0; })) || LONGEST;
+    const ends = [/.*[.!?。！？]\s*/s, /.*[,;、，]\s*/s, /.*\s/s].map((mark) => head.match(mark)?.[0].length ?? 0);
+    const spot = ends.find((n) => n > LONGEST * 0.4) ?? LONGEST; // 문장 끝이 먼저, 없으면 쉼표, 그다음 빈칸
     out.push(rest.slice(0, spot).trim());
     rest = rest.slice(spot);
   }

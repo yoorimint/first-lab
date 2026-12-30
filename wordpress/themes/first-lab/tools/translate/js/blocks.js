@@ -53,13 +53,41 @@ function tokenOf(group) {
   return { x, y: group[0].y, w: Math.max(...group.map((r) => r.x + r.w)) - x, size: Math.max(...group.map((r) => r.size)), text: group.map((r) => r.text).join('').trim(), bold: false, color: group[0].color, token: { shows } };
 }
 
+/** 글자 조각 → 가로줄. 큰 글자로 줄을 먼저 세우고, 첨자·분수·루트는 맞닿은 줄에 붙임 */
+function toRows(runs) {
+  const rows = [];
+  const tall = (r) => TALL.test(r.font ?? '') || /^\s*√\s*$/.test(r.text);
+  const weight = (r) => r.size * (tall(r) ? 0.85 : 1);
+  const touches = (row, run) => row.runs.some((r) => run.x <= right(r) + row.size * 0.7 && right(run) >= r.x - row.size * 0.7);
+  /** 그 줄까지의 거리. 붙을 수 없으면 null */
+  const distance = (row, run) => {
+    const off = Math.abs(row.y - run.y);
+    if (tall(run)) { const drop = Math.abs(row.y - run.y - run.size * 0.8); return drop < run.size * 0.7 && touches(row, run) ? drop : null; } // 큰 기호는 제자리가 글자 위쪽
+    if (run.size >= row.size * 0.82) return off < row.size * 0.45 ? off : null;
+    return off < row.size * 0.15 || (off < row.size * 0.62 && touches(row, run)) ? off : null;
+  };
+  for (const run of [...runs].sort((a, b) => weight(b) - weight(a) || a.y - b.y || a.x - b.x)) {
+    let best = null;
+    for (const row of rows) { const far = distance(row, run); if (far !== null && (!best || far < best.far)) best = { row, far }; }
+    if (best) best.row.runs.push(run); else rows.push({ y: run.y, size: run.size, runs: [run] });
+  }
+  // 첨자의 첨자 다음에 오는 첨자처럼 나중에야 맞닿게 된 줄도 붙임
+  for (let moved = true; moved;) {
+    moved = false;
+    for (const small of rows.filter((r) => r.size < 12)) {
+      const home = rows.find((row) => row !== small && row.size * 0.82 > small.size && small.runs.some((run) => distance(row, run) !== null));
+      if (!home) continue;
+      home.runs.push(...small.runs);
+      rows.splice(rows.indexOf(small), 1);
+      moved = true;
+    }
+  }
+  return rows.sort((a, b) => a.y - b.y);
+}
+
 /** 글자 조각 [{x, y, w, size, text, bold, color}] → 같은 높이로 이어진 줄 토막. 넓게 벌어진 곳(단 사이·표 칸 사이)에서 끊음 */
 export function toStrips(runs) {
-  const rows = [];
-  for (const run of [...runs].sort((a, b) => a.y - b.y || a.x - b.x)) {
-    const row = rows.findLast((r) => { const [big, small] = [Math.max(r.size, run.size), Math.min(r.size, run.size)]; return Math.abs(r.y - run.y) < big * (TALL.test(run.font) || TALL.test(r.runs[0].font) ? 0.95 : small < big * 0.82 ? 0.62 : 0.45); }); // 위·아래 첨자와 작은 분수도 같은 줄
-    if (row) { row.runs.push(run); if (run.size > row.size || TALL.test(row.runs[0].font)) { row.size = run.size; row.y = run.y; if (TALL.test(row.runs[0].font)) row.runs.push(row.runs.shift()); } } else rows.push({ y: run.y, size: run.size, runs: [run] });
-  }
+  const rows = toRows(runs);
   const strips = [];
   for (const row of rows) {
     row.runs.sort((a, b) => a.x - b.x);
@@ -121,7 +149,14 @@ export function toBlocks(strips, page) {
     if (home) { home.lines.push(strip); home.x = Math.min(home.x, strip.x); } else blocks.push({ x: strip.x, lines: [strip] });
   }
   const body = most(strips.map((s) => [Math.round(s.size), s.text.length])) ?? 10; // 이 쪽의 본문 크기
-  return blocks.map((block) => finish(block, { ...page, body }));
+  return centred(blocks.map((block) => finish(block, { ...page, body })));
+}
+/** 위아래로 가까운 한 줄짜리들이 왼쪽이 아니라 가운데로 맞춰져 있으면 가운데 맞춤 (표지의 이름·날짜) */
+function centred(blocks) {
+  const alone = blocks.filter((b) => b.lines.length === 1 && b.lines[0].beside === 1);
+  const same = (a, b) => a !== b && Math.abs(a.y - b.y) < a.size * 3.2 && Math.abs(a.x + a.w / 2 - b.x - b.w / 2) < a.size * 0.5 && Math.abs(a.x - b.x) > a.size;
+  for (const block of alone.filter((a) => alone.some((b) => same(a, b)))) block.align = 'center';
+  return blocks;
 }
 
 function finish({ lines }, page) {

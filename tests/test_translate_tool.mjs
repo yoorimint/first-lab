@@ -1,0 +1,118 @@
+// 문서 번역 도구: 낱말 다듬기, 문단 묶기, 자막 되돌려 넣기, 실제 모델
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import { test } from 'node:test';
+
+const TOOL = new URL('../wordpress/themes/first-lab/tools/translate/', import.meta.url);
+const at = (name) => import(new URL(`js/${name}.js`, TOOL));
+const { calm, halves, isStray, languageOf, polish, rejoin, shortWord, worthSaying } = await at('words');
+const { toBlocks, toStrips, chain, inOrder, isFormula, TOKENS } = await at('blocks');
+const { cut, translate, putAll } = await at('talk');
+const { openSubtitles, openText } = await at('plain');
+const read = (path) => fs.readFileSync(new URL(path, TOOL), 'utf8');
+
+test('어느 나라 말인지 알아냄', () => {
+  assert.equal(languageOf('Please read this manual before use.'), 'en');
+  assert.equal(languageOf('ご使用の前に、この説明書をよくお読みください。'), 'ja');
+  assert.equal(languageOf('使用前请仔细阅读本说明书。'), 'zh');
+  assert.equal(languageOf('이 제품은 USB 케이블을 씁니다.'), 'ko');
+  assert.equal(languageOf('2027-01-05 / 120'), null);
+  assert.equal(languageOf('Bitte lesen Sie diese Anleitung vor dem Gebrauch sorgfältig durch und bewahren Sie sie auf. '.repeat(5)), 'other');
+});
+
+test('번호·주소·이미 한글인 것은 옮기지 않음', () => {
+  for (const keep of ['SKU 00812', 'sales@example.com', 'https://example.com/a', 'USB', '120', 'N/A', '이미 한글 USB']) assert.equal(worthSaying(keep, 'en'), false, keep);
+  for (const say of ['Total amount', 'Do not open', 'READ BEFORE USE']) assert.equal(worthSaying(say, 'en'), true, say);
+  assert.equal(shortWord('Qty:', 'en'), '수량:');
+  assert.equal(shortWord('No.', 'en'), '번호');
+  assert.equal(shortWord('見積書', 'ja'), '견적서');
+  assert.equal(shortWord('Something', 'en'), undefined);
+});
+
+test('모두 큰 글자인 문장은 보통 글로', () => {
+  assert.equal(calm('DO NOT OPEN THE COVER. USE ONLY THE USB CABLE.'), 'Do not open the cover. Use only the USB cable.');
+  assert.equal(calm('Please use USB and HDMI cables'), 'Please use USB and HDMI cables');
+});
+
+test('옮긴 뒤 띄어쓰기와 부호, 메일 주소', () => {
+  const fixed = [
+    ['30 일 이내에 지불합니다.', 'Pay within 30 days.', '30일 이내에 지불합니다.'],
+    ['사용할 수없는 제품', 'Unusable product', '사용할 수 없는 제품'],
+    ['이 가이드를주의 깊게 읽으세요.', 'Read this guide carefully.', '이 가이드를 주의 깊게 읽으세요.'],
+    ['2월 2027', 'February 2027', '2027년 2월'],
+    ['2배경', '2 Background', '2 배경'],
+    ['결론.', 'Conclusion', '결론'],
+    ['루카즈@google.com으로 문의하세요.', 'Contact lukasz@google.com.', 'lukasz@google.com으로 문의하세요.'],
+  ];
+  for (const [ko, source, want] of fixed) assert.equal(polish(ko, source), want);
+  assert.equal(polish('이용할 수 있습니다.', 'It is available.'), '이용할 수 있습니다.');
+});
+
+test('영어 문장이 그대로 남으면 알아채고 반으로 나눔', () => {
+  assert.ok(isStray('그렇습니다. Recurrent models typically factor computation along the symbol positions.', 'Recurrent models…', 'en'));
+  assert.ok(!isStray('Northwind Tools Inc. 와 Hanbit Trading Co., Ltd. 사이의 계약입니다.', 'This agreement…', 'en'));
+  assert.deepEqual(halves('The first sentence is here. The second one follows it.'), ['The first sentence is here.', 'The second one follows it.']);
+  const tagged = halves('We use <b id="1">very large models, indeed</b> and they work well for most of the tasks.');
+  assert.ok(tagged.every((part) => (part.match(/<b /g) ?? []).length === (part.match(/<\/b>/g) ?? []).length), '꼬리표를 가르지 않음');
+  assert.ok(cut('A sentence of words. '.repeat(200)).every((part) => part.length <= 1800 && part.endsWith('.')));
+});
+
+test('복사한 글의 줄바꿈을 이어 붙임', () => {
+  const broken = 'This is a long line copied from an email message that\nwas wrapped by the mail program at about sixty chars\nand it ends here.\n\n- first item\n- second item';
+  assert.equal(rejoin(broken).split('\n').length, 5 - 1);
+});
+
+/* ---------- PDF 문단 ---------- */
+const run = (x, y, text, more = {}) => ({ x, y, w: text.length * 5, size: 10, text, font: 'Body', bold: false, shows: [0], ...more });
+const page = { width: 600, height: 800, rules: [] };
+const texts = (runs, more) => toBlocks(toStrips(runs), { ...page, ...more }).map((b) => b.text);
+
+test('이어지는 줄은 한 문단, 줄 끝에서 나뉜 낱말은 붙임', () => {
+  assert.deepEqual(texts([run(50, 100, 'The warranty does not cover damage from unautho-'), run(50, 113, 'rized repairs made by other people in the world')]), ['The warranty does not cover damage from unauthorized repairs made by other people in the world']);
+});
+test('글머리표 목록과 표의 칸은 따로', () => {
+  assert.deepEqual(texts([run(50, 100, '•'), run(68, 100, 'Unplug the power cord before you clean the tank.'), run(50, 113, '•'), run(68, 113, 'Keep the product out of reach of children.')]).filter((t) => /[a-z]/.test(t)).length, 2);
+  const table = [run(50, 100, 'Tank capacity'), run(250, 100, '2.5 liters'), run(50, 113, 'Running time'), run(250, 113, 'Up to 12 hours on low')];
+  assert.equal(texts(table).length, 4);
+  assert.equal(texts([run(50, 100, 'Blade guard for the smaller'), run(50, 113, 'Handle that folds in the middle')], { rules: [{ x0: 40, x1: 300, y: 104 }] }).length, 2, '사이에 가로줄');
+});
+test('루트와 첨자는 글과 같은 줄의 수식 하나로', () => {
+  const math = (x, y, text, size, font) => run(x, y, text, { w: text.length * size * 0.5, size, font });
+  const [strip] = toStrips([run(50, 100, 'divide each by '), math(126, 92, '√', 10, 'CMSY10'), math(134, 100, 'd', 10, 'CMMI10'), math(139, 102, 'k', 7, 'CMMI7'), run(146, 100, ' and apply a softmax')]);
+  assert.equal(strip.text.match(TOKENS)?.length, 1);
+  assert.equal(strip.runs.find((r) => r.token).text, '√dk');
+});
+test('수식만 있는 줄은 옮기지 않음, 두 단은 왼쪽부터', () => {
+  assert.ok(isFormula('E = mc2 + 3'));
+  assert.ok(!isFormula('The price is 30 dollars for each box.'));
+  const order = inOrder([{ x: 320, y: 100, w: 230 }, { x: 40, y: 110, w: 230 }, { x: 40, y: 300, w: 230 }], 600);
+  assert.deepEqual(order.map((b) => b.x), [40, 40, 320]);
+  assert.equal(typeof chain, 'function');
+});
+
+/* ---------- 자막·글 ---------- */
+const team = (answer) => ({ size: 1, say: async (list) => list.map(({ text }) => answer(text)) });
+test('자막: 두 줄로 나뉜 문장도 시각은 그대로', async () => {
+  const srt = '1\n00:00:01,000 --> 00:00:02,000\nI never thought that\n\n2\n00:00:02,000 --> 00:00:04,000\nit would end like this.\n\n3\n00:00:05,000 --> 00:00:06,000\n<i>Run!</i>\n';
+  const doc = openSubtitles(srt);
+  await translate(doc.units, 'en', team((t) => (/Run/.test(t) ? '뛰어!' : '이렇게 끝날 줄은 정말 몰랐어.')));
+  const out = await doc.save(() => putAll(doc.units), {});
+  assert.deepEqual(out.match(/\d\d:\d\d:\d\d,\d{3} --> \d\d:\d\d:\d\d,\d{3}/g), srt.match(/\d\d:\d\d:\d\d,\d{3} --> \d\d:\d\d:\d\d,\d{3}/g));
+  assert.match(out, /뛰어!/);
+  assert.ok(!/never/.test(out));
+  assert.match(await doc.save(() => putAll(doc.units), { both: true }), /never[\s\S]*몰랐어/);
+});
+test('글: 고친 것이 저장되고, 비우면 원문', async () => {
+  const doc = openText('Hello there, friend.\n\nSee you tomorrow morning.');
+  await translate(doc.units, 'en', team(() => '안녕하세요.'));
+  doc.units[0].ko = '반가워요.';
+  doc.units[1].ko = '';
+  const out = await doc.save(() => putAll(doc.units), {});
+  assert.match(out, /반가워요\./);
+  assert.match(out, /See you tomorrow/);
+});
+
+test('허가서와 출처가 남아 있음', () => {
+  for (const file of ['bergamot-0.6.0/LICENSE', 'firefox-models-3.1.0/LICENSE', 'opencc-data-1.4.2/LICENSE', 'pretendard-1.3.9/LICENSE.txt']) assert.ok(read(`vendor/${file}`).length > 1000, file);
+  assert.match(read('document-translator.html'), /mozilla\/translations[\s\S]*firefox-models-3\.1\.0\/LICENSE/);
+});
