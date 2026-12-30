@@ -162,7 +162,7 @@ const PARTS = {
       for (const form of ['hwp', 'hwpx', 'docx', 'pdf', 'xlsx', 'text', 'track']) {
         for (const style of ['hwp', 'hwpx', 'docx', 'pdf'].includes(form) ? ['plain', 'law'] : ['']) {
           await both(page, `${name}_old.${from}`, `${name}_new.${to}`);
-          const rows = await page.$$eval('#list li:not(.is-same)', (list) => list.map((el) => ['old', 'now'].map((side) => [...el.querySelectorAll(`.df-${side} p:not(.is-none)`)].map((p) => p.textContent).join('\n'))));
+          const rows = await page.$$eval('#list li:not(.is-same)', (list) => list.map((el) => [...['old', 'now'].map((side) => [...el.querySelectorAll(`.df-${side} p:not(.is-none)`)].map((p) => p.textContent).join('\n')), /번호만 바뀜/.test(el.textContent)]));
           if (form !== 'text') { await page.click('#save'); await page.check(`[name="form"][value="${form}"]`); }
           if (style) await page.check(`[name="style"][value="${style}"]`);
           const start = Date.now();
@@ -184,7 +184,8 @@ const PARTS = {
             continue;
           }
           const flat = bare(got);
-          const lost = rows.flatMap(([a, b]) => (style === 'law' ? [a] : [a, b])).filter((part) => part && !part.split('\n').every((line) => flat.includes(bare(line)))); // 관공서 모양의 새 글은 줄표로 줄어듦
+          const lost = rows.flatMap(([a, b, renumbered]) => (style !== 'law' ? [a, b] : renumbered ? [] : [a])).filter((part) => part && !part.split('\n').every((line) => flat.includes(bare(line)))); // 관공서 모양의 새 글은 줄표로, 번호만 바뀐 조는 (생 략) 으로 줄어듦
+          if (style === 'law' && rows.some(([, , renumbered]) => renumbered)) check(`${label} 번호만 바뀐 조`, /\(현행[^()]+[와과]같음\)/.test(flat));
           check(label, !lost.length && flat.includes({ law: '신구조문대비표' }[style] ?? (form === 'text' ? '→' : '신구대조표')), `${rows.length}줄 ${((Date.now() - start) / 1000).toFixed(1)}초 ${lost.length ? `빠진 글: ${lost[0].slice(0, 80)}` : ''}`);
           if (style === 'law') check(`${label} 관공서 모양`, ['현행', '개정안', '-----', '<신설>'].every((word) => flat.includes(word)));
         }

@@ -22,6 +22,8 @@ FONT = 'NanumMyeongjo'
 
 
 def run(*args):
+    if args[0] == 'soffice':  # 다른 시험과 함께 돌아도 서로 일을 넘기지 않게
+        args = ('soffice', f'-env:UserInstallation={(HERE / ".soffice").resolve().as_uri()}', *args[1:])
     subprocess.run(args, check=True, cwd=HERE, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 
 
@@ -75,10 +77,15 @@ def word(lines, path):
 
 def slides(lines, path):
     deck = Presentation()
-    for i in range(0, len(lines), 6):
+    pages = [[]]
+    for line in lines:  # 여섯 줄마다, 또 표가 끝나면 다음 장 (표가 두 장으로 갈리거나 글보다 뒤로 가지 않게)
+        table = bool(pages[-1]) and '\t' in pages[-1][-1]
+        if (table and '\t' not in line) or (len(pages[-1]) >= 6 and '\t' not in line):
+            pages.append([])
+        pages[-1].append(line)
+    for title, *rest in pages:
         slide = deck.slides.add_slide(deck.slide_layouts[1])
-        slide.shapes.title.text = lines[i]
-        rest = lines[i + 1:i + 6]
+        slide.shapes.title.text = title
         slide.placeholders[1].text = '\n'.join(line for line in rest if '\t' not in line)
         rows = [line for line in rest if '\t' in line]
         if rows:

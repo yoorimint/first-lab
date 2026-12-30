@@ -218,7 +218,7 @@ b = Workbook(); b.save(d + '/빈 것.xlsx')
 open(d + '/옛글자.csv', 'wb').write('지역,인구\\r\\n서울,940\\r\\n부산,330\\r\\n'.encode('cp949'))
 open(d + '/새글자.csv', 'wb').write('\\ufeff지역,인구\\n서울,940\\n부산,330\\n'.encode('utf8'))
 open(d + '/깨진 것.xlsx', 'wb').write(b'PK\\x03\\x04 nothing')`, file]);
-  try { run('soffice', ['--headless', '--convert-to', 'xls', '--outdir', file, path.join(file, '하나.xlsx')]); } catch { /* 없으면 넘어감 */ }
+  try { run('soffice', [`-env:UserInstallation=file://${require('os').tmpdir()}/soffice-${process.pid}`, '--headless', '--convert-to', 'xls', '--outdir', file, path.join(file, '하나.xlsx')]); } catch { /* 없으면 넘어감 */ }
   return file;
 }
 async function files(browser) {
