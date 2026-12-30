@@ -12,7 +12,7 @@ const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'shadow-'));
 fs.writeFileSync(path.join(folder, 'package.json'), '{"type":"module"}');
 for (const part of ['shadow/js', 'recall/js', 'recall/vendor', 'subs/js']) fs.cpSync(path.join(tools, part), path.join(folder, part), { recursive: true });
 const load = (name) => import(pathToFileURL(path.join(folder, `shadow/js/${name}.js`)));
-const [{ heardAs }, { LESSONS, LEVELS }, P, W, C] = await Promise.all(['match', 'lessons', 'plan', 'wave', 'captions'].map(load));
+const [{ heardAs }, { LESSONS, LEVELS }, P, W, C, { fromTyped, titleOf }] = await Promise.all(['match', 'lessons', 'plan', 'wave', 'captions', 'typed'].map(load));
 
 test('적는 법만 다른 말은 같은 말로 침', () => {
   for (const [text, said] of [
@@ -20,6 +20,16 @@ test('적는 법만 다른 말은 같은 말로 침', () => {
     ['How does five thirty sound?', 'how does 5:30 sound'], ["What's the Wi-Fi password?", 'what is the wifi password'], ['Sales went up by twenty percent.', 'sales went up by 20%'],
     ["I’m going to the bank.", "I'm gonna the bank"], ['An eighty-year-old woman is here.', 'an 80 year old woman is hear'], ['See you at ten.', 'sea you at 10'], ['It costs 3,500 won.', 'it costs three thousand five hundred one'],
   ]) assert.equal(heardAs(text, said).score, 1, `${text} / ${said}`);
+});
+test('적어 넣은 글을 문장으로, 우리말은 앞 문장의 뜻으로', () => {
+  const { lines, more } = fromTyped('1. I work at a bank.\n은행에서 일합니다.\nMr. Kim is my boss. He is kind! | 친절해요\n**Thank you.**');
+  assert.deepEqual(lines, [{ en: 'I work at a bank.', ko: '은행에서 일합니다.' }, { en: 'Mr. Kim is my boss.', ko: '' }, { en: 'He is kind!', ko: '친절해요' }, { en: 'Thank you.', ko: '' }]);
+  assert.equal(more, 0);
+  assert.equal(fromTyped('One. '.repeat(70)).more, 10);
+  assert.deepEqual(fromTyped('우리말만 있어요.').lines, []);
+  const long = fromTyped('I led a team of six people for three years, and during that time we cut the cost of every project by about twenty percent while keeping all of our customers happy.').lines;
+  assert.ok(long.length === 2 && long.map((l) => l.en).join(' ').includes('years, and during'), JSON.stringify(long));
+  assert.equal(titleOf({ en: 'I led a team of six people.' }), 'I led a team of…');
 });
 test('시각을 붙여 받아써도 같은 말', () => { assert.equal(heardAs('How does five thirty sound?', 'How does 530 sound?').score, 1); assert.equal(heardAs('It is 530 won.', 'It is 530 won.').score, 1); assert.equal(heardAs('Five hundred thirty.', '530').score, 1); });
 test('다르게 들린 낱말을 짚음', () => {

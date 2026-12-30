@@ -48,6 +48,8 @@ async function say(page) {
   await page.waitForSelector('#result:not([hidden]), #toast:not([hidden])', { timeout: 40000 });
 }
 
+/** 영어 글이 가려지지 않고 보이는지 */
+const shownEn = (page) => page.$eval('#en', (el) => el.checkVisibility() && !el.classList.contains('is-veiled'));
 const PARTS = {
   /** 모든 대화의 모든 문장이 뜨고 소리가 나고 끝 화면까지 */
   async lessons() {
@@ -106,9 +108,9 @@ const PARTS = {
       while (await page.isEnabled('#before')) await page.click('#before');
       await page.setChecked('#seeEn', en);
       await page.setChecked('#seeKo', ko);
-      check(`가리기 영어 ${en} 우리말 ${ko}`, await seen(page, 'en') === en && await seen(page, 'ko') === ko);
+      check(`가리기 영어 ${en} 우리말 ${ko}`, await shownEn(page) === en && await seen(page, 'ko') === ko);
       await say(page);
-      check('  말한 뒤에는 둘 다 보임', await seen(page, 'en') && await seen(page, 'ko'));
+      check('  말한 뒤에는 둘 다 보임', await shownEn(page) && await seen(page, 'ko'));
       check('  길이를 견줌', /원래 [\d.]+초, 나 [\d.]+초/.test(await text(page, 'advice')), await text(page, 'advice'));
       if (await seen(page, 'check')) { await page.click('#check'); await settle(page); }
       await page.waitForFunction(() => /알아들/.test(document.querySelector('#resultSay').textContent), null, { timeout: 60000 });
@@ -173,14 +175,14 @@ const PARTS = {
     const { page, close } = await open();
     await goTo(page, 0, '카페');
     await page.click('#ways [data-way=write]');
-    check('영어를 가림', !(await seen(page, 'en')) && !(await seen(page, 'seeEn')));
+    check('영어를 가림', !(await shownEn(page)) && !(await seen(page, 'seeEn')));
     await page.click('#checkTyped');
     check('비우고 누르면 알림', /적어 주세요/.test(await text(page, 'toast')));
     const tries = [['hi what can i get for you', /모두 맞았어요/, false], ['can i get an ice coffee please', /7낱말 중 6낱말/, false], ['sure', /6낱말 중 1낱말/, true], ['ㅁㄴㅇ', /어려웠네요/, true]];
     for (const [typed, want, hard] of tries) {
       await page.fill('#typed', typed);
       await page.press('#typed', 'Enter');
-      check(`적기 '${typed}'`, want.test(await text(page, 'resultSay')) && await page.isChecked('#hard') === hard && await seen(page, 'en'), `${await text(page, 'resultSay')} ${await page.isChecked('#hard')}`);
+      check(`적기 '${typed}'`, want.test(await text(page, 'resultSay')) && await page.isChecked('#hard') === hard && await shownEn(page), `${await text(page, 'resultSay')} ${await page.isChecked('#hard')}`);
       check('  견줄 소리가 없으니 그림도 없음', !(await seen(page, 'compare')));
       await page.click('#next');
     }
@@ -189,7 +191,7 @@ const PARTS = {
     await page.setChecked('#hard', false);
     check('표시를 끌 수 있음', !(await kept(page)).cards['cafe:4']);
     await page.click('#again');
-    check('다시 하면 칸이 빔', await page.inputValue('#typed') === '' && !(await seen(page, 'en')));
+    check('다시 하면 칸이 빔', await page.inputValue('#typed') === '' && !(await shownEn(page)));
     await page.click('#leave');
     check('첫 화면: 오늘 한 것', /오늘 5문장/.test(await text(page, 'todayTitle')), await text(page, 'todayTitle'));
     check('첫 화면: 이어서 하기', /이어서 하기: 카페/.test(await text(page, 'go')), await text(page, 'go'));
@@ -236,6 +238,52 @@ const PARTS = {
   },
 
   /** 내 파일: 형식마다, 자막 있고 없고, 잘못 넣은 것 */
+  /** 적어 넣은 글: 목소리 × 빠르기, 우리말 뜻, 너무 많은 글, 빈 글, 다시 열기 */
+  async typed() {
+    const { page, close } = await open();
+    const TEXT = '1. I have worked in sales for five years.\n저는 5년 동안 영업을 했습니다.\nMr. Kim taught me a lot. My biggest strength is listening to people.\n- Do you have any questions for me? | 질문 있으신가요?';
+    const write = async (value, voice = 'F2', speed = '0.8') => {
+      await page.click('#typeOwn');
+      await page.fill('#askFields textarea', value);
+      await page.selectOption('#askFields [name=voice]', voice);
+      await page.selectOption('#askFields [name=speed]', speed);
+      await page.evaluate(() => { document.querySelector('#toast').hidden = true; });
+      await page.click('#askGo');
+      await page.waitForFunction(() => !document.querySelector('#busy').open && (document.querySelector('#desk').checkVisibility() || !document.querySelector('#toast').hidden), null, { timeout: 200000 });
+    };
+    const length = {};
+    for (const voice of ['F2', 'M3']) {
+      for (const speed of ['0.7', '0.8', '0.95']) {
+        await write(TEXT, voice, speed);
+        check(`적은 글 ${voice} ${speed}: 네 문장`, await text(page, 'spot') === '1 / 4' && await text(page, 'title') === 'I have worked in sales…' && await text(page, 'ko') === '저는 5년 동안 영업을 했습니다.', `${await text(page, 'spot')} ${await text(page, 'title')}`);
+        const score = await page.evaluate(async () => { // 만든 소리를 도로 받아써 봄
+          const load = (file) => import(`/wp-content/themes/first-lab/tools/${file}`);
+          const [{ loadOwn }, { listeners }, { heardAs }] = await Promise.all(['shadow/js/own.js', 'dictation/js/libs.js', 'shadow/js/match.js'].map(load));
+          const id = await new Promise((ok) => { const r = indexedDB.open('fl-shadow', 1); r.onsuccess = () => { const q = r.result.transaction('kept').objectStore('kept').get('all'); q.onsuccess = () => ok(q.result.own[0].id); }; });
+          const { lines, sounds } = await loadOwn(id);
+          const ear = await listeners(() => {}, new AbortController().signal);
+          const out = [];
+          for (const [i, { wave }] of sounds.entries()) { const pad = new Float32Array(4800); out.push(heardAs(lines[i].en, (await ear.hear(Float32Array.from([...pad, ...wave, ...pad]), 'en')).map((w) => w.text).join(' ')).score); }
+          return { least: Math.min(...out), seconds: sounds.reduce((n, { wave }) => n + wave.length / 16000, 0) };
+        });
+        check('  만든 소리가 글과 같음', score.least > 0.8, JSON.stringify(score));
+        length[voice + speed] = score.seconds;
+        await page.click('#leave');
+      }
+      check(`  ${voice} 느리게 > 보통 > 빠르게`, length[`${voice}0.7`] > length[`${voice}0.8`] && length[`${voice}0.8`] > length[`${voice}0.95`], JSON.stringify(length));
+    }
+    await write('   ');
+    check('빈 글', /영어 문장을 적어/.test(await text(page, 'toast')) && await seen(page, 'start'));
+    await write('안녕하세요. 반갑습니다.');
+    check('우리말만', /영어 문장을 적어/.test(await text(page, 'toast')));
+    await page.click('#typeOwn');
+    check('  적은 글이 남아 있음', /안녕하세요/.test(await page.inputValue('#askFields textarea')));
+    await page.click('#askCancel');
+    await write(Array.from({ length: 64 }, (_, i) => `This is number ${i + 1}.`).join(' '));
+    check('60문장까지', await text(page, 'spot') === '1 / 60' && /4문장은 빠졌어요/.test(await text(page, 'cut')), `${await text(page, 'spot')} ${await text(page, 'cut')}`);
+    await close();
+  },
+
   async own() {
     const lesson = path.join(TOOL, 'sounds/hotel.mp3');
     const screen = ['-f', 'lavfi', '-i', 'testsrc2=s=320x180:r=15:d=40'];

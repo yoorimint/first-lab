@@ -8,7 +8,10 @@ import { shelf } from '../../pdf/js/shelf.js';
 import { translate } from '../../translate/js/talk.js';
 import { translators } from '../../translate/js/libs.js';
 import { looksEnglish } from './captions.js';
-import { EAR } from './sound.js';
+import { speakers, WEIGHT } from '../../voice/js/libs.js';
+import { RATE as VOICE_RATE } from '../../voice/js/speak.js';
+import { tidy } from '../../voice/js/sound.js';
+import { EAR, resample } from './sound.js';
 
 export const MOST = 20 * 60; // 초. 한 번에 나누는 길이
 const [BEFORE, AFTER] = [0.15, 0.3]; // 모델이 적은 시각보다 넉넉히 (초)
@@ -96,6 +99,22 @@ export async function readOwn(source, { from = 0, captions = null }, watch) {
   return { lines: cut.map(({ line: { en, ko } }) => ({ en, ko })), sounds: cut.map(({ sound }) => sound) };
 }
 
+export const VOICE_MB = Math.round(WEIGHT / 1e6);
+/** 적은 글을 문장마다 읽어 줄 소리로. voice: 'F1'…, speed: 1 이 보통 사람 말보다 조금 빠름 */
+export async function speakLines(lines, { voice, speed }, watch) {
+  const quit = new AbortController();
+  watch.onCancel(() => quit.abort());
+  const mouth = await speakers((ratio) => watch.onProgress(ratio * 0.5, '목소리 준비 중'), quit.signal);
+  let made = 0;
+  const sounds = await Promise.all(lines.map(async ({ en }) => {
+    const wave = await mouth.say(en, voice, { speed, seed: 1, lang: 'en', steps: 8, dropped: watch.stopped });
+    if (!wave || watch.stopped()) return null;
+    const heard = await resample({ wave: tidy(wave), rate: VOICE_RATE }, EAR);
+    watch.onProgress(0.5 + (0.5 * (made += 1)) / lines.length, `문장을 읽는 중 (${made}/${lines.length})`);
+    return Int16Array.from(heard, (v) => Math.max(-1, Math.min(1, v)) * 32767);
+  }));
+  return watch.stopped() ? null : { lines, sounds };
+}
 /** 영어 줄들에 우리말을 붙임 */
 export async function addKorean(lines, watch) {
   const quit = new AbortController();

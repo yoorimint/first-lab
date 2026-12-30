@@ -93,7 +93,7 @@ export function tableOf(rawGrid, rawSide = []) {
   const cols = (grid[0] ?? []).map((_, c) => c).filter((c) => grid.some((row, r) => !isBlank(row[c] ?? '') && !side[r]?.[c]));
   const rows = grid.map((row) => cols.map((c) => (row[c] ?? '').trim())).filter(filled);
   if (!rows.length) return '';
-  if (cols.length === 1 || rows.length === 1 || rows.flat().some((text) => text.length > LONG_CELL)) {
+  if (cols.length === 1 || rows.length === 1 || rows.filter((row) => row.some((text) => text.length > LONG_CELL)).length * 3 > rows.length) {
     return rows.map((row) => { const full = row.filter((text, i) => text && text !== row[i - 1]); return full.length > 1 && full.every((text) => text.length < 60) ? full.join(' | ').replace(/\n/g, ' ') : full.join('\n\n'); }).join('\n\n');
   }
   return pieces(rows).map((part) => (typeof part === 'string' ? part : draw(part))).join('\n\n');

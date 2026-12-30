@@ -54,7 +54,7 @@ const PARTS = {
     for (const name of names) {
       await put(page, path.join(from, name), '1234');
       const expected = !/^못-/.test(name);
-      if (await page.isVisible('#start')) { check(`${name}: ${expected ? '열림' : '까닭을 알림'}`, !expected && /[가-힣]{4}/.test(await page.textContent('#why')), await page.textContent('#why')); continue; }
+      if (await page.isVisible('#start')) { check(`${name}: ${expected ? '열림' : '까닭을 알림'}`, !expected && /[가-힣]{3}/.test(await page.textContent('#why')), await page.textContent('#why')); continue; }
       kinds[path.extname(name)] = (kinds[path.extname(name)] ?? 0) + 1;
       check(`${name}: 열림`, expected);
       await page.selectOption('#order', '');

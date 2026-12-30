@@ -75,6 +75,6 @@ export function openBook(XLSX, bytes, name) {
     const book = read(text, { type: 'string', raw: true });
     return { kind: 'html', sheets: book.SheetNames.map((n, i) => sheetOf(XLSX, book, n, i, !/<\?xml/.test(text))) };
   }
-  if (text.includes('\u0000') || /^%PDF|^\u0089PNG/.test(text)) return { broken: true };
-  return { kind: 'csv', sheets: [{ name: name.replace(/\.[^.]+$/, ''), hidden: false, merges: [], empty: 0, grid: parseCsv(text).map((row) => row.map((t) => ({ text: t }))) }] };
+  if (text.split('\u0000').length > 1 + text.length / 200 /* 한두 개는 글에 섞인 것 */ || /^%PDF|^\u0089PNG/.test(text)) return { broken: true };
+  return { kind: 'csv', sheets: [{ name: name.replace(/\.[^.]+$/, ''), hidden: false, merges: [], empty: 0, grid: parseCsv(text.replaceAll('\u0000', '')).map((row) => row.map((t) => ({ text: t }))) }] };
 }
