@@ -8,11 +8,11 @@ import { safeName } from '../../pdf/js/output.js';
 import { dayOf, shelf } from '../../pdf/js/shelf.js';
 import { askOptions, askPassword, busy, progress, setupUi, showResult, toast } from '../../pdf/js/ui.js';
 import { unitFor } from './columns.js';
-import { addMonths, countDays, endAfter, fromIso, iso, mondayOf, openDay, partsOf, spanText, todayNo } from './dates.js';
+import { countDays, endAfter, fromIso, iso, mondayOf, openDay, spanText, todayNo } from './dates.js';
 import { toHwp } from './hwp.js';
 import { drawTable, toShapes } from './layout.js';
-import { HUE_NAMES, HUES } from './look.js';
-import { blankPlan, COLORS, fromOutline, fromPaste, fromText, isBehind, LOOKS, MOST, moveEnd, newId, settle, spanOf, toJobs, toText, UNITS } from './plan.js';
+import { HUE_NAMES } from './look.js';
+import { blankPlan, COLORS, fromOutline, fromPaste, fromText, isBehind, laterThan, LOOKS, MOST, newId, pushLater, settle, shiftAll, spanOf, toJobs, toText, UNITS } from './plan.js';
 import { MAIN_SHEET, MEMO, withMemo } from './memo.js';
 import { paintedCells, withMarks } from './paint.js';
 import { readGrid } from './read.js';
@@ -32,6 +32,7 @@ let plan = null; // plan.js 의 일정표 + { id }
 let chosen = null; // 고른 줄 id
 let [past, next] = [[], []]; // 되돌리기: [{ text: 그때의 일정표, chosen }]
 let isStyling = false;
+let isSample = false; // 예시를 열어만 봄 (고치기 전에는 '이어서 하기'에 안 남김)
 const at = (id = chosen) => plan.jobs.findIndex((job) => job.id === id);
 const here = () => plan.jobs[at()];
 
@@ -53,6 +54,9 @@ function draw() {
   $('redo').disabled = !next.length;
   if (document.activeElement !== $('title')) $('title').value = plan.title;
   $('unit').value = plan.unit;
+  $('sampleBar').hidden = !isSample;
+  const isMonths = ['month', 'quarter'].includes(view.unit);
+  $('line').placeholder = isMonths ? '예: 시장조사 1월~2월 김민수' : '예: 시장조사 2주 김민수';
   $('tools').hidden = isStyling;
   $('looks').hidden = !isStyling;
   root.classList.toggle('is-styling', isStyling);
@@ -68,7 +72,7 @@ function drawTools() {
     button('단계 넣기', addHead),
     button('지우기', remove, { disabled: !job }),
   );
-  $('tip').textContent = !plan.jobs.length ? "'시장조사 2주'나 '중간보고 3/5'처럼 적고 더하기를 누르세요"
+  $('tip').textContent = !plan.jobs.length ? "'시장조사 2주', '홍보 3월~5월', '중간보고 3/5'처럼 적고 더하기를 누르세요"
     : isTouch ? '줄을 누른 뒤 막대를 끌면 옮겨지고, 끝의 동그라미를 끌면 길이가 바뀌어요' : '막대를 끌면 옮겨지고, 막대 끝을 끌면 길이가 바뀌어요 · 두 번 누르면 고치기 · 화살표로도 움직여요';
 }
 function choose(id) { chosen = id; draw(); view.show(id); }
@@ -80,7 +84,7 @@ function change(act) {
   const before = { text: shot(), chosen };
   act();
   settle(plan);
-  if (shot() !== before.text) { past = [...past, before].slice(-PAST); next = []; keep(); }
+  if (shot() !== before.text) { past = [...past, before].slice(-PAST); next = []; isSample = false; keep(); }
   draw();
 }
 function step(from, to) {
@@ -166,6 +170,7 @@ function edit() {
   }
   const fronts = plan.jobs.filter((one) => one.kind === 'job' && one !== job && !isBehind(plan.jobs, one.id, job.id));
   const { isWork } = plan;
+  const [was, more] = [job.end, laterThan(plan, job, job.end).length];
   const day = (text) => fromIso(text);
   askOptions({ name: '일정 고치기', button: '이대로 하기', fields: [
     { name: 'name', label: '추진 내용', type: 'text', start: job.name, need: '추진 내용을 적어 주세요' },
@@ -173,16 +178,18 @@ function edit() {
     { name: 'start', label: '시작하는 날', type: 'date', start: iso(job.start), check: (v) => (day(v) === null ? '시작하는 날을 골라 주세요' : ''), when: (v) => !v.after },
     { name: 'end', label: '끝나는 날', type: 'date', start: iso(job.end), check: (v) => (day(v) === null ? '끝나는 날을 골라 주세요' : ''), when: (v) => !v.after },
     { name: 'days', label: isWork ? '일수 (쉬는 날 빼고)' : '일수', type: 'number', start: Math.max(1, countDays(job.start, job.end, isWork)), min: 1, max: 3000 },
+    ...(more ? [{ name: 'later', label: '뒤에 시작하는 일정', type: 'select', start: '', options: [['', '그대로 두기'], ['push', `${more}개도 같이 밀기`]], when: (v) => v.end !== iso(was) && !v.after }] : []),
     { name: 'who', label: '담당', type: 'text', start: job.who ?? '' },
     { name: 'done', label: '진행 (%)', type: 'number', start: job.done ?? 0, min: 0, max: 100 },
     COLOR(job),
-  ] }, ({ name, after = '', start, end, days, who, done, color }) => {
+  ] }, ({ name, after = '', start, end, days, later, who, done, color }) => {
     let [a, b] = [day(start), day(end)];
     if (after) { a = openDay(plan.jobs[at(after)].end + 1, isWork); b = endAfter(a, days, isWork); }
     if (b < a) [a, b] = [b, a];
     change(() => {
       Object.assign(job, { name: name.trim(), start: a, end: b, who: who.trim(), done });
       if (after) job.after = after; else delete job.after;
+      if (later && !after) pushLater(plan, job, was);
       if (done && !plan.shows.done) plan.shows = { ...plan.shows, done: true }; // 진행률을 적었으면 보이게
       dye(color);
     });
@@ -192,19 +199,13 @@ function edit() {
   end.addEventListener('input', () => { const [a, b] = [day(start.value), day(end.value)]; if (a !== null && b !== null && b >= a) days.value = Math.max(1, countDays(a, b, isWork)); });
   days.addEventListener('input', () => { const a = day(start.value); if (a !== null && Number(days.value) >= 1) end.value = iso(endAfter(a, Number(days.value), isWork)); });
 }
-/** 첫 일정의 시작을 옮기면 모두 같은 만큼. 달 단위로 꽉 찬 일정표는 달 단위로 */
-function shiftAll() {
+function shift() {
   const span = spanOf(plan);
   if (!span) { toast('일정을 먼저 넣어 주세요'); return; }
   askOptions({ name: '날짜 한꺼번에 옮기기', button: '모두 옮기기', hint: `지금은 ${spanText(span.start, span.end)}이에요. 첫 일정의 날을 바꾸면 모든 일정이 같이 옮겨져요.`, fields: [
     { name: 'start', label: '첫 일정을 시작하는 날', type: 'date', start: iso(span.start), check: (v) => (fromIso(v) === null ? '날을 골라 주세요' : '') },
   ] }, ({ start }) => {
-    const to = fromIso(start);
-    const by = to - span.start;
-    const isMonths = partsOf(span.start).d === 1 && partsOf(to).d === 1 && plan.jobs.every((job) => job.kind === 'head' || partsOf(job.start).d === 1);
-    const [a, b] = [partsOf(span.start), partsOf(to)];
-    const months = (b.y - a.y) * 12 + b.m - a.m;
-    change(() => { for (const job of plan.jobs) { if (job.kind === 'head') continue; const { start: s, end: e } = isMonths ? { start: addMonths(job.start, months), end: moveEnd(job, addMonths(job.start, months), plan.isWork) } : dropped(job, 'both', by, { unit: 'day', isWork: plan.isWork }); [job.start, job.end] = [s, e]; } });
+    change(() => shiftAll(plan, fromIso(start)));
     view.show(plan.jobs.find(({ kind }) => kind === 'job').id);
     toast(`${spanText(spanOf(plan).start, spanOf(plan).end)}로 옮겼어요`, true);
   });
@@ -286,12 +287,13 @@ function cut(jobs) {
 }
 
 /* ---------- 열기, 간직하기 ---------- */
-function open(given) {
+function open(given, isTry = false) {
   $('why').hidden = $('cut').hidden = true;
   plan = settle({ ...blankPlan(), id: newId(), ...given });
   plan.jobs = cut(plan.jobs);
   if (plan.jobs.some(({ done }) => done) && !given.shows) plan.shows = { ...plan.shows, done: true };
   isStyling = false;
+  isSample = isTry;
   [past, next] = [[], []];
   chosen = plan.jobs.at(-1)?.id ?? null;
   if (given.jobs?.length) chosen = plan.jobs.find(({ kind }) => kind === 'job')?.id ?? chosen;
@@ -307,7 +309,7 @@ function keep() { clearTimeout(timer); timer = setTimeout(saveNow, 600); }
 const nameOf = (one) => one.title || one.jobs.find(({ kind }) => kind === 'job')?.name || '이름 없는 일정표';
 async function saveNow() {
   clearTimeout(timer);
-  if (!plan || !plan.jobs.length) return; // 열어만 본 빈 것
+  if (!plan || !plan.jobs.length || isSample) return; // 열어만 본 것
   const one = JSON.parse(JSON.stringify(plan));
   const list = ((await store.get('list')) ?? []).filter(({ id }) => id !== one.id);
   const { start, end } = spanOf(one) ?? {};
@@ -394,7 +396,7 @@ function saveAs() {
   ] }, async (v) => {
     lastSave = v;
     const file = await busy('만드는 중', () => fileOf(v));
-    if (file) showResult([{ ...file, next: { label: '다르게 저장하기', go: () => { $('done').close(); saveAs(); } } }], { save: true });
+    if (file) showResult([{ ...file, next: { label: '다른 종류로 저장하기', go: () => { $('done').close(); saveAs(); } } }], { save: true });
   });
 }
 async function fileOf({ kind, end, paper }) {
@@ -433,7 +435,7 @@ $('unit').addEventListener('change', () => {
 });
 let named = null; // 제목을 고치기 전의 일정표: 한 글자씩이 아니라 한 번에 되돌리게
 $('title').addEventListener('focus', () => { named = { text: shot(), chosen }; });
-$('title').addEventListener('input', () => { plan.title = $('title').value; keep(); });
+$('title').addEventListener('input', () => { plan.title = $('title').value; $('sampleBar').hidden = true; isSample = false; keep(); });
 $('title').addEventListener('change', () => { if (!plan || !named || shot() === named.text) return; past = [...past, named].slice(-PAST); next = []; named = { text: shot(), chosen }; draw(); });
 $('title').addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.isComposing) $('title').blur(); });
 $('file').accept = isTouch ? '' : '.xlsx,.xls,.xlsm,.csv,.tsv,.ods,.txt,.md';
@@ -443,7 +445,7 @@ $('openFile').addEventListener('click', () => $('file').click());
 $('file').addEventListener('change', () => { openFile($('file').files[0]); $('file').value = ''; });
 for (const el of root.querySelectorAll('[data-sample]')) el.addEventListener('click', () => {
   const { text, ...more } = SAMPLES[el.dataset.sample];
-  open({ ...more, jobs: fromText(text, { today: more.unit === 'day' ? mondayOf(today + 6) : today }) });
+  open({ ...more, jobs: fromText(text, { today: more.unit === 'day' ? mondayOf(today + 6) : today }) }, true);
 });
 $('home').addEventListener('click', goHome);
 $('mineAll').addEventListener('click', () => listMine(true));
@@ -451,7 +453,8 @@ $('undo').addEventListener('click', () => step(past, next));
 $('redo').addEventListener('click', () => step(next, past));
 $('outline').addEventListener('click', openOutline);
 $('shape').addEventListener('click', () => style(!isStyling));
-$('shift').addEventListener('click', shiftAll);
+$('clear').addEventListener('click', () => { change(() => { plan.title = ''; plan.jobs = []; chosen = null; }); $('line').focus(); });
+$('shift').addEventListener('click', shift);
 $('save').addEventListener('click', saveAs);
 $('writeClose').addEventListener('click', () => $('write').close());
 for (const [kind, isOn] of [['focus', true], ['blur', false]]) $('line').addEventListener(kind, () => { if (isTouch) setTimeout(() => root.classList.toggle('is-writing', isOn && document.activeElement === $('line')), isOn ? 0 : 150); }); // 휴대폰 자판이 떠 있는 동안은 자리를 넓게. '더하기'를 누를 틈은 줌

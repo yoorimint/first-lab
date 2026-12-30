@@ -2,7 +2,7 @@
 import { cellsOf, columnsOf, groupsOf, unitFor } from './columns.js';
 import { addMonths, isRest, monthEnd, openDay, partsOf, spanText, WEEK } from './dates.js';
 import { colorsOf } from './look.js';
-import { isPoint, moveEnd, rowsOf, spanOf } from './plan.js';
+import { isOff, isPoint, moveEnd, rowsOf, spanOf } from './plan.js';
 
 const make = (tag, props = {}, ...kids) => { const el = Object.assign(document.createElement(tag), props); el.append(...kids); return el; };
 const NARROW = { day: 30, week: 40, month: 52, quarter: 72 }; // 칸의 가장 좁은 너비(px)
@@ -41,7 +41,7 @@ export function makeView({ board, on }) {
     const place = (el, start, end) => { el.style.left = `${xOf(start)}px`; el.style.width = `${(end - start + 1) * scale}px`; return el; };
     const { y } = partsOf(span.start);
 
-    const groups = groupsOf(columns).map(({ label, at, count }) => place(make('span', { className: 'gt-group' }, make('b', { textContent: label })), columns[at].from, columns[at + count - 1].to));
+    const groups = groupsOf(columns).map(({ label, at, count }) => place(make('span', { className: 'gt-group' }, make('b', { textContent: (columns[at + count - 1].to - columns[at].from + 1) * scale < 84 ? label.replace(/^\d+년 (?=.)/, '') : label })), columns[at].from, columns[at + count - 1].to));
     const labels = columns.map((one) => place(make('span', { className: `gt-label${one.isRest ? ' is-rest' : ''}`, title: one.holiday ?? '' }, one.label, ...(one.sub ? [make('small', { textContent: one.sub })] : [])), one.from, one.to));
     const backs = make('div', { className: 'gt-backs', ariaHidden: 'true' }, ...columns.map((one, i) => place(make('i', { className: `${one.isRest ? 'is-rest' : ''}${i && one.group !== columns[i - 1].group ? ' is-first' : ''}` }), one.from, one.to)));
     backs.style.left = `${nameWide}px`;
@@ -51,7 +51,7 @@ export function makeView({ board, on }) {
     const rows = rowsOf(plan).map((row) => {
       const isHead = row.kind === 'head';
       const isLate = plan.shows.done && !isHead && row.end < today && (row.done ?? 0) < 100;
-      const when = row.start === undefined ? '아래에 일정을 넣으세요' : [spanText(row.start, row.end, y), `${row.days}일`, row.who, plan.shows.done && `${row.done ?? 0}%`].filter(Boolean).join(' · ');
+      const when = row.start === undefined ? '아래에 일정을 넣으세요' : [spanText(row.start, row.end, y), ['day', 'week'].includes(unit) && `${row.days}일`, row.who, plan.shows.done && `${row.done ?? 0}%`].filter(Boolean).join(' · ');
       const name = make('button', { type: 'button', className: 'gt-name', onclick: () => { if (chosen === row.id) on.open(row.id); else on.choose(row.id); } }, make('b', { textContent: row.name }), make('span', { textContent: when }, ...(isLate ? [make('em', { textContent: ' 늦음' })] : [])));
       const lane = make('div', { className: 'gt-lane' });
       lane.style.width = `${wide}px`;
@@ -68,6 +68,7 @@ export function makeView({ board, on }) {
         box.style.setProperty('--bar', isShared ? pale : bar);
         if (isShared) { const part = make('i', { className: 'gt-done' }); part.style.width = `${row.done ?? 0}%`; box.append(part); }
         if (isMark) box.append(make('i', { className: 'gt-point' }));
+        for (const column of columns.slice(cells.from, cells.to + 1)) if (isOff(column, row, plan.isWork)) { const off = make('i', { className: 'gt-off' }); off.style.left = `${(column.from - row.start) * scale}px`; off.style.width = `${scale}px`; box.append(off); }
         if (!isHead) box.append(make('span', { className: 'gt-end is-start' }), make('span', { className: 'gt-end is-stop' }), make('output', { className: 'gt-say' }));
         lane.append(box);
         now.rows.set(row.id, { row, box });
@@ -75,7 +76,7 @@ export function makeView({ board, on }) {
       lane.addEventListener('click', () => { if (!moved) on.choose(row.id); });
       return el;
     });
-    const head = make('div', { className: 'gt-head' }, make('div', { className: 'gt-corner', textContent: '추진 내용' }), make('div', { className: 'gt-times' }, ...groups, ...labels));
+    const head = make('div', { className: 'gt-head' }, make('div', { className: 'gt-corner' }, '추진 내용', ...(plan.jobs.length ? [make('span', { textContent: `${dayName(span.end)}에 끝` })] : [])), make('div', { className: 'gt-times' }, ...groups, ...labels));
     head.lastChild.style.width = `${wide}px`;
     const { scrollLeft, scrollTop } = board;
     const hadFocus = board.contains(document.activeElement);

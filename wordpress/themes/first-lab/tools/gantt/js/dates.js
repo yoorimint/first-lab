@@ -37,6 +37,13 @@ export function endAfter(start, n, isWork) {
   for (let left = Math.max(1, n) - 1; left > 0; left -= 1) at = openDay(at + 1, true);
   return at;
 }
+/** 일하는 날로 n일 뒤(앞) */
+export function hop(day, n, isWork) {
+  if (!isWork) return day + n;
+  let at = day;
+  for (let left = Math.abs(n); left > 0; left -= 1) do at += Math.sign(n); while (isRest(at));
+  return at;
+}
 /** 달을 더함. 1월 31일 + 1달 = 2월 28일 */
 export function addMonths(day, n) {
   const { y, m, d } = partsOf(day);

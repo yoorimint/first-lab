@@ -1,5 +1,5 @@
 // 일정표 하나: { title, unit, look, hue, isWork, shows, jobs }. 이어 붙인 일정 밀기, 묶음의 기간, 글로 적기. 화면 없음 (검사: tests/test_gantt_tool.mjs)
-import { addMonths, countDays, endAfter, iso, monthEnd, openDay, partsOf } from './dates.js';
+import { addMonths, countDays, endAfter, hop, iso, isRest, monthEnd, openDay, partsOf } from './dates.js';
 import { readPaste } from './paste.js';
 import { endOf, readText } from './read.js';
 
@@ -47,15 +47,39 @@ export function moveEnd({ start, end }, to, isWork) {
   return n ? endAfter(to, n, isWork) : to + end - start;
 }
 
-/** 읽은 것(read.js) → 일정들. 길이만 적은 것은 앞 일정 뒤에 이어 붙임. front: 이미 있는 일정 가운데 이어 붙일 것 */
-export function toJobs(found, { today, isWork, front = null }) {
+/** 일하지 않는 날이라 색을 안 채울 칸인지. 일부러 쉬는 날에 잡은 일정(토요일 행사)은 채움 */
+export const isOff = (column, row, isWork) => Boolean(isWork && column.isRest && row.kind === 'job' && !isRest(row.start) && !isRest(row.end));
+
+/** 첫 일정을 to 로 옮기고 나머지도 같은 간격으로. 쉬는 날을 빼고 세는 표는 일하는 날 수로 재서, 옮겨도 서로 겹치지 않게 */
+export function shiftAll(plan, to) {
+  const { isWork } = plan;
+  const jobs = plan.jobs.filter(({ kind }) => kind === 'job');
+  const { start: from } = spanOf(plan);
+  const [a, b] = [partsOf(from), partsOf(to)];
+  const months = a.d === 1 && b.d === 1 && jobs.every(({ start }) => partsOf(start).d === 1) ? (b.y - a.y) * 12 + b.m - a.m : null; // 달 단위로 꽉 찬 표
+  for (const job of jobs) {
+    const start = months !== null ? addMonths(job.start, months) : isWork && !isRest(job.start) ? endAfter(to, countDays(from, job.start, true), true) : job.start + to - from;
+    [job.start, job.end] = [start, moveEnd(job, start, isWork)];
+  }
+}
+/** 한 일정의 끝이 바뀐 만큼 그 뒤에 시작하던 일정들도 */
+export function pushLater(plan, job, was) {
+  const { isWork } = plan;
+  const by = job.end > was ? countDays(was + 1, job.end, isWork) : -countDays(job.end + 1, was, isWork);
+  for (const one of laterThan(plan, job, was)) { const start = hop(one.start, by, isWork); [one.start, one.end] = [start, moveEnd(one, start, isWork)]; }
+}
+/** 이어 붙이지 않은, 그날 뒤에 시작하는 일정들 */
+export const laterThan = ({ jobs }, job, day) => jobs.filter((one) => one.kind === 'job' && one !== job && !one.after && one.start > day);
+
+/** 읽은 것(read.js) → 일정들. 길이만 적은 것은 앞 일정 뒤에 이어 붙임. first: 길이만 적은 첫 일정의 날, front: 이미 있는 일정 가운데 이어 붙일 것 */
+export function toJobs(found, { today, isWork, front = null, first = today }) {
   let last = front;
   const made = new Map(); // 읽은 것 → 일정
   return found.map((one) => {
     const dye = one.color === undefined ? {} : { color: one.color };
     if (one.kind === 'head') return { id: newId(), kind: 'head', name: one.name, ...dye };
     const { long, name, who, done } = one;
-    const start = one.start ?? openDay(last ? last.end + 1 : today, isWork);
+    const start = one.start ?? openDay(last ? last.end + 1 : first, isWork);
     const job = { id: newId(), kind: 'job', name, who, done, ...dye, start, end: one.end ?? endOf(start, long, isWork) };
     if (one.front && made.has(one.front)) job.after = made.get(one.front).id; else if (long && last) job.after = last.id;
     made.set(one, job);
@@ -63,7 +87,7 @@ export function toJobs(found, { today, isWork, front = null }) {
     return job;
   });
 }
-export const fromText = (text, { today, isWork = true, front = null, base = null, near = front?.start ?? null }) => toJobs(readText(text, { today, isWork, near, base }), { today, isWork, front });
+export const fromText = (text, { today, isWork = true, front = null, base = null, near = front?.start ?? null, first }) => toJobs(readText(text, { today, isWork, near, base }), { today, isWork, front, first });
 
 /** 통째로 붙인 글 → 일정표에 넣을 것 { title, isWork, jobs } */
 export function fromPaste(text, { today }) {
@@ -106,12 +130,15 @@ export function fromOutline(text, plan, today) {
   const old = new Map(plan.jobs.map((job) => [`${job.kind}:${job.name}`, job]));
   const fronts = [];
   const lines = text.split(/\r\n|\r|\n/).filter((line) => line.trim()).map((line, i) => { const [, rest, front] = /^(.*?)\s*\/\s*앞\s*[:：]\s*(.+?)\s*$/.exec(line) ?? [null, line, '']; fronts[i] = front; return rest; });
-  const jobs = fromText(lines.join('\n'), { today, isWork: plan.isWork, near: spanOf(plan)?.start ?? null });
+  const { start = null } = spanOf(plan) ?? {};
+  const jobs = fromText(lines.join('\n'), { today, isWork: plan.isWork, near: start, first: start ?? today });
+  const kept = new Map(); // 새로 붙은 id → 전에 쓰던 id
   jobs.forEach((job, i) => {
     const same = old.get(`${job.kind}:${job.name}`);
-    if (same) { old.delete(`${job.kind}:${job.name}`); job.id = same.id; if (same.color !== undefined) job.color = same.color; }
+    if (same) { old.delete(`${job.kind}:${job.name}`); kept.set(job.id, same.id); job.id = same.id; if (same.color !== undefined) job.color = same.color; }
     if (fronts[i]) job.front = fronts[i];
   });
+  for (const job of jobs) if (kept.has(job.after)) job.after = kept.get(job.after);
   const ids = new Set(jobs.map(({ id }) => id));
   for (const job of jobs) { if (job.front) { const front = jobs.find((one) => one !== job && one.kind === 'job' && one.name === job.front); if (front) job.after = front.id; delete job.front; } if (job.after && !ids.has(job.after)) delete job.after; }
   return jobs;

@@ -6,11 +6,12 @@
 .gt-board{position:relative;flex:1 1 0;min-height:0;overflow:auto;background:#fff;overscroll-behavior:contain;-webkit-user-select:none;user-select:none}
 .gt-sheet{position:relative;min-width:100%}
 .gt-head{position:sticky;top:0;z-index:4;display:flex;height:50px;background:#eceff5;border-bottom:1px solid var(--line)}
-.gt-corner{position:sticky;left:0;z-index:5;flex:none;width:var(--name);box-sizing:border-box;display:flex;align-items:center;padding:0 10px;background:#eceff5;border-right:1px solid var(--line);font-size:14px;font-weight:700}
+.gt-corner{position:sticky;left:0;z-index:5;flex:none;width:var(--name);box-sizing:border-box;display:flex;flex-direction:column;justify-content:center;padding:0 10px;background:#eceff5;border-right:1px solid var(--line);font-size:14px;font-weight:700}
+.gt-corner span{color:var(--soft);font-size:12px;font-weight:400}
 .gt-times{position:relative;flex:none}
 .gt-group,.gt-label{position:absolute;box-sizing:border-box;white-space:nowrap}
 .gt-label{overflow:hidden}
-.gt-group{top:0;height:24px;border-left:1px solid #aab0bd;font-size:13px;line-height:24px}
+.gt-group{overflow:clip;top:0;height:24px;border-left:1px solid #aab0bd;font-size:13px;line-height:24px}
 .gt-group b{position:sticky;left:var(--name);display:inline-block;padding:0 6px}
 .gt-label{top:24px;height:26px;border-left:1px solid var(--line);font-size:13px;line-height:26px;text-align:center}
 .gt-label small{margin-left:3px;color:var(--soft);font-size:11px}
@@ -40,6 +41,7 @@
 .gt-bar.is-point{background:none}
 .gt-point{position:absolute;left:50%;top:50%;width:17px;height:17px;margin:-8.5px;background:var(--deep);transform:rotate(45deg);border-radius:2px}
 .gt-done{position:absolute;left:0;top:0;bottom:0;border-radius:4px;background:var(--deep)}
+.gt-off{position:absolute;top:0;bottom:0;background:rgb(255 255 255/.7);pointer-events:none}
 .gt-end{position:absolute;top:0;bottom:0;width:9px;cursor:ew-resize}
 .gt-end.is-start{left:0}
 .gt-end.is-stop{right:0}
@@ -57,6 +59,10 @@
 .pt .gt-tip{flex:none;padding:0 10px 4px;font-size:14px}
 .pt.gt .mm-tools{border-top:0;padding-top:4px}
 .pt.gt .mm-tools b{flex:none;padding:0 4px 0 10px;font-size:14px}
+.pt .gt-sample{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:0;padding:6px 8px 6px 14px;background:#fff6d9;border-bottom:1px solid var(--line);font-size:15px}
+.pt .gt-sample[hidden]{display:none}
+.pt .gt-sample button{flex:none}
+.pt.gt .mm-write textarea{white-space:pre-wrap;overflow-x:hidden}
 /* 일정 고치기 창: 날짜·일수를 두 칸씩 나란히 */
 .pt.gt #askForm:has([name=days]) #askFields{display:grid;grid-template-columns:1fr 1fr;gap:0 12px}
 .pt.gt #askForm:has([name=days]) #askFields>:has([name=name],[name=after]){grid-column:1/-1}

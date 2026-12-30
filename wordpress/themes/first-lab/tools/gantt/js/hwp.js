@@ -3,7 +3,7 @@ import { blankHwp, newHwpFile } from '../../hwp/js/engine.js';
 import { cellsOf } from './columns.js';
 import { tableOf } from './layout.js';
 import { colorsOf } from './look.js';
-import { isPoint } from './plan.js';
+import { isOff, isPoint } from './plan.js';
 
 const MM = 283.465; // 1mm = 283.465 HWPUNIT
 const LINE = { type: 1, width: 1, color: '#7d838f' };
@@ -13,7 +13,6 @@ const [TALL, WIDE] = [170, 257]; // 여백 20mm 를 뺀 A4 세로·가로의 너
 const NAME_MM = 42;
 const NARROW = { day: 4.2, week: 5.4, month: 7, quarter: 11 };
 const ROW = Math.round(7 * MM); // 줄 높이. 칸 속성으로 줘야 표 전체 높이까지 맞음 (resizeTableCells 의 heightDelta 는 마지막 줄을 늘려 놓음)
-const HEADS = 2;
 
 /** 칸 너비(mm)들과, 가로로 놓을지 */
 export function widthsFor({ unit, columns, sides }) {
@@ -38,6 +37,7 @@ export async function toHwp(plan, end, { load, rest = async () => {} } = {}) {
     const margin = Math.round(20 * MM);
     call('setPageDef', 0, { ...JSON.parse(doc.getPageDef(0)), landscape: isWide, marginLeft: margin, marginRight: margin, marginTop: margin, marginBottom: margin, marginHeader: 0, marginFooter: 0 });
     const wide = sides.length + columns.length;
+    const HEADS = unit === 'week' && widths.at(-1) >= 6.4 ? 3 : 2; // 자리가 되면 그 주의 첫날도
     call('insertText', 0, 0, 0, title);
     call('insertParagraph', 0, 1);
     const { paraIdx: at, controlIdx: no } = call('createTableEx', { sectionIdx: 0, paraIdx: 1, charOffset: 0, rowCount: rows.length + HEADS, colCount: wide, treatAsChar: false });
@@ -58,8 +58,9 @@ export async function toHwp(plan, end, { load, rest = async () => {} } = {}) {
     };
     const HEAD = { bold: true, back: '#e8edf7' };
     const small = unit === 'day' ? 700 : unit === 'week' ? 800 : 900;
-    sides.forEach((side, c) => { put(0, c, side.title, HEAD); put(1, c, '', HEAD); });
-    columns.forEach(({ label, isRest }, k) => {
+    sides.forEach((side, c) => { put(0, c, side.title, HEAD); for (let r = 1; r < HEADS; r += 1) put(r, c, '', HEAD); });
+    columns.forEach(({ label, sub, isRest }, k) => {
+      if (HEADS === 3) put(2, sides.length + k, sub, { back: HEAD.back, size: 700 });
       put(0, sides.length + k, groups.find((group) => group.at === k)?.label ?? '', HEAD);
       put(1, sides.length + k, unit === 'quarter' ? label : label.replace(/월$/, ''), { ...HEAD, size: small, color: isRest ? '#c4291c' : '#000000' });
     });
@@ -70,8 +71,8 @@ export async function toHwp(plan, end, { load, rest = async () => {} } = {}) {
       const spot = row.start === undefined ? { from: -1, to: -2 } : cellsOf(columns, row);
       const { deep, bar } = colorsOf(row, plan.color);
       const isMark = isPoint(row, unit);
-      columns.forEach((_, k) => {
-        const isOn = k >= spot.from && k <= spot.to;
+      columns.forEach((column, k) => {
+        const isOn = k >= spot.from && k <= spot.to && !isOff(column, row, plan.isWork);
         put(r, sides.length + k, isOn && isMark ? '◆' : '', { color: deep, back: isOn && !isMark ? (isHead ? deep : bar) : '' });
       });
       if (i % 8 === 7) await rest(i / rows.length);
@@ -79,7 +80,7 @@ export async function toHwp(plan, end, { load, rest = async () => {} } = {}) {
     call('setTableProperties', 0, at, no, { pageBreak: 1, repeatHeader: true });
     call('endBatch');
     for (const { at: from, count } of [...groups].reverse()) if (count > 1) call('mergeTableCells', 0, at, no, 0, sides.length + from, 0, sides.length + from + count - 1);
-    for (let c = sides.length - 1; c >= 0; c -= 1) call('mergeTableCells', 0, at, no, 0, c, 1, c);
+    for (let c = sides.length - 1; c >= 0; c -= 1) call('mergeTableCells', 0, at, no, 0, c, HEADS - 1, c);
     return await newHwpFile(doc, end);
   } finally { doc.free(); }
 }
