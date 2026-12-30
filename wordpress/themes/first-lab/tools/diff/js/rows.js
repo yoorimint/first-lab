@@ -1,13 +1,14 @@
 // 달라진 토막 → 문단끼리 나란히 놓은 줄. 화면 없이 검사할 수 있는 계산만
-import { edits, lay, same } from './match.js';
+import { CELL, edits, lay, same } from './match.js';
 
 /** PDF 처럼 줄이 끊긴 자리. 붙는지 띄는지는 상대 문서를 보고 정함 */
+export { CELL };
 export const WRAP = '\u000b';
 const flat = (text) => text.replace(/[^\p{L}\p{N}]/gu, '');
 
 /**
  * 두 문서([글, …]) → { rows, count, alike }
- * rows: [{ kind: same|change|add|cut|move, old: [문단], now: [문단], label, numbers }], 문단 = [{ text, on }] (on 이면 달라진 글)
+ * rows: [{ kind: same|change|add|cut|move, old: [문단], now: [문단], label, numbers }], 문단 = [{ text, on, e }] (on 이면 달라진 글, e 는 이 줄의 몇째 고친 곳 앞인지)
  * alike: 얼마나 같은 문서인지 (0~1)
  */
 export function compare(before, after, option = {}) {
@@ -20,6 +21,7 @@ export function compare(before, after, option = {}) {
   const rows = toRows(A, B, list);
   if (!option.inner) { rows.splice(0, rows.length, ...rows.flatMap((row) => split(row, option))); findMoves(rows, option); }
   labels(rows);
+  if (!option.inner) joinSame(rows);
   for (const row of rows) row.renumbered = row.kind !== 'same' && row.old.length > 0 && row.now.length > 0 && onlyHead(row);
   const kept = blocks.reduce((n, [, , size]) => n + size, 0);
   const count = { change: 0, add: 0, cut: 0, move: 0 };
@@ -93,12 +95,23 @@ function toRows(A, B, list) {
   }
   return rows;
 }
-const digits = (paras) => paras.flat().filter(({ on }) => on).map(({ text }) => text.replace(/\D/g, '')).join('/');
 export const textOf = (paras) => paras.map((para) => para.map(({ text }) => text).join('')).join('\n');
+/** 보여 줄 글: 표의 칸 사이에 줄 */
+export const shown = (text) => text.replaceAll(CELL, ' | ');
+/** 숫자, '세 번', '말일', '삼천만 원'. 맨 앞 조문 번호는 빼고 */
+const AMOUNT = /\d[\d,.]*|(?:한|두|세|네|다섯|여섯|일곱|여덟|아홉|열)(?=\s*(?:번|차례|달|명|배|시간|주일|사람|곳))|말일|[일이삼사오육칠팔구십백천만억]{2,}(?=\s?원)|[일이삼사오육칠팔구십]+(?=개월|할|퍼센트)/g;
+/** 달라진 글에 든 숫자들 */
+const digits = (paras) => paras.flatMap((para) => {
+  const text = textOf([para]);
+  const spots = [];
+  para.reduce((at, run) => { if (run.on) spots.push([at, at + run.text.length]); return at + run.text.length; }, 0);
+  const head = text.match(HEAD)?.[0].length ?? 0;
+  return [...text.matchAll(AMOUNT)].filter(({ index, 0: word }) => index >= head && spots.some(([s, t]) => index < t && index + word.length > s)).map(([word]) => word);
+}).join('/');
 
 /** 문단이 통째로 바뀐 토막: 닮은 것끼리 짝지음. 안 닮은 것은 빠진 것과 새로 든 것으로 */
 function pairUp(A, B, e, mark) {
-  const cut = (side, from, to) => { const out = []; let at = from; for (let k = from + 1; k <= to; k += 1) if (side.ends.has(k)) { out.push({ to: k, text: String.fromCharCode(...side.codes.subarray(at, Math.min(k, at + 3000))) }); at = k; } return out; };
+  const cut = (side, from, to) => { const out = []; let at = from; for (let k = from + 1; k <= to; k += 1) if (side.ends.has(k)) { out.push({ to: k, text: side.paras[side.para[at]].slice(side.spot[at], side.spot[k - 1] + 1).slice(0, 3000) }); at = k; } return out; };
   const [olds, news] = [cut(A, e.a0, e.a1), cut(B, e.b0, e.b1)];
   let [i, j] = [e.a0, e.b0];
   for (const [x, y] of pairs(olds.map(({ text }) => text), news.map(({ text }) => text))) {
@@ -111,6 +124,10 @@ const SHORT = 15;
 /** 짝지어 견줄 만한 두 문단인가. 표의 칸처럼 짧은 글은 안 닮아도 같은 자리면 바뀐 것으로 */
 function nearness(a, b, alone) {
   const s = alike(flat(a), flat(b));
+  if (a.includes(CELL) && b.includes(CELL)) { // 표의 줄은 첫 칸(항목 이름)이 닮아야
+    const [x, y] = [a, b].map((text) => flat(text.split(CELL)[0]));
+    return x === y || alike(x, y) > 0.5 ? Math.max(s, 0.3) : s > 0.6 ? s : 0;
+  }
   if (s > 0.3) return s;
   const [p, q] = [headOf(a), headOf(b)];
   return (p && p === q) || (alone && Math.min(a.length, b.length) < SHORT) ? Math.max(s, 0.1) : 0;
@@ -136,6 +153,7 @@ function pairs(olds, news) {
 function split(row, option) {
   if (row.kind !== 'change') return [row];
   const [olds, news] = [row.old, row.now].map((paras) => paras.map((para) => textOf([para])));
+  if ([olds, news].some((side) => side.length === 1 && side[0].includes(CELL))) return [row]; // 한쪽만 표의 줄이 칸마다 풀린 것
   const list = pairs(olds, news);
   const kept = (para) => para.reduce((n, { text, on }) => n + (on ? 0 : flat(text).length), 0) / Math.max(1, flat(textOf([para])).length);
   const stray = list.filter(([x, y]) => x < 0 || y < 0);
@@ -146,7 +164,7 @@ function split(row, option) {
     return compare([olds[x]], [news[y]], { ...option, inner: true }).rows;
   });
 }
-const whole = (kind, text) => ({ kind, old: kind === 'cut' ? [[{ text, on: true }]] : [], now: kind === 'add' ? [[{ text, on: true }]] : [], numbers: /\d/.test(text) });
+const whole = (kind, text) => { const paras = [[{ text, on: true, e: 0 }]]; return { kind, old: kind === 'cut' ? paras : [], now: kind === 'add' ? paras : [], numbers: digits(paras) !== '' }; };
 /** 두 글이 닮은 정도 (두 글자씩 겹치는 몫) */
 export function alike(a, b) {
   if (a === b) return 1;
@@ -157,7 +175,7 @@ export function alike(a, b) {
   return (2 * hit) / Math.max(1, a.length + b.length - 2);
 }
 
-/** 글자 from~to 를 문단마다 [{ text, on }] 로 */
+/** 글자 from~to 를 문단마다 [{ text, on, e }] 로. 상대 문서에만 있는 글의 자리에서도 나눔 (엮을 때 제자리에 놓게) */
 function parts(side, from, to, marks) {
   const out = [];
   for (let i = from; i < to;) {
@@ -169,13 +187,14 @@ function parts(side, from, to, marks) {
     const last = end < side.para.length && side.para[end] === p ? side.spot[end] : text.length;
     const row = [];
     let at = first;
-    const put = (until, on) => { if (until > at) row.push({ text: text.slice(at, until), on }); at = until; };
-    for (const [m0, m1] of marks) {
+    let e = 0;
+    const put = (until, on) => { if (until > at) { row.push({ text: text.slice(at, until), on, e }); at = until; } };
+    marks.forEach(([m0, m1], k) => {
       const [s, t] = [Math.max(m0, i), Math.min(m1, end)];
-      if (s >= t) continue;
-      put(side.spot[s], false);
-      put(side.spot[t - 1] + 1, true);
-    }
+      if (s < t || (m0 === m1 && m0 > i && m0 < end)) put(side.spot[s], false);
+      if (s < t) { e = k; put(side.spot[t - 1] + 1, true); }
+      if (m1 < end || (s < t && m1 === end)) e = k + 1;
+    });
     put(last, false);
     out.push(row);
     i = end;
@@ -217,13 +236,45 @@ export const headOf = (text) => text.match(HEAD)?.[1].replace(/\s+/g, ' ') ?? ''
 const onlyHead = ({ old, now }) => [old, now].every((paras) => paras.every((para) => para.every(({ text, on }, i) => !on || (i < 2 && headOf(textOf([para])).includes(text.trim())))));
 const BIG = /^(제\s*\d+\s*[편장절관조]|부\s*칙|별\s*[표지])/;
 const NUMBER = /^(\d|[IVXⅠ-Ⅻ])/;
+const TITLE = 30; // '3. 결과' 처럼 제목으로 볼 만한 길이
 /** 줄마다 어느 조에 있는지. 조가 없는 문서는 '3.' 같은 번호로 */
 function labels(rows) {
   const last = { old: '', now: '' };
-  const step = (row, side, pattern) => { for (const para of row[side]) { const head = headOf(textOf([para])); if (pattern.test(head) && !(row.kind === 'move' && row.from)) last[side] = head; } };
+  const step = (row, side, pattern) => { for (const para of row[side]) { const head = headOf(textOf([para])); if (pattern.test(head) && !(row.kind === 'move' && row.from)) last[side] = pattern === NUMBER ? titled(textOf([para]).trim(), head) : head; } };
+  const titled = (text, head) => (text.length <= TITLE && !text.includes(CELL) && !/[.다]$/.test(text) ? text : head);
   const jo = rows.some((row) => row.now.concat(row.old).some((para) => BIG.test(headOf(textOf([para])))));
   for (const row of rows) {
     for (const side of ['old', 'now']) step(row, side, jo ? BIG : NUMBER);
     row.label = row.now.length ? last.now : last.old;
   }
+}
+/** 같은 조에서 잇달아 새로 들어온(빠진) 문단은 한 줄로 */
+function joinSame(rows) {
+  for (let i = rows.length - 1; i > 0; i -= 1) {
+    const [row, next] = [rows[i - 1], rows[i]];
+    if (row.kind !== next.kind || !['add', 'cut'].includes(row.kind) || !row.label || row.label !== next.label) continue;
+    Object.assign(row, { old: [...row.old, ...next.old], now: [...row.now, ...next.now], numbers: row.numbers || next.numbers });
+    rows.splice(i, 1);
+  }
+}
+
+/** 바뀐 줄의 옛 글과 새 글을 한 글로 엮음 → 새 글의 문단마다 [{ text, side: same|old|now }] */
+export function weave(old, now) {
+  const gone = [];
+  old.forEach((para, p) => para.forEach(({ text, on, e }) => {
+    if (!on) return;
+    const last = gone.at(-1);
+    if (last?.e === e) last.text += (last.p === p ? '' : '\n') + text; else gone.push({ text, e, p });
+    gone.at(-1).p = p;
+  }));
+  const out = now.map((para) => para.flatMap(({ text, on, e }) => {
+    const mine = [];
+    while (gone.length && gone[0].e < e) mine.push({ text: gone.shift().text, side: 'old' });
+    if (!on) return [...mine, { text, side: 'same' }];
+    const [olds, news] = [gone[0]?.e === e ? gone.shift().text.split(CELL) : [], text.split(CELL)];
+    if (olds.length !== news.length) return [...mine, ...(olds.length ? [{ text: olds.join(CELL), side: 'old' }] : []), { text, side: 'now' }];
+    return [...mine, ...news.flatMap((one, i) => [...(i ? [{ text: CELL, side: 'same' }] : []), { text: olds[i], side: 'old' }, { text: one, side: 'now' }]).filter((run) => run.text)]; // 표의 칸마다
+  }));
+  out.at(-1).push(...gone.map(({ text }) => ({ text, side: 'old' })));
+  return out;
 }

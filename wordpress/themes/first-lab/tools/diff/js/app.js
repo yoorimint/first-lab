@@ -5,9 +5,9 @@ import { askOptions, askPassword, busy, progress, reason, setupUi, showResult, t
 import { drawPage, toPdf } from '../../hwp/js/convert.js';
 import { blankHwp, newHwpFile } from '../../hwp/js/engine.js';
 import { ACCEPT, readDoc, readPaste } from './read.js';
-import { compare } from './rows.js';
+import { compare, shown } from './rows.js';
 import { NOW, OLD } from './sample.js';
-import { fillHwp, inTable, KIND, STYLES, toSheet, toTable, toText, toTracked, toWordTable } from './table.js';
+import { fillHwp, inTable, KIND, STYLES, summary, toSheet, toTable, toText, toTracked, toWordTable } from './table.js';
 
 const $ = (id) => document.getElementById(id);
 const root = document.querySelector('.pt');
@@ -15,7 +15,7 @@ const make = (tag, props = {}, ...kids) => { const el = Object.assign(document.c
 const SIDES = ['old', 'now'];
 const HINT = matchMedia('(pointer: coarse)').matches ? '눌러서 파일 고르기' : '누르거나 끌어다 놓기';
 
-const docs = { old: null, now: null }; // { name, kind, paras, note }
+const docs = { old: null, now: null }; // { name, kind, paras, note, mark }
 let found = null; // compare() 의 결과
 let show = 'diff'; // diff | number | all
 let marked = -1; // '다음 달라진 곳'으로 와 있는 줄
@@ -30,13 +30,17 @@ function slots() {
 const say = (text = '') => { $('why').textContent = text; $('why').hidden = !text; };
 let asking = 'old'; // 파일 창을 연 칸
 
-/** 한꺼번에 둘을 넣으면 먼저 저장한 것이 고치기 전 */
+/** 이름으로 본 앞뒤: '초안'은 앞, '최종'은 뒤 */
+const LATER = /수정|최종|개정|변경|고친|새로운|신규|final|new|after|v[2-9]/i;
+const EARLIER = /현행|기존|초안|초고|원본|옛|구버전|before|old|draft|v1/i;
+const turn = ({ name }) => LATER.test(name.normalize('NFC')) - EARLIER.test(name.normalize('NFC'));
+/** 한꺼번에 둘을 넣으면 이름을 보고, 모르면 먼저 저장한 것이 고치기 전 */
 async function take(files, side) {
   say();
   let list = [...files];
   if (!list.length) return;
   if (list.length > 2) { say('문서를 두 개까지만 넣어 주세요.'); return; }
-  if (list.length === 2) list.sort((a, b) => a.lastModified - b.lastModified);
+  if (list.length === 2) list.sort((a, b) => turn(a) - turn(b) || a.lastModified - b.lastModified);
   const places = list.length === 2 ? SIDES : [side];
   const failed = [];
   await busy('문서를 읽는 중', async () => {
@@ -48,7 +52,7 @@ async function take(files, side) {
   slots();
   if (failed.length) { say(failed.join('\n')); return; }
   go();
-  if (list.length === 2 && found) toast(`먼저 저장한 '${docs.old.name}'을 고치기 전으로 놓았어요`);
+  if (list.length === 2 && found) toast(`'${docs.old.name}' 문서를 고치기 전으로 놓았어요`);
 }
 function go() {
   if (!docs.old || !docs.now) return;
@@ -94,9 +98,7 @@ const picked = () => found.rows.filter((row) => row.kind === 'same' || row.from 
 function draw() {
   const list = found.rows.filter(wanted);
   const numbers = list.filter((row) => row.numbers);
-  const by = (kind) => list.filter((row) => row.kind === kind).length;
-  const parts = [['change', '고친 곳'], ['add', '새로 넣은 곳'], ['cut', '뺀 곳'], ['move', '자리 옮긴 곳']].filter(([kind]) => by(kind)).map(([kind, text]) => `${text} ${by(kind)}`);
-  $('sum').textContent = parts.length ? parts.join(', ') : '두 문서의 글이 똑같아요.';
+  $('sum').textContent = summary(list) || '두 문서의 글이 똑같아요.';
   for (const b of $('show').children) {
     b.setAttribute('aria-pressed', b.dataset.show === show);
     const n = { diff: list.length, number: numbers.length }[b.dataset.show];
@@ -104,7 +106,7 @@ function draw() {
     b.hidden = b.dataset.show === 'number' && !n;
   }
   $('next').hidden = show !== 'all' || !list.length;
-  $('save').hidden = !list.length;
+  $('save').hidden = $('words').hidden = !list.length;
   const rows = show === 'all' ? found.rows.filter((row) => !row.from) : show === 'number' ? numbers : list;
   $('list').replaceChildren(...rows.map(line));
   if (!rows.length) $('list').append(make('li', { className: 'is-same' }, nothing()));
@@ -112,28 +114,28 @@ function draw() {
 /** 글이 똑같을 때: 띄어쓰기만 다른지도 알려 줌 */
 function nothing() {
   const box = make('div', { className: 'df-none' }, '글꼴, 그림, 표 모양이 바뀐 것은 찾지 않아요.');
-  if (found.rows.some(({ off, renumbered }) => off || renumbered)) box.prepend('표에서 뺀 곳만 남았어요. ');
+  if (found.rows.some(({ off, renumbered }) => off || renumbered)) box.prepend('저장에서 뺀 곳만 남았어요. ');
   else if (!$('spaces').checked && compare(docs.old.paras, docs.now.paras, { ...option(), spaces: true }).rows.some(({ kind }) => kind !== 'same')) {
     box.prepend('띄어쓰기는 다른 곳이 있어요. ');
     box.append(' ', make('button', { type: 'button', textContent: '띄어쓰기도 비교하기', onclick() { $('spaces').checked = true; run(); } }));
   }
   return box;
 }
-const paraOf = (para) => make('p', {}, ...para.map(({ text, on }) => (on ? make('mark', { textContent: text }) : text)));
+const paraOf = (para) => make('p', {}, ...para.map(({ text, on }) => (on ? make('mark', { textContent: shown(text) }) : shown(text))));
 function line(row) {
   if (row.kind === 'same' || !wanted(row)) return make('li', { className: 'is-same' }, ...row.now.map(paraOf));
   const side = (name, title, paras) => make('div', { className: `df-${name}` }, make('small', { textContent: title }), ...(paras.length ? paras.map(paraOf) : [make('p', { className: 'is-none', textContent: name === 'old' ? '없던 글이에요' : '빠졌어요' })]));
-  const out = make('button', { type: 'button', textContent: '표에서 빼기', onclick() { leave(row); } });
+  const out = make('button', { type: 'button', textContent: '저장에서 빼기', onclick() { leave(row); } });
   const el = make('li', { className: `is-${row.kind}` }, make('div', { className: 'df-top' }, ...(row.label ? [make('b', { textContent: row.label })] : []), make('i', { textContent: KIND[row.kind] }), ...(row.renumbered ? [make('i', { textContent: '번호만 바뀜' })] : []), out), make('div', { className: 'df-two' }, side('old', STYLES.plain[0], row.old), side('now', STYLES.plain[1], row.now)));
   row.el = el;
   return el;
 }
-let left = null; // 방금 표에서 뺀 줄
+let left = null; // 방금 저장에서 뺀 줄
 function leave(row, off = true) {
   left = row;
   row.off = off;
   draw();
-  if (off) toast('표에서 뺐어요', true);
+  if (off) toast('저장할 것에서 뺐어요', true);
 }
 function next() {
   const list = found.rows.filter(wanted);
@@ -144,28 +146,41 @@ function next() {
 }
 
 /* ---------- 저장 ---------- */
-const FORMS = [['hwp', '한글 (HWP)'], ['hwpx', '한글 (HWPX)'], ['docx', '워드 (DOCX)'], ['pdf', 'PDF'], ['xlsx', '엑셀 (XLSX)'], ['text', '메일·카톡에 붙일 글'], ['track', '문서 전체에 고친 곳 표시 (워드 변경 내용 추적)']];
+const FORMS = [['hwp', '신구대조표, 한글 (HWP)'], ['hwpx', '신구대조표, 한글 (HWPX)'], ['docx', '신구대조표, 워드 (DOCX)'], ['pdf', '신구대조표, PDF'], ['xlsx', '신구대조표, 엑셀 (XLSX)']];
+const track = () => ['track', docs.now.mark ? '고친 뒤 워드 문서에 고친 곳 표시 (변경 내용 추적)' : '문서 전체에 고친 곳 표시 (워드 변경 내용 추적, 글만)'];
+const TITLES = { plain: '신구대조표', law: '신구조문대비표' };
 const TYPES = { hwp: 'application/x-hwp', hwpx: 'application/hwp+zip', docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', xlsx: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' };
 const isTable = ({ form }) => ['hwp', 'hwpx', 'docx', 'pdf'].includes(form);
+const styleOf = (v) => (isTable(v) ? v.style : 'plain');
 let last = null; // 저번에 고른 것
 function askSave() {
   askOptions({
-    name: '대조표 만들기',
+    name: '저장하기',
     button: '만들기',
     fields: [
-      { name: 'form', label: '무엇으로 만들까요?', type: 'radio', options: FORMS, start: last?.form ?? (['docx', 'pdf'].includes(docs.now.kind) ? docs.now.kind : 'hwp') },
+      { name: 'form', label: '무엇으로 만들까요?', type: 'radio', options: [...FORMS, track()], start: last?.form ?? (['docx', 'pdf'].includes(docs.now.kind) ? docs.now.kind : 'hwp') },
       { name: 'style', label: '표 모양', type: 'radio', options: [['plain', '고치기 전 | 고친 뒤'], ['law', '현행 | 개정안 (관공서 모양. 같은 글은 줄표로)']], start: last?.style ?? 'plain', when: isTable },
-      { name: 'title', label: '제목', type: 'text', start: last?.title ?? '신구대조표', when: (v) => v.form !== 'track' },
+      ...Object.keys(TITLES).map((style) => ({ name: style, label: '제목', type: 'text', start: last?.[style] ?? TITLES[style], when: (v) => v.form !== 'track' && styleOf(v) === style })),
     ],
-  }, (v) => { last = v; busy('대조표를 만드는 중', async () => showResult(await build(v))); });
+  }, (v) => { last = v; busy('파일을 만드는 중', async () => showResult(await build(v))); });
 }
-async function build({ form, style, title: typed }) {
-  const title = typed.trim() || '신구대조표';
-  const table = toTable(picked(), { style: isTable({ form }) ? style : 'plain' });
-  const name = `${docs.now.name}_${form === 'track' ? '고친곳표시' : title}`.replace(/[\\/:*?"<>|\s]+/g, '_');
+const nameOf = (tail) => `${docs.now.name}_${tail}`.replace(/[\\/:*?"<>|\s]+/g, '_');
+/** 메일·카톡에 붙일 글 */
+function askWords() {
+  const text = toText(toTable(picked()), `${docs.old.name} → ${docs.now.name}`);
+  showResult([{ name: `${nameOf('달라진곳')}.txt`, blob: new Blob(['\ufeff', text], { type: 'text/plain' }), text, note: `${text.length.toLocaleString()}자`, words: { title: '복사해서 붙여 넣으세요' } }]);
+}
+async function build(v) {
+  const { form } = v;
+  const style = styleOf(v);
+  const title = v[style].trim() || TITLES[style];
+  const table = toTable(picked(), { style });
+  const name = nameOf(form === 'track' ? '고친곳표시' : title);
   const file = (data, end, more) => [{ name: `${name}.${end}`, blob: data instanceof Blob ? data : new Blob([data], { type: TYPES[end] }), ...more }];
-  if (form === 'text') { const text = toText(table, title); return file(new Blob(['\ufeff', text], { type: 'text/plain' }), 'txt', { text }); }
-  if (form === 'track') return file(await docxFile(toTracked(found.rows, esc)), 'docx');
+  if (form === 'track') {
+    const marked = await docs.now.mark?.(found.rows);
+    return file(marked ?? await docxFile(toTracked(found.rows, esc)), 'docx', docs.now.mark && !marked ? { note: '원래 모양에는 얹지 못해서 글만 담았어요' } : {});
+  }
   if (form === 'docx') return file(await docxFile(toWordTable(table, title, esc)), 'docx');
   if (form === 'xlsx') return file(await xlsx([{ name: '대조표', rows: toSheet(table, title), plain: true }]), 'xlsx');
   const doc = await blankHwp(title + toText(table, ''), (r) => progress(r, '한글 파일 만드는 부품을 받는 중'));
@@ -216,5 +231,6 @@ $('swap').addEventListener('click', () => { [docs.old, docs.now] = [docs.now, do
 $('other').addEventListener('click', reset);
 $('next').addEventListener('click', next);
 $('save').addEventListener('click', askSave);
+$('words').addEventListener('click', askWords);
 slots();
 root.classList.add('is-ready');

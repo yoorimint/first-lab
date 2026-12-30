@@ -1,5 +1,5 @@
-// 문서 비교 도구를 실제 브라우저로 모두 눌러 봄: LC_ALL=C.UTF-8 node automation/diff_walk.cjs <주소> <둘 폴더> [pairs|view|save|odd|phone]
-// 시험 파일은 처음 한 번 만듦 (automation/diff_files.py). pairs: 형식 × 형식, view: 볼 곳 × 비교 방법, save: 저장 종류 × 표 모양 × 문서(다시 읽어 글이 맞는지), odd: 드문 파일
+// 문서 비교 도구를 실제 브라우저로 모두 눌러 봄: LC_ALL=C.UTF-8 node automation/diff_walk.cjs <주소> <둘 폴더> [pairs|view|save|table|odd|phone]
+// 시험 파일은 처음 한 번 만듦 (automation/diff_files.py). pairs: 형식 × 형식, view: 볼 곳 × 비교 방법, save: 저장 종류 × 표 모양 × 문서(다시 읽어 글이 맞는지), table: 표의 줄, odd: 드문 파일
 const { execFileSync } = require('node:child_process');
 const fs = require('node:fs');
 const path = require('node:path');
@@ -21,12 +21,15 @@ function rules() {
   const now = old.flatMap((line, i) => (i === 21 ? [] : i === 41 ? [line, '② 대장을 잃어버리면 새로 만든다.'] : i % 30 === 0 && i ? [line.replace(/(\d+)년/, (_, n) => `${Number(n) + 1}년`)] : [line]));
   return { old, now };
 }
+/** 표가 든 규칙 (탭이 든 줄이 표의 줄) */
+const LEAVE = ['경조사 휴가 규칙', '제1조(휴가) 휴가는 다음 표와 같다.', '구분\t일수\t급여', '본인 결혼\t5일\t유급', '배우자 출산\t10일\t유급', '부모 사망\t5일\t유급', '조부모 사망\t3일\t무급', '제2조(신청) 휴가를 쓰려면 사흘 전에 신청서를 낸다.', '제3조(시행) 이 규칙은 2026년 1월 1일부터 시행한다.'];
+const LEAVE_NOW = LEAVE.flatMap((line) => (/^배우자/.test(line) ? ['배우자 출산\t20일\t유급'] : /^조부모/.test(line) ? [] : /^부모/.test(line) ? [line, '형제 결혼\t1일\t무급'] : [line.replace('사흘 전에 ', '').replace('2026년', '2027년')]));
 async function prepare(page) {
   if (!fs.existsSync(at('계약_old.txt'))) {
     fs.mkdirSync(dir, { recursive: true });
     const { OLD, NOW } = await import(path.join(TOOLS, 'diff/js/sample.js'));
     const { old, now } = rules();
-    for (const [name, text] of Object.entries({ 계약_old: OLD, 계약_new: NOW, 규정_old: old.join('\n'), 규정_new: now.join('\n') })) fs.writeFileSync(at(`${name}.txt`), text);
+    for (const [name, text] of Object.entries({ 계약_old: OLD, 계약_new: NOW, 규정_old: old.join('\n'), 규정_new: now.join('\n'), 휴가_old: LEAVE.join('\n'), 휴가_new: LEAVE_NOW.join('\n') })) fs.writeFileSync(at(`${name}.txt`), text);
   }
   if (!fs.existsSync(at('확장자없음'))) execFileSync('python3', ['-I', path.join(__dirname, 'diff_files.py'), path.resolve(dir)]);
   for (const name of fs.readdirSync(dir).filter((one) => /_(old|new)\.txt$/.test(one))) {
@@ -36,7 +39,18 @@ async function prepare(page) {
       const { blankHwp } = await import(`${base}hwp/js/engine.js`);
       const doc = await blankHwp('');
       doc.beginBatch();
-      lines.forEach((line, i) => { if (i) doc.insertParagraph(0, i); doc.insertText(0, i, 0, line); });
+      let at = 0;
+      for (let i = 0; i < lines.length;) {
+        if (i) doc.insertParagraph(0, at);
+        const rows = [];
+        while (lines[i + rows.length]?.includes('\t')) rows.push(lines[i + rows.length].split('\t'));
+        if (rows.length) {
+          const { paraIdx } = JSON.parse(doc.createTableEx(JSON.stringify({ sectionIdx: 0, paraIdx: at, charOffset: 0, rowCount: rows.length, colCount: rows[0].length, treatAsChar: false })));
+          rows.flat().forEach((text, k) => doc.insertTextInCell(0, paraIdx, 0, k, 0, 0, text));
+          at = doc.getParagraphCount(0);
+        } else { doc.insertText(0, at, 0, lines[i]); at += 1; }
+        i += rows.length || 1;
+      }
       doc.endBatch();
       return [doc.exportHwp(), doc.exportHwpx()].map((bytes) => { let out = ''; for (const b of bytes) out += String.fromCharCode(b); return btoa(out); });
     }, read(name).split('\n'));
@@ -103,7 +117,7 @@ const PARTS = {
     check('다음 달라진 곳', await page.evaluate(() => { const r = document.querySelector('.is-now').getBoundingClientRect(); return r.top >= 0 && r.top < innerHeight - 80; }));
     await page.click('[data-show="diff"]');
     await page.click('#list li button');
-    check('표에서 빼기', (await rowsOf(page)).length === total - 1);
+    check('저장에서 빼기', (await rowsOf(page)).length === total - 1);
     await page.click('#toast button');
     check('빼기 되돌리기', (await rowsOf(page)).length === total);
     await page.click('.df-how summary');
@@ -133,23 +147,23 @@ const PARTS = {
   },
   async save(page) {
     const inside = (file, name) => execFileSync('unzip', ['-p', file, name], { maxBuffer: 1e9 }).toString();
+    const count = (xml, tag) => xml.split(tag).length - 1;
     const words = (xml) => xml.replace(/<\/(w:p|row)>/g, '\n').replace(/<[^>]+>/g, '').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&amp;/g, '&');
-    for (const [name, from, to] of [['계약', 'txt', 'txt'], ['규정', 'pdf', 'hwp'], ['근기', 'hwpx', 'docx'], ['남녀', 'docx', 'pdf']]) {
+    for (const [name, from, to] of [['계약', 'txt', 'txt'], ['휴가', 'hwp', 'docx'], ['휴가', 'docx', 'hwpx'], ['규정', 'pdf', 'hwp'], ['근기', 'hwpx', 'docx'], ['남녀', 'docx', 'pdf']]) {
       if (!fs.existsSync(at(`${name}_old.${from}`))) continue;
       const [old, now] = ['old', 'new'].map((side) => bare(read(`${name}_${side}.txt`)));
       for (const form of ['hwp', 'hwpx', 'docx', 'pdf', 'xlsx', 'text', 'track']) {
         for (const style of ['hwp', 'hwpx', 'docx', 'pdf'].includes(form) ? ['plain', 'law'] : ['']) {
           await both(page, `${name}_old.${from}`, `${name}_new.${to}`);
           const rows = await page.$$eval('#list li:not(.is-same)', (list) => list.map((el) => ['old', 'now'].map((side) => [...el.querySelectorAll(`.df-${side} p:not(.is-none)`)].map((p) => p.textContent).join('\n'))));
-          await page.click('#save');
-          await page.check(`[name="form"][value="${form}"]`);
+          if (form !== 'text') { await page.click('#save'); await page.check(`[name="form"][value="${form}"]`); }
           if (style) await page.check(`[name="style"][value="${style}"]`);
           const start = Date.now();
-          const file = await (await download(page, () => page.click('#askGo'), 180000)).path();
+          const file = await (await download(page, () => page.click(form === 'text' ? '#words' : '#askGo'), 180000)).path();
           const label = `${name} ${form} ${style}`;
           await page.click('#doneClose');
           let got;
-          if (form.startsWith('hwp')) got = await page.evaluate(async (data) => { const base = document.querySelector('script[src*="diff/js/app"]').src.replace(/diff\/js.*/, ''); const { readHwp } = await import(`${base}hwp/js/engine.js`); return readHwp(Uint8Array.from(atob(data), (c) => c.charCodeAt(0))); }, fs.readFileSync(file).toString('base64'));
+          if (form.startsWith('hwp')) got = await page.evaluate(async (data) => { const base = document.querySelector('script[src*="diff/js/app"]').src.replace(/diff\/js.*/, ''); const { readHwp } = await import(`${base}hwp/js/engine.js`); return (await readHwp(Uint8Array.from(atob(data), (c) => c.charCodeAt(0)))).text; }, fs.readFileSync(file).toString('base64'));
           else if (form === 'pdf') got = execFileSync('pdftotext', ['-raw', file, '-'], { maxBuffer: 1e9 }).toString();
           else if (form === 'docx') got = words(inside(file, 'word/document.xml'));
           else if (form === 'xlsx') got = words(inside(file, 'xl/worksheets/sheet1.xml'));
@@ -157,16 +171,24 @@ const PARTS = {
           else {
             const xml = inside(file, 'word/document.xml');
             const [accepted, refused] = [xml.replace(/<w:del [\s\S]*?<\/w:del>/g, ''), xml.replace(/<w:ins [\s\S]*?<\/w:ins>/g, '')].map((x) => bare(words(x)));
+            if (to === 'docx') check(`${label} 원래 모양 그대로`, count(xml, '<w:tbl>') === count(inside(at(`${name}_new.docx`), 'word/document.xml'), '<w:tbl>') && count(xml, '<w:b/>') > 0);
             check(`${label} 모두 받아들이면 새 문서`, accepted === now, `${accepted.length} ${now.length}`);
             check(`${label} 모두 되돌리면 옛 문서`, form && [...refused].sort().join('') === [...old].sort().join(''), `${refused.length} ${old.length}`);
             continue;
           }
           const flat = bare(got);
           const lost = rows.flatMap(([a, b]) => (style === 'law' ? [a] : [a, b])).filter((part) => part && !part.split('\n').every((line) => flat.includes(bare(line)))); // 관공서 모양의 새 글은 줄표로 줄어듦
-          check(label, !lost.length && flat.includes('신구대조표'), `${rows.length}줄 ${((Date.now() - start) / 1000).toFixed(1)}초 ${lost.length ? `빠진 글: ${lost[0].slice(0, 80)}` : ''}`);
+          check(label, !lost.length && flat.includes({ law: '신구조문대비표' }[style] ?? (form === 'text' ? '→' : '신구대조표')), `${rows.length}줄 ${((Date.now() - start) / 1000).toFixed(1)}초 ${lost.length ? `빠진 글: ${lost[0].slice(0, 80)}` : ''}`);
           if (style === 'law') check(`${label} 관공서 모양`, ['현행', '개정안', '-----', '<신설>'].every((word) => flat.includes(word)));
         }
       }
+    }
+  },
+  async table(page) {
+    for (const [one, two] of [['hwp', 'docx'], ['docx', 'hwpx'], ['pdf', 'hwp'], ['docx', 'pdf'], ['pptx', 'docx']]) {
+      await both(page, `휴가_old.${one}`, `휴가_new.${two}`);
+      const list = await rowsOf(page);
+      check(`표는 줄째로 ${one}→${two}`, list.some((t) => /배우자 출산 \| 10일 \| 유급.*배우자 출산 \| 20일 \| 유급/.test(t)) && list.some((t) => /형제 결혼 \| 1일/.test(t)) && list.some((t) => /조부모 사망[ |\t]+3일/.test(t)), list.join(' / ').slice(0, 400));
     }
   },
   async odd(page) {

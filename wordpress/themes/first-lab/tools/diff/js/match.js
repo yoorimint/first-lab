@@ -1,6 +1,10 @@
 // 두 글에서 달라진 곳 찾기. 띄어쓰기와 줄바꿈은 빼고 글자끼리 견주어서, 한글·워드·PDF 처럼 줄이 다르게 나뉜 문서끼리도 됨. 화면 없이 검사할 수 있는 계산만
 const LOOSE = { '“': '"', '”': '"', '„': '"', '‟': '"', '″': '"', '‘': "'", '’': "'", '‚': "'", '′': "'", '`': "'", '‐': '-', '‑': '-', '‒': '-', '–': '-', '—': '-', '−': '-', '─': '-', 'ㆍ': '·', '・': '·', '‧': '·', '･': '·', '•': '·', '∙': '·', '⋅': '·', '〜': '~', '∼': '~', '～': '~' };
+/** 표의 칸 사이. 띄어쓰기처럼 견줄 때는 빠지고, 보여 줄 때만 ' | ' 로 */
+export const CELL = '\u001f';
 const MARK = /[\p{P}\p{S}]/u;
+/** 견주지 않는 글자 */
+export const BLANK = /[\s\u001f\u200b-\u200d\ufeff\u00ad]/;
 
 /**
  * paras: [글, …] → 견줄 글자만 모은 것 { codes, home: 글자마다 [몇째 문단, 문단 안 자리], ends: 문단이 끝나는 자리들 }
@@ -11,7 +15,7 @@ export function lay(paras, { marks = true, cases = true } = {}) {
   paras.forEach((text, p) => {
     for (let i = 0; i < text.length; i += 1) {
       let c = text[i];
-      if (/\s|[\u200b-\u200d\ufeff\u00ad]/.test(c)) continue;
+      if (BLANK.test(c)) continue;
       c = LOOSE[c] ?? (c >= '！' && c <= '～' ? String.fromCharCode(c.charCodeAt(0) - 0xfee0) : c);
       if (!marks && MARK.test(c)) continue;
       if (!cases) c = c.toLowerCase()[0];
@@ -175,7 +179,7 @@ function slide(A, B, e, before, after) {
 export function gapAt({ para, spot, paras }, at) {
   if (at <= 0 || at >= para.length || para[at] !== para[at - 1]) return true;
   const text = paras[para[at]];
-  return /\s/.test(text.slice(spot[at - 1] + 1, spot[at])) || /[([{「『《<（［]/.test(text[spot[at]]) || /[)\]}」』》>）］]/.test(text[spot[at - 1]]);
+  return /[\s\u001f]/.test(text.slice(spot[at - 1] + 1, spot[at])) || /[([{「『《<（［]/.test(text[spot[at]]) || /[)\]}」』》>）］]/.test(text[spot[at - 1]]);
 }
 const REACH = 14; // 띄어쓰기 없이 이어진 글이면 이보다 멀리는 안 넓힘
 /** '계약자[는→가]' 를 '계약자는 → 계약자가' 로 */

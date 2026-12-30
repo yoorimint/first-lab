@@ -59,12 +59,11 @@ async function opener(bytes, progress) {
   };
 }
 
-/** 화면에 그리지 않고 글만 */
+/** 화면에 그리지 않고 글만. hwpx(): 표의 칸까지 볼 수 있게 HWPX 로 옮긴 것 */
 export async function readHwp(bytes, progress) {
-  const doc = (await opener(bytes, progress))();
-  const text = plainText(doc);
-  doc.free();
-  return text;
+  const open = await opener(bytes, progress);
+  const using = (read) => { const doc = open(); try { return read(doc); } finally { doc.free(); } };
+  return { text: using(plainText), hwpx: () => using((doc) => doc.exportHwpx()) };
 }
 
 /** 새 한글 문서. text: 곧 채울 글 (글꼴을 미리 받아야 줄 폭이 맞음) */

@@ -5,9 +5,9 @@ import { toLines, toRuns } from '../../pdf/js/text.js';
 import { NeedPassword, openPdf, tick } from '../../pdf/js/view.js';
 import { readHwp } from '../../hwp/js/engine.js';
 import { inOrder, openPackage } from '../../translate/js/office.js';
-import { fromPages, numberText, plain, tidy } from './paras.js';
+import { fromPages, joinCells, plain, rowText, tidy } from './paras.js';
+import { openWord } from './word.js';
 
-const W = 'http://schemas.openxmlformats.org/wordprocessingml/2006/main';
 const A = 'http://schemas.openxmlformats.org/drawingml/2006/main';
 export const ACCEPT = '.hwp,.hwpx,.docx,.docm,.dotx,.pdf,.pptx,.ppsx,.txt,.md,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/vnd.openxmlformats-officedocument.presentationml.presentation,text/plain';
 
@@ -52,83 +52,31 @@ const READ = {
     if (raw === null) throw new Error('글이 든 파일이 아니에요. 한글, 워드, PDF 파일을 골라 주세요');
     return { paras: plain(raw) };
   },
-  hwp: async (bytes, { progress }) => ({ paras: plain(await readHwp(bytes, (r) => progress(r, '한글 파일 여는 부품을 받는 중'))) }),
-  docx: readWord,
+  hwp: readHangul,
+  docx: openWord,
   pptx: readSlides,
   pdf: readPdf,
 };
 
-/* ---------- 워드 ---------- */
-const kids = (el, name) => [...el?.children ?? []].filter((c) => c.localName === name && c.namespaceURI === W);
-const val = (el, name) => kids(el, name)[0]?.getAttributeNS(W, 'val');
-const SKIP = new Set(['del', 'moveFrom', 'Fallback', 'pPr', 'rPr', 'instrText', 'delText']); // 지운 것으로 표시된 글, 화면에 안 나오는 것
-/** 문단 하나의 글 (안에 든 글상자의 문단은 따로) */
-function wordText(node, ns = W) {
-  let out = '';
-  for (const el of node.children) {
-    if (SKIP.has(el.localName) || (el.localName === 'p' && el.namespaceURI === ns)) continue;
-    if (el.localName === 't') out += el.textContent;
-    else if (el.localName === 'tab') out += '\t';
-    else if (el.localName === 'br' || el.localName === 'cr') out += '\n';
-    else if (el.localName === 'noBreakHyphen') out += '-';
-    else out += wordText(el, ns);
-  }
-  return out;
-}
-const hidden = (el) => { for (let up = el.parentElement; up; up = up.parentElement) if (['Fallback', 'del', 'moveFrom'].includes(up.localName)) return true; return false; };
-
-async function readWord(bytes) {
-  const pack = await openPackage(bytes);
-  const doc = pack.xml('word/document.xml');
-  if (!doc) throw new Error('워드 파일 속을 읽지 못했어요. 워드에서 다시 저장한 뒤 넣어 주세요');
-  const number = numbersOf(pack);
-  const paras = [...doc.getElementsByTagNameNS(W, 'p')].filter((p) => !hidden(p)).map((p) => { const text = wordText(p); return text.trim() ? [number(p), text].filter(Boolean).join(' ') : ''; });
-  const notes = pack.xml('word/footnotes.xml');
-  if (notes) paras.push(...[...notes.getElementsByTagNameNS(W, 'p')].map((p) => wordText(p)));
-  const marked = doc.getElementsByTagNameNS(W, 'ins').length + doc.getElementsByTagNameNS(W, 'del').length;
-  return { paras: tidy(paras), ...(marked && { note: '변경 내용 추적이 남은 파일이라, 모두 적용한 글로 견줬어요' }) };
-}
-/** 문단에 자동으로 붙는 번호 글자. 목록마다 단계별로 세어 감 */
-function numbersOf(pack) {
-  const [styles, lists] = ['word/styles.xml', 'word/numbering.xml'].map((name) => pack.xml(name));
-  if (!lists) return () => '';
-  const index = (doc, tag, key) => new Map([...doc?.getElementsByTagNameNS(W, tag) ?? []].map((el) => [el.getAttributeNS(W, key), el]));
-  const [style, num, base] = [index(styles, 'style', 'styleId'), index(lists, 'num', 'numId'), index(lists, 'abstractNum', 'abstractNumId')];
-  const normal = [...style].find(([, el]) => el.getAttributeNS(W, 'type') === 'paragraph' && el.getAttributeNS(W, 'default') === '1')?.[0];
-  const ofStyle = (id, deep = 0) => { const el = style.get(id); if (!el || deep > 9) return {}; const own = kids(kids(el, 'pPr')[0], 'numPr')[0]; const up = ofStyle(val(el, 'basedOn'), deep + 1); return { id: val(own, 'numId') ?? up.id, level: val(own, 'ilvl') ?? up.level }; };
-  const levelsOf = new Map();
-  const levels = (numId) => {
-    if (!levelsOf.has(numId)) {
-      const from = base.get(val(num.get(numId), 'abstractNumId'));
-      const read = (el) => ({ format: val(el, 'numFmt'), text: val(el, 'lvlText') ?? '', start: Number(val(el, 'start') ?? 1) });
-      const out = [];
-      for (const el of kids(from, 'lvl')) out[Number(el.getAttributeNS(W, 'ilvl'))] = read(el);
-      for (const over of kids(num.get(numId), 'lvlOverride')) { const k = Number(over.getAttributeNS(W, 'ilvl')); const [lvl] = kids(over, 'lvl'); if (lvl) out[k] = read(lvl); const at = val(over, 'startOverride'); if (at) out[k] = { ...out[k], start: Number(at) }; }
-      levelsOf.set(numId, { list: out, key: kids(num.get(numId), 'lvlOverride').length ? `n${numId}` : `a${val(num.get(numId), 'abstractNumId')}` });
-    }
-    return levelsOf.get(numId);
-  };
-  const counts = new Map();
-  return (p) => {
-    const props = kids(p, 'pPr')[0];
-    const own = kids(props, 'numPr')[0];
-    const from = ofStyle(val(props, 'pStyle') ?? normal);
-    const id = val(own, 'numId') ?? from.id;
-    if (!id || id === '0' || !num.has(id)) return '';
-    const { list, key } = levels(id);
-    const level = Number(val(own, 'ilvl') ?? from.level ?? 0);
-    const now = counts.get(key) ?? [];
-    now[level] = (now[level] ?? (list[level]?.start ?? 1) - 1) + 1;
-    now.length = level + 1;
-    counts.set(key, now);
-    return numberText(level, now, list);
-  };
-}
-
+/* ---------- 파워포인트 ---------- */
 async function readSlides(bytes) {
   const pack = await openPackage(bytes);
-  const slides = inOrder(pack, pack.names(/^ppt\/slides\/slide\d+\.xml$/));
-  return { paras: tidy(slides.flatMap((name) => [...pack.xml(name).getElementsByTagNameNS(A, 'p')].map((p) => wordText(p, A)))) };
+  const say = (p) => [...p.querySelectorAll('*')].map((el) => ({ t: el.textContent, br: '\n' })[el.localName] ?? '').join('');
+  const list = (el) => [...el.children].flatMap((one) => (one.localName === 'tr' ? rowText(kids(one, 'tc').map((cell) => all(cell, 'p').map(say))) : one.localName === 'p' && one.namespaceURI === A ? [say(one)] : list(one)));
+  return { paras: tidy(inOrder(pack, pack.names(/^ppt\/slides\/slide\d+\.xml$/)).flatMap((name) => list(pack.xml(name).documentElement))) };
+}
+const all = (el, name) => [...el.getElementsByTagNameNS('*', name)];
+const kids = (el, name) => [...el.children].filter((one) => one.localName === name);
+
+/* ---------- 한글 ---------- */
+async function readHangul(bytes, { progress }) {
+  const { text, hwpx } = await readHwp(bytes, (r) => progress(r, '한글 파일 여는 부품을 받는 중'));
+  const rows = [];
+  try { // 표의 줄을 알면 칸을 이어 줌. 몰라도 글은 다 있음
+    const pack = await openPackage(hwpx());
+    for (const name of pack.names(/^Contents\/section\d+\.xml$/)) for (const row of all(pack.xml(name), 'tr')) rows.push(kids(row, 'tc').map((cell) => all(cell, 'p').map((p) => all(p, 't').map((t) => t.textContent).join(''))));
+  } catch { /* 표가 풀린 채로 견줌 */ }
+  return { paras: joinCells(plain(text), rows) };
 }
 
 /* ---------- PDF ---------- */

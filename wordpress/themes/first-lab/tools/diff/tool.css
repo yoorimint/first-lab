@@ -46,3 +46,4 @@
   .df-two{grid-template-columns:1fr;gap:6px}
   .pt .df-pair button{min-height:104px}
 }
+@media (max-width:400px){.df .pt-bar button{padding-left:9px;padding-right:9px}}

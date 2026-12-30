@@ -6,6 +6,7 @@ python-docx, python-pptx, pypdf, Pillow, libreoffice, pdftoppm 이 있어야 함
 import subprocess
 import sys
 import zipfile
+from itertools import groupby
 from pathlib import Path
 
 from docx import Document
@@ -32,6 +33,17 @@ def blank():
     return doc
 
 
+def blocks(lines):
+    """줄 → (표인지, [줄, …]). 탭이 든 줄이 이어지면 표"""
+    return [(is_table, list(group)) for is_table, group in groupby(lines, lambda line: '\t' in line)]
+
+
+def fill(table, lines):
+    for row, line in enumerate(lines):
+        for col, text in enumerate(line.split('\t')):
+            table.cell(row, col).text = text
+
+
 def page_number(paragraph):
     for kind, text in (('begin', None), (None, 'PAGE'), ('end', None)):
         element = OxmlElement('w:fldChar' if kind else 'w:instrText')
@@ -47,8 +59,17 @@ def word(lines, path):
     if len(lines) > 60:  # 쪽마다 되풀이되는 머리말·쪽번호
         doc.sections[0].header.paragraphs[0].text = '사내 규정집 2026'
     page_number(doc.sections[0].footer.paragraphs[0])
-    for line in lines:
-        doc.add_paragraph(line)
+    for is_table, group in blocks(lines):
+        if is_table:
+            table = doc.add_table(len(group), group[0].count('\t') + 1)
+            table.style = 'Table Grid'
+            fill(table, group)
+            continue
+        for line in group:
+            paragraph = doc.add_paragraph()
+            cut = len(line) // 2
+            paragraph.add_run(line[:cut]).bold = True  # 서식이 다른 조각으로 나뉜 문단
+            paragraph.add_run(line[cut:])
     doc.save(path)
 
 
@@ -57,7 +78,11 @@ def slides(lines, path):
     for i in range(0, len(lines), 6):
         slide = deck.slides.add_slide(deck.slide_layouts[1])
         slide.shapes.title.text = lines[i]
-        slide.placeholders[1].text = '\n'.join(lines[i + 1:i + 6])
+        rest = lines[i + 1:i + 6]
+        slide.placeholders[1].text = '\n'.join(line for line in rest if '\t' not in line)
+        rows = [line for line in rest if '\t' in line]
+        if rows:
+            fill(slide.shapes.add_table(len(rows), rows[0].count('\t') + 1, Pt(40), Pt(300), Pt(600), Pt(150)).table, rows)
     deck.save(path)
 
 

@@ -1,9 +1,39 @@
 // 문서 속 글을 문단 목록으로. 화면 없이 검사할 수 있는 것만
 import { toCells, toParagraphs } from '../../pdf/js/text.js';
-import { headOf, WRAP } from './rows.js';
+import { CELL, headOf, WRAP } from './rows.js';
 
 export const tidy = (paras) => paras.map((text) => text.normalize('NFC').replace(/\u00a0/g, ' ').trim()).filter(Boolean);
 export const plain = (raw) => tidy(raw.split(/\r\n|\r|\n/));
+
+/* ---------- 표 ---------- */
+const PER_CELL = 3; // 칸 하나의 문단 수
+const PER_ROW = 300; // 줄 하나의 글자 수
+/** 표의 줄 하나로 이어 견줄 만한지. cells: 칸마다 [글, …]. 칸으로 쪽을 짠 문서는 아님 */
+export function isRow(cells) {
+  const full = cells.map((cell) => cell.filter((text) => text.trim())).filter((cell) => cell.length);
+  return full.length > 1 && full.every((cell) => cell.length <= PER_CELL) && full.flat().join('').length <= PER_ROW;
+}
+const joined = (cells) => cells.map((cell) => cell.filter((text) => text.trim()).join('\n')).filter(Boolean).join(CELL);
+export const rowText = (cells) => (isRow(cells) ? [joined(cells)] : cells.flat());
+/** 칸마다 한 문단으로 풀린 글을 표의 줄로 이음. 글이 똑같이 이어진 데를 찾았을 때만 */
+export function joinCells(paras, rows) {
+  const bare = (text) => text.replace(/\s/g, '');
+  const texts = paras.map(bare);
+  const at = new Map();
+  texts.forEach((text, i) => { if (at.has(text)) at.get(text).push(i); else at.set(text, [i]); });
+  const [from, out] = [new Map(), []];
+  let next = 0;
+  for (const cells of rows) {
+    if (!isRow(cells)) continue;
+    const want = cells.flat().map(bare).filter(Boolean);
+    const start = (at.get(want[0]) ?? []).find((i) => i >= next && want.every((text, k) => texts[i + k] === text));
+    if (start === undefined) continue;
+    next = start + want.length;
+    from.set(start, { text: joined(cells.map((cell) => cell.map((text) => text.trim()))).normalize('NFC'), n: want.length });
+  }
+  for (let i = 0; i < paras.length;) { const row = from.get(i); out.push(row ? row.text : paras[i]); i += row?.n ?? 1; }
+  return out;
+}
 
 /* ---------- PDF ---------- */
 const EDGE = 2; // 머리말·꼬리말을 찾아볼 위아래 줄 수
@@ -28,6 +58,20 @@ export function bodyOnly(pages) {
 }
 /** 앞 글이 끝났고 '제3조', '①' 처럼 시작하면 새 문단. ('제36조, / 제43조에 따라' 처럼 넘어온 것은 아님) */
 const starts = (text, before) => Boolean(headOf(text)) && /(?:[.!?:;>」)\]]|음|함|임|것)$/.test(before);
+/** 표의 칸 안에서 줄이 넘어간 것: 윗줄 칸과 왼쪽 끝이 같고, 윗줄 칸이 다 찼고, 옆 칸을 안 넘으면 그 칸에 이음 */
+const wrapped = (right) => (out, one) => {
+  const above = out.at(-1)?.cells ?? [];
+  const { size } = one;
+  const homeOf = ({ x, w, text }) => {
+    const i = above.findIndex((cell) => Math.abs(cell.x - x) < size * 0.4);
+    const edge = above[i + 1]?.x ?? right + 1;
+    const word = (w * text.search(/\s|$/)) / Math.max(1, text.length); // 첫 낱말의 너비
+    return i >= 0 && x + w < edge && edge - above[i].x - above[i].w < word + size * 2.5 ? above[i] : null;
+  };
+  const homes = above.length > 1 && one.cells.length < above.length && one.gap < size * 2.1 && !headOf(one.cells[0].text) ? one.cells.map(homeOf) : [];
+  if (homes.length && homes.every(Boolean)) homes.forEach((cell, i) => { Object.assign(cell, { text: cell.text + WRAP + one.cells[i].text, w: one.cells[i].w }); }); else out.push(one);
+  return out;
+};
 /** 쪽마다의 줄 → 문단. 줄이 끊긴 자리에는 WRAP 을 남김 (붙는지 띄는지는 견줄 때 정함) */
 export function fromPages(pages) {
   const out = [];
@@ -35,7 +79,7 @@ export function fromPages(pages) {
   for (const lines of bodyOnly(pages)) {
     if (!lines.length) continue;
     const right = Math.max(...lines.map(({ runs }) => runs.at(-1).x + runs.at(-1).w));
-    const paras = toParagraphs(lines, { glue: WRAP, starts }).flatMap(({ cells }) => cells.map(({ text }) => text));
+    const paras = toParagraphs(lines, { glue: WRAP, starts }).reduce(wrapped(right), []).map(({ cells }) => cells.map(({ text }) => text).join(CELL));
     if (open && paras.length && !starts(paras[0], out.at(-1))) out.push(out.pop() + WRAP + paras.shift());
     out.push(...paras);
     const last = lines.at(-1).runs.at(-1);
