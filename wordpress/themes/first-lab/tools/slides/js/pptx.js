@@ -1,21 +1,17 @@
 // 그릴 것 → 고칠 수 있는 파워포인트 파일. 글은 글 상자, 표는 표, 그래프는 엑셀 자료가 든 진짜 그래프로
 import { esc, xlsx, zip } from '../../pdf/js/office.js';
 import { DOT } from './layout.js';
-import { digitsOf, FEW, scaleOf, sideOf } from './flat.js';
+import { chartXml, FONT, hex, solid, XML } from './graph.js';
 import { cropOf } from './photo.js';
 import { runsOf } from './read.js';
 import { TALL, WIDE } from './theme.js';
 
-const XML = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n';
 const OD = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships';
 const DRAWING = 'http://schemas.openxmlformats.org/drawingml/2006';
 const PML = 'http://schemas.openxmlformats.org/presentationml/2006/main';
 const PKG = 'http://schemas.openxmlformats.org/package/2006';
 const NS = `xmlns:a="${DRAWING}/main" xmlns:r="${OD}" xmlns:p="${PML}"`;
 const E = (pt) => Math.round(pt * 12700);
-const hex = (color) => color.replace('#', '').toUpperCase();
-const solid = (color) => `<a:solidFill><a:srgbClr val="${hex(color)}"/></a:solidFill>`;
-const FONT = '<a:latin typeface="맑은 고딕"/><a:ea typeface="맑은 고딕"/>';
 const frame = (o, tag = 'a:xfrm') => `<${tag}><a:off x="${E(o.x)}" y="${E(o.y)}"/><a:ext cx="${E(o.w)}" cy="${E(o.h)}"/></${tag}>`;
 
 const run = (r, size, color) => `<a:r><a:rPr lang="ko-KR" altLang="en-US" sz="${Math.round(size * 100)}" b="${r.bold ? 1 : 0}" dirty="0">${solid(r.color ?? color)}${FONT}</a:rPr><a:t>${esc(r.text)}</a:t></a:r>`;
@@ -48,24 +44,6 @@ const SHAPES = {
   chart: (o, id, part) => `<p:graphicFrame><p:nvGraphicFramePr><p:cNvPr id="${id}" name="그래프 ${id}"/><p:cNvGraphicFramePr/><p:nvPr/></p:nvGraphicFramePr>${frame(o, 'p:xfrm')}<a:graphic><a:graphicData uri="${DRAWING}/chart"><c:chart xmlns:c="${DRAWING}/chart" r:id="${part}"/></a:graphicData></a:graphic></p:graphicFrame>`,
 };
 const crop = (o) => { const c = cropOf(o); return `<a:srcRect l="${Math.round(c.left * 1e5)}" t="${Math.round(c.top * 1e5)}" r="${Math.round(c.right * 1e5)}" b="${Math.round(c.bottom * 1e5)}"/>`; };
-
-const letter = (i) => String.fromCharCode(65 + i);
-function chartXml(o) {
-  const t = o.theme;
-  const n = o.labels.length;
-  const font = (size, color, bold = 0) => `<c:txPr><a:bodyPr/><a:lstStyle/><a:p><a:pPr><a:defRPr sz="${Math.round(size * o.big * 100)}" b="${bold}">${solid(color)}${FONT}</a:defRPr></a:pPr><a:endParaRPr lang="ko-KR"/></a:p></c:txPr>`;
-  const strs = (ref, list) => `<c:strRef><c:f>${ref}</c:f><c:strCache><c:ptCount val="${list.length}"/>${list.map((v, i) => `<c:pt idx="${i}"><c:v>${esc(v)}</c:v></c:pt>`).join('')}</c:strCache></c:strRef>`;
-  const few = o.series.length * n <= FEW;
-  const { low, high, step } = scaleOf(o.series.flatMap((s) => s.values)); // 화면에서 본 눈금 그대로
-  const shows = '<c:showLegendKey val="0"/><c:showVal val="1"/><c:showCatName val="0"/><c:showSerName val="0"/><c:showPercent val="0"/><c:showBubbleSize val="0"/>';
-  const code = (values) => { const n = digitsOf(values); return `#,##0${n ? `.${'0'.repeat(n)}` : ''}`; };
-  const format = `<c:numFmt formatCode="${code(o.series.flatMap((s) => s.values))}" sourceLinked="0"/>`;
-  const one = (k, i) => { const side = sideOf(o.series, k, i); return side ? `<c:dLbl><c:idx val="${i}"/>${format}<c:spPr><a:noFill/></c:spPr>${font(13, t.ink, 1)}<c:dLblPos val="${side[0]}"/>${shows}</c:dLbl>` : `<c:dLbl><c:idx val="${i}"/><c:delete val="1"/></c:dLbl>`; };
-  const line = o.kind === 'line';
-  const series = o.series.map((s, i) => `<c:ser><c:idx val="${i}"/><c:order val="${i}"/><c:tx>${strs(`Sheet1!$${letter(i + 1)}$1`, [s.name])}</c:tx><c:spPr>${line ? `<a:ln w="38100" cap="rnd">${solid(o.colors[i])}<a:round/></a:ln>` : solid(o.colors[i])}</c:spPr>${line ? `<c:marker><c:symbol val="circle"/><c:size val="8"/><c:spPr>${solid(o.colors[i])}</c:spPr></c:marker>` : '<c:invertIfNegative val="0"/>'}${few ? `<c:dLbls>${line ? s.values.map((_, k) => one(i, k)).join('') : ''}${format}${font(13, t.ink, 1)}<c:dLblPos val="${line ? 't' : 'outEnd'}"/>${shows}</c:dLbls>` : ''}<c:cat>${strs(`Sheet1!$A$2:$A$${n + 1}`, o.labels)}</c:cat><c:val><c:numRef><c:f>Sheet1!$${letter(i + 1)}$2:$${letter(i + 1)}$${n + 1}</c:f><c:numCache><c:formatCode>General</c:formatCode><c:ptCount val="${n}"/>${s.values.map((v, k) => `<c:pt idx="${k}"><c:v>${v}</c:v></c:pt>`).join('')}</c:numCache></c:numRef></c:val>${line ? '<c:smooth val="0"/>' : ''}</c:ser>`).join('');
-  const body = line ? `<c:lineChart><c:grouping val="standard"/><c:varyColors val="0"/>${series}<c:marker val="1"/><c:axId val="111"/><c:axId val="112"/></c:lineChart>` : `<c:barChart><c:barDir val="col"/><c:grouping val="clustered"/><c:varyColors val="0"/>${series}<c:gapWidth val="60"/><c:axId val="111"/><c:axId val="112"/></c:barChart>`;
-  return `${XML}<c:chartSpace xmlns:c="${DRAWING}/chart" xmlns:a="${DRAWING}/main" xmlns:r="${OD}"><c:roundedCorners val="0"/><c:chart><c:autoTitleDeleted val="1"/><c:plotArea><c:layout/>${body}<c:catAx><c:axId val="111"/><c:scaling><c:orientation val="minMax"/></c:scaling><c:delete val="0"/><c:axPos val="b"/><c:numFmt formatCode="General" sourceLinked="0"/><c:majorTickMark val="none"/><c:minorTickMark val="none"/><c:tickLblPos val="low"/><c:spPr><a:ln w="12700">${solid(t.soft)}</a:ln></c:spPr>${font(14, t.ink)}<c:crossAx val="112"/><c:crosses val="autoZero"/><c:auto val="1"/><c:lblAlgn val="ctr"/><c:lblOffset val="100"/><c:noMultiLvlLbl val="0"/></c:catAx><c:valAx><c:axId val="112"/><c:scaling><c:orientation val="minMax"/><c:max val="${high}"/><c:min val="${low}"/></c:scaling><c:delete val="0"/><c:axPos val="l"/><c:majorGridlines><c:spPr><a:ln w="6350">${solid(t.faint)}</a:ln></c:spPr></c:majorGridlines><c:numFmt formatCode="${code([step])}${o.unit ? `&quot;${esc(o.unit)}&quot;` : ''}" sourceLinked="0"/><c:majorTickMark val="none"/><c:minorTickMark val="none"/><c:tickLblPos val="nextTo"/><c:spPr><a:ln><a:noFill/></a:ln></c:spPr>${font(12, t.soft)}<c:crossAx val="111"/><c:crosses val="autoZero"/><c:crossBetween val="between"/><c:majorUnit val="${step}"/></c:valAx></c:plotArea>${o.series.length > 1 ? `<c:legend><c:legendPos val="t"/><c:overlay val="0"/>${font(14, t.ink)}</c:legend>` : ''}<c:plotVisOnly val="1"/><c:dispBlanksAs val="gap"/></c:chart><c:externalData r:id="rId1"><c:autoUpdate val="0"/></c:externalData></c:chartSpace>`;
-}
 
 const rels = (list) => `${XML}<Relationships xmlns="${PKG}/relationships">${list.map(([type, target], i) => `<Relationship Id="rId${i + 1}" Type="${OD}/${type}" Target="${target}"/>`).join('')}</Relationships>`;
 const tree = (inner = '') => `<p:spTree><p:nvGrpSpPr><p:cNvPr id="1" name=""/><p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr><p:grpSpPr/>${inner}</p:spTree>`;
@@ -103,7 +81,7 @@ export async function makePptx(slides, theme) {
         charts += 1;
         files[`ppt/charts/chart${charts}.xml`] = chartXml(o);
         files[`ppt/charts/_rels/chart${charts}.xml.rels`] = rels([['package', `../embeddings/data${charts}.xlsx`]]);
-        files[`ppt/embeddings/data${charts}.xlsx`] = await xlsx([{ name: 'Sheet1', rows: [[o.corner, ...o.series.map((s) => s.name)], ...o.labels.map((l, k) => [l, ...o.series.map((s) => String(s.values[k]))])] }]);
+        files[`ppt/embeddings/data${charts}.xlsx`] = await xlsx([{ name: 'Sheet1', rows: [[o.corner, ...o.series.map((s) => s.name)], ...o.labels.map((l, k) => [l, ...o.series.map((s) => String(s.values[k] ?? ''))])] }]);
         part(`ppt/charts/chart${charts}.xml`, 'drawingml.chart');
         ref = `rId${links.push(['chart', `../charts/chart${charts}.xml`])}`;
       }

@@ -3,7 +3,7 @@ import { parseCsv } from '../../excel/js/open.js';
 
 const TIMES = { 만: 1e4, 억: 1e8, 조: 1e12, 천: 1e3 };
 const EMPTY = /^[-–—·.]?$|^(?:n\/?a|없음|미상|결측|null)$/i;
-const NUMBER = /^([₩$€£¥]?)\s*([-+−△▲▽▼]?)\s*([₩$€£¥]?)\s*((?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d+)?|\.\d+)\s*([천만억조]?)\s*([^\d\s,.][^\d]{0,7})?$/;
+const NUMBER = /^([₩$€£¥]?)\s*([-+−△▲▽▼]?)\s*([₩$€£¥]?)\s*((?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d+)?|\.\d+)\s*([천만억조]?)\s*([^\d\s,.][^\d\s]{0,7})?$/;
 
 /** 칸 하나 → { value, unit }. 빈칸은 value null, 숫자가 아니면 null */
 export function readCell(text) {
@@ -40,7 +40,7 @@ export function readText(text) {
     const pairs = lines.map((l) => /^(.*[^\d,\s].*?),\s*(\d{1,3}(?:,\d{3})+)$/.exec(l.trim()));
     if (pairs.every(Boolean)) return pairs.map((m) => [m[1].trim(), m[2]]); // '사과,1,200' 은 한 칸의 1,200
     const guarded = body.includes('\t') ? body : body.replace(/(^|[^"\d,])(\d{1,3}(?:,\d{3})+)(?=[^\d,"]|$)/gm, (all, before, n) => (body.includes(';') || body.includes('|') ? all : before + n.replaceAll(',', '')));
-    return parseCsv(guarded).map((r) => r.map((c) => c.trim()));
+    return parseCsv(guarded, body.includes('\t') ? '\t' : null).map((r) => r.map((c) => c.trim()));
   }
   return lines.map((l) => {
     const m = /^(.*?\S)\s*[:=\s]\s*([-+−△▲(₩$]?\s*[\d.][\d,.]*\s*[)%]?[^\d\s]{0,4})$/.exec(l.trim());
@@ -125,4 +125,58 @@ export function raceGrid(grid) {
   const across = (grid[0] ?? []).slice(1);
   const down = grid.slice(1).map((r) => r[0]);
   return timeLike(across) && !timeLike(down) ? flip(grid) : grid;
+}
+
+// ── 줄이 많거나 글자 칸이 섞인 표: 이름 칸 하나와 숫자 칸들을 골라 같은 이름끼리 더함
+const NUMBERING = /^(?:no\.?|번호|순번|연번|순위|id|코드|.*(?:전화|연락처|우편번호|계좌).*)$/i;
+/** settle() 이 준 grid → 칸마다 { at, name, numeric } */
+export function columnsOf(grid) {
+  return (grid[0] ?? []).map((name, at) => {
+    const cells = grid.slice(1).map((r) => r[at]).filter((c) => !blank(c));
+    return { at, name: name || (at ? `${at + 1}번째 칸` : '항목'), numeric: cells.length > 0 && cells.filter(isNumber).length >= cells.length * 0.8 && !cells.every((c) => DATE.test(c)), serial: NUMBERING.test(name) || counting(cells) };
+  });
+}
+/** 바로 그리기 어려운 표인지: 글자 칸이 둘 이상이거나, 같은 이름이 되풀이되거나, 숫자 칸이 너무 많음 */
+export function needsPick(grid) {
+  const cols = columnsOf(grid);
+  const names = grid.slice(1).map((r) => r[0]);
+  return cols.filter((c) => c.at && !c.numeric).length > 0 || new Set(names).size < names.length * 0.9 || (cols.length > 13 && !timeLike(cols.slice(1).map((c) => c.name)));
+}
+/** 처음 골라 줄 칸: 되풀이가 있는 글자 칸 가운데 앞의 것, 숫자 칸은 번호를 빼고 앞의 셋 */
+export function guessPick(grid) {
+  const cols = columnsOf(grid);
+  const kinds = (at) => new Set(grid.slice(1).map((r) => r[at])).size;
+  const words = cols.filter((c) => !c.numeric);
+  const label = words.find((c) => kinds(c.at) > 1 && kinds(c.at) <= 40) ?? words[0] ?? cols[0];
+  const numbers = cols.filter((c) => c.numeric && c.at !== label.at);
+  const good = numbers.filter((c) => !c.serial);
+  return { label: label.at, values: (good.length ? good : numbers).slice(0, words.length > 1 ? 1 : 3).map((c) => c.at) };
+}
+/** → { grid, merged: 합쳐서 줄어든 줄 수 }. how: 'sum' | 'mean' | 'count' */
+export function choose(grid, { label, values, how = 'sum' }) {
+  const groups = new Map();
+  for (const r of grid.slice(1)) { const name = String(r[label] ?? '').trim() || '(빈칸)'; if (!groups.has(name)) groups.set(name, []); groups.get(name).push(r); }
+  const tidy = (v) => String(Number(v.toFixed(4)));
+  const cell = (rows, at) => {
+    const list = rows.map((r) => readCell(r[at])?.value ?? null).filter((v) => v !== null);
+    return !list.length ? '' : rows.length === 1 && how !== 'count' ? String(rows[0][at]) : tidy(list.reduce((a, b) => a + b, 0) / (how === 'mean' ? list.length : 1));
+  };
+  const head = [grid[0][label], ...(how === 'count' ? ['개수'] : values.map((at) => grid[0][at] || `${at + 1}번째 칸`))];
+  return { grid: [head, ...[...groups].map(([name, rows]) => [name, ...(how === 'count' ? [String(rows.length)] : values.map((at) => cell(rows, at)))])], merged: grid.length - 1 - groups.size };
+}
+
+/** 웹·한글(HWP)에서 복사한 표: 글자만 보면 칸이 안 나뉘어 있어 표 모양 그대로 읽음 */
+export function readHtml(html, parse = (h) => new DOMParser().parseFromString(h, 'text/html')) {
+  const table = [...parse(html).querySelectorAll('table')].sort((a, b) => b.rows.length - a.rows.length)[0];
+  if (!table) return null;
+  const grid = [];
+  [...table.rows].forEach((tr, r) => {
+    let c = 0;
+    for (const td of tr.cells) {
+      while (grid[r]?.[c] !== undefined) c += 1;
+      for (let i = 0; i < Math.min(td.rowSpan || 1, 50); i += 1) for (let k = 0; k < Math.min(td.colSpan || 1, 50); k += 1) { grid[r + i] ??= []; grid[r + i][c + k] = i || k ? '' : td.textContent.replace(/\s+/g, ' ').trim(); }
+      c += td.colSpan || 1;
+    }
+  });
+  return Array.from(grid, (r) => Array.from(r ?? [], (c) => c ?? ''));
 }

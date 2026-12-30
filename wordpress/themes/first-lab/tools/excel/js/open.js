@@ -6,11 +6,13 @@ export function decode(bytes) {
   try { return new TextDecoder('utf-8', { fatal: true }).decode(bytes); } catch { return new TextDecoder('euc-kr').decode(bytes); }
 }
 
-/** 쉼표·탭·세미콜론으로 나뉜 글 → [[글자]] */
-export function parseCsv(text) {
+const MARKS = [',', '\t', ';', '|'];
+/** 쉼표·탭·세미콜론으로 나뉜 글 → [[글자]]. by 를 안 주면 나누는 글자를 스스로 찾음 */
+export function parseCsv(text, by = null) {
   const body = text.replace(/^\ufeff/, '').replace(/^sep=(.)\r?\n/i, '');
-  const first = body.slice(0, body.search(/[\r\n]/) >>> 0).replace(/"[^"]*"/g, '');
-  const by = [',', '\t', ';', '|'].map((c) => [c, first.split(c).length]).sort((a, b) => b[1] - a[1])[0][0];
+  const lines = body.slice(0, 20000).replace(/"[^"]*"/g, '').split(/[\r\n]+/);
+  const first = lines.find((l) => MARKS.some((c) => l.includes(c))) ?? ''; // 맨 위가 제목 한 줄뿐인 파일도 있음
+  by ??= MARKS.map((c) => [c, first.split(c).length]).sort((x, y) => y[1] - x[1])[0][0];
   const rows = [];
   let row = [];
   let cell = '';

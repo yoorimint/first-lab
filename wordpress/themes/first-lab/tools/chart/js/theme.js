@@ -31,6 +31,8 @@ export function themeOf({ paper = 'light', hue = 0, tone = 'many' }, n) {
   return { ...base, colors };
 }
 
+/** 글씨 크기. 휴대폰으로 보는 사람이 많아 보통도 넉넉하게 */
+export const SIZES = { 1: '작게', 1.25: '보통', 1.55: '크게' };
 export const SHAPES = {
   wide: { name: '가로 (발표·블로그)', W: 1280, H: 720 },
   box: { name: '문서용 (4:3)', W: 1200, H: 900 },
