@@ -1,0 +1,22 @@
+{
+  "epub-maker": {
+    "type": "book",
+    "uses": ["pdf"],
+    "group": "문서·파일",
+    "title": "전자책 만들기 (EPUB) · TXT·한글·워드 변환",
+    "menu": "전자책 만들기 (EPUB)",
+    "short": "글 파일을 목차와 표지가 있는 전자책으로 만들어요",
+    "seo_title": "EPUB 만들기: TXT·한글·워드 전자책 변환",
+    "description": "TXT, 한글, 워드, PDF 글을 EPUB 전자책으로 바꿉니다. 장 제목을 찾아 목차를 만들고, 표지와 판권을 붙입니다. 끊긴 줄과 깨진 한글도 바로잡고, 여러 파일을 한 권으로 묶을 수 있습니다.",
+    "app_name": "전자책 만들기",
+    "category": "UtilitiesApplication",
+    "features": [
+      "TXT·한글(HWP·HWPX)·워드·PDF를 EPUB으로",
+      "제1화, 2장, 프롤로그 같은 장 제목으로 자동 목차",
+      "제목과 지은이가 들어간 표지 만들기",
+      "여러 파일을 한 권으로 또는 파일마다 한 권씩",
+      "EPUB의 목차·표지 고치기, EPUB을 TXT로",
+      "서점에 낼 책의 판권 쪽과 ISBN"
+    ]
+  }
+}

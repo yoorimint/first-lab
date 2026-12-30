@@ -50,7 +50,7 @@ function gatherMath(runs, row) {
 function tokenOf(group) {
   const x = Math.min(...group.map((r) => r.x));
   const shows = [...new Set(group.flatMap((r) => r.shows))];
-  return { x, y: group[0].y, w: Math.max(...group.map((r) => r.x + r.w)) - x, size: Math.max(...group.map((r) => r.size)), text: group.map((r) => r.text).join('').trim(), bold: false, color: group[0].color, token: { shows } };
+  return { x, y: group[0].y, w: Math.max(...group.map((r) => r.x + r.w)) - x, size: Math.max(...group.map((r) => r.size)), text: group.map((r) => r.text).join('').trim(), bold: false, color: group[0].color, token: { shows, parts: group.map(({ text, x: left, y: at, w, size }) => ({ text, x: left, y: at, w, size })) } };
 }
 
 /** 글자 조각 → 가로줄. 큰 글자로 줄을 먼저 세우고, 첨자·분수·루트는 맞닿은 줄에 붙임 */

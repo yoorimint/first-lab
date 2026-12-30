@@ -94,7 +94,7 @@ dialog .pt-menu{padding:16px 0 0}
 .pt #barMain #openMenu{margin-right:auto}
 
 /* 창 */
-.pt dialog{width:min(560px,calc(100vw - 24px));max-width:none;max-height:92vh;max-height:92dvh;margin:auto;padding:20px;border:0;border-radius:6px;background:#fff;color:var(--ink)}
+.pt dialog{width:min(560px,calc(100vw - 24px));max-width:none;max-height:92vh;max-height:92dvh;margin:auto;padding:20px;scroll-padding-bottom:96px;border:0;border-radius:6px;background:#fff;color:var(--ink)}
 .pt dialog::backdrop{background:rgb(0 0 0/.55)}
 .pt #menu{width:min(1000px,calc(100vw - 24px))}
 .pt #askHint:not(:empty){margin-top:8px}
