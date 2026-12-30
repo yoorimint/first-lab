@@ -1,0 +1,86 @@
+<div class="pt mk alignfull" data-task="{type}">
+  <section id="start" class="pt-start" aria-label="사진 넣기">
+    <div class="pt-hello">
+      <p class="pt-ask" id="askJob">사진에 무엇을 할까요?</p>
+      <div class="pt-quick" role="group" aria-labelledby="askJob">
+        <button type="button" data-job="face"><b>얼굴 모자이크</b><span>얼굴을 찾아 한꺼번에 가려요</span></button>
+        <button type="button" data-job="secret"><b>이름·번호 가리기</b><span>캡처·택배 송장·서류</span></button>
+        <button type="button" data-job="arrow"><b>화살표·글씨 넣기</b><span>설명할 곳을 짚어 줘요</span></button>
+        <button type="button" data-job="hide"><b>손으로 골라 가리기</b><span>차 번호판·간판</span></button>
+      </div>
+      <p class="mk-paste">캡처한 화면은 여기서 바로 붙여 넣어도(Ctrl+V) 돼요. 사진을 끌어다 놓아도 돼요.</p>
+      <input type="file" id="file" accept="image/*" multiple hidden>
+    </div>
+    <noscript><p class="pt-say">자바스크립트를 켜야 쓸 수 있어요.</p></noscript>
+  </section>
+
+  <section id="work" class="pt-work" aria-label="사진 고치기" hidden>
+    <div class="pt-top" id="turnPage">
+      <output id="count"></output>
+      <button type="button" id="prev">◀ 앞 사진</button><button type="button" id="next">다음 사진 ▶</button>
+    </div>
+    <div class="mk-tools">
+      <div class="mk-row" id="tools" role="group" aria-label="할 일">
+        <button type="button" data-tool="pick">고르기</button>
+        <button type="button" data-tool="hide">가리기</button>
+        <button type="button" data-tool="arrow">화살표</button>
+        <button type="button" data-tool="box">네모</button>
+        <button type="button" data-tool="number">번호</button>
+        <button type="button" data-tool="text">글씨</button>
+        <button type="button" data-tool="pen">펜</button>
+        <button type="button" data-tool="crop">자르기</button>
+      </div>
+      <div class="mk-row mk-set" id="looks" role="group" aria-label="가리는 모양">
+        <button type="button" data-look="mosaic">모자이크</button>
+        <button type="button" data-look="solid">까맣게</button>
+        <button type="button" data-look="smile">웃는 얼굴</button>
+        <button type="button" id="faces">얼굴 찾기</button>
+        <button type="button" id="secrets">번호 찾기</button>
+      </div>
+      <div class="mk-row mk-set" id="marks">
+        <div class="pt-colors" role="group" aria-label="색">
+          <button type="button" data-color="red" aria-label="빨강" style="--c:#e03131"></button>
+          <button type="button" data-color="yellow" aria-label="노랑" style="--c:#ffd43b"></button>
+          <button type="button" data-color="blue" aria-label="파랑" style="--c:#1c5fd4"></button>
+          <button type="button" data-color="black" aria-label="검정" style="--c:#111318"></button>
+          <button type="button" data-color="white" aria-label="하양" style="--c:#fff"></button>
+        </div>
+        <button type="button" id="size">보통 굵기</button>
+        <button type="button" id="back" aria-pressed="true">글씨 바탕</button>
+      </div>
+      <div class="mk-row mk-set" id="crops">
+        <button type="button" id="cropGo" class="pt-main">이대로 자르기</button>
+        <button type="button" id="cropNo">그만두기</button>
+        <button type="button" id="turn">오른쪽으로 돌리기</button>
+      </div>
+      <p class="mk-say" id="say" role="status"></p>
+    </div>
+    <div class="mk-stage" id="stage">
+      <div class="mk-paper" id="paper">
+        <canvas id="view" role="img" aria-label="고치는 사진"></canvas>
+        <div id="frame" class="mk-frame" tabindex="0" role="group" aria-label="고른 것. 화살표 자판으로 옮기고 Delete로 지워요" hidden></div>
+      </div>
+    </div>
+  </section>
+
+  <div id="bar" class="pt-bar" role="group" aria-label="마무리" hidden>
+    <div>
+      <button type="button" id="edit" hidden>글씨 고치기</button>
+      <button type="button" id="erase" hidden>고른 것 지우기</button>
+      <button type="button" id="undo">되돌리기</button>
+      <button type="button" id="zoom">크게 보기</button>
+      <button type="button" id="more">사진 추가</button>
+      <button type="button" id="copy">복사</button>
+      <button type="button" id="save" class="pt-main">저장하기</button>
+    </div>
+  </div>
+
+  <dialog id="write" aria-labelledby="writeTitle">
+    <form method="dialog">
+      <h2 class="pt-title" id="writeTitle">사진에 넣을 글씨</h2>
+      <textarea id="words" rows="3" aria-labelledby="writeTitle"></textarea>
+      <div class="pt-actions"><button type="button" id="writeNo">취소</button><button type="submit" value="ok" class="pt-main">넣기</button></div>
+    </form>
+  </dialog>
+  {ui}
+</div>

@@ -1,0 +1,32 @@
+/* 사진 가리기 도구. 나머지 모양은 PDF 도구의 tool.css 를 같이 씀 (pages.json 의 uses) */
+.mk .pt-quick{grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr));min-height:0}
+.pt .mk-paste{margin:14px 0 0;font-size:15px;color:#fff}
+.mk-tools{position:sticky;top:0;z-index:4;background:#fff;border-bottom:1px solid var(--line)}
+.mk-row{display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding:8px max(12px,4vw)}
+.mk-row+.mk-row{padding-top:0}
+.pt .mk-row button{padding:7px 13px}
+.mk-set{min-height:52px}
+.pt .mk-say{margin:0;padding:0 max(12px,4vw) 8px;font-size:15px;line-height:1.4;color:var(--soft);min-height:calc(1lh + 8px)}
+.mk-stage{overflow:auto;max-height:72vh;max-height:72dvh;padding:14px;background:var(--blue);overscroll-behavior:auto}
+.mk-paper{position:relative;margin:0 auto;background:#fff;box-shadow:4px 5px 0 rgb(0 0 0/.22);user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+.mk-paper canvas{display:block;width:100%;height:100%}
+.mk-paper.is-drawing{touch-action:none;cursor:crosshair}
+.mk-paper.is-pointing{cursor:pointer}
+.mk-frame{position:absolute;border:2px dashed #fff;box-shadow:0 0 0 2px var(--blue);cursor:move;touch-action:none;outline-offset:4px}
+.mk-frame.is-line{border:0;box-shadow:none}
+.mk-frame i{position:absolute;width:44px;height:44px;margin:-22px 0 0 -22px;touch-action:none;cursor:nwse-resize}
+.mk-frame i::after{content:"";position:absolute;inset:12px;border-radius:50%;background:var(--blue);border:3px solid #fff;box-shadow:0 0 0 1px var(--blue)}
+.mk #crops .pt-main{min-height:44px}
+@media(max-width:699px){
+  .mk .pt-quick{grid-template-columns:1fr 1fr}
+  .mk .pt-quick button{padding:12px 10px}
+  .mk-row{gap:5px;padding-inline:8px}
+  .mk #tools{display:grid;grid-template-columns:repeat(4,1fr)}
+  .pt .mk-row button{padding:6px 8px;font-size:15px}
+  .pt #looks button{flex:1 1 auto;padding:6px;font-size:14.5px}
+  .pt .pt-colors button{width:40px;padding:0}
+  .pt .mk-say{padding-inline:10px}
+  .mk-stage{padding:8px;max-height:56vh;max-height:56dvh}
+  .pt.mk .pt-bar button{flex:1 1 auto;padding:7px 5px;font-size:14.5px}
+  .pt.mk .pt-bar .pt-main{flex:1 0 100%;order:9;min-height:50px;font-size:17px}
+}
