@@ -85,7 +85,12 @@ if (who !== 'serve') {
     look: () => {},
     tap: (me, x, y) => (me.touch ? me.page.touchscreen.tap(+x, +y) : me.page.mouse.click(+x, +y)),
     twice: async (me, x, y) => { if (!me.touch) { await me.page.mouse.dblclick(+x, +y); return; } await me.page.touchscreen.tap(+x, +y); await me.page.waitForTimeout(90); await me.page.touchscreen.tap(+x, +y); },
-    paste: (me, file) => me.page.keyboard.insertText(require('node:fs').readFileSync(file, 'utf8')),
+    // 화면이 붙여 넣기를 직접 받으면(그래프 도구처럼 입력 칸 밖에서도) 그대로, 아니면 입력 칸에 적음
+    paste: async (me, file) => {
+      const text = require('node:fs').readFileSync(file, 'utf8');
+      const taken = await me.page.evaluate((t) => { const d = new DataTransfer(); d.setData('text/plain', t); return !document.activeElement.dispatchEvent(new ClipboardEvent('paste', { clipboardData: d, bubbles: true, cancelable: true })); }, text);
+      if (!taken) await me.page.keyboard.insertText(text);
+    },
     write: async (me, pace, ...words) => { const cdp = await me.context.newCDPSession(me.page); for (const [i, line] of words.join(' ').split('/').entries()) { if (i) await me.page.keyboard.press('Enter'); await typeKorean(cdp, line, () => me.page.waitForTimeout(Math.max(20, 60000 / pace))); } },
     type: (me, ...words) => me.page.keyboard.type(words.join(' ')),
     key: (me, key) => (key === 'F5' ? me.page.reload() : me.page.keyboard.press(key)), // 화면 없는 브라우저는 F5 로 새로고침이 안 됨

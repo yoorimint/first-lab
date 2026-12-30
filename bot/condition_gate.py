@@ -748,6 +748,24 @@ def calc_input_guide(body_html: str) -> list[str]:
     return out
 
 
+# 글이 고르라고 한 선택지가 그 글의 계산기에 있어야 함 (12/30 #2085: 계산기를 '간이과세자 낼 세금'으로 바꾼 뒤에도 글은 옛 이름
+# '간이과세자 납부세액'). 계산기 이름은 글이 나간 뒤에도 바뀌므로 배포 때 공개 글도 봄 (bot/patch_check).
+_CALC_CHOICE = re.compile(r"['‘]([^'‘’]{2,30})['’](?:을|를|으로|로)?\s*(?:고르|골라|고른|선택하|누르)")
+
+
+def calc_option_names(body_html: str) -> list[str]:
+    html_ = body_html or ""
+    ids = [i for i in dict.fromkeys(re.findall(r'firstlab_calc id=\\?"([a-z0-9-]+)', html_)) if (_CALC_DEFS / f"{i}.js").exists()]
+    if not ids:
+        return []
+    squeeze = lambda t: re.sub(r"[\s·]", "", t)  # noqa: E731
+    source = "\n".join((_CALC_DEFS / f"{i}.js").read_text(encoding="utf-8") for i in ids)
+    known = squeeze(re.sub(r"/\*.*?\*/|\b(?:intro|help|note|notes|description):\s*'(?:[^'\\]|\\.)*'", " ", source, flags=re.S))  # 주석·설명 글은 선택지가 아님
+    says = [s for s in re.split(r"(?<=[.?!])\s+|\n", _plain(html_)) if "계산기" in s]
+    return [f"계산기 {', '.join(ids)} 에 '{name}' 선택지가 없음 — 화면에 보이는 이름 그대로 적기"
+            for name in dict.fromkeys(m for s in says for m in _CALC_CHOICE.findall(s)) if squeeze(name) not in known]
+
+
 # 통상임금: 대법원 2024. 12. 19. 전원합의체(2020다247190)로 '고정성' 요건이 빠졌다 — 재직 조건이 붙거나 한 달을 넘는 주기로 나와도
 # 정기적·일률적이면 통상임금 (11/7 #1232 해고예고수당 '기본급과 매달 정해진 금액으로 나오는 수당이 중심' → 정기상여금이 빠져 적게 계산).
 OLD_WAGE_RULE = re.compile(r"고정성|고정적으로|고정적인|매달 정해진|매월 정해진|매달 나오는|매월 나오는|재직자에게만 주는")

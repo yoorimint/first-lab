@@ -6,11 +6,13 @@ export function decode(bytes) {
   try { return new TextDecoder('utf-8', { fatal: true }).decode(bytes); } catch { return new TextDecoder('euc-kr').decode(bytes); }
 }
 
-/** 쉼표·탭·세미콜론으로 나뉜 글 → [[글자]] */
-export function parseCsv(text) {
+const MARKS = [',', '\t', ';', '|'];
+/** 쉼표·탭·세미콜론으로 나뉜 글 → [[글자]]. by 를 안 주면 나누는 글자를 스스로 찾음 */
+export function parseCsv(text, by = null) {
   const body = text.replace(/^\ufeff/, '').replace(/^sep=(.)\r?\n/i, '');
-  const first = body.slice(0, body.search(/[\r\n]/) >>> 0).replace(/"[^"]*"/g, '');
-  const by = [',', '\t', ';', '|'].map((c) => [c, first.split(c).length]).sort((a, b) => b[1] - a[1])[0][0];
+  const lines = body.slice(0, 20000).replace(/"[^"]*"/g, '').split(/[\r\n]+/);
+  const first = lines.find((l) => MARKS.some((c) => l.includes(c))) ?? ''; // 맨 위가 제목 한 줄뿐인 파일도 있음
+  by ??= MARKS.map((c) => [c, first.split(c).length]).sort((x, y) => y[1] - x[1])[0][0];
   const rows = [];
   let row = [];
   let cell = '';
@@ -63,7 +65,7 @@ export function openBook(XLSX, bytes, name) {
   const read = (data, options) => XLSX.read(data, { cellNF: true, cellText: true, dense: true, dateNF: 'yyyy-mm-dd', sheetStubs: bytes.length < 5e6 /* 계산값이 없는 수식 칸을 세려고 */, ...options });
   if (zip || old || (bytes[0] === 0x09 && bytes[1] <= 0x08)) {
     let book;
-    try { book = read(bytes, { type: 'array' }); } catch (e) { if (/password|encrypt/i.test(e.message)) return { locked: true }; return { damaged: true }; }
+    try { book = read(bytes, { type: 'array' }); } catch (e) { if (!zip && /password|encrypt/i.test(e.message)) /* 암호 건 엑셀은 zip 이 아님 */ return { locked: true }; return { damaged: true }; }
     if (!book.SheetNames.length) return { broken: true };
     return { kind: zip && book.bookType !== 'xlsb' && book.bookType !== 'ods' ? 'xlsx' : 'xls', sheets: book.SheetNames.map((n, i) => sheetOf(XLSX, book, n, i)) };
   }

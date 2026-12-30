@@ -3473,6 +3473,50 @@ class LawWatchTest(unittest.TestCase):
 class DeploySpeedTest(unittest.TestCase):
     """11/5: 배포가 10분 제한을 넘겨 계속 실패 (글마다 wp-cli 호출). 보정·사진 정리는 한 번에 읽은 글로 처리."""
 
+    def test_old_values_in_posts_are_marked(self):
+        """12/30 #885·#821(옛 최저임금만 있음), #808(확정된 고시를 '행정예고안'이라고 함)."""
+        import datetime as dt
+        from bot import value_watch as vw
+        wages = {2026: 10320, 2027: 10700}
+        old, both = "2026년 최저임금은 시급 10,320원이에요.", "2026년 10,320원, 2027년 10,700원이에요."
+        self.assertIn("2027년", vw.stale_min_wage(old, dt.date(2026, 12, 30), wages))
+        self.assertEqual(vw.stale_min_wage(old, dt.date(2026, 11, 30), wages), "")
+        self.assertEqual(vw.stale_min_wage(both, dt.date(2027, 1, 5), wages), "")
+        self.assertEqual(vw.stale_min_wage("합계 310,320원", dt.date(2027, 1, 5), wages), "")
+        self.assertEqual(vw.min_wages()[2027], 10700)
+        xml = "<r><admrul><행정규칙명>출산전후휴가 급여등 상한액 고시</행정규칙명><발령번호>2026-78</발령번호><발령일자>20261127</발령일자></admrul></r>"
+        text = "고용노동부가 2026년 11월 2일 행정예고한 금액이에요. 고용노동부 「출산전후휴가 급여등 상한액 고시」 개정안"
+        self.assertTrue(vw.issued_notices(text, dt.date(2026, 12, 30), lambda *a, **k: xml))
+        self.assertFalse(vw.issued_notices(text, dt.date(2026, 11, 20), lambda *a, **k: xml))
+        flags = []
+        posts = {"885": {"status": "publish", "title": "", "content": f"<p>{old}</p>", "meta": {}},
+                 "9": {"status": "draft", "title": "", "content": f"<p>{old}</p>", "meta": {"_firstlab_law_changed": "2026-12-16 최저임금 2027년 값(10,700원) 없음"}}}
+        with mock.patch("bot.changed.flag", side_effect=lambda ids, value, wp=None: flags.append((ids[0], value)) or list(ids)):
+            vw.run(dt.date(2026, 12, 30), posts)
+        self.assertEqual([f[0] for f in flags], ["885"])  # 이미 표시했던 글은 다시 표시하지 않음
+
+    def test_inserted_paragraph_changed_later_is_not_inserted_again(self):
+        """12/30 #3465·#9469: 넣은 문단을 다음 검수에서 고치자 배포 때마다 다시 넣어 같은 문단이 15번 쌓임."""
+        import tempfile
+        from pathlib import Path
+        from bot import fix_posts
+        base = "<!-- wp:paragraph -->\n<p>의사는 동의를 받아야 해요.</p>\n<!-- /wp:paragraph -->"
+        add = {"post": 7, "why": "넣기", "find": "의사는 동의를", "tag": "p", "insert_after": "건강보험은 한 달 2회까지 적용돼요. 넘으면 본인이 내요."}
+        change = {"post": 7, "why": "고치기", "find": "건강보험은 한 달 2회까지", "tag": "p", "replace_paragraph": "복지부 안내로는 건강보험이 한 달 2회까지예요. 넘으면 본인이 내요."}
+        remove = {"post": 7, "why": "지우기", "find": "건강보험은 한 달 2회까지", "tag": "p", "remove_element": True}
+        for later, times in ((change, 1), (remove, 0)):
+            with tempfile.TemporaryDirectory() as tmp:
+                path = Path(tmp) / "patches.json"
+                path.write_text(json.dumps([add, later], ensure_ascii=False), encoding="utf-8")
+                bulk = {"7": {"title": "", "excerpt": "", "content": base, "meta": {}, "status": "publish"}}
+                with mock.patch.object(fix_posts, "PATCHES", path), mock.patch.object(fix_posts, "wp_cli"):
+                    for _ in range(4):  # 배포 네 번
+                        fix_posts.apply_patches(bulk)
+                self.assertEqual(bulk["7"]["content"].count("한 달 2회까지"), times)
+        line = "<!-- wp:paragraph -->\n<p>보건복지부 안내로는 한 달 2회까지 적용돼요.</p>\n<!-- /wp:paragraph -->"
+        self.assertEqual(fix_posts.drop_repeats("\n\n".join([base, line, line, line, base])).strip(), "\n\n".join([base, line, base]))  # 이미 쌓인 것
+        self.assertEqual(fix_posts.drop_repeats(f"{line}\n\n{base}\n\n{line}"), f"{line}\n\n{base}\n\n{line}")  # 떨어져 있으면 그대로
+
     def test_apply_patches_uses_bulk_without_per_post_reads(self):
         from bot import fix_posts
         bulk = {"1": {"content": "<p>옛 문장</p>", "title": "t", "excerpt": "e", "name": "n", "status": "draft", "meta": {}}}
@@ -3582,6 +3626,44 @@ class LawApiTest(unittest.TestCase):
         with mock.patch("bot.settings.wp_meta", side_effect=lambda pid, key, w: meta.get(str(pid), "")):
             marked = law_watch.mark_posts(just, post_id_of=ids.get, wp=wp)
         self.assertEqual(sorted(marked), ["5", "823"])   # 초안도 표시, 휴지통 글은 빼고
+
+    def test_law_change_marked_before_it_starts(self):
+        """12/30 #2085·#389: 12/22 공포·1/1 시행 세법을 시행된 뒤에야 표시 → 2주 전에 표시하고, 시행된 날 또 표시하지 않음."""
+        import datetime as dt
+        from bot import changed, law_watch
+        meta = {}
+
+        def wp(*args):
+            if args[:3] == ("post", "meta", "update"):
+                meta[args[3]] = args[5]
+            return "publish"
+        today = dt.date(2026, 12, 30)
+        soon = {"date": "2027-01-01", "law": "부가가치세법", "posts": ["간이"]}
+        later = {"date": "2027-02-15", "law": "소득세법", "posts": ["간이"]}
+        self.assertEqual(law_watch.early([soon, later, {**soon, "posts": []}], today), [soon])
+        with mock.patch("bot.settings.wp_meta", side_effect=lambda pid, key, w: meta.get(str(pid), "")):
+            self.assertEqual(law_watch.mark_posts([soon], post_id_of={"간이": "2085"}.get, wp=wp, today=today), ["2085"])
+            self.assertTrue(changed.pending(meta["2085"], "2026-11-12"))
+            self.assertFalse(changed.pending(meta["2085"], "2026-12-30"))   # 오늘 확인했으면 풀림
+            self.assertEqual(law_watch.mark_posts([soon], post_id_of={"간이": "2085"}.get, wp=wp), [])   # 시행된 날
+        late = {"date": "2027-01-01", "promulgated": "2026-12-22"}
+        self.assertTrue(law_watch.seen_already(late, "2026-12-30"))      # 공포 뒤에 보고 확인한 글
+        self.assertFalse(law_watch.seen_already(late, "2026-12-28"))     # 미리 보기 시작하기 전
+        self.assertFalse(law_watch.seen_already({**late, "promulgated": "2026-12-31"}, "2026-12-30"))
+        self.assertFalse(law_watch.seen_already({**late, "promulgated": ""}, "2026-12-31"))
+
+    def test_review_records_the_day_it_was_verified(self):
+        import datetime as dt, tempfile
+        sys.path.insert(0, str(ROOT / "automation"))
+        import apply_review
+        from bot import publish_queue
+        with tempfile.TemporaryDirectory() as d:
+            path = apply_review.record_verified(389, "글", 2, Path(d), dt.datetime(2026, 12, 30, 15, 5))
+            data = json.loads(path.read_text(encoding="utf-8"))
+        self.assertTrue(data["prepublish"] and data["type"] == "review_done")
+        with mock.patch.object(publish_queue, "wp_cli"), mock.patch.object(publish_queue.freshness, "mark_verified") as seen:
+            publish_queue.mark_prepublished(389, path.name)
+        seen.assert_called_once_with(389, dt.date(2026, 12, 30))
 
     def test_link_watch_flags_only_gone_pages(self):
         """공개 뒤 공식 링크가 없는 페이지가 되면 재확인 표시, 접속 실패·차단은 표시 안 함 (12/28 #8898)."""
@@ -3711,6 +3793,9 @@ class LawApiTest(unittest.TestCase):
             self.assertIsNone(law_api.full_name("독립유공자예우법 시행규칙"))
         checked = "<p>부동산 거래신고 등에 관한 법률</p><p>2026년 12월 12일 기준으로 이 시행령 개정은 아직 공포되지 않았어요.</p><p>시행령이 나오면 확인하세요.</p>"
         self.assertEqual(set(law_watch.proposal_dates(checked).values()), {dt.date(2026, 12, 12)})  # 12/26 #2842
+        opinion = ("<p>보건복지부가 입법예고한 시행령안은 위기상황을 아래처럼 정해요.</p><p>다만 시행령안은 2026년 12월 9일까지 의견을 받은 뒤 확정돼요.</p>"
+                   "<p class=\"fl-basis\">근거: 사회보장급여법</p>")
+        self.assertEqual(set(law_watch.proposal_dates(opinion).values()), {dt.date(2026, 12, 9)})  # 12/30 #1878
         done = "<p>시행규칙 개정안을 발표했어요. 이 개정은 12월 10일부터 시행됐어요.</p><p>근거: 대기환경보전법 제60조의2</p>"
         self.assertEqual(law_watch.proposal_laws(done), set())  # 이미 확정 내용으로 고친 글(#1397)은 표시하지 않음
 
@@ -7569,6 +7654,14 @@ firstlab_stats_render_page();
         src = (ROOT / "automation" / "api_sync.py").read_text(encoding="utf-8")
         self.assertIn('key=os.environ.get("SERVER_SSH_KEY", "")', src)
         self.assertIn("pkey=load_key(key)", src)
+
+    def test_calc_option_names(self):
+        """12/30 #2085: 글이 계산기에 없는 옛 선택지 이름을 고르라고 함."""
+        from bot import condition_gate as cg
+        calc = '[firstlab_calc id="vat"]'
+        self.assertTrue(cg.calc_option_names(calc + "<p>계산기에서 '간이과세자 납부세액'을 고르면 계산해요.</p>"))
+        self.assertEqual(cg.calc_option_names(calc + "<p>계산기에서 '간이과세자 낼 세금'을 고르고 업종을 골라 주세요.</p>"), [])
+        self.assertEqual(cg.calc_option_names("<p>계산기에서 '없는 이름'을 고르면</p>"), [])   # 계산기가 없는 글
 
     def test_calc_input_guide(self):
         """11/20 같은 꼴 2번(#7615·#7901): 글에 넣은 계산기의 입력 칸을 하나도 안내하지 않으면 새 글 관문이 막음 —

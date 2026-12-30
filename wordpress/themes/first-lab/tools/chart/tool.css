@@ -1,0 +1,69 @@
+/* 그래프 만들기. 나머지 모양은 PDF 도구의 tool.css 를 같이 씀 (pages.json 의 uses) */
+.pt.gr .gr-kinds{grid-template-columns:repeat(3,1fr)}
+.gr-kinds svg{width:52px;height:32px;margin-bottom:5px;fill:#257de0}
+.gr-kinds .is-pale{fill:#f47230}
+.gr-kinds .is-line{fill:none;stroke:#257de0;stroke-width:4.5;stroke-linecap:round;stroke-linejoin:round}
+.gr-kinds [data-kind=race] .is-line{stroke:#f47230;stroke-width:3.5}
+.pt .gr-paste{margin:16px 0 0;font-size:16px}
+.pt .gr-paste button{margin-right:8px}
+.pt .gr-mine{margin-top:22px}
+.pt .gr-mine ul{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,280px),1fr));gap:8px;margin:10px 0 0;padding:0;list-style:none}
+.pt .gr-mine li{display:flex;gap:6px;margin:0}
+.pt .gr-mine li button:first-child{flex:1;flex-direction:column;align-items:flex-start;gap:0;text-align:left}
+.gr-mine small{font-weight:400;color:var(--soft)}
+.gr-desk{display:grid;grid-template-columns:minmax(0,1.45fr) minmax(320px,1fr);gap:18px 28px;max-width:1280px;margin:0 auto;padding:18px max(14px,3vw) 24px;align-items:start}
+.gr-desk[hidden]{display:none}
+.gr-view{position:sticky;top:12px;z-index:2;background:#fff}
+.gr-view #view{display:block;width:min(100%,calc(min(70vh,720px)*var(--wide,1.78)));margin:0 auto;border:1px solid var(--line);cursor:pointer}
+.gr-under{display:flex;gap:10px;align-items:center;justify-content:space-between;margin-top:8px}
+.pt .gr-under button{flex:none}
+.pt .gr-tell{min-height:1.5em;margin:0;font-size:15px;color:var(--soft)}
+.pt .gr-notes{margin:6px 0 0;padding:8px 12px;background:#fff4cc;font-size:15px;white-space:pre-line}
+.gr-view.is-empty #view{display:none}
+.gr-set{display:grid;gap:20px}
+.pt .gr-example{padding:14px;background:#e8effc}
+.pt .gr-example p{margin:0 0 10px;font-size:16px}
+.pt .gr-name{margin:0 0 6px;font-size:16px;font-weight:700}
+.pt .gr-col{display:block;margin-top:12px;font-size:15px}
+.gr-row{display:flex;flex-wrap:wrap;gap:8px}
+.gr-chips{gap:6px}
+.pt .gr-chips button{padding:8px 12px}
+.gr-two{display:grid;grid-template-columns:1fr 1fr;gap:10px 14px;margin-top:12px}
+.pt-fields .gr-two{margin-top:0}
+.gr-sheet{isolation:isolate;max-height:min(52vh,460px);margin-bottom:8px;overflow:auto;border:1px solid var(--line);overscroll-behavior:contain}
+.pt .gr-sheet table{width:auto;min-width:100%;margin:0;border:0;border-collapse:separate;border-spacing:0;font-size:16px}
+.pt .gr-sheet :is(td,th){min-width:92px;padding:0;border:0;border-right:1px solid var(--line);border-bottom:1px solid var(--line);background:#fff}
+.pt .gr-sheet :is(td,th):first-child{position:sticky;left:0;z-index:1;min-width:112px;background:#f2f4f8}
+.pt .gr-sheet tr:first-child :is(td,th){position:sticky;top:0;z-index:1;background:#f2f4f8}
+.pt .gr-sheet tr:first-child :is(td,th):first-child{z-index:2}
+.pt .gr-sheet input{display:block;width:100%;min-height:42px;margin:0;padding:6px 9px;border:0;border-radius:0;background:none;font:inherit;font-size:16px;color:var(--ink)}
+.pt .gr-sheet input:focus-visible{outline:3px solid var(--blue);outline-offset:-3px}
+.pt .gr-sheet td:not(:first-child) input{text-align:right}
+.pt .gr-sheet .is-wrong{background:#fde3e0;color:var(--red)}
+.pt.gr summary{display:flex;align-items:center;min-height:48px;font-size:16px;font-weight:700;cursor:pointer}
+.pt.gr summary::before{content:"+";display:inline-block;width:1.1em}
+.pt.gr details[open]>summary::before{content:"−"}
+.pt.gr details .pt-fields{margin-top:4px}
+.gr-hues{display:grid;grid-template-columns:repeat(8,minmax(0,44px));gap:8px 6px}
+.pt .gr-hues button{min-width:0;width:auto;height:44px;padding:0;background:var(--c);border:3px solid #fff;box-shadow:0 0 0 1px var(--line)}
+.pt .gr-hues button[aria-pressed=true]{background:var(--c);border-color:#fff;box-shadow:0 0 0 3px var(--ink)}
+.gr-how{display:grid;gap:8px;margin-top:14px}
+.pt .gr-how button{flex-direction:column;align-items:flex-start;gap:1px;padding:11px 16px;text-align:left}
+.gr-how b{font-size:17px}
+.gr-how span{font-weight:400}
+.pt #pickList{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:0 12px;max-height:32vh;overflow:auto}
+.pt #pasteText{font-size:16px}
+@media(max-width:900px){
+  .gr-desk{grid-template-columns:minmax(0,1fr)}
+  .gr-view{top:0;margin:0 calc(-1*max(14px,3vw));padding:8px max(14px,3vw) 6px;border-bottom:1px solid var(--line)}
+  .gr-view #view{width:min(100%,calc(36vh*var(--wide,1.78)))}
+  .gr-view.is-typing #view{width:min(100%,calc(26vh*var(--wide,1.78)))}
+  .pt .gr-view:is(.is-typing,.is-empty) .gr-under{display:none}
+}
+@media(max-width:560px){
+  .pt.gr .gr-kinds{grid-template-columns:repeat(2,1fr)}
+  .pt.gr .pt-bar button{padding:8px 10px}
+}
+@media(max-width:360px){.pt.gr #copy{display:none}} /* 좁은 휴대폰은 저장 창의 공유로 충분. 단추 줄이 두 줄이 되면 표가 가려짐 */
+.gr-two .gr-whole{grid-column:1/-1}
+.gr-two>span:empty{display:none}

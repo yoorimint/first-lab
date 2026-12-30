@@ -1,0 +1,105 @@
+<div class="pt gr alignfull" data-task="{type}">
+  <section id="start" class="pt-start" aria-label="그래프 고르기">
+    <div class="pt-hello">
+      <p class="pt-ask" id="askJob">무엇을 보여 줄까요?</p>
+      <div class="pt-quick gr-kinds" role="group" aria-labelledby="askJob">
+        <button type="button" data-kind="bar"><svg viewBox="0 0 48 30" aria-hidden="true"><path d="M4 12h9v18H4zM19 3h9v27h-9zM34 17h9v13h-9z"/></svg><b>막대 그래프</b><span>크기를 견줘요</span></button>
+        <button type="button" data-kind="line"><svg viewBox="0 0 48 30" aria-hidden="true"><path class="is-line" d="M3 25l13-10 12 6L45 4"/></svg><b>꺾은선 그래프</b><span>시간에 따라 바뀌는 값</span></button>
+        <button type="button" data-kind="pie"><svg viewBox="0 0 48 30" aria-hidden="true"><path d="M23 1a14 14 0 1 0 14 14H23z"/><path class="is-pale" d="M27 0v11h11A11 11 0 0 0 27 0z"/></svg><b>원 그래프</b><span>전체에서 차지하는 몫</span></button>
+        <button type="button" data-kind="side"><svg viewBox="0 0 48 30" aria-hidden="true"><path d="M3 2h40v7H3zM3 12h27v7H3zM3 22h15v7H3z"/></svg><b>가로 막대</b><span>이름이 길거나 순위</span></button>
+        <button type="button" data-kind="stack"><svg viewBox="0 0 48 30" aria-hidden="true"><path d="M6 16h11v14H6zM29 11h11v19H29z"/><path class="is-pale" d="M6 7h11v8H6zM29 1h11v9H29z"/></svg><b>누적 막대</b><span>합계와 그 속을 함께</span></button>
+        <button type="button" data-kind="race"><svg viewBox="0 0 48 30" aria-hidden="true"><path d="M3 2h26v7H3zM3 22h13v7H3z"/><path class="is-pale" d="M3 12h34v7H3z"/><path class="is-line" d="M41 21V6m-5 5l5-5 5 5"/></svg><b>순위 경주 영상</b><span>막대가 앞지르며 움직여요</span></button>
+      </div>
+      <p class="gr-paste"><button type="button" id="openFirst">엑셀 파일 열기</button> 엑셀에서 복사한 표는 여기서 바로 붙여 넣어도(Ctrl+V) 돼요.</p>
+      <div id="mine" class="gr-mine" hidden>
+        <h2 class="pt-title">내 그래프</h2>
+        <ul id="mineList"></ul>
+      </div>
+    </div>
+    <noscript><p class="pt-say">자바스크립트를 켜야 쓸 수 있어요.</p></noscript>
+  </section>
+
+  <section id="work" class="pt-work gr-desk" aria-label="그래프 만들기" hidden>
+    <div class="gr-view">
+      <canvas id="view" role="img" aria-label="그래프"></canvas>
+      <div class="gr-under"><p class="gr-tell" id="tell" role="status"></p><button type="button" id="play">움직여 보기</button></div>
+      <p class="gr-notes" id="notes" role="status" hidden></p>
+    </div>
+    <div class="gr-set">
+      <div id="example" class="gr-example">
+        <p><b>지금은 예시예요.</b> 내 숫자로 바꿔 보세요.</p>
+        <div class="gr-row"><button type="button" id="pasteOpen" class="pt-main">표 붙여 넣기</button><button type="button" id="openFile">엑셀 파일 열기</button><button type="button" id="blank">직접 적기</button></div>
+      </div>
+      <div>
+        <p class="gr-name" id="kindName">종류</p>
+        <div id="kinds" class="gr-row gr-chips" role="group" aria-labelledby="kindName"></div>
+        <label class="gr-name gr-col" id="colBox" hidden>원으로 그릴 칸<select id="col"></select></label>
+        <div id="raceBox" class="gr-two" hidden>
+          <span id="raceShape" class="gr-whole"></span>
+          <label class="pt-field">영상 길이<select id="seconds"><option value="0">알맞게</option><option value="10">10초</option><option value="20">20초</option><option value="30">30초</option><option value="60">60초</option></select></label>
+          <label class="pt-field">보여 줄 순위<select id="top"><option value="5">5위까지</option><option value="8">8위까지</option><option value="10">10위까지</option><option value="12">12위까지</option></select></label>
+        </div>
+      </div>
+      <div>
+        <label class="pt-field">제목<input type="text" id="title" maxlength="120" placeholder="안 적어도 돼요"></label>
+        <div class="gr-two"><label class="pt-field">단위<input type="text" id="unit" maxlength="20" placeholder="예: 만 원"></label><label class="pt-field">자료 출처<input type="text" id="source" maxlength="120" placeholder="예: 통계청"></label></div>
+      </div>
+      <div>
+        <p class="gr-name" id="sheetName">표</p>
+        <div class="gr-sheet" id="sheet" tabindex="-1"></div>
+        <p class="gr-notes" id="sheetNote" role="status" hidden></p>
+        <div class="gr-row">
+          <button type="button" id="addCol">칸 더하기</button>
+          <button type="button" id="turn">가로세로 바꾸기</button>
+          <button type="button" id="rePick" hidden>쓸 칸 고르기</button>
+          <button type="button" id="another">다른 표 넣기</button>
+          <button type="button" id="wipe">표 비우기</button>
+        </div>
+      </div>
+      <details id="looks">
+        <summary>크기·색·숫자 바꾸기</summary>
+        <div class="pt-fields">
+          <div class="gr-two"><span id="lookShape"><label class="pt-field" id="shapeBox">그림 크기<select id="shape"></select></label></span><label class="pt-field">글씨 크기<select id="big"></select></label></div>
+          <div class="gr-two"><label class="pt-field" id="toneBox">색 쓰는 법<select id="tone"></select></label><label class="pt-field">바탕<select id="paper"><option value="light">흰 바탕</option><option value="dark">어두운 바탕</option></select></label></div>
+          <div><p class="gr-name" id="hueName">색</p><div id="hues" class="gr-hues" role="group" aria-labelledby="hueName"></div></div>
+          <div class="gr-two"><label class="pt-field">숫자 적기<select id="values"><option value="auto">알맞게</option><option value="on">되도록 모두</option><option value="off">안 적기</option></select></label><label class="pt-field" id="sortBox">차례<select id="sort"><option value="">표에 적힌 대로</option><option value="big">큰 것부터</option><option value="small">작은 것부터</option></select></label></div>
+          <div id="lineBox"><label class="pt-choice"><input type="checkbox" id="fill"> 선 아래 칠하기</label><label class="pt-choice"><input type="checkbox" id="zero"> 눈금을 0부터</label></div>
+          <label class="pt-choice" id="solidBox"><input type="checkbox" id="solid"> 가운데 구멍 없애기</label>
+        </div>
+      </details>
+    </div>
+  </section>
+
+  <div id="bar" class="pt-bar" role="group" aria-label="마무리" hidden>
+    <div>
+      <button type="button" id="home">처음으로</button>
+      <button type="button" id="undo">되돌리기</button>
+      <button type="button" id="copy">그림 복사</button>
+      <button type="button" id="save" class="pt-main">저장하기</button>
+    </div>
+  </div>
+  <input type="file" id="file" accept=".xlsx,.xls,.xlsm,.csv,.tsv,.txt,text/csv" hidden>
+
+  <dialog id="paste" aria-labelledby="pasteTitle">
+    <h2 class="pt-title" id="pasteTitle">표 붙여 넣기</h2>
+    <p class="pt-hint">엑셀·구글 시트·웹에서 표를 복사해 아래에 붙여 넣으세요. '사과 120'처럼 한 줄에 하나씩 적어도 돼요.</p>
+    <textarea id="pasteText" rows="7" aria-labelledby="pasteTitle" spellcheck="false"></textarea>
+    <div class="pt-actions"><button type="button" id="pasteNo">취소</button><button type="button" id="pasteGo" class="pt-main">그래프로 만들기</button></div>
+  </dialog>
+  <dialog id="pick" aria-labelledby="pickTitle">
+    <h2 class="pt-title" id="pickTitle">어느 칸으로 그릴까요?</h2>
+    <p class="pt-hint" id="pickHint"></p>
+    <div class="pt-fields">
+      <label class="pt-field">이름으로 쓸 칸<select id="pickLabel"></select></label>
+      <label class="pt-field">같은 이름이 여러 줄이면<select id="pickHow"><option value="sum">숫자를 더하기</option><option value="mean">평균 내기</option><option value="count">줄 수 세기</option></select></label>
+      <fieldset id="pickValues"><legend>숫자로 쓸 칸</legend><div id="pickList"></div></fieldset>
+    </div>
+    <div class="pt-actions"><button type="button" id="pickNo">취소</button><button type="button" id="pickGo" class="pt-main">이 칸으로 그리기</button></div>
+  </dialog>
+  <dialog id="how" aria-labelledby="howTitle">
+    <h2 class="pt-title" id="howTitle">무엇으로 저장할까요?</h2>
+    <div class="gr-how" id="howList"></div>
+    <div class="pt-actions"><button type="button" id="howNo">취소</button></div>
+  </dialog>
+  {ui}
+</div>

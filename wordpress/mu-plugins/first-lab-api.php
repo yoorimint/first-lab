@@ -333,6 +333,20 @@ function firstlab_api_allowed( WP_REST_Request $request ): bool {
 /**
  * 매일 점검용: 최근 봇 기록, 연속 작성 상태, 공개 대기 수, 보류 초안(이유).
  */
+/** 근거 법령·금리 등이 바뀌었는데(곧 바뀌는데) 아직 다시 확인하지 않은 공개 글 (bot/changed.py pending 과 같은 규칙). 글쓰기를 꺼 두면 매일 점검이 본다. */
+function firstlab_api_law_pending(): array {
+	$out = array();
+	foreach ( get_posts( array( 'post_status' => 'publish', 'meta_key' => '_firstlab_law_changed', 'numberposts' => -1 ) ) as $post ) {
+		$mark = (string) get_post_meta( $post->ID, '_firstlab_law_changed', true );
+		preg_match_all( '#(?:^| / )(\d{4}-\d{2}-\d{2})#', $mark, $days );
+		$seen = max( (string) get_post_meta( $post->ID, '_firstlab_refreshed', true ), (string) get_post_meta( $post->ID, '_firstlab_verified_at', true ) );
+		if ( $days[1] && max( $days[1] ) > substr( $seen, 0, 10 ) ) {
+			$out[] = array( 'post_id' => $post->ID, 'title' => $post->post_title, 'reason' => $mark );
+		}
+	}
+	return $out;
+}
+
 function firstlab_api_maintenance(): array {
 	$state = (array) get_option( 'firstlab_bot_state', array() );
 	$held  = array_map(
@@ -344,6 +358,7 @@ function firstlab_api_maintenance(): array {
 		'continuous'  => get_option( 'firstlab_bot_continuous', '0' ),
 		'ready_count' => count( get_posts( array( 'post_status' => 'draft', 'meta_key' => '_firstlab_queue', 'meta_value' => 'ready', 'numberposts' => -1, 'fields' => 'ids' ) ) ),
 		'held_drafts' => $held,
+		'law_pending' => firstlab_api_law_pending(),
 		// 고쳐도 3번 막혔거나 포기해 30일 쉬는 보류 글 (지우지 않음, 초안으로 남음)
 		'gave_up'     => array_values( array_map(
 			static fn( $p ) => array( 'post_id' => $p->ID, 'title' => $p->post_title, 'reason' => (string) get_post_meta( $p->ID, '_firstlab_hold', true ) ),
