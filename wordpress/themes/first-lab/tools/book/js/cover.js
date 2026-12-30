@@ -7,6 +7,10 @@ export const LOOKS = [
   { name: '풀색', paper: '#dfe7d5', ink: '#22371f', mark: '#6f8f5c', kind: 'moon' },
   { name: '벽돌색', paper: '#b5482f', ink: '#fff4e6', mark: '#f0c79a', kind: 'band' },
 ];
+/** 아래쪽 글: 이름이 먼저, 펴낸곳은 늘 그 밑 (겹치지 않게 자리를 한 곳에서 정함) */
+export const NAME = 84;
+export const HOUSE = { size: 60, y: H - 270 };
+export const nameY = (kind) => (kind === 'band' ? H * 0.7 + 90 : H - 430);
 const SERIF = '"Nanum Myeongjo","Noto Serif KR","Batang","AppleMyungjo",serif';
 
 /** 폭에 맞게 줄을 나눔: 낱말째, 너무 긴 낱말은 글자째 */
@@ -52,7 +56,8 @@ export async function drawCover({ title, author, publisher = '', look = 0, photo
   do { size -= 10; ctx.font = `bold ${size}px ${SERIF}`; lines = wrap(ctx, words, room); } while (size > 70 && (lines.length * size * 1.3 > 1000 || lines.length > 5 || (lines.length > 1 && lines.at(-1).length === 1)));
   ctx.fillStyle = ink;
   lines.forEach((line, i) => ctx.fillText(line, left, 460 + i * size * 1.3));
-  if (author) { ctx.font = `84px ${SERIF}`; ctx.fillText(wrap(ctx, author, room)[0], left, kind === 'frame' ? H - 420 : H * 0.7 + 90 + (kind === 'moon' || kind === 'line' ? 380 : 0)); }
-  if (publisher) { ctx.font = `60px ${SERIF}`; ctx.fillText(wrap(ctx, publisher, room)[0], left, H - 270); }
+  const oneLine = (text, most, y) => { let px = most; do { ctx.font = `${px}px ${SERIF}`; px -= 4; } while (px > 24 && ctx.measureText(text).width > room); ctx.fillText(text, left, y, room); };
+  if (author) oneLine(author, NAME, nameY(kind));
+  if (publisher) oneLine(publisher, HOUSE.size, HOUSE.y);
   return canvas;
 }

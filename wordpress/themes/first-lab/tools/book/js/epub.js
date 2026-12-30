@@ -59,11 +59,11 @@ const depthOf = (nodes) => (nodes.length ? 1 + Math.max(...nodes.map(({ kids }) 
 const TYPES = { jpg: 'image/jpeg', png: 'image/png', gif: 'image/gif', svg: 'image/svg+xml', webp: 'image/webp' };
 
 /**
- * book: { title, author, publisher, price, isbn, lang, id, date(Date), look, colophon,
+ * book: { title, author, publisher, price, day(펴낸날), isbn, lang, id, date(Date), look, colophon,
  *   cover: { ext, bytes } | null, chapters: [{ title, level, html: [블록, …] }], images: Map(이름 → 점) }
  * → [[경로, 글 또는 점], …]. 첫 파일(mimetype)은 줄이지 않고 담아야 함
  */
-export function bookFiles({ title, author = '', publisher = '', isbn = '', price = '', lang = 'ko', id, date, look, colophon, cover, chapters, images = new Map() }) {
+export function bookFiles({ title, author = '', publisher = '', isbn = '', price = '', day = '', lang = 'ko', id, date, look, colophon, cover, chapters, images = new Map() }) {
   const files = [];
   const spine = []; // { id, href, linear }
   const items = []; // manifest
@@ -87,8 +87,7 @@ export function bookFiles({ title, author = '', publisher = '', isbn = '', price
   }
   if (!toc.length) toc.push({ title, level: 1, href: `${items.find(({ href }) => /^c\d/.test(href))?.href ?? 'cover.xhtml'}` });
   if (colophon) {
-    const day = `${date.getFullYear()}년 ${date.getMonth() + 1}월 ${date.getDate()}일`;
-    const rows = [author && `지은이 ${author}`, publisher && `펴낸곳 ${publisher}`, `펴낸날 ${day}`, price && `정가 ${price}`, isbn && `ISBN ${isbn}`].filter(Boolean);
+    const rows = [author && `지은이 ${author}`, publisher && `펴낸곳 ${publisher}`, `펴낸날 ${day || `${date.getFullYear()}년 ${date.getMonth() + 1}월 ${date.getDate()}일`}`, price && `정가 ${price}`, isbn && `ISBN ${isbn}`].filter(Boolean);
     put('colophon.xhtml', page('판권', `<section epub:type="colophon" class="colophon">\n<p class="name">${esc(title)}</p>\n${rows.map((row) => `<p>${esc(row)}</p>`).join('\n')}\n</section>`, lang), XHTML, { name: 'colophon', read: true });
     toc.push({ title: '판권', level: 1, href: 'colophon.xhtml' });
   }

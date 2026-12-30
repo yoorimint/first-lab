@@ -6,6 +6,7 @@ import test from 'node:test';
 const TOOL = new URL('../wordpress/themes/first-lab/tools/book/', import.meta.url);
 const T = await import(new URL('js/text.js', TOOL));
 const { bookFiles, LOOK, tree } = await import(new URL('js/epub.js', TOOL));
+const C = await import(new URL('js/cover.js', TOOL));
 const P = await import(new URL('js/plan.js', TOOL));
 
 const body = (n, tail = '') => Array.from({ length: n }, (_, i) => `그는 ${i}번째로 창밖을 보았다. 바람이 불었다.${tail}`).join('\n');
@@ -86,6 +87,9 @@ test('EPUB: 표지·판권이 없으면 안 넣고, 큰 장은 나누고, 목차
   assert.ok([...huge.keys()].filter((path) => /c0001/.test(path)).length > 2);
   assert.match(huge.get('OEBPS/nav.xhtml'), /c0001\.xhtml/);
 });
+test('표지: 어느 모양이든 지은이와 펴낸곳이 겹치지 않음', () => {
+  for (const { kind, name } of C.LOOKS) assert.ok(C.nameY(kind) + C.NAME * 1.3 < C.HOUSE.y, name);
+});
 test('차례 나무', () => assert.deepEqual(tree([{ level: 1 }, { level: 2 }, { level: 2 }, { level: 1 }]).map(({ kids }) => kids.length), [2, 0]));
 
 const block = (text) => ({ text, html: `<p>${text}</p>` });
@@ -95,6 +99,12 @@ test('장 목록: 제목 줄은 본문에서 빠지고, 뺀 줄은 안 나오고
   assert.deepEqual(P.chaptersOf(blocks, cuts).map(({ blocks: b }) => b), [[0], [2, 3], [5]]);
   blocks[2].off = true;
   assert.deepEqual(P.chaptersOf(blocks, cuts.slice(0, 1)).map(({ blocks: b }) => b), [[0], [3, 4, 5]]);
+});
+test('장 하나를 빼면 제목 줄까지 빠지고 앞 장에 섞이지 않음', () => {
+  const blocks = ['1장', '가', '2장', '나', '3장', '다'].map(block);
+  const cuts = [0, 2, 4].map((at, i) => ({ at, title: `${i + 1}장`, level: 1, own: true }));
+  const left = P.dropChapter(blocks, cuts, P.chaptersOf(blocks, cuts)[1]);
+  assert.deepEqual(P.chaptersOf(blocks, left).map(({ title, blocks: b }) => [title, b]), [['1장', [1]], ['3장', [5]]]);
 });
 test('책 머리의 제목·지은이 줄만 뺌', () => {
   const blocks = ['달빛 산책', '지은이 김하늘', '달빛 산책은 이렇게 시작한다', '달빛 산책'].map(block);

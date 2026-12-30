@@ -99,6 +99,7 @@ const squash = (text) => text.replace(/\s/g, '');
   await page.click('#cover');
   const looks = await page.locator('#covers button').count();
   for (let i = 0; i < looks; i += 1) {
+    if (!(await page.isVisible('#covers'))) { await page.click('#cover'); await page.waitForTimeout(250); }
     if (/사진/.test(await page.locator('#covers button').nth(i).textContent())) continue;
     await page.locator('#covers button').nth(i).click();
     await page.waitForTimeout(250);
@@ -143,6 +144,10 @@ const squash = (text) => text.replace(/\s/g, '');
   await page.click('#next');
   await page.click('#merge');
   check('앞 장에 붙임', (await toc()).length === 3);
+  await page.click('#dropAll');
+  check('이 장 빼기', (await toc()).length === 2);
+  await page.click('#toast button');
+  check('뺀 장을 되돌림', (await toc()).length === 3);
   const count = await page.locator('#page [data-i]').count();
   await line(1).click();
   await page.click('#dropHere');
@@ -220,6 +225,7 @@ const squash = (text) => text.replace(/\s/g, '');
     await phone.locator('#toc button').nth(2).tap();
     await phone.locator('#page [data-i]').nth(1).tap();
     check(`휴대폰 ${width}: 줄을 누르면 할 일이 나옴`, await phone.isVisible('#cutHere'));
+    check(`휴대폰 ${width}: 할 일 단추가 아래 단추에 안 가림`, await phone.evaluate(() => { const r = document.getElementById('spotClose').getBoundingClientRect(); return document.getElementById('spotClose').contains(document.elementFromPoint(r.x + r.width / 2, r.bottom - 3)); }));
     await phone.screenshot({ path: path.join(dir, `phone-${width}.png`) });
     queue.push([`휴대폰 ${width}`, await save('epub', phone)]);
     await phone.context().close();

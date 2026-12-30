@@ -19,6 +19,12 @@ export function chaptersOf(blocks, cuts) {
   cuts.forEach((cut, i) => add(cut, cut.at + (cut.own ? 1 : 0), cuts[i + 1]?.at ?? blocks.length));
   return out;
 }
+/** 장 하나를 제목째 뺌 (줄은 off 로만 표시해 되돌릴 수 있게) → 남은 자리 */
+export function dropChapter(blocks, cuts, chapter) {
+  const start = chapter.at < 0 ? chapter.from : chapter.at;
+  for (let i = start; i < chapter.to; i += 1) blocks[i].off = true;
+  return cuts.filter(({ at }) => at !== chapter.at);
+}
 /** 책 앞머리에 '홍길동 지음'·'지은이: 홍길동'으로 적힌 이름 */
 export function authorIn(blocks) {
   for (const { text } of blocks.slice(0, 5)) {
