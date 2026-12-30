@@ -75,7 +75,7 @@ const put = (name, bytes) => { const file = path.join(dir, name); fs.writeFileSy
       check(`${screen} ${n} 처음 형식`, await page.inputValue('#type') === (orig.holes ? 'png' : 'jpg'));
       if (n === '사진.jpg') await page.screenshot({ path: `${shots}/${screen}-work.png` });
       await page.click('#extra summary');
-      for (const kind of ['photo', 'drawing']) for (const times of [1, 2, 4]) {
+      for (const kind of ['photo', 'drawing', 'letters']) for (const times of [1, 2, 4]) {
         await page.selectOption('#kind', kind); await page.selectOption('#times', String(times)); await done();
         for (const type of ['jpg', 'png']) {
           await page.selectOption('#type', type);
@@ -86,12 +86,17 @@ const put = (name, bytes) => { const file = path.join(dir, name); fs.writeFileSy
             if (see.width !== orig.width * times || see.height !== orig.height * times) wrong.push(`${see.width}×${see.height}`);
             if ((bytes[0] === 0xff) !== (type === 'jpg') || !name.endsWith(`.${type}`)) wrong.push(`형식 ${name}`);
             if (see.holes !== (type === 'png' && orig.holes)) wrong.push(`비치는 곳 ${see.holes}`);
-            if (orig.width > 9 && orig.height > 9 && apart(orig, see) > 12) wrong.push(`그림이 다름 ${apart(orig, see).toFixed(1)}`);
+            if (kind !== 'letters' && orig.width > 9 && orig.height > 9 && apart(orig, see) > 12) wrong.push(`그림이 다름 ${apart(orig, see).toFixed(1)}`);
           }
           check(`${screen} ${n} × ${kind} × ${times} × ${type}`, !wrong.length, wrong.join(' | '));
         }
       }
     }
+
+    /* 비치는 그림: 원래 없던 밝은 테가 가장자리에 안 생김 */
+    await begin('drawing', paths['비친것.png']);
+    const halo = await maker.evaluate(async (b) => { const p = await createImageBitmap(await (await fetch(`data:image/png;base64,${b}`)).blob()); const c = Object.assign(document.createElement('canvas'), { width: p.width, height: p.height }); const x = c.getContext('2d'); x.drawImage(p, 0, 0); const { data } = x.getImageData(0, 0, c.width, c.height); let n = 0; for (let i = 0; i < data.length; i += 4) if (data[i + 3] > 20 && Math.min(data[i], data[i + 1], data[i + 2]) > 110) n += 1; return n; }, (await save()).bytes.toString('base64'));
+    check(`${screen} 비치는 그림에 흰 테 없음`, halo === 0, `${halo}점`);
 
     /* 2. 세기: 0 이면 원래 것, 바꿔도 다시 안 기다림 */
     await begin('drawing', paths['사진.jpg']);
@@ -127,15 +132,20 @@ const put = (name, bytes) => { const file = path.join(dir, name); fs.writeFileSy
     check(`${screen} 한 부분`, Math.abs(part.see.width - 800) < 24 && Math.abs(part.see.height - 800) < 24, `${part.see.width}×${part.see.height}`);
     await page.click('#part'); await page.waitForSelector('#cut[open]'); await page.focus('#cutView'); await page.keyboard.press('ArrowRight');
     check(`${screen} 자판으로 고름`, await page.isEnabled('#cutGo'));
+    await page.click('#cutSquare');
+    check(`${screen} 가운데 정사각형`, /800×800/.test(await page.innerText('#cutSay')), await page.innerText('#cutSay'));
     await page.keyboard.press('Escape');
     check(`${screen} 고르기를 닫으면 그대로`, /다 됐어요/.test(await page.innerText('#sum')));
+
+    await open(); await choose('[data-job=part]', middle); await page.waitForSelector('#cut[open]'); await page.keyboard.press('Escape'); await page.waitForTimeout(300);
+    check(`${screen} 첫 화면에서 고르기를 닫으면 안 시작함`, await page.isVisible('#start') && await page.isHidden('#work'));
 
     /* 5. 큰 사진: 도는 중에 바꾸기, 꼼꼼히, 16백만 화소를 넘지 않음 */
     await open(); await choose('[data-job=photo]', big);
     await page.waitForFunction(() => /다듬는 중 \d/.test(document.querySelector('#sum').textContent), null, { timeout: 90000 });
     check(`${screen} 도는 동안 저장은 잠김`, await page.isDisabled('#save'));
     await page.selectOption('#kind', 'drawing'); await done();
-    check(`${screen} 큰 사진 안내와 꼼꼼히`, /줄여서 다듬었어요/.test(await page.innerText('#note')) && await page.isVisible('#care'), await page.innerText('#note'));
+    check(`${screen} 큰 사진 안내와 꼼꼼히`, /빠르게 다듬었어요/.test(await page.innerText('#note')) && /cm까지 또렷/.test(await page.innerText('#paper')) && await page.isVisible('#care'), await page.innerText('#note'));
     await page.selectOption('#times', '4'); await done();
     const huge = await save();
     check(`${screen} 너무 크지 않게`, huge.see.width * huge.see.height <= MOST && huge.see.width > 4000 && Math.abs(huge.see.width / huge.see.height - 1.5) < 0.01, `${huge.see.width}×${huge.see.height}`);

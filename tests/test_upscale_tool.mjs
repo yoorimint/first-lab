@@ -6,6 +6,7 @@ import zlib from 'node:zlib';
 
 const TOOL = new URL('../wordpress/themes/first-lab/tools/upscale/', import.meta.url);
 const T = await import(new URL('js/tiles.js', TOOL));
+const P = await import(new URL('js/pixels.js', TOOL));
 const { boxOf } = await import(new URL('js/cut.js', TOOL));
 
 test('조각이 사진을 빠짐없이 한 번씩 덮고, 가운데부터 함', () => {
@@ -67,6 +68,53 @@ test('한 부분 고르기: 어느 쪽으로 끌어도, 사진 밖으로 나가�
   assert.equal(boxOf({ x: 10, y: 10 }, { x: 20, y: 200 }, photo), null);
 });
 
+test('사진 밖은 거울처럼 접어 채움', () => {
+  assert.deepEqual([-3, -1, 0, 4, 5, 6, 9].map((v) => T.fold(v, 5)), [3, 1, 0, 4, 3, 2, 1]);
+  assert.deepEqual([-2, 0, 7].map((v) => T.fold(v, 1)), [0, 0, 0]);
+});
+
+test('비치는 그림: 비치는 곳에 옆 색이 번져 흰 테가 안 생김', () => {
+  const [width, height] = [9, 7];
+  const data = new Uint8ClampedArray(width * height * 4); // 비치는 곳은 색이 0 이거나 흰색으로 적혀 있음
+  for (let i = 0; i < data.length; i += 4) data.set([255, 255, 255, 0], i);
+  data.set([10, 20, 30, 255], (3 * width + 4) * 4);
+  data.set([255, 255, 255, 12], (3 * width + 5) * 4);
+  const full = P.spread({ data, width, height });
+  for (let i = 0; i < full.data.length; i += 4) assert.deepEqual([...full.data.slice(i, i + 4)], [10, 20, 30, 255]);
+  const mask = P.maskOf({ data, width, height });
+  assert.deepEqual([...mask.data.slice((3 * width + 4) * 4, (3 * width + 6) * 4)], [255, 255, 255, 255, 12, 12, 12, 255]);
+  const worn = P.wear({ data: new Uint8ClampedArray([1, 2, 3, 255, 1, 2, 3, 255, 1, 2, 3, 255]) }, { data: new Uint8ClampedArray([4, 4, 4, 255, 250, 250, 250, 255, 128, 128, 128, 255]) });
+  assert.deepEqual([worn.data[3], worn.data[7], worn.data[11] > 110 && worn.data[11] < 145], [0, 255, true]);
+  assert.ok(P.spread({ data: new Uint8ClampedArray(16), width: 2, height: 2 }).data.every((v) => v === 255)); // 모두 비침
+});
+
+test('글자 사진: 그늘진 종이의 흐린 글자를 진하게, 자리는 그대로', () => {
+  const [width, height] = [240, 160];
+  const isInk = (x, y) => y % 40 > 14 && y % 40 < 20 && x % 30 < 20;
+  for (const dark of [false, true]) {
+    const data = new Uint8ClampedArray(width * height * 4);
+    for (let y = 0; y < height; y += 1) for (let x = 0; x < width; x += 1) { const paper = 235 - (x / width) * 90; const v = isInk(x, y) ? paper * 0.62 : paper; data.set([dark ? 255 - v : v, dark ? 255 - v : v, dark ? 255 - v : v, 255], (y * width + x) * 4); }
+    const { data: out } = P.crisp({ data, width, height });
+    const at = (x, y) => (dark ? 255 - out[(y * width + x) * 4] : out[(y * width + x) * 4]);
+    for (let y = 1; y < height; y += 7) for (let x = 1; x < width; x += 5) assert.ok(isInk(x, y) ? at(x, y) < 110 : at(x, y) > 200, `${dark} ${x},${y} ${isInk(x, y)} ${at(x, y)}`);
+  }
+});
+
+test('로고 색 지키기: 색이 밀린 만큼 되돌림', () => {
+  const flat = (w, h, color) => { const data = new Uint8ClampedArray(w * h * 4); for (let i = 0; i < data.length; i += 4) data.set(color, i); return { data, width: w, height: h }; };
+  const out = P.keepColor(flat(20, 12, [11, 21, 24, 255]), flat(5, 3, [11, 21, 24, 255]), flat(5, 3, [20, 20, 20, 255]));
+  assert.ok(out.data.every((v, i) => v === (i % 4 === 3 ? 255 : 20)));
+  const clear = P.keepColor(flat(4, 4, [9, 9, 9, 0]), flat(1, 1, [9, 9, 9, 0]), flat(1, 1, [90, 9, 9, 0]));
+  assert.ok(clear.data.every((v, i) => v === (i % 4 === 3 ? 0 : 9)));
+});
+
+test('종이 크기 말', () => {
+  assert.match(P.paperSay(800, 800), /6\.5×6\.5cm까지 또렷해요 \(손바닥보다 작은/);
+  assert.match(P.paperSay(4000, 2667), /33×22cm.*A4/);
+  assert.match(P.paperSay(1800, 1200), /15×10cm|엽서/);
+  assert.equal(P.paperSay(150, 900), '');
+});
+
 test('남은 시간 말', () => {
   assert.equal(T.leftSay(3), '곧 끝나요');
   assert.equal(T.leftSay(12), '약 15초 남음');
@@ -83,4 +131,16 @@ test('모델 파일이 온전하고 적은 크기와 맞음', () => {
     assert.equal(zlib.gunzipSync(file).toString('latin1').split('ConvTranspose').length, 1);
     assert.ok((zlib.gunzipSync(file).toString('latin1').match(/_half/g) ?? []).length >= layers);
   }
+});
+
+test('이미 늘려서 퍼진 사진을 알아봄', () => {
+  const draw = (w, h, at) => { const data = new Uint8ClampedArray(w * h * 4).fill(255); for (let y = 0; y < h; y += 1) for (let x = 0; x < w; x += 1) data.fill(at(x, y), (y * w + x) * 4, (y * w + x) * 4 + 3); return { data, width: w, height: h }; };
+  const soft = (k) => draw(500, 400, (x, y) => 128 + 90 * Math.sin(x / k / 1.9) * Math.sin(y / k / 2.3));
+  assert.equal(P.loosenessOf(soft(1)), 1);
+  assert.ok(P.loosenessOf(soft(8)) >= 3);
+  assert.ok(P.loosenessOf(soft(8)) >= P.loosenessOf(soft(4)));
+  assert.equal(P.loosenessOf(draw(500, 400, (x) => (x % 97 < 48 ? 20 : 230))), 1); // 또렷한 줄
+  assert.equal(P.loosenessOf(draw(500, 400, () => 200)), 1); // 밋밋한 그림
+  assert.equal(P.loosenessOf(draw(30, 400, () => 200)), 1);
+  assert.deepEqual(T.planOf(600, 400, 4, 'gpu', false, 2), { from: { width: 300, height: 200 }, to: { width: 2400, height: 1600 }, shrunk: false, slower: 1, capped: false });
 });

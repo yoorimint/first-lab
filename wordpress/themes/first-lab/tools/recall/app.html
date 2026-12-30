@@ -1,0 +1,91 @@
+<div class="pt rc alignfull" data-task="{type}">
+  <section id="start" class="pt-start" aria-label="외울 것 고르기">
+    <div id="mine" class="rc-mine" hidden>
+      <h2 class="pt-title" id="mineSay"></h2>
+      <ul id="mineList"></ul>
+    </div>
+    <div class="pt-hello">
+      <p class="pt-ask" id="askJob">무엇을 외울까요?</p>
+      <div class="pt-quick" role="group" aria-labelledby="askJob">
+        <button type="button" id="paste"><b>내 단어·문제 넣기</b><span>엑셀·메모에서 복사해 붙여 넣기</span></button>
+        <button type="button" data-ready="english"><b>영어 단어</b><span>중학 기초 285개</span></button>
+        <button type="button" data-ready="hanja"><b>한자</b><span>8급 50자</span></button>
+        <button type="button" data-ready="capitals"><b>나라와 수도</b><span>66개 나라</span></button>
+        <button type="button" data-ready="spelling"><b>맞춤법</b><span>틀리기 쉬운 46개</span></button>
+        <button type="button" data-ready="kana"><b>일본어 글자</b><span>히라가나·가타카나</span></button>
+        <button type="button" data-ready="elements"><b>원소 기호</b><span>자주 나오는 31개</span></button>
+        <button type="button" data-ready="times"><b>구구단</b><span>2단부터 9단까지</span></button>
+      </div>
+    </div>
+    <p class="rc-move"><button type="button" id="saveAll" hidden>다른 기기로 옮길 파일 만들기</button> <button type="button" id="openFile">파일에서 가져오기</button></p>
+    <noscript><p class="pt-say">자바스크립트를 켜야 쓸 수 있어요.</p></noscript>
+  </section>
+  <input type="file" id="file" accept=".txt,.csv,.tsv,.json,text/plain,text/csv,application/json" hidden>
+
+  <section id="deck" class="rc-deck" aria-label="카드 묶음" hidden>
+    <div class="rc-top"><button type="button" class="rc-home">처음으로</button><h2 class="pt-title" id="deckName"></h2></div>
+    <div class="rc-now">
+      <p id="deckSay" class="rc-say"></p>
+      <div id="deckBar" class="rc-bar" role="img"></div>
+      <p id="deckCount" class="pt-hint"></p>
+      <fieldset class="rc-way"><legend>외우는 방법</legend>
+        <label><input type="radio" name="way" value="flip" checked><span>카드 넘기기</span></label>
+        <label><input type="radio" name="way" value="pick"><span>넷 가운데 고르기</span></label>
+        <label><input type="radio" name="way" value="type"><span>직접 쓰기</span></label>
+      </fieldset>
+      <div class="pt-actions"><button type="button" id="go" class="pt-main">외우기</button><button type="button" id="more" hidden>새 카드 더 외우기</button></div>
+    </div>
+    <div class="rc-also">
+      <button type="button" id="sheet">시험지 만들기</button>
+      <button type="button" id="link">링크로 나누기</button>
+      <button type="button" id="edit">카드 고치기</button>
+    </div>
+    <details class="rc-more"><summary>더 정하기</summary>
+      <div class="pt-fields rc-fields">
+        <label class="pt-field">먼저 보여 줄 쪽<select id="side"><option value="front">앞면 (단어)</option><option value="back">뒷면 (뜻)</option></select></label>
+        <label class="pt-field">하루에 새로 외울 카드<select id="daily"><option value="5">5장</option><option value="10">10장</option><option value="20">20장</option><option value="30">30장</option><option value="50">50장</option><option value="100">100장</option><option value="9999">남은 것 모두</option></select></label>
+        <label class="pt-field">소리 내어 읽기<select id="voice"><option value="tap">듣기 단추를 누를 때만</option><option value="auto">카드가 나올 때마다</option><option value="off">안 읽기</option></select></label>
+      </div>
+      <div class="pt-actions"><button type="button" id="rename">이름 바꾸기</button><button type="button" id="forget">처음부터 다시 외우기</button><button type="button" id="remove">이 묶음 지우기</button></div>
+    </details>
+    <details class="rc-more"><summary id="cardsTitle">카드 모두 보기</summary><ol id="cards" class="rc-cards"></ol></details>
+  </section>
+
+  <section id="study" class="rc-study" aria-label="외우기" hidden>
+    <div class="rc-top"><button type="button" id="stop">그만하기</button><progress id="share" max="1" value="0" aria-label="오늘 한 만큼"></progress><output id="left"></output></div>
+    <div id="card" class="rc-card" tabindex="-1">
+      <p id="question" class="rc-ask"></p>
+      <button type="button" id="hear" hidden>듣기</button>
+      <p id="answer" class="rc-answer" hidden></p>
+      <p id="judge" class="rc-judge" role="status"></p>
+    </div>
+    <div class="rc-foot">
+      <button type="button" id="flip" class="pt-main">답 보기</button>
+      <div id="grades" class="rc-grades" hidden>
+        <button type="button" data-grade="no"><b>몰라요</b><span></span></button>
+        <button type="button" data-grade="hard"><b>헷갈려요</b><span></span></button>
+        <button type="button" data-grade="yes"><b>알아요</b><span></span></button>
+      </div>
+      <div id="picks" class="rc-picks" hidden></div>
+      <form id="typeForm" class="rc-type" hidden><label class="pt-field"><span id="typeLabel">답 쓰기</span><input type="text" id="typed" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="done"></label><button type="submit" class="pt-main">맞춰 보기</button><button type="button" id="giveUp">모르겠어요</button></form>
+      <div id="nextBox" class="rc-next" hidden><button type="button" id="next" class="pt-main">다음</button><button type="button" id="wasRight" hidden>맞은 걸로 하기</button></div>
+    </div>
+  </section>
+
+  <section id="result" class="rc-result" aria-label="결과" tabindex="-1" hidden>
+    <h2 class="pt-title" id="endTitle"></h2>
+    <p id="endSay" class="rc-say"></p>
+    <p id="endNext" class="pt-hint"></p>
+    <div id="missBox" hidden><h3 class="rc-h">틀린 카드</h3><ul id="missList" class="rc-cards"></ul></div>
+    <div class="pt-actions"><button type="button" id="missAgain" hidden>틀린 것만 한 번 더</button><button type="button" id="moreNew" hidden>새 카드 더</button><button type="button" id="endDeck">다 했어요</button></div>
+  </section>
+
+  <dialog id="write" class="rc-write" aria-labelledby="writeTitle">
+    <h2 class="pt-title" id="writeTitle"></h2>
+    <p class="pt-hint">한 줄에 하나씩, 앞면 = 뒷면. 엑셀 두 칸을 복사해 그대로 붙여 넣어도 돼요.</p>
+    <label class="pt-field">단어와 뜻<textarea id="text" rows="9" spellcheck="false" placeholder="apple = 사과&#10;조선을 세운 사람 = 이성계&#10;물의 화학식 = H2O"></textarea></label>
+    <p id="writeSay" class="rc-read" role="status"></p>
+    <label class="pt-field">묶음 이름<input type="text" id="writeName" maxlength="40" placeholder="예: 영어 3과 단어"></label>
+    <div class="pt-actions"><button type="button" id="writeGo" class="pt-main">카드 만들기</button><button type="button" id="swap">앞뒤 바꾸기</button><button type="button" id="writeClose">취소</button></div>
+  </dialog>
+{ui}</div>

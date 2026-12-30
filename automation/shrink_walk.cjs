@@ -196,7 +196,7 @@ function opened(file) {
     await begin('light', [paths['누운작은.jpg']]);
     let [tiny] = Object.values(await save());
     let up = await seen(tiny);
-    check(`${screen} 그대로 둔 사진도 정보가 빠지고 바로 섬`, /화질을 그대로 두었어요/.test(await page.innerText('#list')) && !tiny.includes('CAMERA1') && up.width === 60 && up.height === 90, `${up?.width}×${up?.height} ${await page.innerText('#list')}`);
+    check(`${screen} 아주 작은 사진도 정보가 빠지고 바로 섬`, tiny.length <= fs.statSync(paths['누운작은.jpg']).size && !tiny.includes('CAMERA1') && up.width === 60 && up.height === 90, `${up?.width}×${up?.height} ${await page.innerText('#list')}`);
     await begin('light', [paths['누운것.jpg']]);
     await page.click('#extra summary');
     await page.check('#extra input[type=checkbox]');

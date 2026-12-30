@@ -14,9 +14,12 @@
 .up-slide span{display:flex;justify-content:space-between;gap:10px}
 .up-slide{margin-top:8px}
 .up-slide b{font-weight:600}
-.up-row{display:flex;justify-content:space-between;align-items:center;gap:12px}
+.up-row{display:flex;align-items:center;gap:8px}
+.up-row p{flex:1}
+.up-row button{flex:none}
 .pt .up-tip{margin:0;font-size:15px;line-height:1.45;color:var(--soft)}
-.pt #note:empty{display:none}
+.pt :is(#note,#paper):empty{display:none}
+.pt .up-paper{margin:2px 0 8px;font-size:16px;line-height:1.45}
 .up #care{width:100%;margin-top:8px}
 .up #care[hidden]{display:none}
 .up input[type=range]{padding:0;border:0;min-height:44px;accent-color:var(--blue)}
@@ -31,4 +34,6 @@
   .up-look{padding:14px;border-right:0;border-bottom:1px solid var(--line)}
   .up-set{padding:16px 14px 22px}
   .up-pair{height:min(46vh,420px)}
+  .up-row{flex-wrap:wrap}
+  .up-row p{flex-basis:100%}
 }

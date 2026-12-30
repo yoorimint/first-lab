@@ -76,6 +76,7 @@ export function comparer({ box, canvas, slide, changed = () => {} }) {
     /** 새 사진을 놓음. keep: 보던 자리를 그대로 */
     show(before, after, { keep = false, clear = false } = {}) { pair = { before, after, clear }; if (keep) draw(); else { slide.value = 50; setCloser(false); } },
     toggle: () => setCloser(!look.closer),
+    closeTo: (x, y) => setCloser(true, x, y),
     draw,
     clear() { pair = null; },
   };

@@ -11,12 +11,13 @@ const fit = (width, height, most) => { const k = Math.min(1, Math.sqrt(most / (w
 
 /** 원래 크기와 배수 → 모델에 넣을 크기(from)와 만들 크기(to). care: 오래 걸려도 덜 줄여서 넣음
  * shrunk: 커서 줄여 넣음, slower: 꼼꼼히 하면 몇 배 걸리는지(1 이면 이미 꼼꼼함), capped: 고른 배수만큼 못 키움 */
-export function planOf(width, height, times, engine, care = false) {
-  const best = fit(width, height, MOST_IN.gpu);
-  const from = care ? best : fit(width, height, MOST_IN[engine]);
+export function planOf(width, height, times, engine, care = false, loose = 1) {
+  const tight = loose > 1 ? { width: Math.max(1, Math.round(width / loose)), height: Math.max(1, Math.round(height / loose)) } : { width, height };
+  const best = fit(tight.width, tight.height, MOST_IN.gpu);
+  const from = care ? best : fit(tight.width, tight.height, MOST_IN[engine]);
   const want = { width: width * times, height: height * times };
   const to = fit(want.width, want.height, MOST_OUT);
-  return { from, to, shrunk: from.width < width, slower: (best.width * best.height) / (from.width * from.height), capped: to.width < want.width };
+  return { from, to, shrunk: from.width < tight.width, slower: (best.width * best.height) / (from.width * from.height), capped: to.width < want.width };
 }
 /** 처음에 고를 배수: 작은 사진일수록 많이 */
 export const startTimes = (width, height) => { const long = Math.max(width, height); return long <= 900 ? 4 : long <= 1800 ? 2 : 1; };
@@ -29,14 +30,16 @@ export function tilesOf(width, height) {
   return tiles.sort((a, b) => far(a) - far(b));
 }
 
-/** 사진(RGBA) → 모델에 넣을 숫자(빨강·초록·파랑, 0~1). 사진 밖은 가장자리 색으로 채움 */
+/** 사진 밖의 자리는 거울처럼 접음. 가장자리 색을 늘이면 다듬은 뒤 줄무늬가 남음 */
+export function fold(v, size) { const round = Math.max(1, (size - 1) * 2); const at = ((v % round) + round) % round; return at < size ? at : round - at; }
+/** 사진(RGBA) → 모델에 넣을 숫자(빨강·초록·파랑, 0~1) */
 export function cutTile({ data, width, height }, { x, y }) {
   const size = TILE * TILE;
   const out = new Float32Array(size * 3);
   for (let j = 0; j < TILE; j += 1) {
-    const row = Math.min(height - 1, Math.max(0, y - EDGE + j)) * width;
+    const row = fold(y - EDGE + j, height) * width;
     for (let i = 0; i < TILE; i += 1) {
-      const at = (row + Math.min(width - 1, Math.max(0, x - EDGE + i))) * 4;
+      const at = (row + fold(x - EDGE + i, width)) * 4;
       for (let c = 0; c < 3; c += 1) out[c * size + j * TILE + i] = data[at + c] / 255;
     }
   }

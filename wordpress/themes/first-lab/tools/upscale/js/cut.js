@@ -10,9 +10,10 @@ export function boxOf(a, b, { width, height }) {
 }
 
 /** → 물어보는 함수. 고른 네모, 전체를 고르면 전체 네모, 닫으면 null */
-export function cutter({ dialog, canvas, say, go, all }, photo) {
+export function cutter({ dialog, canvas, say, go, all, square }, photo) {
   let box = null;
   let from = null;
+  let grab = null; // 네모 안을 잡아 옮기는 중이면 잡은 자리
   let answer = null;
   const whole = () => ({ x: 0, y: 0, w: photo().width, h: photo().height });
   const point = (e) => { const at = canvas.getBoundingClientRect(); return { x: ((e.clientX - at.left) / at.width) * photo().width, y: ((e.clientY - at.top) / at.height) * photo().height }; };
@@ -29,10 +30,11 @@ export function cutter({ dialog, canvas, say, go, all }, photo) {
       ctx.strokeStyle = '#fff'; ctx.lineWidth = Math.max(2, canvas.width / 250); ctx.strokeRect(x, y, w, h);
     }
     go.disabled = !box;
-    say.textContent = box ? `고른 곳 ${box.w}×${box.h}. 다시 끌면 새로 골라요.` : '사진 위를 끌면 네모가 그려져요.';
+    say.textContent = box ? `고른 곳 ${box.w}×${box.h}. 네모 안을 끌면 옮겨지고, 밖을 끌면 새로 그려요.` : '사진 위를 끌면 네모가 그려져요.';
   }
-  canvas.addEventListener('pointerdown', (e) => { canvas.setPointerCapture(e.pointerId); from = point(e); });
-  canvas.addEventListener('pointermove', (e) => { if (from) { box = boxOf(from, point(e), photo()); draw(); } });
+  function place(x, y) { box = { ...box, x: Math.round(Math.min(photo().width - box.w, Math.max(0, x))), y: Math.round(Math.min(photo().height - box.h, Math.max(0, y))) }; draw(); }
+  canvas.addEventListener('pointerdown', (e) => { canvas.setPointerCapture(e.pointerId); from = point(e); grab = box && from.x > box.x && from.x < box.x + box.w && from.y > box.y && from.y < box.y + box.h ? { x: from.x - box.x, y: from.y - box.y } : null; });
+  canvas.addEventListener('pointermove', (e) => { if (!from) return; const at = point(e); if (grab) place(at.x - grab.x, at.y - grab.y); else { box = boxOf(from, at, photo()); draw(); } });
   for (const type of ['pointerup', 'pointercancel']) canvas.addEventListener(type, () => { from = null; });
   canvas.addEventListener('keydown', (e) => {
     const by = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key];
@@ -40,9 +42,9 @@ export function cutter({ dialog, canvas, say, go, all }, photo) {
     e.preventDefault();
     const { width, height } = photo();
     box ??= { x: Math.round(width / 4), y: Math.round(height / 4), w: Math.max(1, Math.round(width / 2)), h: Math.max(1, Math.round(height / 2)) };
-    box = { ...box, x: Math.min(width - box.w, Math.max(0, box.x + Math.round((by[0] * width) / 40))), y: Math.min(height - box.h, Math.max(0, box.y + Math.round((by[1] * height) / 40))) };
-    draw();
+    place(box.x + (by[0] * width) / 40, box.y + (by[1] * height) / 40);
   });
+  square.addEventListener('click', () => { const { width, height } = photo(); const side = Math.min(width, height); box = { x: Math.round((width - side) / 2), y: Math.round((height - side) / 2), w: side, h: side }; draw(); });
   go.addEventListener('click', () => { answer = box; dialog.close(); });
   all.addEventListener('click', () => { answer = whole(); dialog.close(); });
   return () => new Promise((ok) => {
