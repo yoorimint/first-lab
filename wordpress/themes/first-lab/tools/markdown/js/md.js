@@ -163,15 +163,21 @@ export function toMarkdown(blocks) {
     return parse(html).kids.map(lump).filter(Boolean).join('\n\n');
   }).filter(Boolean).join('\n\n');
 }
+const FOLD = '\u2028'; // 칸 안의 줄바꿈이 있던 자리
 /** 탭으로 칸을 나눈 글(엑셀·한글에서 복사한 표)은 표로, 나머지는 그대로 */
 export function fromPlain(raw) {
-  const lines = raw.replace(/^\ufeff/, '').replace(/\r\n?/g, '\n').normalize('NFC').split('\n').map((line) => line.trimEnd());
+  const whole = raw.replace(/^\ufeff/, '').replace(/\r\n?/g, '\n').normalize('NFC')
+    .replace(/(^|[\t\n])"((?:[^"]|"")*\n(?:[^"]|"")*)"(?=[\t\n]|$)/g, (all, before, cell) => (/\t/.test(cell) ? all : `${before}${cell.replace(/""/g, '"').trim().replace(/\n+/g, FOLD)}`)); // 엑셀은 줄을 바꾼 칸을 따옴표로 감쌈
+  const lines = whole.split('\n').map((line) => line.replace(/[^\S\t]+$/, ''));
   const tabs = lines.map((line) => line.split('\t').length - 1);
   const out = [];
   for (let i = 0; i < lines.length;) {
     let end = i;
-    while (tabs[i] && tabs[end] === tabs[i]) end += 1;
-    if (end - i > 1) { out.push('', tableOf(lines.slice(i, end).map((line) => line.split('\t'))), ''); i = end; } else { out.push(lines[i].replace(/\t/g, ' ')); i += 1; }
+    while (tabs[i] && (tabs[end] === tabs[i] || (end > i && tabs[i] > 1 && tabs[end] && tabs[end] < tabs[i]))) end += 1; // 끝 칸들이 비면 탭이 모자랄 수 있음
+    if (end - i > 1) {
+      out.push('', tableOf(lines.slice(i, end).map((line) => Object.assign(Array(tabs[i] + 1).fill(''), line.split('\t').map((cell) => cell.replaceAll(FOLD, '\n'))))), '');
+      i = end;
+    } else { out.push(lines[i].replace(/\t/g, ' ').replaceAll(FOLD, ' ').trimEnd()); i += 1; }
   }
   return out.join('\n').replace(/\n{3,}/g, '\n\n').trim();
 }

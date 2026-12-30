@@ -2,7 +2,7 @@
 // 켜기:  node automation/visitors.cjs serve <사진 둘 폴더> &
 // 쓰기:  node automation/visitors.cjs <이름> open <주소> [phone|small|pc]   ·   tap x y   ·   type 글   ·   key Enter
 //        folder 폴더 (폴더 고르는 창이 떴을 때. 그 폴더의 복사본으로 하니 진짜 파일은 그대로)   ·   inside (고른 폴더 안이 지금 어떤지)
-//        twice x y (두 번 누르기)   ·   paste 글파일 (여러 줄 붙여 넣기)   ·   swipe x1 y1 x2 y2 (길게 누르지 않고 바로 긋기)
+//        twice x y (두 번 누르기)   ·   paste 글파일 (여러 줄 붙여 넣기)   ·   copy 글파일 (다른 앱에서 복사해 둔 셈)   ·   swipe x1 y1 x2 y2 (길게 누르지 않고 바로 긋기)
 //        speak x y 소리파일 (그 자리 단추를 누르고 바로 마이크에 대고 그 소리로 말함)
 //        share tab|window|screen|cancel (화면 고르는 창이 떴을 때. 지어낸 화면이 나옴)
 //        scan 이름 (이 휴대폰 카메라로 그 사람 화면의 QR 을 비춤. 한 사람이 기기 둘을 쓰면 이름을 둘로: kim, kim-pc)
@@ -112,6 +112,10 @@ if (who !== 'serve') {
     tap: (me, x, y) => (me.touch ? me.page.touchscreen.tap(+x, +y) : me.page.mouse.click(+x, +y)),
     twice: async (me, x, y) => { if (!me.touch) { await me.page.mouse.dblclick(+x, +y); return; } await me.page.touchscreen.tap(+x, +y); await me.page.waitForTimeout(90); await me.page.touchscreen.tap(+x, +y); },
     // 화면이 붙여 넣기를 직접 받으면(그래프 도구처럼 입력 칸 밖에서도) 그대로, 아니면 입력 칸에 적음
+    copy: async (me, file) => { // 다른 앱에서 글을 복사해 둔 셈: '붙여 넣기' 단추가 클립보드를 읽는 화면에서 씀
+      const text = require('node:fs').readFileSync(file, 'utf8');
+      await me.page.evaluate((t) => { navigator.clipboard.read = async () => [new ClipboardItem({ 'text/plain': new Blob([t], { type: 'text/plain' }) })]; navigator.clipboard.readText = async () => t; }, text);
+    },
     paste: async (me, file) => {
       const text = require('node:fs').readFileSync(file, 'utf8');
       const taken = await me.page.evaluate((t) => { const d = new DataTransfer(); d.setData('text/plain', t); return !document.activeElement.dispatchEvent(new ClipboardEvent('paste', { clipboardData: d, bubbles: true, cancelable: true })); }, text);

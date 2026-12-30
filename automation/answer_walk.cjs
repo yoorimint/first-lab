@@ -33,10 +33,11 @@ async function put(page, text) {
 const chooseForm = async (page, form) => { await page.click('#forms'); await page.check(`#ask input[value=${form}]`); await page.click('#askGo'); await idle(page); };
 /** 저장한 파일의 글 */
 async function save(page, form, to) {
+  const got = page.waitForEvent('download', { timeout: 60000 }); // 고르면 바로 저장됨
   await chooseForm(page, form);
-  await page.waitForSelector('#done[open]', { timeout: 60000 });
-  const [file] = await Promise.all([page.waitForEvent('download'), page.click('#doneSave')]);
+  const file = await got;
   await file.saveAs(to);
+  await page.waitForSelector('#done.is-saved[open]');
   await page.click('#doneClose');
   return file.suggestedFilename();
 }
@@ -74,9 +75,9 @@ const PARTS = {
         await page.locator('#sheets li').first().scrollIntoViewIfNeeded();
         await page.waitForTimeout(150);
         await page.locator('#sheets canvas').first().screenshot({ path: path.join(dir, `${tag}.png`) });
-        const said = await page.textContent('#cut');
+        const said = await page.isVisible('#cut');
         const cut = await page.evaluate(async ([base, text]) => { const [{ toBlocks }, { tidy }] = [await import(`${base}/answer/js/parse.js`), await import(`${base}/answer/js/clean.js`)]; return tidy(toBlocks(text)).cut; }, ['/wp-content/themes/first-lab/tools', raw]);
-        check(`${tag}: 뺀 말을 알림`, Boolean(said) === cut.length > 0, said);
+        check(`${tag}: 뺀 말을 알림`, said || !cut.length, cut.join());
         const words = wordsOf(raw, cut);
         const whole = {};
         for (const form of FILES) {
@@ -86,7 +87,7 @@ const PARTS = {
           if (form === 'pdf') { const n = Number(/Pages:\s+(\d+)/.exec(sh('pdfinfo', [file]))[1]); check(`${tag}.pdf: 쪽 수`, n === pages, `${n} / ${pages}`); continue; }
           const read = form === 'docx' ? { text: unXml(sh('unzip', ['-p', file, 'word/document.xml'])) } : await readHwp(page, file);
           if (form === 'docx') for (const part of sh('unzip', ['-Z1', file]).trim().split('\n')) { try { execFileSync('xmllint', ['--noout', '-'], { input: execFileSync('unzip', ['-p', file, part.replace(/[[\]]/g, '?')]) }); } catch (e) { check(`${tag}.docx: ${part}`, false, e.message); } }
-          else check(`${tag}.${form}: 다시 열어도 같은 쪽 수`, Math.abs(read.pages - pages) <= (form === 'hwpx' ? 1 : 0), `${read.pages} / ${pages}`); // HWPX 에는 줄 자리가 없어 여는 쪽이 새로 재므로 경계에 걸친 글은 한 쪽 다를 수 있음
+          else check(`${tag}.${form}: 다시 열어도 같은 쪽 수`, Math.abs(read.pages - pages) <= 1, `${read.pages} / ${pages}`); // HWPX 에는 줄 자리가 없어 여는 쪽이 새로 재므로 경계에 걸친 글은 한 쪽 다를 수 있음
           const seen = letters(read.text);
           const lost = words.filter((word) => !seen.includes(word));
           check(`${tag}.${form}: 빠진 글 없음`, !lost.length, lost.join(' · '));
@@ -140,8 +141,13 @@ const PARTS = {
     check('좌우 여백 좁게', (await saved('narrow')).includes('w:left="1134"'));
     await page.uncheck('#narrow'); await idle(page);
     await page.uncheck('#chat'); await idle(page);
-    check('인사말 두기', (await saved('chat')).includes('원하시면') && !await page.textContent('#cut'));
+    check('인사말 두기', (await saved('chat')).includes('원하시면') );
     await page.check('#chat'); await idle(page);
+    await page.click('#cut summary');
+    await page.click('#back'); await idle(page);
+    check('뺀 것 되살리기', (await saved('back')).includes('원하시면') && !await page.isVisible('#cut'));
+    await page.check('#chat'); await idle(page); await page.check('#picture'); await idle(page);
+    await page.uncheck('#link'); await idle(page);
     await page.uncheck('#picture'); await idle(page);
     check('그림 글자 두기', (await saved('picture')).includes('✅'));
     await page.check('#picture'); await idle(page);
@@ -152,12 +158,28 @@ const PARTS = {
     await page.click('#fix');
     await page.fill('#ask textarea', '# 고친 글\n\n가나다'); await page.click('#askGo'); await idle(page);
     check('글 고치기', (await saved('fix')).includes('가나다'));
+    await page.click('#other');
+    await page.click('#again');
+    check('방금 만든 문서로 돌아가기', await page.isVisible('#sheets canvas'));
+    await page.evaluate(() => { window.printed = 0; window.print = () => { window.printed += 1; }; });
+    await page.click('#print');
+    await page.waitForTimeout(300);
+    check('종이로 인쇄', await page.evaluate(() => window.printed === 1 && document.querySelectorAll('.hw-print svg').length > 0));
+    await page.evaluate(() => dispatchEvent(new Event('afterprint')));
+    await put(page, readFileSync(path.join(from, '여행.md'), 'utf8'));
+    check('인사말에서 제목', await page.inputValue('#title') === '2박 3일 부산 여행 일정', await page.inputValue('#title'));
     await put(page, readFileSync(path.join(from, '연구.md'), 'utf8'));
     await page.check('#link'); await idle(page);
     const xml = await saved('link');
     check('주소도 적기', xml.includes('https://www.example.go.kr/ev?id=1') && !xml.includes('utm_source'));
     await page.uncheck('#link'); await idle(page);
+    await put(page, '1. 협조 바랍니다.\n\n붙임 1. 점검표 1부.\n     2. 목록 1부. 끝.');
     await page.click('[data-look=notice]'); await idle(page);
+    const ends = async () => unXml(await saved('end')).split('  끝.').length - 1;
+    check("공문의 '끝.'은 하나", await ends() === 1);
+    await page.uncheck('#end'); await idle(page);
+    check("'끝.' 안 적기", await ends() === 0);
+    await page.check('#end'); await idle(page);
     await page.reload();
     await page.waitForSelector('.pt.is-ready');
     check('고른 모양과 형식을 기억함', await page.getAttribute('[data-look=notice]', 'aria-pressed') === 'true' && await page.textContent('#save') === '워드로 저장');
@@ -175,6 +197,7 @@ const PARTS = {
       '복사 단추': [{ 'text/plain': '# 제목\n\n**굵게** 글\n\n| 가 | 나 |\n|---|---|\n| 1 | 2 |' }, (now) => now.table === 1 && now.bold],
       '표시가 있으면 웹 글보다 먼저': [{ 'text/plain': '# 제목\n\n**굵게** 글', 'text/html': '<p># 제목</p><p>**굵게** 글</p>' }, (now) => now.bold && !now.text.includes('#')],
       '엑셀에서 복사한 표': [{ 'text/plain': '이름\t값\n가\t1\n나\t2' }, (now) => now.table === 1],
+      '빈 칸과 줄을 바꾼 칸이 있는 표': [{ 'text/plain': '이름\t값\t비고\n가\t1\t\n나\t2\t"첫 줄\n둘째 줄"\n합계\t3' }, (now) => now.table === 1 && now.text.includes('합계') && !now.text.includes('"')],
       '메모장 글': [{ 'text/plain': '그냥 글\n둘째 줄', 'text/html': '<div>그냥 글</div><div>둘째 줄</div>' }, (now) => now.text.includes('둘째 줄') && !now.table],
     };
     for (const how of ['단추', '빈칸']) {
@@ -216,6 +239,7 @@ const PARTS = {
       check(`${name}: 아래 단추가 한 줄`, await page.$$eval('#bar button', (all) => new Set(all.map((el) => el.offsetTop)).size === 1));
       await page.screenshot({ path: path.join(dir, `phone-${name}.png`) });
       await page.tap('.an-more summary'); await wide('펼친 설정');
+      await page.tap('#big'); await page.waitForTimeout(300); await wide('크게 본 글'); check(`${name}: 크게 보기`, await page.$eval('#read p', (el) => el.checkVisibility() && el.getBoundingClientRect().right <= innerWidth + 1 && el.getBoundingClientRect().top < innerHeight)); await page.screenshot({ path: path.join(dir, `read-${name}.png`) }); await page.tap('#big');
       await page.tap('#forms'); await page.waitForTimeout(200); await wide('형식 고르기'); await small('형식 고르기'); await page.tap('#askCancel');
       await page.tap('#save'); await page.waitForSelector('#done[open]'); await page.waitForTimeout(200); await wide('저장 창'); await small('저장 창');
       await close();

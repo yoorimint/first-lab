@@ -118,10 +118,25 @@ export function parseMath(tex) {
 const quoted = (text) => `"${text.replace(/"/g, "''")}"`;
 const HWP_FENCE = { '{': 'lbrace', '}': 'rbrace', '⟨': '⟨', '⟩': '⟩' };
 const HWP_MARK = { '{': 'lbrace', '}': 'rbrace', '~': '~', '#': '"#"', '&': '"&"', '%': '%', "'": 'prime' };
+/** 첨자 속 분수는 빗금으로: 층층이 쌓으면 작아서 안 읽히고, 첨자가 글자 옆으로 내려앉아 곱하기처럼 보임 */
+const HELD = new Set(['+', '-', '−', '±', '=']);
+/** 괄호 밖에 더하기나 빼기가 있는지 */
+const isSum = (kids) => { let deep = 0; return kids.some((kid) => { const text = kid.v ?? kid.text; if (text === '(') deep += 1; if (text === ')') deep -= 1; return !deep && HELD.has(text); }); };
+function flat(node) {
+  if (!node || typeof node !== 'object') return node;
+  if (node.t === 'frac') {
+    const [a, b] = [flat(node.a), flat(node.b)];
+    const parts = (one) => (one?.t === 'row' ? one.kids.filter(({ t }) => t !== 'gap') : [one]);
+    const wrap = (one, alone) => { const all = parts(one); return all.length > 1 && (alone || isSum(all)) ? { t: 'fence', l: '(', r: ')', x: one } : one; };
+    return { t: 'row', kids: [wrap(a, false), { t: 'mark', v: '/' }, wrap(b, true)] };
+  }
+  return Object.fromEntries(Object.entries(node).map(([key, value]) => [key, Array.isArray(value) ? value.map((one) => (Array.isArray(one) ? one.map(flat) : flat(one))) : flat(value)]));
+}
 /** 나무 → 한글 수식 편집기의 글. '{a} over {b}', 'sum _{i=1} ^{n}' */
 export function toHwpMath(node) {
   if (!node) return '';
   const inner = (one) => `{${toHwpMath(one)}}`;
+  const small = (one) => inner(flat(one));
   switch (node.t) {
     case 'row': return node.kids.map(toHwpMath).filter(Boolean).join(' ');
     case 'num': case 'id': return node.v;
@@ -134,7 +149,7 @@ export function toHwpMath(node) {
     case 'sqrt': return node.n ? `root ${inner(node.n)} of ${inner(node.x)}` : `sqrt ${inner(node.x)}`;
     case 'script': case 'big': {
       const base = ['id', 'num', 'sign', 'op', 'big', 'text', 'mark', 'func'].includes(node.base?.t ?? '') ? toHwpMath(node.base).trim() : inner(node.base);
-      return `${base}${node.sub ? ` _${inner(node.sub)}` : ''}${node.sup ? ` ^${inner(node.sup)}` : ''}`;
+      return `${base}${node.sub ? ` _${small(node.sub)}` : ''}${node.sup ? ` ^${small(node.sup)}` : ''}`;
     }
     case 'accent': return `${node.kind[0]} ${inner(node.x)}`;
     case 'fence': return `LEFT ${HWP_FENCE[node.l] ?? (node.l || '.')} ${toHwpMath(node.x)} RIGHT ${HWP_FENCE[node.r] ?? (node.r || '.')}`;

@@ -4,6 +4,8 @@ import { toPlainMath, toWordMath } from './math.js';
 const TW = 20; // 1pt = 20 twip
 const twip = (pt) => Math.round(pt * TW);
 const PAGE = 11906; // A4 폭
+const TALL = { '맑은 고딕': 1.33, '함초롬바탕': 1.3, '함초롬돋움': 1.3 }; // 워드의 '1줄'은 글꼴마다 다름 (글씨 크기의 몇 배인지)
+const USUAL = 1.15;
 
 /** how: { font, space, side 좌우 여백(twip) } */
 export function toWordBody(lines, { font, space, side = 1134 }, esc) {
@@ -17,7 +19,7 @@ export function toWordBody(lines, { font, space, side = 1134 }, esc) {
     const { left = 0, hang = 0, first = 0, before = 0, after = 0 } = line;
     const align = { center: 'center', right: 'right', left: 'left' }[line.align] ?? 'both';
     const level = line.kind === 'title' ? 0 : line.kind === 'head' ? line.deep + 1 : null;
-    const look = `${line.keep ? '<w:keepNext/>' : ''}<w:spacing w:before="${twip(before)}" w:after="${twip(after)}" w:line="${Math.round((line.space ?? space) * 1.75)}" w:lineRule="auto"/><w:ind w:left="${twip(left + hang)}"${hang ? ` w:hanging="${twip(hang)}"` : first ? ` w:firstLine="${twip(first)}"` : ''}/><w:jc w:val="${align}"/>${level ? `<w:outlineLvl w:val="${Math.min(8, level - 1)}"/>` : ''}`;
+    const look = `${line.keep ? '<w:keepNext/>' : ''}<w:spacing w:before="${twip(before)}" w:after="${twip(after)}" w:line="${Math.round((line.space ?? space) * 2.4 / (TALL[font] ?? USUAL))}" w:lineRule="auto"/><w:ind w:left="${twip(left + hang)}"${hang ? ` w:hanging="${twip(hang)}"` : first ? ` w:firstLine="${twip(first)}"` : ''}/><w:jc w:val="${align}"/>${level ? `<w:outlineLvl w:val="${Math.min(8, level - 1)}"/>` : ''}`;
     if (line.kind === 'math') return `<w:p><w:pPr>${look}</w:pPr><m:oMathPara>${line.runs.map(({ node }) => `<m:oMath>${toWordMath(node, esc)}</m:oMath>`).join('')}</m:oMathPara></w:p>`;
     return `<w:p><w:pPr>${look}</w:pPr>${[...(line.mark ? [{ text: `${line.mark} ` }] : []), ...line.runs].map(run(line)).join('')}</w:p>`;
   };
@@ -48,7 +50,7 @@ export function toPlain(lines) {
   const say = (runs) => runs.map((one) => one.text ?? toPlainMath(one.node)).join('');
   return lines.map((line, i) => {
     if (line.kind === 'table') return `\n${line.rows.map((row) => row.map((own) => own.map(say).join(' ')).join('\t')).join('\n')}\n`;
-    const gap = i && (line.kind === 'head' || (line.kind !== 'item' && line.mark !== '' && lines[i - 1].kind === 'item')) ? '\n' : '';
+    const gap = i && !line.more && line.kind !== 'item' && line.kind !== 'code' && !(line.kind === 'attach' && lines[i - 1].kind === 'attach') && lines[i - 1].kind !== 'head' ? '\n' : ''; // 문단 사이는 한 줄 띄움
     return `${gap}${' '.repeat(Math.round(line.left / line.size) * 2)}${line.mark ? `${line.mark} ` : ''}${say(line.runs)}${line.kind === 'title' ? '\n' : ''}`;
   }).join('\n').replace(/\n{3,}/g, '\n\n').trim();
 }

@@ -28,6 +28,29 @@ export function stripNumber(runs) {
   const own = less !== text && (less || runs.length > i + 1);
   return own ? [...(less ? [{ ...runs[i], text: less }] : []), ...runs.slice(i + 1)] : runs;
 }
+const ATTACH = /^붙\s?임\s*[:：]?\s*/;
+/** 앞에서 n 글자를 뺌 */
+function dropFront(runs, n) {
+  const out = [];
+  for (const run of runs) { const cut = run.text === undefined ? 0 : Math.min(n, run.text.length); n -= cut; if (!cut || cut < run.text.length) out.push(cut ? { ...run, text: run.text.slice(cut) } : run); }
+  return out;
+}
+/** '붙임 1. 점검표 1부.'와 그 아래 '2. …'를 한 묶음으로 → { type: 'attach', papers: [{ no, runs }] } */
+export function attached(raw) {
+  const out = [];
+  for (let i = 0; i < raw.length; i += 1) {
+    const [block, said] = [raw[i], raw[i].runs ? textOf(raw[i].runs) : ''];
+    const front = ['para', 'head'].includes(block.type) ? ATTACH.exec(said) : null;
+    const rest = front ? splitLines(dropFront(block.runs, front[0].length)) : [];
+    const next = raw[i + 1];
+    const isList = next?.type === 'item' && next.no !== null;
+    if (!front || (!rest.length && !isList) || (rest.length && !/^\d{1,2}\./.test(textOf(rest[0])) && !/\s\d+\s?(?:부|매|장|식|건)(?![가-힣])|[부매장식]\.|끝\.?$/.test(said))) { out.push(block); continue; }
+    const papers = rest.map((runs) => { const no = /^\s*(\d{1,2})\.\s*/.exec(textOf(runs)); return no ? { no: Number(no[1]), runs: dropFront(runs, no[0].length) } : { no: null, runs }; });
+    while (raw[i + 1]?.type === 'item' && raw[i + 1].no !== null && raw[i + 1].deep === 0 && (!papers.length || papers.at(-1).no)) { i += 1; papers.push({ no: papers.length + 1, runs: raw[i].runs }); }
+    out.push({ type: 'attach', papers: papers.map((one) => ({ ...one, runs: plainRuns(one.runs) })) });
+  }
+  return out;
+}
 const isBoldLine = ({ type, runs }) => type === 'para' && runs.every((run) => run.text !== undefined && (run.b || !run.text.trim())) && textOf(runs).trim().length <= 50 && !textOf(runs).includes('\n') && !/[.!?]$/.test(textOf(runs).trim());
 const plainRuns = (runs) => runs.map(({ b, ...run }) => run);
 
@@ -65,7 +88,7 @@ export function splitLines(runs) {
 export function toLines(raw, how) {
   const look = LOOKS[how.look];
   const size = how.size || look.size;
-  const { title, blocks } = outline(raw);
+  const { title, blocks } = outline(attached(raw));
   const out = [];
   const heading = how.title === undefined ? title : how.title ? [{ text: how.title }] : null;
   if (heading) out.push({ kind: 'title', runs: heading, size: size + look.title, bold: true, align: 'center', left: 0, hang: 0, before: 0, after: size * 0.6 });
@@ -73,16 +96,16 @@ export function toLines(raw, how) {
   const chapter = [];
   let under = 0; // 지금 제목 아래의 글머리표 단계
   const step = (deep) => deep * look.step * size;
-  const markOf = (deep, no, own) => {
-    if (look.numbers) { counts.length = deep + 1; counts[deep] = (counts[deep] ?? (no ?? 1) - 1) + 1; return NUMBERS[deep % NUMBERS.length](counts[deep]); }
-    if (own) return own;
-    if (no !== null) return look.deep ? ring(no) : `${no}.`;
+  const markOf = (deep, no, own, fixed = false) => {
+    if (look.numbers && !fixed) { counts.length = deep + 1; counts[deep] = (counts[deep] ?? (no ?? 1) - 1) + 1; return NUMBERS[deep % NUMBERS.length](counts[deep]); }
+    if (own && (fixed || !look.deep)) return own;
+    if (no !== null && !(look.deep && (own || !deep))) return look.deep ? ring(no) : `${no}.`; // □ 아래에 가. 1) 이 섞이지 않게
     return look.dots[Math.min(deep, look.dots.length - 1)];
   };
   const put = (line) => {
     const { mark = '', runs, left, ...more } = line;
     const hang = mark ? widthOf(`${mark} `) * more.size : 0;
-    splitLines(runs).forEach((one, i) => out.push({ align: '', before: 0, after: 0, ...more, runs: one, mark: i ? '' : mark, left: i ? left + hang : left, hang: i ? 0 : hang, ...(i && { before: 0, first: 0 }) }));
+    splitLines(runs).forEach((one, i) => out.push({ align: '', before: 0, after: 0, ...more, runs: one, mark: i ? '' : mark, left: i ? left + hang : left, hang: i ? 0 : hang, ...(i && { before: 0, more: true }) })); // more: 앞줄과 같은 문단
   };
   blocks.forEach((block, i) => {
     const isNear = blocks[i - 1]?.type === block.type;
@@ -97,19 +120,36 @@ export function toLines(raw, how) {
     }
     if (block.type === 'item') {
       const deep = under + block.deep;
-      put({ kind: 'item', mark: markOf(look.deep ? deep : block.deep, block.no, block.own), runs: block.runs, size, left: step(look.deep ? deep : block.deep + 0.5), before: isNear ? 0 : size * 0.2, after: size * 0.15 });
+      const box = /^[☐☑]\s*/.exec(block.runs[0]?.text ?? ''); // 할 일의 네모는 그대로 글머리표가 됨
+      put({ kind: 'item', mark: box ? box[0].trim() : markOf(look.deep ? deep : block.deep, block.no, block.own, block.note), runs: box ? dropFront(block.runs, box[0].length) : block.runs, size, left: step(look.deep ? deep : block.deep + 0.5), before: block.note && !blocks[i - 1]?.note ? size : isNear ? 0 : size * 0.2, after: size * 0.15 });
       return;
     }
     if (look.numbers && counts.length > under) counts.length = under; // 문단이나 표가 끼면 다음 목록은 처음부터
     const left = look.deep ? step(under) : 0;
+    if (block.type === 'attach') {
+      const inset = widthOf('붙임  ') * size;
+      block.papers.forEach(({ no, runs }, n) => put({ kind: 'attach', mark: `${n ? '' : `붙임 ${no ? ' ' : ''}`}${no ? `${no}.` : ''}`, runs, size, left: n ? inset : 0, before: n ? 0 : size * (look.numbers ? 1.6 : 0.8), after: size * 0.15 }));
+      return;
+    }
     if (block.type === 'para') put({ kind: 'text', runs: block.runs, size, left: left + (block.deep ? step(block.deep + 0.5) : 0), first: look.first && !block.deep ? look.first * size : 0, after: size * 0.45 });
     else if (block.type === 'quote') put({ kind: 'quote', runs: block.runs, size, left: left + size, after: size * 0.3 });
     else if (block.type === 'code') block.text.split('\n').forEach((text) => out.push({ kind: 'code', runs: [{ text: text || ' ', code: true }], mark: '', size: size - 1, align: 'left', left: left + size, hang: 0, before: 0, after: 0 }));
     else if (block.type === 'math') for (const node of linesOf(parseMath(block.tex))) out.push({ kind: 'math', runs: [{ tex: block.tex, node }], mark: '', size, align: 'center', left: 0, hang: 0, before: size * 0.3, after: size * 0.3 });
-    else if (block.type === 'table') out.push(tableLine(block, { size: Math.max(9, Math.min(size - 1, 12)), left: 0 }));
+    else if (block.type === 'table') out.push(tableLine(block, { size: Math.max(9, Math.min(size - 1, how.size ? 14 : 12)), left: 0 }));
   });
+  if (look.numbers && how.end !== false) finish(out, size);
   out.forEach((line, i) => { if (out[i - 1]?.kind === 'table') line.before = Math.max(line.before, size * 0.7); });
   return out.map((line) => (line.runs ? { ...line, runs: line.runs.map((run) => (run.tex !== undefined && !run.node ? { ...run, node: parseMath(run.tex) } : run)) } : line));
+}
+
+/** 공문은 마지막 글에서 두 칸 띄우고 '끝.'으로 맺음. 표로 끝나면 표 아래 줄에 */
+function finish(out, size) {
+  const last = out.at(-1);
+  const run = last?.runs?.at(-1);
+  if (run?.text) run.text = run.text.replace(/(^|[.\s])\s*끝\s*\.?\s*$/, '$1').trimEnd();
+  if (last?.runs && !last.mark && !textOf(last.runs).trim()) { out.pop(); if (out.length) finish(out, size); return; }
+  if (last?.runs && last.kind !== 'math' && last.kind !== 'code') last.runs = [...last.runs, { text: '  끝.' }];
+  else out.push({ kind: 'text', runs: [{ text: '  끝.' }], mark: '', size, align: '', left: 0, hang: 0, before: 0, after: 0 });
 }
 
 /* ---------- 표 ---------- */
@@ -132,7 +172,7 @@ export function widthsOf(rows, size = 10) {
     const words = rows.flatMap((row) => textOf(row[c]).split(/\s+/).map(widthOf));
     const line = Math.max(...lines, 2);
     const word = Math.min(9, Math.max(...words, 2));
-    return { least: word + PAD, snug: (line <= 10 ? line : word) + PAD, most: Math.min(34, line) + PAD };
+    return { least: word + PAD, snug: (line <= 10 ? line : line > 20 ? 14 : word) + PAD, most: Math.min(34, line) + PAD };
   });
   const room = ROOM / size;
   const sumOf = (key) => cols.reduce((n, one) => n + one[key], 0);

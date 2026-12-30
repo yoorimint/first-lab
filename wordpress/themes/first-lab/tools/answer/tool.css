@@ -1,7 +1,7 @@
 /* AI 답을 문서로. 나머지 모양은 PDF 도구의 tool.css 를 같이 씀 (pages.json 의 uses) */
 .pt .an-note{margin:14px 0 0;max-width:760px;font-size:16px;line-height:1.55}
 .an :is(textarea,select,input[type=text]){width:100%;max-width:100%;font-size:17px}
-.pt .an #raw{display:block;min-height:170px;margin:0;padding:14px;border:0;border-radius:6px;background:#fff;color:var(--ink);line-height:1.5}
+.pt.an #raw{display:block;min-height:170px;margin:0;padding:14px;border:0;border-radius:6px;background:#fff;color:var(--ink);line-height:1.5}
 .an-go{display:flex;flex-wrap:wrap;gap:10px;margin-top:12px}
 .pt .an-go button{min-height:54px;padding:0 20px;font-size:18px}
 .pt .an-go #sample{background:#fff;color:var(--ink)}
@@ -14,8 +14,13 @@
 .pt .an-looks button[aria-pressed=true]{border-color:var(--blue);background:#eef3ff;box-shadow:inset 0 0 0 1px var(--blue)}
 .an-looks b{font-size:16px;line-height:1.3}
 .an-looks span{color:var(--soft);font-size:14px;line-height:1.35}
-.an-row{display:flex;align-items:center;justify-content:space-between;gap:12px}
-.pt .an-say{margin:0;color:var(--soft);font-size:15px;line-height:1.45}
+.an-title{margin:0}
+.an-row{display:flex;flex-wrap:wrap;align-items:flex-start;justify-content:flex-end;gap:8px}
+.an-cut{flex:1 1 300px;font-size:15px;line-height:1.5}
+.an-cut summary{min-height:44px;padding:10px 0;color:var(--ink);cursor:pointer}
+.an-cut summary::after{content:' 보기';color:var(--blue)}
+.an-cut[open] summary::after{content:' 접기'}
+.pt .an-cut ul{margin:0 0 8px;padding-left:18px;color:var(--soft)}
 .pt .an-row button{flex:none;min-height:44px;padding:8px 14px;font-size:16px}
 .an-more summary{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:48px;padding:0 14px;border:1px solid var(--line);border-radius:6px;color:var(--ink);font-size:16px;font-weight:600;cursor:pointer}
 .an-more summary::after{content:'펼치기';color:var(--blue);font-weight:400}
@@ -23,8 +28,20 @@
 .an-fields{display:grid;grid-template-columns:repeat(2,1fr);gap:10px 16px;padding:12px 0 4px}
 .pt .an-sheets{display:grid;gap:18px;justify-items:center;margin:0;padding:20px max(12px,4vw) 28px;list-style:none;background:var(--blue)}
 .pt .an-sheets li{width:100%;max-width:760px;margin:0;padding:0;background:#fff;box-shadow:5px 6px 0 rgb(0 0 0/.22)}
+.an-sheets[hidden]{display:none}
+.an-read{padding:20px 16px 32px;border-top:12px solid var(--blue);background:#fff;overflow-x:auto;zoom:1.25;overflow-wrap:break-word}
+.pt .an-read p{font-family:inherit!important;text-align:start}
+.pt .an-read p[style*='text-align:justify']{text-align:left!important}
+.an-read b{font-weight:700}
+.pt .an-read td{min-width:5.5em;word-break:keep-all}
 .an-sheets canvas{display:block;width:100%;height:auto}
+@media (min-width:761px){.an-row #big{display:none}}
 @media (max-width:760px){
+  .pt.an #raw{height:112px;min-height:0}
+  .an-label,.pt .an-looks span,.an-wide{display:none}
+  .pt .an-looks button{min-height:46px}
+  .pt .an-row>button{flex:1 1 0;padding-inline:4px}
+  .an-cut{flex-basis:100%}
   .an-looks{grid-template-columns:repeat(2,1fr)}
   .an-fields{grid-template-columns:1fr}
   .pt .an-go button{flex:1 1 100%}

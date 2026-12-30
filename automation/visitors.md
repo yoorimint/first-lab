@@ -454,3 +454,19 @@
 | dongwoo | pc | 대학원생. 영어 논문 PDF. 길어서 나눠 넣기, 번역 시키기 |
 | kyungmi | pc | 50대. AI 가 준 답(이름표가 든 글)을 도로 원래 이름으로 바꾸기 |
 첫 점수 jiwon 8, youngsik 6, yujeong 5, okja 3, hyejin 8, minseok 7, taeyang 5, sohee 6, dongwoo 4, kyungmi 9 (첫 점수 8·6·5·3·8·7·5·6·4·9). 고친 뒤 다시 온 넷은 yujeong 8, okja 5, sohee 8, dongwoo 6. 그 뒤에 수식·줄 끝 붙임표·그림 속 글자를 더 고침.
+
+## AI 답을 한글·워드 문서로 (ai-to-hwp)
+| 이름 | 화면 | 사람과 하려는 일 |
+|---|---|---|
+| mina | pc | 30대 사무직. 제미나이가 정리한 회의록을 팀장에게 한글 파일로. 회사 보고서 모양 |
+| sangho | small | 60대 동 대표. 안내문을 챗GPT 로 썼는데 별표가 잔뜩. 한글로 뽑아 인쇄 |
+| daeun | phone | 대학생. 과제를 워드로 내야 함. 글꼴·줄 간격 지정이 있음 |
+| jaehyun | pc | 수학 과외 교사. 수식이 든 풀이를 한글 파일로. 수식이 제대로인지 따짐 |
+| eunji | pc | 공무원. 공문 번호(1. 가. 1))를 맞춰야 함. 형식에 까다로움 |
+| hyunwoo | phone | 취준생. 자기소개서 글을 워드로. 'AI 가 쓴 티'(맺음말·그림 글자)를 없애고 싶음 |
+| kyungja | small | 70대. 무엇을 하는 곳인지 모르고 들어옴 |
+| taesik | pc | 의심 많음. 이미 쓰던 문서에 표만 붙이고 싶음. 서식째 복사, 글 고치기, 뺀 말이 진짜 뺄 말인지 봄 |
+| yuri | phone | 중학교 교사. AI 가 만든 시험지. 답 쓰는 줄·보기 번호·첨자 |
+| doyun | pc | 연구원. 긴 조사 보고서. 표 일곱 칸, 각주, 출처 주소까지 넣고 PDF |
+
+점수: kyungja 6, mina 9, jaehyun 5, daeun 7, taesik 7, yuri 8, sangho 8, hyunwoo 8, eunji 6, doyun 5. 고친 뒤 다시 온 넷은 kyungja 8, jaehyun 8, eunji 8, doyun 7. 남은 바람은 쪽 아래에 놓이는 진짜 각주(doyun).

@@ -31,7 +31,7 @@ export function runsOf(line, look = {}) {
     else if ((m = /^<br\s*\/?>/i.exec(rest))) push(out, { ...look, text: '\n' });
     else if ((m = /^<(sub|sup)>(.*?)<\/\1>/is.exec(rest))) inner(m[2], m[1].toLowerCase() === 'sub' ? { down: true } : { up: true });
     else if ((m = /^<(b|strong)>(.*?)<\/\1>/is.exec(rest))) inner(m[2], { b: true });
-    else if ((m = /^<\/?(?:u|span|div|p|center|font|mark|small|em|i|kbd|details|summary)(?:\s[^>]*)?>/i.exec(rest))) { /* 글만 남김 */ } else if ((m = /^\[\^([\w-]+)\]/.exec(rest))) push(out, { ...look, up: true, text: m[1] });
+    else if ((m = /^<\/?(?:u|span|div|p|center|font|mark|small|em|i|kbd|details|summary)(?:\s[^>]*)?>/i.exec(rest))) { /* 글만 남김 */ } else if ((m = /^\[\^([\w-]+)\]/.exec(rest))) push(out, { ...look, up: true, text: `${m[1]})` });
     else if ((m = /^&(amp|lt|gt|quot|nbsp|#39);/.exec(rest))) push(out, { ...look, text: { amp: '&', lt: '<', gt: '>', quot: '"', nbsp: ' ', '#39': "'" }[m[1]] });
     else if ((m = /^(?:[^\\`*_~![<&$]+|[^])/u.exec(rest))) push(out, { ...look, text: m[0] });
     rest = rest.slice(m[0].length);
@@ -95,6 +95,7 @@ export function toBlocks(raw) {
     }
     if (!line.trim()) { flush(); continue; }
     if ((m = HEAD.exec(line))) { flush(); deeps = []; if (m[2]) out.push({ type: 'head', level: m[1].length, runs: runsOf(m[2]) }); continue; }
+    if ((m = /^\[\^([\w-]+)\]:\s*(.+)$/.exec(line))) { flush(); out.push({ type: 'item', deep: 0, no: null, own: `${m[1]})`, note: true, runs: runsOf(m[2]) }); continue; } // 각주의 풀이
     if (RULE.test(line)) { flush(); deeps = []; out.push({ type: 'rule' }); continue; }
     if (ROW.test(line) && BAR.test(lines[i + 1] ?? '') && (lines[i + 1].includes('|')) && cellsOf(line).length === cellsOf(lines[i + 1]).length) {
       flush();

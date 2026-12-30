@@ -45,13 +45,28 @@ export function chatter(blocks) {
   return found.sort((a, b) => a - b);
 }
 const plainLink = (href) => href.replace(/[?&]utm_source=[^&#]*/g, '').replace(/\?$/, '');
-/** how: { chat 인사말 지우기, picture 그림 글자 지우기, link 주소 남기기 } → { blocks, cut: 지운 인사말들 } */
+/** 인사말에 든 문서의 이름: '좋아요! 부산 여행 일정을 짜봤어요' → '부산 여행 일정' */
+export function topicOf(text) {
+  let rest = text.trim();
+  for (let before = ''; before !== rest;) { before = rest; rest = rest.replace(/^(?:네|넵|물론(?:이죠|입니다)?|좋아요|좋습니다|알겠습니다|안녕하세요)[,.!~]+\s*|^(?:아래는|다음은|요청하신|말씀하신|부탁하신|제공해 주신|주신)\s+|^.*(?:바탕으로|토대로|참고하여|참고해)\s+/, ''); }
+  const [, name] = /^(\S+) (?:양식|형식)에 맞/.exec(rest) ?? /^([^.!?]{2,30}?)[을를] (?:[^.!?]{0,12} )?(?:짜|작성|정리|만들|준비|구성|요약|써|번역)/.exec(rest) ?? [];
+  return name && !/(?:내용|자료|정보|요청|표|답변|답|글|것|말씀|코드|질문|이|그)$/.test(name) ? name : '';
+}
+/** 글에 든 이모티콘들 */
+export const pictures = (text) => (text.match(PICTURE) ?? []).filter((one) => one !== '\ufe0f' && !(KEEP.test(one) && !MARKS[one]));
+/** how: { chat 인사말 지우기, picture 그림 글자 지우기, link 주소 남기기 } → { blocks, cut: 지운 인사말들, links: 이름만 남긴 주소들 [{ href, text }], topic: 인사말에 든 문서 이름 } */
 export function tidy(blocks, { chat = true, picture = true, link = false } = {}) {
   const gone = new Set(chat ? chatter(blocks) : []);
   const cut = [...gone].map((i) => wordy(blocks[i].runs));
+  const links = new Map(); // 이름만 남긴 주소들
   const clean = (runs, cell, head) => {
+    if (!link) for (const { href, text } of runs) if (/^https?:/.test(href) && !text.includes(plainLink(href))) links.set(plainLink(href), text);
     const said = runs.map((run) => (run.text === undefined ? run : { ...run, text: (picture ? noPicture(run.text.replace(CITE, ''), cell).replace(head ? /^※ ?/ : '', '') : run.text.replace(CITE, '')) }));
-    const out = said.flatMap((run) => { const { href, ...rest } = run; return link && href && /^https?:/.test(href) && !run.text.includes(plainLink(href)) ? [rest, { text: ` (${plainLink(href)})` }] : [rest]; });
+    const out = said.flatMap((run, i) => {
+      const { href, ...rest } = run;
+      const isHeld = /\($/.test(said[i - 1]?.text ?? '') && /^\)/.test(said[i + 1]?.text ?? ''); // '(환경부)'는 '(환경부, 주소)'로
+      return link && href && /^https?:/.test(href) && !run.text.includes(plainLink(href)) ? [rest, { text: isHeld ? `, ${plainLink(href)}` : ` (${plainLink(href)})` }] : [rest];
+    });
     out.forEach((run, i) => { if (run.text !== undefined) run.text = run.text.replace(/ {2,}/g, ' ').replace(/ *\n */g, '\n'); if (i && out[i - 1].text?.endsWith(' ') && run.text?.startsWith(' ')) run.text = run.text.trimStart(); });
     const [first, last] = [out.find((run) => run.text !== ''), out.at(-1)];
     if (first?.text) first.text = first.text.trimStart();
@@ -61,5 +76,6 @@ export function tidy(blocks, { chat = true, picture = true, link = false } = {})
   const kept = blocks.filter((block, i) => !gone.has(i) && block.type !== 'rule')
     .map((block) => (block.type === 'table' ? { ...block, rows: block.rows.map((row) => row.map((runs) => clean(runs, true))) } : block.runs ? { ...block, runs: clean(block.runs, false, block.type === 'head') } : block))
     .filter((block) => !block.runs || textOf(block.runs).trim());
-  return { blocks: kept, cut };
+  const first = blocks.findIndex(({ type }) => type !== 'rule');
+  return { blocks: kept, cut, links: [...links].map(([href, text]) => ({ href, text })), topic: gone.has(first) ? topicOf(wordy(blocks[first].runs)) : '' };
 }
