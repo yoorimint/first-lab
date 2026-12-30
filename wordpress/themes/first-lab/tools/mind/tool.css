@@ -1,0 +1,52 @@
+/* 마인드맵 도구. 나머지 모양은 PDF 도구의 것을 같이 씀 (pages.json 의 uses) */
+.pt .mm-mine{margin-bottom:18px}
+.pt .mm-mine .pt-title{margin-top:0;color:inherit;font-size:19px}
+.pt .mm-mine ul{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr));gap:8px;margin:8px 0 0;padding:0;list-style:none}
+.pt .mm-mine li{display:flex;gap:1px;margin:0;min-width:0}
+.pt .mm-mine li button:first-child{flex:1 1 auto;min-width:0;display:block;padding:9px 12px;text-align:left}
+.pt .mm-mine li b,.pt .mm-mine li span{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pt .mm-mine li span{font-size:14px;font-weight:400}
+html.mm-lock,html.mm-lock body{overflow:hidden}
+.pt .mm-desk{position:fixed;left:0;right:0;top:0;height:100vh;height:100dvh;z-index:99990;display:flex;flex-direction:column;background:#fff;color:var(--ink)}
+.mm-top{display:flex;gap:6px;padding:6px 8px;border-bottom:1px solid var(--line)}
+.pt .mm-top button{min-height:44px;padding:6px 12px}
+.pt .mm-top .pt-main{margin-left:auto}
+.mm-stage{position:relative;flex:1 1 0;overflow:hidden;min-height:0;touch-action:none;user-select:none;-webkit-user-select:none;cursor:grab;background:#fbfbfc}
+.mm-stage svg{position:absolute;inset:0;width:100%;height:100%;display:block}
+.mm-stage [data-id]{cursor:pointer}
+.pt .mm-stage #pen{position:absolute;z-index:2;min-height:0;margin:0;padding:3px 10px;border:2px solid var(--blue);border-radius:6px;background:#fff;line-height:1.36;box-sizing:border-box;resize:none;overflow:hidden;white-space:pre-wrap;user-select:text;-webkit-user-select:text}
+.pt:not(.is-writing) .mm-stage #pen{opacity:0;pointer-events:none}
+.pt .mm-stage #pen:focus-visible{outline:none}
+.mm-bar{display:flex;align-items:center;gap:8px;padding:4px 8px;background:#fbfbfc}
+.pt .mm-tip{flex:1 1 0;min-width:0;margin:0;color:var(--soft);font-size:15px;line-height:1.4;text-align:center}
+.mm-zoom{flex:none;display:flex;gap:4px}
+@media (pointer:coarse){.pt .mm-zoom #smaller{display:none}} /* 자리가 좁아 둘만 */
+.pt.mm #donePic{max-height:26vh}
+.pt.mm #done.is-big #donePic{max-height:none}
+.pt .mm-zoom button{min-height:44px;padding:4px 10px;font-size:14px}
+.mm-tools{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;align-items:center;padding:8px 8px calc(8px + env(safe-area-inset-bottom,0px));border-top:1px solid var(--line)}
+.pt .mm-tools button{min-height:46px;padding:6px 14px}
+.pt .mm-tools .mm-key{background:var(--blue);border-color:var(--blue);color:#fff}
+.pt .mm-tools [aria-pressed=true]{background:var(--ink);border-color:var(--ink);color:#fff}
+.mm-tools output{font-weight:700;padding:0 8px}
+.pt .mm-write{width:min(720px,calc(100vw - 24px))}
+.pt .mm-write textarea{margin-top:10px;font-size:16px;line-height:1.6;white-space:pre;overflow:auto}
+.pt .mm-write .pt-actions{justify-content:flex-end}
+.pt.mm .pt-toast{z-index:99999}
+.mm-lock .pt.mm .pt-toast{top:96px;bottom:auto}
+.pt .mm-desk>.pt-cut{margin:0;padding:8px 14px}
+@media (max-width:760px){
+  .mm-top{display:grid;grid-template-columns:repeat(4,1fr);gap:4px;padding:5px 6px}
+  .pt .mm-top button{padding:4px 2px;font-size:14px;letter-spacing:-.04em;white-space:nowrap}
+  .pt .mm-top .pt-main{margin:0}
+  .mm-top{grid-template-columns:repeat(12,1fr)}
+  .mm-top button{grid-column:span 3}
+  .mm-top button:nth-child(n+5){grid-column:span 4}
+  .mm-tools{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;padding:5px 6px calc(5px + env(safe-area-inset-bottom,0px))}
+  .pt .mm-tools button{min-height:44px;padding:4px 2px;font-size:14px;letter-spacing:-.04em}
+  .mm-tools output{grid-column:1/-1;text-align:center}
+  .pt #cards{grid-template-columns:repeat(3,minmax(0,1fr))}
+  .pt .mm-tip{font-size:14px}
+  .pt.is-writing .mm-desk .mm-tools{display:none}
+  .pt .mm-write textarea{max-height:46vh}
+}

@@ -266,6 +266,7 @@ store.get('lastText').then((kept) => { lastText = kept ?? {}; });
 $('cols').replaceChildren(...Array.from({ length: 12 }, (_, i) => make('option', { value: i + 1, textContent: `${i + 1}자리` })));
 $('cols').value = '6';
 drawTools();
+$('goMind').addEventListener('click', () => { location.href = new URL('../mind-map/', location.href); }); // 마인드맵은 따로 있는 도구로. 전에 여기서 그린 것은 '내 그림'에서 계속 고침
 for (const b of root.querySelectorAll('[data-plan]')) b.addEventListener('click', () => { now = null; openWrite(b.dataset.plan); });
 $('map').addEventListener('click', () => open(fresh('약도', { kind: 'map' }), async () => ({ elements: await board.build(MAP) })));
 $('blank').addEventListener('click', () => open(fresh('내 그림'), async () => ({ elements: [] })));

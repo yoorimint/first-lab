@@ -502,3 +502,19 @@
 | malsook | small | 60대 편의점 점주. 하루 세 번 한 명씩, 밤 못 하는 사람 둘 |
 
 첫 점수: mikyung 8, junsu 9, deoksu 7, sora 8, kihoon 5(고친 뒤 9), hyunjoo 7, taeho 8, kyungsoo 6, malsook 6. 고친 뒤 다시 온 다섯은 mikyung 9, deoksu 9, hyunjoo 9, kyungsoo 8, malsook 8. 그 뒤 엑셀에서 바꾼 이름 살리기, 결재란, 몰아 쉬는 날 줄이기를 더함.
+
+## 마인드맵 만들기 (mind-map)
+| 이름 | 화면 | 사람과 하려는 일 |
+|---|---|---|
+| seoyeon | phone | 고2. 챗GPT 가 정리한 한국사 글을 붙여 외우고 그림으로 저장 |
+| jaehyun | pc | XMind 구독이 끝난 회사원. .xmind 를 열어 고치고 조직도 모양 PDF, 다시 XMind 로 |
+| minho | pc | 기획자. 회의를 자판(Tab·Enter·화살표)만으로 받아 적음 |
+| youngja | small | 60대. 문화센터 숙제 '나의 버킷리스트', 사진 한 장 |
+| eunji | pc | 중학교 교사. 흑백 정답지, 빈칸 학습지, 벽에 붙일 큰 인쇄본 |
+| sangwoo | pc | 옛 FreeMind(.mm) 파일. 접고 키우고 글로 고치기 |
+| dain | phone | 대학생. 발표 짜임 예시에서 시작, 길게 눌러 옮기기 |
+| hyunsoo | small | 공인중개사 수험생. 외우기 두 바퀴, 못 외운 것만 다시 |
+| haneul | pc | 블로그 작가. 1. 1) 가. 가 섞인 개요, 모양 네 가지 견주기, SVG |
+| taemin | phone | 다른 마인드맵 앱을 써 본 까다로운 사람. 기능을 하나씩 다 써 봄 |
+
+첫 점수: seoyeon 9, jaehyun 8, minho 7, youngja 8, eunji 8, sangwoo 8, dain 8, hyunsoo 6, haneul 8, taemin 7. 고친 뒤 다시 온 다섯은 jaehyun 9, minho 9, eunji 8, hyunsoo 8(세 번째 9), taemin 8. 두 번째에 새로 나온 것(글을 손으로 치면 들여쓰기가 두 번 됨, 가지 차례가 좌우로 번갈아 놓임, 빈 종이 한 장, 닫기 단추가 잘림)도 고치고 검사에 넣음.

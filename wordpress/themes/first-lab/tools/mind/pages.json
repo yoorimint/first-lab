@@ -1,0 +1,21 @@
+{
+  "mind-map": {
+    "type": "mind",
+    "uses": ["pdf"],
+    "group": "문서·파일",
+    "title": "마인드맵 만들기",
+    "menu": "마인드맵 만들기",
+    "short": "글을 붙여넣으면 가지로 펼쳐지고, XMind 파일도 열려요",
+    "seo_title": "마인드맵 만들기: 글 붙여넣으면 바로, XMind 파일 열기",
+    "description": "챗GPT 답이나 필기를 붙여넣으면 바로 마인드맵이 됩니다. XMind·FreeMind 파일을 열어 고치고, 가지를 가려 외우고, 그림·PDF·XMind 파일로 저장합니다.",
+    "app_name": "마인드맵 만들기",
+    "category": "EducationalApplication",
+    "features": [
+      "글을 붙여넣으면 제목·번호·점을 읽어 마인드맵으로 만들기",
+      "XMind·FreeMind·OPML 파일 열고 이어서 고치기",
+      "자판만으로 가지 뻗기, 끌어서 옮기기",
+      "가지를 가리고 외우기, 빈칸 종이 인쇄",
+      "그림·PDF·SVG·XMind·글로 저장"
+    ]
+  }
+}
