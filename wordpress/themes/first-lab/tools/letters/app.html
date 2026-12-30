@@ -1,0 +1,31 @@
+<div class="pt lt alignfull" data-task="{type}">
+  <section class="lt-desk" aria-label="글 쓰는 곳">
+    <div class="lt-count" role="group" aria-label="글자 수">
+      <p class="lt-big"><span>공백 포함</span><b id="n-all">0</b>자</p>
+      <p><span>공백 제외</span><b id="n-tight">0</b>자</p>
+      <p><span>바이트</span><b id="n-bytes">0</b></p>
+      <p><span>원고지</span><b id="n-sheets">0</b>장</p>
+    </div>
+    <textarea id="text" aria-label="글" spellcheck="false" placeholder="여기에 글을 쓰거나 붙여 넣으세요"></textarea>
+    <div class="lt-goal">
+      <label>글자 수 제한 <select id="goal"><option value="0">없음</option><option value="300">300</option><option value="500">500</option><option value="700">700</option><option value="800">800</option><option value="1000">1,000</option><option value="1500">1,500</option><option value="2000">2,000</option><option value="own">직접 적기</option></select></label>
+      <label id="ownBox" hidden>몇 자 <input type="text" id="own" inputmode="numeric" maxlength="7" placeholder="예: 650"></label>
+      <label id="wayBox" hidden>세는 법 <select id="way"><option value="all">공백 포함</option><option value="tight">공백 제외</option><option value="bytes">바이트 (한글 2)</option><option value="utf8">바이트 (한글 3)</option></select></label>
+      <progress id="meter" max="1" value="0" aria-label="제한에서 쓴 만큼" hidden></progress>
+      <p id="goalSay" role="status" hidden></p>
+      <button type="button" id="pickOver" hidden>넘은 부분 보기</button>
+    </div>
+    <div class="lt-out"><button type="button" id="copy" class="pt-main">글 복사하기</button><button type="button" id="back" hidden>되돌리기</button><button type="button" id="save">파일로 저장</button><button type="button" id="openFile">파일 열기</button><button type="button" id="wipe">모두 지우기</button></div>
+  </section>
+  <input type="file" id="file" accept=".txt,.md,.csv,text/plain" hidden>
+  <section class="lt-fix" aria-label="글 고치기">
+    <p class="pt-ask" id="askJob">이 글을 어떻게 고칠까요?</p>
+    <div class="pt-quick" id="tiles" role="group" aria-labelledby="askJob"></div>
+    <details class="lt-more"><summary>다른 정리 더 보기</summary><div id="others" class="lt-others"></div></details>
+  </section>
+  <details id="detail" class="lt-detail"><summary>문장 수·읽는 시간·자주 쓴 낱말</summary>
+    <dl><div><dt>낱말</dt><dd id="n-words">0</dd></div><div><dt>문장</dt><dd id="n-sentences">0</dd></div><div><dt>글이 있는 줄</dt><dd id="n-lines">0</dd></div><div><dt>문단</dt><dd id="n-paragraphs">0</dd></div><div><dt>소리 내어 읽으면</dt><dd id="n-spoken">0초</dd></div><div><dt>바이트 (한글 3)</dt><dd id="n-utf8">0</dd></div></dl>
+    <p class="lt-name">자주 쓴 낱말</p><ul id="words"></ul>
+  </details>
+  <noscript><p class="pt-say">자바스크립트를 켜야 쓸 수 있어요.</p></noscript>
+{ui}</div>

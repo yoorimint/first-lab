@@ -41,28 +41,44 @@ function splitOf(rows, size, measure) {
   return Math.min(0.62, Math.max(0.36, long('left') / (long('left') + long('right'))));
 }
 
-/** 두 단짜리 표. rows: [{ left, right }] (빈 글이면 적을 줄). 번호는 이어짐 */
-function table(rows, { title, right, full }, measure) {
+const LOOSE = 24; // 줄 사이를 이만큼까지 더 벌림
+/** 두 단짜리 표. rows: [{ left, right }] (빈 글이면 적을 줄). 번호는 이어짐. 마지막 쪽이 휑하지 않게 쪽수가 안 느는 만큼 줄 사이를 벌림 */
+function table(rows, { title, right, full = rows }, measure) {
   const column = (PAGE.width - EDGE * 2 - GAP) / 2;
   const size = 12.5;
-  const half = 26 + (column - 26) * splitOf(full ?? rows, size, measure);
-  const pages = [];
-  let [side, y] = [2, 0];
-  rows.forEach((row, i) => {
-    const [a, b] = [wrap(row.left, half - 34, size, measure, true), wrap(row.right, column - half - 8, size, measure)];
-    const height = Math.max(a.length, b.length, 1) * size * 1.32 + 15;
-    if (side > 1 || y + height > PAGE.height - EDGE) { side += 1; y = EDGE + HEAD - 14; }
-    if (side > 1) { side = 0; pages.push([]); }
-    const x = EDGE + side * (column + GAP);
-    pages.at(-1).push(
-      ...write([`${i + 1}`], x, y + 18, 10, measure, { color: SOFT }),
-      ...write(a, x + 26, y + 18.5, size, measure, { bold: true }),
-      ...write(b, x + half + 4, y + 18.5, size, measure),
-      ...(row.right ? [] : [rect(x + half, y + height - 5, column - half, 0.8, '#6b7180')]),
-      ...(row.left ? [] : [rect(x + 26, y + height - 5, half - 34, 0.8, '#6b7180')]),
-      ...(row.right && row.left ? [rect(x, y + height, column, 0.5)] : []),
+  const big = full.every((r) => r.left.length <= 2) ? 21 : size; // 한자·글자 하나짜리는 크게
+  const half = 26 + (column - 26) * splitOf(full, size, measure);
+  const cells = rows.map((row) => {
+    const [a, b] = [wrap(row.left, half - 34, big, measure, true), wrap(row.right, column - half - 8, size, measure)];
+    return { ...row, a, b, height: Math.max(a.length * big, b.length * size, big) * 1.32 + 15 };
+  });
+  const flow = (extra) => {
+    let [side, page, y] = [0, 0, EDGE + HEAD - 14];
+    return cells.map((cell) => {
+      const height = cell.height + extra;
+      if (y + height > PAGE.height - EDGE) { side += 1; y = EDGE + HEAD - 14; }
+      if (side > 1) { side = 0; page += 1; }
+      const at = { page, x: EDGE + side * (column + GAP), y, height };
+      y += height;
+      return at;
+    });
+  };
+  const count = flow(0).at(-1).page;
+  let extra = LOOSE;
+  while (extra > 0 && flow(extra).at(-1).page > count) extra -= 1;
+  const pages = Array.from({ length: count + 1 }, () => []);
+  flow(extra).forEach(({ page, x, y, height }, i) => {
+    const { a, b, left, right: back } = cells[i];
+    const base = y + big + 6 + (left && back ? extra / 2 : extra * 0.7); // 쓸 줄이 있으면 글을 줄 가까이
+    const line = y + height - 5;
+    pages[page].push(
+      ...write([`${i + 1}`], x, base - 0.5, 10, measure, { color: SOFT }),
+      ...write(a, x + 26, base, big, measure, { bold: true }),
+      ...write(b, x + half + 4, base, size, measure),
+      ...(back ? [] : [rect(x + half, line, column - half, 0.8, '#6b7180')]),
+      ...(left ? [] : [rect(x + 26, line, half - 34, 0.8, '#6b7180')]),
+      ...(back && left ? [rect(x, y + height, column, 0.5)] : []),
     );
-    y += height;
   });
   return pages.map((ops, i) => [...header(title, right, i + 1, pages.length, measure), ...ops]);
 }

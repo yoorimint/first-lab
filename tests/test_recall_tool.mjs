@@ -25,6 +25,9 @@ test('붙여 넣은 글을 앞뒤로 나눔', () => {
 });
 
 test('짝이 없는 줄은 알려 주고 빠짐', () => {
+  const odd = R.readCards('1) apple 사과\n\n2) banana\n   바나나\n3) cherry : 체리\n그냥 적은 줄\n=\ndog = \n= 고양이\n5) egg　달걀\nfish\t생선\t물고기\n'); // 12/30 방문자의 글
+  assert.deepEqual(odd.cards.slice(0, 4), [{ front: 'apple', back: '사과' }, { front: 'banana', back: '바나나' }, { front: 'cherry', back: '체리' }, { front: 'egg', back: '달걀' }]);
+  assert.ok(odd.cards.every((c) => c.front !== '=') && ['그냥 적은 줄', '= 고양이'].every((t) => odd.lost.includes(t)), JSON.stringify(odd));
   const { cards, lost } = R.readCards('apple = 사과\nbanana\ncat = 고양이\ndog = 개');
   assert.equal(cards.length, 3);
   assert.deepEqual(lost, ['banana']);
@@ -40,8 +43,14 @@ test('고쳐 쓰기: 글로 바꿨다 되읽어도 같고, 외운 기록은 이�
 });
 
 test('쓴 답 맞춰 보기', () => {
-  for (const [typed, answer] of [['사과', '사과'], ['Apple ', 'apple'], ['알리다', '알리다, 발표하다'], ['발표하다, 알리다', '알리다, 발표하다'], ['칼륨', '칼륨(포타슘)'], ['이 되다', '~이 되다'], ['쇠금', '쇠 금 / 성 김'], ['성 김', '쇠 금 / 성 김'], ['ＡＢ', 'ab'], ['워싱턴 DC', '워싱턴 D.C.']]) assert.ok(R.isRight(typed, answer), `${typed} = ${answer}`);
-  for (const [typed, answer] of [['', '사과'], ['사', '사과'], ['알리다, 먹다', '알리다, 발표하다'], ['?', '사과'], ['되다', '~이 되다']]) assert.ok(!R.isRight(typed, answer), `${typed} ≠ ${answer}`);
+  for (const [typed, answer] of [['사과', '사과'], ['Apple ', 'apple'], ['알리다', '알리다, 발표하다'], ['발표하다, 알리다', '알리다, 발표하다'], ['칼륨', '칼륨(포타슘)'], ['이 되다', '~이 되다'], ['쇠금', '쇠 금 / 성 김'], ['성 김', '쇠 금 / 성 김'], ['ＡＢ', 'ab'], ['워싱턴 DC', '워싱턴 D.C.'], ['3x2', '2 × 3'], ['2*1', '2 × 1'], ['2 X 1', '2 × 1'], ['2미터 이상', '2m 이상'], ['18퍼센트', '18%'], ['taxi', 'taxi']]) assert.ok(R.isRight(typed, answer), `${typed} = ${answer}`);
+  for (const [typed, answer] of [['', '사과'], ['사', '사과'], ['알리다, 먹다', '알리다, 발표하다'], ['?', '사과'], ['되다', '~이 되다'], ['3x3', '2 × 3'], ['6', '2 × 3'], ['미터', 'm']]) assert.ok(!R.isRight(typed, answer), `${typed} ≠ ${answer}`);
+});
+
+test('한 글자 차이', () => {
+  for (const t of ['activ', 'actives', 'aktive', 'ctive']) assert.ok(R.isNear(t, 'active'), t);
+  for (const t of ['acti', 'passive', '', 'dog']) assert.ok(!R.isNear(t, 'active'), t);
+  assert.ok(!R.isNear('개', '게'));
 });
 
 test('링크에 담았다 꺼냄', async () => {
@@ -95,7 +104,7 @@ test('보기 넷: 정답이 하나만 있고 겹치지 않음', () => {
     const all = cards();
     for (const side of ['front', 'back']) for (let i = 0; i < all.length; i += 3) {
       const four = P.choicesOf(all, i, side);
-      assert.equal(new Set(four).size, 4, all[i].front);
+      assert.equal(new Set(four).size, all[i].front.includes('(') && side === 'back' ? 2 : 4, all[i].front);
       assert.ok(four.includes(all[i][side]));
     }
   }

@@ -496,12 +496,12 @@ Pb=납`;
 
 /** 이름 → { name, cards(), daily, lang } */
 export const READY = {
-  english: { name: '중학 기초 영단어', cards: () => rows(ENGLISH) },
-  hanja: { name: '한자 8급 50자', cards: () => rows(HANJA), daily: 10 },
-  capitals: { name: '나라와 수도', cards: () => rows(CAPITALS), daily: 10 },
-  spelling: { name: '헷갈리는 맞춤법', cards: () => rows(SPELLING), daily: 10 },
-  kana: { name: '일본어 히라가나', cards: () => kana(0), daily: 10, also: 'katakana' },
-  katakana: { name: '일본어 가타카나', cards: () => kana(1), daily: 10 },
-  elements: { name: '원소 기호', cards: () => rows(ELEMENTS), daily: 10 },
-  times: { name: '구구단', cards: times },
+  english: { name: '중학 기초 영단어', cards: () => rows(ENGLISH), sides: ['영어', '뜻'] },
+  hanja: { name: '한자 8급 50자', cards: () => rows(HANJA), sides: ['한자', '뜻과 음'], daily: 10 },
+  capitals: { name: '나라와 수도', cards: () => rows(CAPITALS), sides: ['나라', '수도'], daily: 10 },
+  spelling: { name: '헷갈리는 맞춤법', cards: () => rows(SPELLING), sides: ['문제', '맞는 말'], way: 'pick', daily: 10 },
+  kana: { name: '일본어 히라가나', cards: () => kana(0), sides: ['글자', '소리'], daily: 10, also: 'katakana' },
+  katakana: { name: '일본어 가타카나', cards: () => kana(1), sides: ['글자', '소리'], daily: 10 },
+  elements: { name: '원소 기호', cards: () => rows(ELEMENTS), sides: ['기호', '이름'], daily: 10 },
+  times: { name: '구구단', cards: times, sides: ['문제', '답'] },
 };

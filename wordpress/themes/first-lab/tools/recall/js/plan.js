@@ -66,6 +66,8 @@ export function shuffle(list, random = Math.random) {
 }
 /** 고르기 문제의 보기. 정답과 비슷한 길이의 것을 먼저 골라 길이만 보고 맞히지 못하게 */
 export function choicesOf(cards, at, side, count = 4, random = Math.random) {
+  const inside = cards[at][side === 'back' ? 'front' : 'back'].match(/\(([^()]+\/[^()]+)\)/)?.[1].split('/').map((t) => t.trim()); // '(되요 / 돼요)' 처럼 문제 안에 보기가 있으면 그것으로
+  if (inside?.includes(cards[at][side])) return shuffle(inside);
   const right = cards[at][side];
   const other = side === 'back' ? 'front' : 'back';
   const same = new Set(cards.filter((c) => c[other] === cards[at][other]).map((c) => c[side])); // 물음이 같은 카드의 답도 맞는 답이라 보기에서 뺌

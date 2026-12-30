@@ -30,19 +30,22 @@
       <p id="deckCount" class="pt-hint"></p>
       <fieldset class="rc-way"><legend>외우는 방법</legend>
         <label><input type="radio" name="way" value="flip" checked><span>카드 넘기기</span></label>
-        <label><input type="radio" name="way" value="pick"><span>넷 가운데 고르기</span></label>
+        <label><input type="radio" name="way" value="pick"><span>보기에서 고르기</span></label>
         <label><input type="radio" name="way" value="type"><span>직접 쓰기</span></label>
+      </fieldset>
+      <fieldset class="rc-way"><legend>무엇을 보고 떠올릴까요?</legend>
+        <label><input type="radio" name="side" value="front" checked><span id="sideFront">단어 보고 뜻</span></label>
+        <label><input type="radio" name="side" value="back"><span id="sideBack">뜻 보고 단어</span></label>
       </fieldset>
       <div class="pt-actions"><button type="button" id="go" class="pt-main">외우기</button><button type="button" id="more" hidden>새 카드 더 외우기</button></div>
     </div>
     <div class="rc-also">
       <button type="button" id="sheet">시험지 만들기</button>
-      <button type="button" id="link">링크로 나누기</button>
+      <button type="button" id="link">카드를 링크로 보내기</button>
       <button type="button" id="edit">카드 고치기</button>
     </div>
-    <details class="rc-more"><summary>더 정하기</summary>
+    <details class="rc-more"><summary>더 정하기 (하루 몇 장, 소리)</summary>
       <div class="pt-fields rc-fields">
-        <label class="pt-field">먼저 보여 줄 쪽<select id="side"><option value="front">앞면 (단어)</option><option value="back">뒷면 (뜻)</option></select></label>
         <label class="pt-field">하루에 새로 외울 카드<select id="daily"><option value="5">5장</option><option value="10">10장</option><option value="20">20장</option><option value="30">30장</option><option value="50">50장</option><option value="100">100장</option><option value="9999">남은 것 모두</option></select></label>
         <label class="pt-field">소리 내어 읽기<select id="voice"><option value="tap">듣기 단추를 누를 때만</option><option value="auto">카드가 나올 때마다</option><option value="off">안 읽기</option></select></label>
       </div>
@@ -60,11 +63,11 @@
       <p id="judge" class="rc-judge" role="status"></p>
     </div>
     <div class="rc-foot">
-      <button type="button" id="flip" class="pt-main">답 보기</button>
+      <button type="button" id="flip" class="pt-main">답 보기<kbd>Space</kbd></button>
       <div id="grades" class="rc-grades" hidden>
-        <button type="button" data-grade="no"><b>몰라요</b><span></span></button>
-        <button type="button" data-grade="hard"><b>헷갈려요</b><span></span></button>
-        <button type="button" data-grade="yes"><b>알아요</b><span></span></button>
+        <button type="button" data-grade="no"><b>몰라요<kbd>1</kbd></b><span></span></button>
+        <button type="button" data-grade="hard"><b>헷갈려요<kbd>2</kbd></b><span></span></button>
+        <button type="button" data-grade="yes"><b>알아요<kbd>3</kbd></b><span></span></button>
       </div>
       <div id="picks" class="rc-picks" hidden></div>
       <form id="typeForm" class="rc-type" hidden><label class="pt-field"><span id="typeLabel">답 쓰기</span><input type="text" id="typed" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="done"></label><button type="submit" class="pt-main">맞춰 보기</button><button type="button" id="giveUp">모르겠어요</button></form>
@@ -75,15 +78,16 @@
   <section id="result" class="rc-result" aria-label="결과" tabindex="-1" hidden>
     <h2 class="pt-title" id="endTitle"></h2>
     <p id="endSay" class="rc-say"></p>
-    <p id="endNext" class="pt-hint"></p>
+    <p id="endNext" class="rc-soon"></p>
+    <p id="endTip" class="pt-hint">이 페이지를 즐겨찾기나 휴대폰 홈 화면에 넣어 두면, 다음에 열 때 볼 카드가 맨 위에 나와요.</p>
     <div id="missBox" hidden><h3 class="rc-h">틀린 카드</h3><ul id="missList" class="rc-cards"></ul></div>
-    <div class="pt-actions"><button type="button" id="missAgain" hidden>틀린 것만 한 번 더</button><button type="button" id="moreNew" hidden>새 카드 더</button><button type="button" id="endDeck">다 했어요</button></div>
+    <div class="pt-actions"><button type="button" id="missAgain" hidden>틀린 것만 한 번 더</button><button type="button" id="moreNew" hidden>새 카드 더</button><button type="button" id="endDeck">카드 묶음으로</button></div>
   </section>
 
   <dialog id="write" class="rc-write" aria-labelledby="writeTitle">
     <h2 class="pt-title" id="writeTitle"></h2>
-    <p class="pt-hint">한 줄에 하나씩, 앞면 = 뒷면. 엑셀 두 칸을 복사해 그대로 붙여 넣어도 돼요.</p>
-    <label class="pt-field">단어와 뜻<textarea id="text" rows="9" spellcheck="false" placeholder="apple = 사과&#10;조선을 세운 사람 = 이성계&#10;물의 화학식 = H2O"></textarea></label>
+    <p class="pt-hint">한 줄에 하나씩 '단어 = 뜻'이나 '문제 = 답'으로 적으세요. 엑셀 두 칸을 복사해 붙여 넣어도 돼요.</p>
+    <label class="pt-field">외울 것<textarea id="text" rows="9" spellcheck="false" placeholder="apple = 사과&#10;조선을 세운 사람 = 이성계&#10;물의 화학식 = H2O"></textarea></label>
     <p id="writeSay" class="rc-read" role="status"></p>
     <label class="pt-field">묶음 이름<input type="text" id="writeName" maxlength="40" placeholder="예: 영어 3과 단어"></label>
     <div class="pt-actions"><button type="button" id="writeGo" class="pt-main">카드 만들기</button><button type="button" id="swap">앞뒤 바꾸기</button><button type="button" id="writeClose">취소</button></div>

@@ -36,7 +36,7 @@ for (const [name, body] of Object.entries(files)) fs.writeFileSync(path.join(sho
     const start = new Date('2026-12-30T10:00:00+09:00').getTime();
     await page.addInitScript(() => { delete Navigator.prototype.share; }); // 공유 창 대신 복사
     await page.clock.setFixedTime(start);
-    const text = (id) => page.innerText(id);
+    const text = async (id) => (await page.innerText(id)).replaceAll('\u00a0', ' ');
     const open = async (to = url) => { await page.goto('about:blank'); await page.goto(to); await page.waitForSelector('.pt.is-ready'); };
     const wide = async (name) => { const over = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth); check(`${screen} 옆으로 안 넘침 ${name}`, over <= 1, over); };
     const shot = (name) => page.screenshot({ path: path.join(shots, `${screen}-${name}.png`) });
@@ -89,8 +89,7 @@ for (const [name, body] of Object.entries(files)) fs.writeFileSync(path.join(sho
         if (/^k/.test(key)) { await page.check(`#askFields input[value=${key}]`); await page.click('#askGo'); }
         await page.waitForSelector('#deck:not([hidden])');
         const cards = await book();
-        await page.click('.rc-more >> nth=0');
-        await page.selectOption('#side', side);
+        await page.check(`[name=side][value=${side}]`, { force: true });
         const count = Number((await text('#go')).match(/\d+/)[0]);
         await page.check(`[name=way][value=${way}]`, { force: true });
         await page.click('#go');
@@ -98,7 +97,7 @@ for (const [name, body] of Object.entries(files)) fs.writeFileSync(path.join(sho
         const got = await study(way, side, cards, 1);
         const kinds = got.seen.length; // 같은 물음은 하나로 셈
         const said = got.lost ? '' : `${await text('#endTitle')} ${await text('#endSay')} ${await text('#endNext')}`;
-        check(`${screen} ${key} ${way} ${side} ${count}장${twin ? ` (겹침 ${twin})` : ''}`, !got.lost && (twin ? kinds <= count : kinds === count) && got.turns === count + 1 && said.includes('오늘 몫을 다 했어요') && said.includes(`${count}장 가운데 ${count - 1}장`), JSON.stringify([got.lost, got.turns, got.seen.length, said]));
+        check(`${screen} ${key} ${way} ${side} ${count}장${twin ? ` (겹침 ${twin})` : ''}`, !got.lost && (twin ? kinds <= count : kinds === count) && got.turns === count + 1 && said.includes('오늘 카드를 다 했어요') && said.includes(`${count}장 가운데 ${count - 1}장`), JSON.stringify([got.lost, got.turns, got.seen.length, said]));
         if (way !== 'flip' || side === 'back') continue;
         await wide(`${key} 끝`);
       }
@@ -125,7 +124,7 @@ for (const [name, body] of Object.entries(files)) fs.writeFileSync(path.join(sho
     }
     check(`${screen} 40일 동안 하루 몫이 몰리지 않음`, plan.length === 40 && Math.max(...plan) <= 40 && plan[0] === 10 && plan[3] >= 10, plan.join());
     await open();
-    check(`${screen} 40일 뒤 외운 카드가 쌓임`, Number((await text('#mineList')).match(/외운 것 (\d+)/)[1]) >= 40, await text('#mineList'));
+    check(`${screen} 40일 뒤 외운 카드가 쌓임`, Number((await text('#mineList')).match(/배운 카드 (\d+)/)[1]) >= 40, await text('#mineList'));
     await page.clock.setFixedTime(start + 400 * DAY); // 1년 쉬고 옴
     await open();
     check(`${screen} 오래 쉬어도 다시 볼 것이 나옴`, /오늘 외울 카드 50장/.test(await text('#mineSay')), await text('#mineSay'));
@@ -148,10 +147,9 @@ for (const [name, body] of Object.entries(files)) fs.writeFileSync(path.join(sho
     await page.click('#picks button >> nth=0');
     await page.click('#stop');
     check(`${screen} 채점까지 보고 그만하면 그 카드는 셈`, /1장 가운데/.test(await text('#endSay')) && /4장 남았어요/.test(await text('#endNext')), `${await text('#endSay')} ${await text('#endNext')}`);
+    check(`${screen} 남았으면 이어서 하는 단추`, (await text('#endDeck')) === '남은 카드 이어서 외우기');
     await page.click('#endDeck');
-    await page.click('#mineList button');
     const seven = 'abcdefg'.split('').map((c, i) => [c, String(i + 1)]);
-    await page.click('#go');
     let got = await study('pick', 'front', seven);
     check(`${screen} 이어서 남은 넷`, got.seen.length === 4, JSON.stringify(got));
     check(`${screen} 새 카드 더 하기가 보임`, /새 카드 2장 더/.test(await text('#moreNew')));
@@ -172,7 +170,7 @@ for (const [name, body] of Object.entries(files)) fs.writeFileSync(path.join(sho
     check(`${screen} 연습 뒤에도 그대로`, before === await text('#deckCount'), await text('#deckCount'));
     if (!(await page.isVisible('#forget'))) await page.click('.rc-more >> nth=0');
     await page.click('#forget');
-    check(`${screen} 처음부터 다시`, /새 카드 7/.test(await text('#deckCount')));
+    check(`${screen} 처음부터 다시`, /새 카드 7장/.test(await text('#deckCount')));
     await page.click('#toast button');
     check(`${screen} 되돌리기`, before === await text('#deckCount'), await text('#deckCount'));
     await page.click('#rename'); await page.fill('#askFields input', '바꾼 이름'); await page.click('#askGo');
@@ -180,7 +178,7 @@ for (const [name, body] of Object.entries(files)) fs.writeFileSync(path.join(sho
     await page.click('#edit');
     await page.fill('#text', `${await page.inputValue('#text')}\nh = 8`.replace('a = 1', 'a = 하나'));
     await page.click('#writeGo');
-    check(`${screen} 고쳐도 외운 기록이 남음`, /새 카드 1\./.test(await text('#deckCount')), await text('#deckCount'));
+    check(`${screen} 고쳐도 외운 기록이 남음`, /새 카드 1장/.test(await text('#deckCount')), await text('#deckCount'));
     await page.click('#cardsTitle');
     await page.waitForSelector('#cards li');
     check(`${screen} 카드 목록`, (await page.locator('#cards li').count()) === 8 && /하나/.test(await text('#cards')));
@@ -201,6 +199,14 @@ for (const [name, body] of Object.entries(files)) fs.writeFileSync(path.join(sho
       await page.click('#done .pt-main');
     }
 
+    await page.click('#sheet');
+    await page.selectOption('#askFields select[name=copies]', '3');
+    const [three] = await Promise.all([page.waitForEvent('download'), page.click('#askGo')]);
+    const threeAt = path.join(shots, `${screen}-세벌.pdf`);
+    await three.saveAs(threeAt);
+    check(`${screen} A형 B형 C형`, (fs.readFileSync(threeAt, 'latin1').match(/\/Type ?\/Page\b/g) ?? []).length === 6);
+    await page.click('#done .pt-main');
+
     /* 5. 링크로 나누기: 받은 사람은 기록 없이 같은 카드 */
     await page.click('#link');
     await page.waitForFunction(() => /복사했어요/.test(document.querySelector('#toast')?.textContent ?? ''));
@@ -208,7 +214,7 @@ for (const [name, body] of Object.entries(files)) fs.writeFileSync(path.join(sho
     const other = await (await browser.newContext({ ...view, locale: 'ko-KR' })).newPage();
     await other.goto(link);
     await other.waitForSelector('.pt.is-ready');
-    check(`${screen} 링크로 받은 카드`, /바꾼 이름/.test(await other.innerText('#deckName')) && /새 카드 8/.test(await other.innerText('#deckCount')) && !other.url().includes('#'), other.url().slice(0, 80));
+    check(`${screen} 링크로 받은 카드`, /바꾼 이름/.test(await other.innerText('#deckName')) && /새 카드 8장/.test(await other.innerText('#deckCount')) && !other.url().includes('#'), other.url().slice(0, 80));
     await other.goto(link.slice(0, -30));
     await other.waitForFunction(() => /잘렸어요/.test(document.querySelector('#toast')?.textContent ?? ''));
     check(`${screen} 잘린 링크는 까닭을 말함`, true);
@@ -237,7 +243,7 @@ for (const [name, body] of Object.entries(files)) fs.writeFileSync(path.join(sho
       check(`${screen} 파일 ${name}`, `${a}|${b}` === want, `${a}|${b}`);
       await page.click('.rc-home');
     }
-    for (const name of ['빈것.txt', '글.txt', '사진.txt']) {
+    for (const name of ['빈것.txt', '글.txt']) {
       await page.setInputFiles('#file', path.join(shots, name));
       await page.waitForSelector('#write[open]');
       await page.click('#writeGo');
@@ -246,6 +252,12 @@ for (const [name, body] of Object.entries(files)) fs.writeFileSync(path.join(sho
     }
     await page.setInputFiles('#file', path.join(shots, '단어장.xlsx'));
     await page.waitForFunction(() => /복사한 뒤 붙여/.test(document.querySelector('#toast')?.textContent ?? ''));
+    await page.setInputFiles('#file', path.join(shots, '사진.txt'));
+    await page.waitForFunction(() => /파일이 아니에요/.test(document.querySelector('#toast')?.textContent ?? ''));
+    await write('a = 1\n짝 없는 줄\nb = 2\nc = 3');
+    await page.click('#swap');
+    check(`${screen} 앞뒤를 바꿔도 짝 없는 줄이 남음`, /1 = a/.test(await page.inputValue('#text')) && /짝 없는 줄/.test(await page.inputValue('#text')));
+    await page.click('#writeClose');
     await page.setInputFiles('#file', path.join(shots, '다른것.json'));
     await page.waitForFunction(() => /만든 파일이 아니에요/.test(document.querySelector('#toast')?.textContent ?? ''));
     await page.setInputFiles('#file', path.join(shots, '깨진.json'));
@@ -285,6 +297,7 @@ for (const [name, body] of Object.entries(files)) fs.writeFileSync(path.join(sho
     await shot('long');
     await page.click('[data-grade=hard]');
     await page.click('#endDeck');
+    if (await page.isVisible('#study')) { await page.click('#stop'); await page.click('#deck .rc-home'); }
     await wide('묶음 여럿');
     /* 9. 자판으로 */
     if (screen === 'pc') {
