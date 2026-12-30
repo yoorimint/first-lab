@@ -14,6 +14,7 @@ const dashes = (text) => Array(Math.max(3, Math.round([...text.replace(/\s/g, ''
 const headEnd = (text, at = 0) => { const head = headOf(text.slice(at)); return head ? text.indexOf(head.at(-1), at + text.slice(at).search(/\S/) + head.length - 1) + 1 : at; };
 /** 맨 앞의 '제3조(목적) ①' 이 몇 글자인지 */
 const headLength = (text) => headEnd(text, headEnd(text));
+const ending = (text) => (/\.\s*$/.test(text) ? '.' : ''); // 문장이 끝나는 줄표 뒤에는 마침표
 /** 문단에서 같은 글은 줄표로. 맨 앞의 조문 이름은 남김 */
 function dashed(para) {
   const runs = [];
@@ -28,7 +29,7 @@ function dashed(para) {
     const keep = Math.max(0, Math.min(run.text.length, head - from));
     const rest = run.text.slice(keep);
     const lead = from ? ' ' : keep && /^\s/.test(rest) ? ' ' : '';
-    return [keep && { ...run, text: run.text.slice(0, keep) }, rest && { on: false, text: rest.trim() ? `${lead}${rest.split(CELL).map((one) => (one.trim() ? dashes(one) : '')).join(CELL)}${at < head || run === runs.at(-1) ? '' : ' '}` : rest }].filter(Boolean);
+    return [keep && { ...run, text: run.text.slice(0, keep) }, rest && { on: false, text: rest.trim() ? `${lead}${rest.split(CELL).map((one) => (one.trim() ? dashes(one) + ending(one) : '')).join(CELL)}${at < head || run === runs.at(-1) ? '' : ' '}` : rest }].filter(Boolean);
   });
 }
 /* 항·호·목의 깊이 */
@@ -56,7 +57,18 @@ function skipped(rows, next) {
   });
 }
 const indent = (paras) => paras.map((para) => { const { depth } = place([para]); return depth === 2 || depth === 3 ? [{ text: '  '.repeat(depth - 1), on: false }, ...para] : para; });
-const moved = ({ kind, renumbered }) => kind === 'move' && renumbered;
+/** '제5조(환수)' → '제5조', '②' → '제2항', '1.' → '제1호', '가.' → '가목' */
+const numberOf = (head) => {
+  if (/^[①-⑳]/.test(head)) return `제${head.codePointAt(0) - 0x245f}항`;
+  if (/^\d+\s*[.)]/.test(head)) return `제${parseInt(head, 10)}호`;
+  return /^[가-하][.)]/.test(head) ? `${head[0]}목` : head.replace(/\s*[(（].*$/, '');
+};
+const andOf = (name) => name + ((name.charCodeAt(name.length - 1) - 0xac00) % 28 ? '과' : '와');
+/** 글은 같고 번호만 바뀐 줄: '제5조(환수) (생 략)' | '제6조(환수) (현행 제5조와 같음)'. whole: 조 전체가 그러함 (아니면 '제5조(환수) ①' 처럼 항까지) */
+function renumbered({ old, now }, whole) {
+  const [before, after] = [old, now].map(place).map(({ big, head }) => [big, !(big && whole) && head].filter(Boolean));
+  return { old: say(`${before.join(' ')} (생 략)`), now: say(`${after.join(' ')} (현행 ${andOf(before.map(numberOf).join(''))} 같음)`) };
+}
 export const inTable = (row) => row.kind !== 'same' && !row.from && !row.off;
 
 /** 새 조가 나올 때마다, 조 이름으로 시작하지 않는 줄이면 이름을 앞에 */
@@ -69,20 +81,25 @@ function nameRows(out, listed) {
     }
   });
 }
-/** names: 조의 중간부터 나오는 줄에 조 이름을 달아 줌 → { heads, rows: [{ label, kind, old: [문단], now: [문단] }], color } */
+/** names: 조의 중간부터 나오는 줄에 조 이름을 달아 줌 → { heads, rows: [{ label, kind, joined, old: [문단], now: [문단] }], color }. joined: 윗줄과 같은 조라 사이에 선을 안 그음 */
 export function toTable(rows, { style = 'plain', names = false } = {}) {
   const listed = rows.filter(inTable);
   const law = style === 'law';
   const near = new Set(listed.map(({ label }) => label));
+  /* 번호만 바뀌고 나머지는 그대로인 조 */
+  const whole = new Set([...near].filter((label) => label && listed.every((row) => row.label !== label || (row.renumbered && place(row.old).big))));
   const out = [];
   let quiet = []; // 같은 조 안에서 안 바뀐 항들
   const flush = (row) => {
     if (!quiet.length) return;
     const next = row?.label === quiet[0].label ? place(row.now.length ? row.now : row.old).depth : 0;
-    for (const name of skipped(quiet, next)) out.push({ label: quiet[0].label, kind: 'same', old: say(`${name} (생 략)`.trim()), now: say(`${name} (현행과 같음)`.trim()) });
+    const [{ now }] = quiet;
+    if (quiet.length === 1 && textOf(now) === place(now).big) out.push({ label: quiet[0].label, kind: 'same', old: now, now }); // '부칙' 처럼 제목뿐인 줄
+    else for (const name of skipped(quiet, next)) out.push({ label: quiet[0].label, kind: 'same', old: say(`${name} (생 략)`.trim()), now: say(`${name} (현행과 같음)`.trim()) });
     quiet = [];
   };
   for (const row of rows) {
+    if (row.kind === 'same' && law && near.has(row.label) && whole.has(row.label)) continue;
     if (row.kind === 'same' && law && row.label && near.has(row.label)) { if (quiet.length && quiet[0].label !== row.label) flush(); quiet.push(row); continue; }
     if (!inTable(row)) continue;
     flush(row);
@@ -90,17 +107,19 @@ export function toTable(rows, { style = 'plain', names = false } = {}) {
     if (kind === 'add') out.push({ label, kind, old: law ? NEW : [], now: row.now });
     else if (kind === 'cut') out.push({ label, kind, old: row.old, now: law ? GONE : [] });
     else if (!law) out.push({ label, kind, old: row.old, now: row.now, renumbered: row.renumbered });
-    else if (moved(row)) out.push({ label, kind, old: row.old, now: say(`${headOf(textOf(row.now))} (현행 ${headOf(textOf(row.old)).replace(/\s*[(（].*$/, '') || '글'}와 같음)`.trim()) });
+    else if (row.renumbered && headOf(textOf(row.old)) && headOf(textOf(row.now))) out.push({ label, kind, ...renumbered(row, whole.has(label)) });
     else out.push({ label, kind, old: row.old, now: row.now.map(dashed) });
   }
   flush();
   if (names && !law) nameRows(out, listed);
   const tidy = (paras) => (law ? indent(paras) : paras).map((para) => para.map((run) => ({ ...run, text: shown(run.text) })));
-  return { heads: STYLES[style], rows: out.map((row) => ({ ...row, old: tidy(row.old), now: tidy(row.now) })), color: law ? { old: '#000000', now: '#000000' } : COLOR };
+  return { heads: STYLES[style], rows: out.map((row, i) => ({ ...row, joined: law && Boolean(row.label) && out[i - 1]?.label === row.label, old: tidy(row.old), now: tidy(row.now) })), color: law ? { old: '#000000', now: '#000000' } : COLOR };
 }
 
 /* ---------- 저장 ---------- */
 export const COLOR = { old: '#1746b8', now: '#c4291c' };
+const LINE = { type: 1, width: 1, color: '#000000' };
+const NO_LINE = { type: 0, width: 0, color: '#000000' };
 /** 빈 한글 문서(rhwp)에 제목과 표를 채움 */
 export async function fillHwp(doc, { heads, rows, color }, title, { rest = async () => {} } = {}) {
   const call = (name, ...args) => JSON.parse(doc[name](...args.map((arg) => (arg && typeof arg === 'object' ? JSON.stringify(arg) : arg))) || '{}');
@@ -133,7 +152,7 @@ export async function fillHwp(doc, { heads, rows, color }, title, { rest = async
           from += text.length;
         }
       });
-      call('setCellProperties', 0, at, 0, cell, { verticalAlign: 0 });
+      call('setCellProperties', 0, at, 0, cell, { verticalAlign: 0, borderLeft: LINE, borderRight: LINE, borderTop: row.joined ? NO_LINE : LINE, borderBottom: rows[k + 1]?.joined ? NO_LINE : LINE }); // 네 변을 다 적어야 먹음
     }
     if (k % 20 === 19) await rest(k / rows.length);
   }
@@ -153,9 +172,12 @@ const word = (esc) => ({ text, on }, { color = '', tag = 't', bold = false, size
 /** 신구대조표 워드 본문 */
 export function toWordTable({ heads, rows, color: { old: before, now: after } }, title, esc) {
   const run = word(esc);
-  const cell = (inner, fill = '') => `<w:tc><w:tcPr><w:tcW w:w="4819" w:type="dxa"/>${fill && `<w:shd w:val="clear" w:color="auto" w:fill="${fill}"/>`}</w:tcPr>${inner}</w:tc>`;
+  const cell = (inner, fill = '', open = []) => `<w:tc><w:tcPr><w:tcW w:w="4819" w:type="dxa"/>${open.length ? `<w:tcBorders>${open.map((side) => `<w:${side} w:val="nil"/>`).join('')}</w:tcBorders>` : ''}${fill && `<w:shd w:val="clear" w:color="auto" w:fill="${fill}"/>`}</w:tcPr>${inner}</w:tc>`;
   const paras = (list, color) => (list.length ? list : [[]]).map((para) => `<w:p><w:pPr><w:spacing w:before="40" w:after="40"/></w:pPr>${para.map((one) => run(one, { color })).join('')}</w:p>`).join('');
-  return `<w:p><w:pPr><w:spacing w:after="200"/><w:jc w:val="center"/></w:pPr>${run({ text: title }, { bold: true, size: 30 })}</w:p><w:tbl><w:tblPr><w:tblW w:w="9638" w:type="dxa"/><w:tblBorders>${['top', 'left', 'bottom', 'right', 'insideH', 'insideV'].map(border).join('')}</w:tblBorders><w:tblLayout w:type="fixed"/><w:tblCellMar><w:left w:w="100" w:type="dxa"/><w:right w:w="100" w:type="dxa"/></w:tblCellMar></w:tblPr><w:tblGrid><w:gridCol w:w="4819"/><w:gridCol w:w="4819"/></w:tblGrid><w:tr><w:trPr><w:tblHeader/></w:trPr>${heads.map((text) => cell(`<w:p><w:pPr><w:jc w:val="center"/></w:pPr>${run({ text }, { bold: true })}</w:p>`, 'E8EDF7')).join('')}</w:tr>${rows.map(({ old, now }) => `<w:tr>${cell(paras(old, before.slice(1)))}${cell(paras(now, after.slice(1)))}</w:tr>`).join('')}</w:tbl><w:p/>`;
+  return `<w:p><w:pPr><w:spacing w:after="200"/><w:jc w:val="center"/></w:pPr>${run({ text: title }, { bold: true, size: 30 })}</w:p><w:tbl><w:tblPr><w:tblW w:w="9638" w:type="dxa"/><w:tblBorders>${['top', 'left', 'bottom', 'right', 'insideH', 'insideV'].map(border).join('')}</w:tblBorders><w:tblLayout w:type="fixed"/><w:tblCellMar><w:left w:w="100" w:type="dxa"/><w:right w:w="100" w:type="dxa"/></w:tblCellMar></w:tblPr><w:tblGrid><w:gridCol w:w="4819"/><w:gridCol w:w="4819"/></w:tblGrid><w:tr><w:trPr><w:tblHeader/></w:trPr>${heads.map((text) => cell(`<w:p><w:pPr><w:jc w:val="center"/></w:pPr>${run({ text }, { bold: true })}</w:p>`, 'E8EDF7')).join('')}</w:tr>${rows.map(({ old, now, joined }, i) => {
+    const open = [joined && 'top', rows[i + 1]?.joined && 'bottom'].filter(Boolean);
+    return `<w:tr>${cell(paras(old, before.slice(1)), '', open)}${cell(paras(now, after.slice(1)), '', open)}</w:tr>`;
+  }).join('')}</w:tbl><w:p/>`;
 }
 
 /** 문서 전체에 고친 곳을 '변경 내용 추적'으로 (워드에서 하나씩 받아들이거나 되돌릴 수 있음). 고친 뒤 문서가 워드가 아닐 때 씀. 워드면 word.js 가 원래 모양에 얹음 */

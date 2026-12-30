@@ -5,7 +5,7 @@ import test from 'node:test';
 const TOOLS = new URL('../wordpress/themes/first-lab/tools/', import.meta.url);
 const at = (name) => import(new URL(`diff/js/${name}.js`, TOOLS));
 const { chosen, compare, headOf, textOf, weave, CELL, WRAP } = await at('rows');
-const { bodyOnly, fromPages, joinCells, numberText, plain, rowText } = await at('paras');
+const { bodyOnly, fromPages, joinCells, numberText, plain, closeUnits, typed, rowText } = await at('paras');
 const { toSheet, toTable, toText, toTracked, toWordTable } = await at('table');
 const { NOW, OLD } = await at('sample');
 const esc = (text) => String(text).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
@@ -80,8 +80,9 @@ test('대조표: 관공서 모양은 줄표와 (생 략)·<신 설>·<삭 제>',
   const law = toTable(rows, { style: 'law' });
   assert.deepEqual(law.heads, ['현 행', '개 정 안']);
   const now = law.rows.map((r) => textOf(r.now));
-  assert.ok(now.some((t) => /^제3조\(청소 횟수\) ① [- ]+ 두 [- ]+$/.test(t)), now.join('\n'));
-  assert.ok(now.includes('② (현행과 같음)') && now.includes('<삭 제>') && now.includes('제6조(비밀) (현행 제5조와 같음)'));
+  assert.ok(now.some((t) => /^제3조\(청소 횟수\) ① [- ]+ 두 [- ]+\.$/.test(t)), now.join('\n'));
+  assert.ok(now.includes('② (현행과 같음)') && now.includes('<삭 제>') && now.includes('제6조(비밀) (현행 제5조와 같음)') && textOf(law.rows.find((r) => /제5조와 같음/.test(textOf(r.now))).old) === '제5조(비밀) (생 략)');
+  assert.deepEqual(law.rows.filter((r) => r.label.startsWith('제3조')).map((r) => r.joined), [false, true, true]);
   assert.ok(law.rows.some((r) => textOf(r.old) === '<신 설>'));
 });
 test('대조표: 표에서 뺀 줄은 안 들어가고, 옮긴 조는 한 번만', () => {
@@ -142,7 +143,7 @@ test('관공서 모양: 안 바뀐 항은 깊이대로 묶고 ①을 빠뜨리�
   const said = toTable(compare(law, now).rows, { style: 'law' }).rows.map((r) => textOf(r.now));
   assert.deepEqual(said.filter((t) => /현행과/.test(t)), ['제3조(지원) ① (현행과 같음)', '  1. (현행과 같음)', '② (현행과 같음)']);
   assert.match(said[2], /^ {2}2\. 독서문화 [- ]+$/);
-  assert.match(said.at(-1), /^③ [- ]+ 20일 [- ]+$/);
+  assert.match(said.at(-1), /^③ [- ]+ 20일 [- ]+\.$/);
   assert.equal(toTable([], { style: 'law' }).color.now, '#000000');
 });
 test('고른 것만 반영한 글: 뺀 곳은 고치기 전 글로', () => {
@@ -165,4 +166,16 @@ test('받는 표: 조의 중간 줄에는 조 이름을 달고, 표의 줄은 �
 test('글만 담은 추적 파일도 표는 표로', () => {
   const xml = toTracked(compare([`가${CELL}1일`, `나${CELL}2일`], [`가${CELL}3일`, `나${CELL}2일`, `다${CELL}4일`]).rows, esc, '2026-01-01T00:00:00');
   assert.deepEqual([xml.split('<w:tbl>').length - 1, xml.split('<w:tr>').length - 1, xml.includes(' | ')], [1, 3, false]);
+});
+test('사진에서 읽은 글의 숫자와 단위, 붙여 넣은 표', () => {
+  assert.equal(closeUnits('임기는 2 년으로 하고 이사 3 명, 총 100,000 원 부과, 2 부분'), '임기는 2년으로 하고 이사 3명, 총 100,000원 부과, 2 부분');
+  assert.deepEqual(typed('제목\n가\t1일\n나\t2일\n제1조\t목적\n\n끝'), ['제목', `가${CELL}1일`, `나${CELL}2일`, `제1조${CELL}목적`, '끝']);
+  assert.deepEqual(typed('제1조\t목적\n글'), ['제1조\t목적', '글']);
+});
+test('관공서 모양: 번호만 바뀐 조는 한 줄로, 속이 바뀐 조는 항까지 적음', () => {
+  const old = ['제5조(휴가) ① 해마다 준다.', '② 미리 적어 낸다.', '제6조(퇴직) ① 한 달 전에 낸다.', '② 돈은 열흘 안에 준다.'];
+  const now = ['제5조(재택) 집에서 일한다.', '제6조(휴가) ① 해마다 준다.', '② 미리 적어 낸다.', '제7조(퇴직) ① 한 달 전에 낸다.', '② 돈은 보름 안에 준다.'];
+  const said = toTable(compare(old, now).rows, { style: 'law' }).rows.map((r) => [textOf(r.old), textOf(r.now)]);
+  assert.deepEqual(said.slice(1, 3), [['제5조(휴가) (생 략)', '제6조(휴가) (현행 제5조와 같음)'], ['제6조(퇴직) ① (생 략)', '제7조(퇴직) ① (현행 제6조제1항과 같음)']]);
+  assert.equal(said.length, 4);
 });

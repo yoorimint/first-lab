@@ -6,7 +6,7 @@
 .df-pair b{font-size:21px}
 .df-pair span{max-width:100%;font-size:16px;font-weight:400;color:var(--soft);overflow-wrap:anywhere}
 .pt .df-kinds{margin:12px 0;font-size:16px;line-height:1.55}
-.df-side{display:flex;flex-wrap:wrap;gap:8px}
+.df-side{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
 .pt .df-side button{background:none;border-color:#fff;color:#fff}
 .df-desk{max-width:1040px;margin:0 auto;padding:18px max(14px,4vw) 28px}
 .df-names{display:grid;grid-template-columns:1fr 1fr auto;gap:8px 16px;align-items:center}

@@ -161,19 +161,21 @@ function next() {
 /* ---------- 저장 ---------- */
 const COARSE = matchMedia('(pointer: coarse)').matches;
 const FORMS = [['hwp', '신구대조표, 한글 (HWP)'], ['hwpx', '신구대조표, 한글 (HWPX)'], ['docx', '신구대조표, 워드 (DOCX)'], ['pdf', '신구대조표, PDF'], ['xlsx', '신구대조표, 엑셀 (XLSX)']];
-const track = () => ['track', docs.now.mark ? '고친 뒤 워드 문서에 고친 곳 표시 (변경 내용 추적)' : '문서 전체에 고친 곳 표시 (워드 변경 내용 추적, 글만)'];
+const track = () => ['track', docs.now.mark ? '고친 뒤 워드 문서에 고친 곳 표시 (변경 내용 추적. 상대가 하나씩 받아들일 수 있어요)' : '문서 전체에 고친 곳 표시 (워드 변경 내용 추적, 글만)'];
 const TITLES = { plain: '신구대조표', law: '신구조문대비표' };
 const TYPES = { hwp: 'application/x-hwp', hwpx: 'application/hwp+zip', docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', xlsx: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' };
 const isTable = ({ form }) => ['hwp', 'hwpx', 'docx', 'pdf'].includes(form);
 const styleOf = (v) => (isTable(v) ? v.style : 'plain');
 let last = null; // 저번에 고른 것
 function askSave() {
-  const forms = [...FORMS, track(), ...(found.rows.some(({ off }) => off) ? [['full', '고친 글 전체 (뺀 곳은 고치기 전 글로)']] : [])];
+  const full = found.rows.some(({ off }) => off) ? [['full', '고친 글 전체 (뺀 곳은 고치기 전 글로)']] : [];
+  const pasted = docs.old.kind === 'txt' && docs.now.kind === 'txt';
+  const forms = pasted ? [...full, ...FORMS, track()] : docs.now.mark ? [track(), ...FORMS, ...full] : [...FORMS, track(), ...full]; // 할 만한 것을 위로
   askOptions({
     name: '저장하기',
     button: '만들기',
     fields: [
-      { name: 'form', label: '무엇으로 만들까요?', type: 'radio', options: forms, start: forms.some(([form]) => form === last?.form) ? last.form : COARSE || docs.now.kind === 'pdf' ? 'pdf' : docs.now.kind === 'docx' ? 'docx' : 'hwp' },
+      { name: 'form', label: '무엇으로 만들까요?', type: 'radio', options: forms, start: forms.some(([form]) => form === last?.form) ? last.form : pasted && full.length ? 'full' : COARSE || docs.now.kind === 'pdf' ? 'pdf' : docs.now.kind === 'docx' ? 'docx' : 'hwp' },
       { name: 'style', label: '표 모양', type: 'radio', options: [['plain', '고치기 전 | 고친 뒤'], ['law', '현행 | 개정안 (관공서 모양. 같은 글은 줄표로)']], start: last?.style ?? 'plain', when: isTable },
       ...Object.keys(TITLES).map((style) => ({ name: style, label: '제목', type: 'text', start: last?.[style] ?? TITLES[style], when: (v) => !['track', 'full'].includes(v.form) && styleOf(v) === style })),
     ],

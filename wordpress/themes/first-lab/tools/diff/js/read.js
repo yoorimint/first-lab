@@ -5,7 +5,7 @@ import { toLines, toRuns } from '../../pdf/js/text.js';
 import { NeedPassword, openImage, openPdf, tick } from '../../pdf/js/view.js';
 import { readHwp } from '../../hwp/js/engine.js';
 import { inOrder, openPackage } from '../../translate/js/office.js';
-import { fromPages, joinCells, plain, rowText, tidy } from './paras.js';
+import { closeUnits, fromPages, joinCells, plain, rowText, tidy, typed } from './paras.js';
 import { openWord } from './word.js';
 
 const A = 'http://schemas.openxmlformats.org/drawingml/2006/main';
@@ -45,13 +45,13 @@ export async function readDoc(file, more) {
   if (!got.paras.length) throw new Error('읽을 수 있는 글이 없는 파일이에요');
   return { name: file.name.replace(/\.\w{2,5}$/, '').normalize('NFC') || '문서', kind, ...got };
 }
-export const readPaste = (raw, name) => ({ name, kind: 'txt', paras: plain(raw) });
+export const readPaste = (raw, name) => ({ name, kind: 'txt', paras: typed(raw) });
 
 const READ = {
   txt(bytes) {
     const raw = decode(bytes);
     if (raw === null) throw new Error('글이 든 파일이 아니에요. 한글, 워드, PDF 파일을 골라 주세요');
-    return { paras: plain(raw) };
+    return { paras: typed(raw) };
   },
   hwp: readHangul,
   docx: openWord,
@@ -98,7 +98,7 @@ async function readPages(source, name, progress) {
   if (pages.some((lines) => lines.length)) return { paras: fromPages(pages) };
   const read = await readable(source, (r, label) => progress(r, label ?? '사진 속 글자를 읽는 중'));
   if (!read) throw new Error('읽을 수 있는 글을 찾지 못했어요. 글자가 또렷하게 나온 사진이나 파일을 넣어 주세요');
-  return { paras: fromPages(await pagesOf(await openPdf(read, name), () => {})), scan: true, note: '사진 속 글자를 읽어서 견줬어요. 잘못 읽은 글자가 달라진 곳으로 나올 수 있으니, 저장하기 전에 원본과 맞춰 보세요' };
+  return { paras: fromPages(await pagesOf(await openPdf(read, name), () => {})).map(closeUnits), scan: true, note: '사진 속 글자를 읽어서 견줬어요. 잘못 읽은 글자가 달라진 곳으로 나올 수 있으니, 저장하기 전에 원본과 맞춰 보세요' };
 }
 async function pagesOf(source, progress) {
   const out = [];

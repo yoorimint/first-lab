@@ -4,6 +4,8 @@ import { CELL, headOf, WRAP } from './rows.js';
 
 export const tidy = (paras) => paras.map((text) => text.normalize('NFC').replace(/\u00a0/g, ' ').trim()).filter(Boolean);
 export const plain = (raw) => tidy(raw.split(/\r\n|\r|\n/));
+/** 사진에서 읽은 글: 숫자와 단위 사이가 제멋대로 벌어진 것을 붙임 ('2 년' → '2년') */
+export const closeUnits = (text) => text.replace(/(\d) (?=(?:년|월|일|명|원|회|개월|개|시간|시|분|건|부|쪽|층|퍼센트|%)(?:$|[\s.,)~을를은는이가의에로으과와만도씩간부까마안전후]))/g, '$1');
 
 /* ---------- 표 ---------- */
 const PER_CELL = 3; // 칸 하나의 문단 수
@@ -15,6 +17,12 @@ export function isRow(cells) {
 }
 const joined = (cells) => cells.map((cell) => cell.filter((text) => text.trim()).join('\n')).filter(Boolean).join(CELL);
 export const rowText = (cells) => (isRow(cells) ? [joined(cells)] : cells.flat());
+/** 글 파일·붙여 넣은 글: 탭의 수가 같은 줄이 이어지면 표 (엑셀이나 한글에서 표를 복사하면 이렇게 됨) */
+export function typed(raw) {
+  const lines = raw.split(/\r\n|\r|\n/).map((line) => line.trimEnd());
+  const tabs = lines.map((line) => line.split('\t').length - 1);
+  return tidy(lines.flatMap((line, i) => (tabs[i] && (tabs[i] === tabs[i - 1] || tabs[i] === tabs[i + 1]) ? rowText(line.split('\t').map((cell) => [cell.trim()])) : [line])));
+}
 /** 칸마다 한 문단으로 풀린 글을 표의 줄로 이음. 글이 똑같이 이어진 데를 찾았을 때만 */
 export function joinCells(paras, rows) {
   const bare = (text) => text.replace(/\s/g, '');
