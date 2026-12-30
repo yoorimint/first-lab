@@ -37,8 +37,8 @@ export function readText(text) {
   const lines = body.split('\n').filter((l) => l.trim());
   if (!lines.length) return [];
   if (body.includes('\t') || lines.filter((l) => /[,;|]/.test(l.replace(/\d,(?=\d{3}(?!\d))/g, ''))).length > lines.length / 2) {
-    const pairs = lines.map((l) => /^(.*[^\d,\s].*?),\s*(\d{1,3}(?:,\d{3})+)$/.exec(l.trim()));
-    if (pairs.every(Boolean)) return pairs.map((m) => [m[1].trim(), m[2]]); // '사과,1,200' 은 한 칸의 1,200
+    const pairs = lines.map((l) => /^(.*[^\d,\s].*?),\s*(\d{1,3}(?:,\d{3})+|\d+)$/.exec(l.trim()));
+    if (pairs.every(Boolean) && pairs.some((m) => m[2].includes(','))) return pairs.map((m) => [m[1].trim(), m[2]]); // '사과,1,200' 은 한 칸의 1,200
     const guarded = body.includes('\t') ? body : body.replace(/(^|[^"\d,])(\d{1,3}(?:,\d{3})+)(?=[^\d,"]|$)/gm, (all, before, n) => (body.includes(';') || body.includes('|') ? all : before + n.replaceAll(',', '')));
     return parseCsv(guarded, body.includes('\t') ? '\t' : null).map((r) => r.map((c) => c.trim()));
   }

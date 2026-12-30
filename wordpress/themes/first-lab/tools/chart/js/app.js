@@ -153,7 +153,7 @@ function setCell(r, c, text) {
   now.grid[r][c] = text;
 }
 /** 예시에 손을 대면 내 것이 됨 */
-function mineNow() { if (now.example) { now.example = false; now.id = String(Date.now()); } }
+function mineNow() { if (now.example) { now.example = false; now.id ||= String(Date.now()); } }
 
 $('sheet').addEventListener('input', ({ target }) => {
   const [r, c] = [Number(target.dataset.r), Number(target.dataset.c)];

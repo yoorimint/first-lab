@@ -43,8 +43,8 @@
 .pt.gr summary::before{content:"+";display:inline-block;width:1.1em}
 .pt.gr details[open]>summary::before{content:"−"}
 .pt.gr details .pt-fields{margin-top:4px}
-.gr-hues{display:flex;flex-wrap:wrap;gap:8px}
-.pt .gr-hues button{width:44px;height:44px;padding:0;background:var(--c);border:3px solid #fff;box-shadow:0 0 0 1px var(--line)}
+.gr-hues{display:grid;grid-template-columns:repeat(8,minmax(0,44px));gap:8px 6px}
+.pt .gr-hues button{min-width:0;width:auto;height:44px;padding:0;background:var(--c);border:3px solid #fff;box-shadow:0 0 0 1px var(--line)}
 .pt .gr-hues button[aria-pressed=true]{background:var(--c);border-color:#fff;box-shadow:0 0 0 3px var(--ink)}
 .gr-how{display:grid;gap:8px;margin-top:14px}
 .pt .gr-how button{flex-direction:column;align-items:flex-start;gap:1px;padding:11px 16px;text-align:left}
@@ -61,3 +61,4 @@
   .pt.gr .gr-kinds{grid-template-columns:repeat(2,1fr)}
   .pt.gr .pt-bar button{padding:8px 10px}
 }
+@media(max-width:360px){.pt.gr #copy{display:none}} /* 좁은 휴대폰은 저장 창의 공유로 충분. 단추 줄이 두 줄이 되면 표가 가려짐 */

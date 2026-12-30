@@ -259,7 +259,7 @@ async function edits(browser) {
       if (['fill', 'zero', 'solid'].includes(id)) await page.click(`#${id}`); else { const values = await page.$$eval(`#${id} option`, (o) => o.map((x) => x.value)); for (const v of values) await page.selectOption(`#${id}`, v); }
       const after = await look(page);
       if (after === before) same.add(id);
-      while (await page.isEnabled('#undo')) await page.click('#undo');
+      while ((await page.isEnabled('#undo')) && (await look(page)) !== before) await page.click('#undo');
       if ((await look(page)) !== before) check(`${kind} ${id} 되돌리기`, false, '처음 그림과 다름');
     }
     check(`${kind} 꾸미기 하나하나`, [...same].every((id) => ['seconds', 'top', 'sort', 'values', 'tone'].includes(id)), [...same].join());
