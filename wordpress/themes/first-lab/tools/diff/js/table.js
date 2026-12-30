@@ -9,10 +9,16 @@ const say = (text) => [[{ text, on: false }]];
 const NEW = say('<신 설>');
 const GONE = say('<삭 제>');
 const dashes = (text) => '-'.repeat(Math.max(3, Math.round([...text.replace(/\s/g, '')].reduce((n, c) => n + (c > '\u2000' ? 1.6 : 0.8), 0))));
+/** 맨 앞의 '제3조(목적) ①' 이 몇 글자인지 */
+const headLength = (text) => {
+  let at = 0;
+  for (let k = 0; k < 2; k += 1) { const head = headOf(text.slice(at)); if (head) at = text.indexOf(head.at(-1), at + text.slice(at).search(/\S/) + head.length - 1) + 1; }
+  return at;
+};
 /** 문단에서 같은 글은 줄표로. 맨 앞의 조문 이름은 남김 */
 function dashed(para) {
   const text = para.map((run) => run.text).join('');
-  const head = headOf(text) ? text.match(/^\s*/)[0].length + text.trimStart().indexOf(headOf(text).slice(-1), headOf(text).length - 2) + 1 : 0;
+  const head = headLength(text);
   let at = 0;
   return para.flatMap((run) => {
     const from = at;
@@ -144,7 +150,7 @@ export function woven(old, now) {
 }
 
 /** 엑셀 줄 */
-export const toSheet = ({ heads, rows }) => [['위치', '구분', ...heads], ...rows.filter(({ kind }) => KIND[kind]).map(({ label, kind, old, now }) => [label, KIND[kind], textOf(old), textOf(now)])];
+export const toSheet = ({ heads, rows }, title) => [[title], ['위치', '구분', ...heads], ...rows.filter(({ kind }) => KIND[kind]).map(({ label, kind, old, now }) => [label, KIND[kind], textOf(old), textOf(now)])];
 
 /** 메일·카톡에 붙일 글 */
 export const toText = ({ heads, rows }, title) => [title, ...rows.filter(({ kind }) => KIND[kind]).map(({ label, kind, old, now }) => [`[${KIND[kind]}] ${label}`.trim(), old.length && `${heads[0]}: ${textOf(old)}`, now.length && `${heads[1]}: ${textOf(now)}`].filter(Boolean).join('\n'))].join('\n\n');

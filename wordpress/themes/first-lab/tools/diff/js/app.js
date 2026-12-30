@@ -3,7 +3,7 @@ import { docxFile, esc, xlsx } from '../../pdf/js/office.js';
 import { canvasBlob } from '../../pdf/js/view.js';
 import { askOptions, askPassword, busy, progress, reason, setupUi, showResult, toast } from '../../pdf/js/ui.js';
 import { drawPage, toPdf } from '../../hwp/js/convert.js';
-import { blankHwp } from '../../hwp/js/engine.js';
+import { blankHwp, newHwpFile } from '../../hwp/js/engine.js';
 import { ACCEPT, readDoc, readPaste } from './read.js';
 import { compare } from './rows.js';
 import { NOW, OLD } from './sample.js';
@@ -42,7 +42,7 @@ async function take(files, side) {
   await busy('문서를 읽는 중', async () => {
     for (const [i, file] of list.entries()) {
       const place = places[i];
-      try { docs[place] = await readDoc(file, { progress, askPassword }); } catch (e) { if (!e.stopped) failed.push(`${file.name}: ${reason(e)}`); }
+      try { docs[place] = await readDoc(file, { progress, askPassword }); } catch (e) { if (!e.stopped) failed.push(`${file.name}: ${reason(e).replace(`${file.name}: `, '')}`); }
     }
   });
   slots();
@@ -144,16 +144,16 @@ function next() {
 }
 
 /* ---------- 저장 ---------- */
-const FORMS = [['hwp', '한글 (HWP)'], ['docx', '워드 (DOCX)'], ['pdf', 'PDF'], ['xlsx', '엑셀 (XLSX)'], ['text', '메일·카톡에 붙일 글'], ['track', '문서 전체에 고친 곳 표시 (워드 변경 내용 추적)']];
-const isTable = ({ form }) => ['hwp', 'docx', 'pdf'].includes(form);
+const FORMS = [['hwp', '한글 (HWP)'], ['hwpx', '한글 (HWPX)'], ['docx', '워드 (DOCX)'], ['pdf', 'PDF'], ['xlsx', '엑셀 (XLSX)'], ['text', '메일·카톡에 붙일 글'], ['track', '문서 전체에 고친 곳 표시 (워드 변경 내용 추적)']];
+const TYPES = { hwp: 'application/x-hwp', hwpx: 'application/hwp+zip', docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', xlsx: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' };
+const isTable = ({ form }) => ['hwp', 'hwpx', 'docx', 'pdf'].includes(form);
 let last = null; // 저번에 고른 것
 function askSave() {
-  const mine = { hwp: 'hwp', docx: 'docx', pdf: 'pdf' };
   askOptions({
     name: '대조표 만들기',
     button: '만들기',
     fields: [
-      { name: 'form', label: '무엇으로 만들까요?', type: 'radio', options: FORMS, start: last?.form ?? mine[docs.now.kind] ?? 'hwp' },
+      { name: 'form', label: '무엇으로 만들까요?', type: 'radio', options: FORMS, start: last?.form ?? (['docx', 'pdf'].includes(docs.now.kind) ? docs.now.kind : 'hwp') },
       { name: 'style', label: '표 모양', type: 'radio', options: [['plain', '고치기 전 | 고친 뒤'], ['law', '현행 | 개정안 (관공서 모양. 같은 글은 줄표로)']], start: last?.style ?? 'plain', when: isTable },
       { name: 'title', label: '제목', type: 'text', start: last?.title ?? '신구대조표', when: (v) => v.form !== 'track' },
     ],
@@ -163,16 +163,16 @@ async function build({ form, style, title: typed }) {
   const title = typed.trim() || '신구대조표';
   const table = toTable(picked(), { style: isTable({ form }) ? style : 'plain' });
   const name = `${docs.now.name}_${form === 'track' ? '고친곳표시' : title}`.replace(/[\\/:*?"<>|\s]+/g, '_');
-  const file = (blob, end, more) => [{ name: `${name}.${end}`, blob, ...more }];
+  const file = (data, end, more) => [{ name: `${name}.${end}`, blob: data instanceof Blob ? data : new Blob([data], { type: TYPES[end] }), ...more }];
   if (form === 'text') { const text = toText(table, title); return file(new Blob(['\ufeff', text], { type: 'text/plain' }), 'txt', { text }); }
-  if (form === 'track') return file(await docxFile(toTracked(picked(), esc)), 'docx');
+  if (form === 'track') return file(await docxFile(toTracked(found.rows, esc)), 'docx');
   if (form === 'docx') return file(await docxFile(toWordTable(table, title, esc)), 'docx');
-  if (form === 'xlsx') return file(await xlsx([{ name: '대조표', rows: toSheet(table), plain: true }]), 'xlsx');
+  if (form === 'xlsx') return file(await xlsx([{ name: '대조표', rows: toSheet(table, title), plain: true }]), 'xlsx');
   const doc = await blankHwp(title + toText(table, ''), (r) => progress(r, '한글 파일 만드는 부품을 받는 중'));
   try {
     await fillHwp(doc, table, title, { rest: async (r) => { progress(r, '표를 채우는 중'); await new Promise((ok) => { setTimeout(ok); }); } });
     const look = await canvasBlob(filled(drawPage(doc, 0, 1.5)), 'image/png');
-    return form === 'pdf' ? file(await toPdf(doc, (r) => progress(r, 'PDF 를 만드는 중')), 'pdf', { look }) : file(new Blob([doc.exportHwp()], { type: 'application/x-hwp' }), 'hwp', { look });
+    return form === 'pdf' ? file(await toPdf(doc, (r) => progress(r, 'PDF 를 만드는 중')), 'pdf', { look }) : file(await newHwpFile(doc, form), form, { look });
   } finally { doc.free(); }
 }
 

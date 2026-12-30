@@ -7,15 +7,22 @@ export const plain = (raw) => tidy(raw.split(/\r\n|\r|\n/));
 
 /* ---------- PDF ---------- */
 const EDGE = 2; // 머리말·꼬리말을 찾아볼 위아래 줄 수
-const alike = (line) => toCells(line).map(({ text }) => text).join(' ').replace(/\d+/g, '#').replace(/\s/g, '');
-/** 쪽마다 되풀이되는 머리말·꼬리말과 쪽번호 줄을 뺌 */
+const LONGEST = 60; // 이보다 긴 줄은 머리말이 아님
+const NUMBER_ONLY = /^[-–—<[(]*#[-–—>\])]*(?:[/|]#)?(?:쪽|페이지)?$/;
+/** 쪽마다 되풀이되는 머리말·꼬리말과 쪽번호 줄을 뺌. 본문을 빼면 안 되니, 같은 높이에서 글이 똑같거나 숫자가 쪽마다 하나씩 느는 것만 */
 export function bodyOnly(pages) {
-  const seen = new Map();
-  const edges = (lines) => [...lines.slice(0, EDGE), ...lines.slice(Math.max(EDGE, lines.length - EDGE))];
-  for (const lines of pages) for (const key of new Set(edges(lines).map(alike))) seen.set(key, (seen.get(key) ?? 0) + 1);
+  const seen = new Map(); // 모양 → 나온 쪽 수
+  const edges = pages.map((lines, page) => [...lines.slice(0, EDGE), ...lines.slice(Math.max(EDGE, lines.length - EDGE))].map((line) => {
+    const text = toCells(line).map((cell) => cell.text).join(' ').replace(/\s/g, '');
+    const same = `${Math.round(line.y / 4)} ${text}`;
+    const counts = `${Math.round(line.y / 4)} ${text.replace(/\d+/, (n) => `#${Number(n) - page}`)}`; // 쪽번호만 다른 줄은 모두 같은 글이 됨
+    const bare = NUMBER_ONLY.test(text.replace(/\d+/g, '#')) && Number(text.match(/\d+/)?.[0]) === page + 1;
+    return { line, bare, keys: text.length > LONGEST ? [] : [...new Set([same, counts])] };
+  }));
+  for (const page of edges) for (const key of new Set(page.flatMap(({ keys }) => keys))) seen.set(key, (seen.get(key) ?? 0) + 1);
   const often = (key) => seen.get(key) >= Math.max(2, pages.length * 0.5);
-  return pages.map((lines) => {
-    const out = new Set(edges(lines).filter((line) => { const key = alike(line); return /^[-–—<[(]*#[-–—>\])]*(?:[/|]#)?(?:쪽|페이지)?$/.test(key) || often(key); }));
+  return pages.map((lines, page) => {
+    const out = new Set(edges[page].filter(({ bare, keys }) => bare || keys.some(often)).map(({ line }) => line));
     return lines.filter((line) => !out.has(line));
   });
 }

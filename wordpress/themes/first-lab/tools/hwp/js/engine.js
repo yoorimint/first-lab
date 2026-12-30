@@ -76,6 +76,17 @@ export async function blankHwp(text, progress) {
   return doc;
 }
 
+/** 새로 만든 문서를 파일로. HWP 는 HWPX 로 한 번 적었다 다시 읽어서 적음 (바로 적으면 새 표의 정보 칸이 표준보다 짧음) */
+export async function newHwpFile(doc, end) {
+  const hwpx = doc.exportHwpx();
+  if (end === 'hwpx') return hwpx;
+  const { HwpDocument } = await engine();
+  const again = new HwpDocument(hwpx);
+  const bytes = again.exportHwp();
+  again.free();
+  return bytes;
+}
+
 export async function openHwp(bytes, progress) {
   const open = await opener(bytes, progress);
   const first = open();
