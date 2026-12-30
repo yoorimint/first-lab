@@ -1,0 +1,32 @@
+<div class="pt rs alignfull" data-task="{type}">
+  <section id="start" class="pt-start" aria-label="근무 방식 고르기">
+    <div class="pt-hello">
+      <p class="pt-ask" id="askJob">어떤 근무표를 짤까요?</p>
+      <button type="button" id="goOn" class="pt-main rs-on" hidden>하던 근무표 이어서 하기</button>
+      <div class="rs-kinds" id="kinds" role="group" aria-label="근무 방식"></div>
+      <div class="rs-more"><button type="button" id="openOld">쓰던 근무표 엑셀 넣기</button><button type="button" id="example">예시로 먼저 보기</button></div>
+      <input type="file" id="file" accept=".xlsx,.xls,.xlsm,.csv" hidden>
+      <p class="pt-cut" id="why" role="alert" hidden></p>
+    </div>
+    <noscript><p class="pt-say">자바스크립트를 켜야 쓸 수 있어요.</p></noscript>
+  </section>
+
+  <section id="work" class="pt-work" aria-label="근무표" hidden>
+    <div class="rs-top">
+      <div class="rs-month" role="group" aria-label="달 고르기"><button type="button" id="before">지난달</button><h2 id="monthName"></h2><button type="button" id="after">다음 달</button></div>
+      <div class="rs-set" role="group" aria-label="바꿀 것">
+        <button type="button" id="setPeople"><b>사람</b><span id="sayPeople"></span></button>
+        <button type="button" id="setNeed"><b>하루에 필요한 사람</b><span id="sayNeed"></span></button>
+        <button type="button" id="setRules"><b>지킬 규칙</b><span id="sayRules"></span></button>
+        <button type="button" id="setShifts"><b>근무 시간</b><span id="sayShifts"></span></button>
+      </div>
+      <p class="pt-cut" id="lack" role="status" hidden></p>
+      <p class="rs-say" id="tip"></p>
+      <div class="rs-brush" id="brushes" role="group" aria-label="칸에 넣을 것"></div>
+    </div>
+    <div class="rs-table" id="sheet"><table id="grid"></table></div>
+    <div class="rs-bad" id="bads" aria-live="polite"></div>
+  </section>
+
+  <div id="bar" class="pt-bar" role="group" aria-label="짜기와 저장" hidden><div><button type="button" id="home">처음으로</button><button type="button" id="undo" disabled>되돌리기</button><button type="button" id="again" hidden>다시 짜기</button><button type="button" id="go" class="pt-main">자동으로 짜기</button></div></div>
+{ui}</div>

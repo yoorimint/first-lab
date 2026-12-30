@@ -1,0 +1,65 @@
+/* 근무표 자동 짜기. 나머지 모양은 PDF 도구의 tool.css 를 같이 씀 (pages.json 의 uses). 근무 색은 js/look.js 가 칸에 직접 넣음 */
+.rs-kinds{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;max-width:900px}
+.pt .rs-kinds button{min-height:64px;padding:8px 10px;border:0;border-radius:6px;background:#fff;color:var(--ink);font-size:18px;font-weight:700;line-height:1.3}
+.rs-kinds small{display:block;color:var(--soft);font-size:15px;font-weight:400}
+.pt .rs-on{min-height:58px;margin:0 0 14px;padding:0 24px;font-size:19px}
+.rs-more{display:flex;flex-wrap:wrap;gap:10px;margin-top:14px}
+.pt .rs-more button{min-height:48px;padding:0 18px;border:2px solid #fff;border-radius:6px;background:transparent;color:#fff;font-size:17px;font-weight:700}
+.pt .rs #why{margin:14px 0 0}
+.rs-top{display:grid;gap:12px;padding:14px max(12px,2vw) 10px}
+.rs-top>*{min-width:0}
+.rs-month{display:flex;align-items:center;justify-content:center;gap:14px}
+.pt .rs-month h2{min-width:140px;margin:0;font-size:22px;line-height:1.3;text-align:center}
+.pt .rs-month button{white-space:nowrap;min-height:44px;padding:0 14px;border:1px solid var(--line);border-radius:6px;background:#fff;color:var(--ink);font-size:16px}
+.rs-set{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.pt .rs-set button{display:grid;gap:2px;align-content:start;justify-content:start;justify-items:start;min-height:58px;padding:9px 12px;border:1px solid var(--line);border-radius:6px;background:#fff;color:var(--ink);text-align:left;font-weight:400}
+.rs-set b{font-size:16px;line-height:1.3}
+.rs-set span{color:var(--soft);font-size:15px;line-height:1.4}
+.pt .rs-top .pt-cut{margin:0}
+.pt .rs-say{margin:0;font-size:16px;line-height:1.5}
+.rs-brush{display:flex;flex-wrap:wrap;gap:6px}
+.pt .rs-brush button{min-width:52px;min-height:44px;padding:4px 12px;border:1px solid var(--line);border-radius:6px;background:#fff;color:var(--ink);font-size:16px;font-weight:700}
+.pt .rs-brush button[aria-pressed=true]{outline:3px solid var(--blue);outline-offset:1px}
+.rs-table{overflow:auto;max-height:calc(100vh - 90px);border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
+.pt .rs-table table{width:auto;min-width:100%;margin:0;border-collapse:separate;border-spacing:0;border:0;font-size:15px}
+.pt .rs-table :is(th,td){min-width:31px;height:40px;vertical-align:middle;padding:0;border:0;border-right:1px solid var(--line);border-bottom:1px solid var(--line);background:#fff;text-align:center;font-weight:400}
+.pt .rs-table thead th{position:sticky;top:0;z-index:2;background:#eef1f7}
+.pt .rs-table thead th.is-red{background:#fdeceb}
+.pt .rs-table :is(th,td):first-child{position:sticky;left:0;z-index:1;min-width:84px;max-width:110px}
+.pt .rs-table thead th:first-child{z-index:3}
+.pt .rs-table button{display:block;width:100%;min-width:31px;height:40px;min-height:40px;padding:0;border:0;border-radius:0;background:transparent;color:inherit;font-size:15px;font-weight:700;line-height:1.15}
+.pt .rs-table thead button{height:46px;font-size:14px}
+.pt .rs-table thead small{display:block;font-size:12px;font-weight:400}
+.pt .rs-table th.is-red button{color:#c4261d}
+.pt .rs-table th.is-sat button{color:var(--blue)}
+.pt .rs-table tbody th button{padding:0 6px;overflow:hidden;font-size:15px;text-align:left;text-overflow:ellipsis;white-space:nowrap}
+.pt .rs-table td.is-rest button{font-weight:400}
+.pt .rs-table td.is-fixed{box-shadow:inset 0 -4px 0 -1px currentColor}
+.pt .rs-table td.is-bad{box-shadow:inset 0 0 0 3px #c4261d}
+.pt .rs-table td.is-picked{box-shadow:inset 0 0 0 3px var(--blue)}
+.pt .rs-table .rs-sum{min-width:32px;background:#f6f7fa;font-size:14px}
+.pt .rs-table tfoot :is(th,td){height:30px;background:#f6f7fa;font-size:14px}
+.pt .rs-table tfoot th{padding:0 6px;text-align:left}
+.pt .rs-table tfoot td.is-short{color:#c4261d;font-weight:700}
+.rs-bad{padding:12px max(12px,2vw) 18px}
+.pt .rs-bad h2{margin:0 0 8px;font-size:19px;line-height:1.35}
+.pt .rs-bad ul{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:6px;margin:0;padding:0;list-style:none}
+.pt .rs-bad li{margin:0;padding:0}
+.pt .rs-bad button{width:100%;min-height:44px;padding:8px 12px;border:1px solid var(--line);border-radius:6px;background:#fff;color:var(--ink);font-size:16px;font-weight:400;line-height:1.4;text-align:left}
+.pt .rs-top [hidden],.pt .rs-bad [hidden]{display:none}
+@media (max-width:900px){.rs-set{grid-template-columns:1fr 1fr}}
+@media (max-width:760px){
+  .rs-kinds{grid-template-columns:1fr 1fr}
+  .pt .rs-kinds button{font-size:17px}
+  .rs-more button{flex:1}
+  .pt .rs-more button{padding:0 8px;font-size:16px;white-space:nowrap}
+  .pt .rs-table :is(th,td),.pt .rs-table button{min-width:36px}
+  .rs-top{gap:10px;padding-top:10px}
+  .pt .rs-set button{min-height:56px;padding:7px 10px}
+  .rs-set span{display:-webkit-box;overflow:hidden;-webkit-box-orient:vertical;-webkit-line-clamp:1}
+  .pt .rs-month h2{min-width:120px;font-size:20px}
+  .pt .rs-month{gap:8px}
+  .rs .pt-bar>div{display:grid;grid-auto-flow:column;grid-auto-columns:auto;gap:6px}
+  .rs .pt-bar button{padding-left:8px;padding-right:8px;white-space:nowrap}
+  .rs-table{max-height:calc(100vh - 130px)}
+}

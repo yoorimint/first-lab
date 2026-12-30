@@ -1,0 +1,138 @@
+// 근무표 자동 짜기: 공휴일, 규칙 검사, 짜기, 쓰던 표 읽기, 엑셀·달력 파일
+import assert from 'node:assert/strict';
+import test from 'node:test';
+
+const T = '../wordpress/themes/first-lab/tools/roster/js';
+const { holidays, monthDays, moveMonth } = await import(`${T}/days.js`);
+const { canFollow, check, countDay, countRow, isNight, KINDS, lengthOf, needOf, OFF, offGoal } = await import(`${T}/rules.js`);
+const { solve, solveWell, supply } = await import(`${T}/solve.js`);
+const { readNames, readRoster, readShift, readShifts, valueOf } = await import(`${T}/read.js`);
+const { toIcs, toXlsx } = await import(`${T}/write.js`);
+const { cardOf, tablePages, WIDE } = await import(`${T}/paper.js`);
+
+const planOf = (kind, n, more = {}) => ({ ...structuredClone(KINDS[kind]), people: Array.from({ length: n }, (_, i) => ({ name: `사람${i + 1}` })), ...more });
+const blank = (plan, days) => plan.people.map(() => days.map(() => ''));
+const [D, E, N] = KINDS.three.shifts;
+
+test('공휴일: 음력 명절, 대체공휴일, 노동절·제헌절', () => {
+  const y = holidays(2027);
+  assert.deepEqual([...y].filter(([, name]) => /대체/.test(name)).map(([key]) => key).sort(), ['2027-02-09', '2027-05-03', '2027-07-19', '2027-08-16', '2027-10-04', '2027-10-11', '2027-12-27']);
+  assert.deepEqual(['2027-02-06', '2027-02-07', '2027-02-08', '2027-05-13', '2027-09-15'].map((key) => y.get(key)), ['설날', '설날', '설날', '부처님오신날', '추석']);
+  assert.equal(y.has('2027-06-07'), false, '현충일은 대체공휴일이 없음');
+  assert.equal(holidays(2028).get('2028-10-05'), '추석 대체공휴일', '개천절과 추석이 겹침');
+});
+test('한 달의 날과 달 넘기기', () => {
+  assert.equal(monthDays(2028, 2).length, 29);
+  assert.equal(monthDays(2027, 2).filter(({ isRed }) => isRed).length, 10);
+  const flipped = monthDays(2027, 2, { '2027-02-10': true, '2027-02-14': false });
+  assert.deepEqual([flipped[9].isRed, flipped[9].holiday, flipped[13].isRed], [true, '쉬는 날', false]);
+  assert.deepEqual([moveMonth({ year: 2027, month: 1 }, -1), moveMonth({ year: 2026, month: 12 }, 1)], [{ year: 2026, month: 12 }, { year: 2027, month: 1 }]);
+});
+test('근무 시간: 밤 근무와 이어서 못 하는 순서', () => {
+  assert.deepEqual([D, E, N].map(isNight), [false, false, true]);
+  assert.equal(isNight({ start: '15:00', end: '00:00' }), false, '자정에 끝나는 마감은 밤 근무가 아님');
+  assert.equal(isNight({ start: '08:00', end: '08:00' }), true, '24시간 근무');
+  assert.equal(lengthOf({ start: '08:00', end: '08:00' }), 1440);
+  assert.deepEqual([[E, D], [N, D], [N, E], [D, N], [E, N], [N, N]].map(([a, b]) => canFollow(a, b)), [false, false, false, true, true, true]);
+});
+test('어긴 곳 찾기', () => {
+  const days = monthDays(2027, 3).slice(0, 10);
+  const kinds = (row, more = {}) => check(planOf('three', 1, { need: { D: [0, 0], E: [0, 0], N: [0, 0] }, ...more }), [[...row]], days).map(({ kind, d }) => `${kind}${d}`);
+  assert.deepEqual(kinds('EDOOOOOOOO'.replace(/O/g, OFF)), ['order1']);
+  assert.deepEqual(kinds('DDDDDDOOOO'.replace(/O/g, OFF)), ['run5']);
+  assert.deepEqual(kinds('NNNNOOOOOO'.replace(/O/g, OFF)), ['nights3']);
+  assert.deepEqual(kinds('NNODOOOOOO'.replace(/O/g, OFF)), ['rest3']);
+  assert.deepEqual(kinds('NNOODDOOOO'.replace(/O/g, OFF)), []);
+  assert.deepEqual(kinds('NNDOOOOOOO'.replace(/O/g, OFF)), ['order2'], '한 가지 일을 두 번 알리지 않음');
+  assert.deepEqual(kinds('ODDDDDDDDD'.replace(/O/g, OFF)), ['run6', 'off-1']);
+  assert.deepEqual(kinds('OOOOOODOOO'.replace(/O/g, OFF), { people: [{ name: '가', not: ['D'] }] }), ['not6']);
+  assert.deepEqual(kinds('DOOOOOOOOO'.replace(/O/g, OFF), { people: [{ name: '가', tail: ['D', 'D', 'D', 'D', 'D'] }] }), ['run0'], '지난달에서 이어짐');
+  assert.deepEqual(kinds('DOOOOOOOOO'.replace(/O/g, OFF), { people: [{ name: '가', tail: ['N', OFF] }] }), ['rest0']);
+  const [short] = check(planOf('three', 1, { need: { D: [1, 0], E: [0, 0], N: [0, 0] } }), [days.map(() => OFF)], days);
+  assert.equal(short.text, '2일 데이 1명 모자람');
+});
+test('짜기: 규칙을 지키고 고르게, 정해 둔 칸은 그대로', () => {
+  for (const [kind, k] of Object.entries(KINDS)) {
+    const days = monthDays(2027, 2);
+    const plan = planOf(kind, k.sample);
+    const fixed = blank(plan, days);
+    fixed[0][9] = OFF; fixed[1][10] = '연차'; fixed[2][3] = k.shifts[0].code;
+    const { rows } = solve(plan, days, fixed);
+    assert.deepEqual([rows[0][9], rows[1][10], rows[2][3]], [OFF, '연차', k.shifts[0].code], kind);
+    assert.ok(rows.every((row) => row.length === 28 && row.every(Boolean)), kind);
+    assert.deepEqual(check(plan, rows, days).filter(({ bad }) => bad).map(({ text }) => text), [], kind);
+    for (const { code } of k.shifts.filter(isNight)) { const list = rows.map((row) => countRow(row, plan, days).by[code]); assert.ok(Math.max(...list) - Math.min(...list) <= 2, `${kind} 밤 근무 ${list}`); }
+    const reds = rows.map((row) => countRow(row, plan, days).red);
+    assert.ok(Math.max(...reds) - Math.min(...reds) <= 2, `${kind} 쉬는 날 근무 ${reds}`);
+  }
+});
+test('짜기: 할 수 없는 근무, 책임자, 하루만 다른 수, 지난달 이어짐', () => {
+  const days = monthDays(2027, 3);
+  const plan = planOf('three', 14, { special: { '2027-03-10': { D: 4, E: 2, N: 1 } }, weekly: { 5: { D: 2, E: 3, N: 2 } } });
+  plan.rules.chief = true;
+  plan.people.forEach((one, i) => { one.chief = i < 6; if (i === 0 || i === 9) one.not = ['N']; if (i === 13) one.not = ['D', 'E']; one.tail = i % 7 === 0 ? ['N', 'N'] : i % 7 === 1 ? ['D', 'D', 'D'] : [OFF, OFF]; });
+  const { rows } = solve(plan, days, blank(plan, days));
+  assert.deepEqual(check(plan, rows, days).filter(({ bad }) => bad).map(({ text }) => text), []);
+  assert.equal(countRow(rows[0], plan, days).by.N + countRow(rows[9], plan, days).by.N, 0);
+  assert.deepEqual([countDay(rows, 9, 'N'), needOf(plan, days[4], 'E'), countDay(rows, 4, 'E')], [1, 3, 3]);
+});
+test('빠듯해서 한 번에 안 되면 다시 짜 봄', () => { // 2026-12-31: 밤 근무 책임자 한 곳이 비었는데 다른 데서 시작하면 풀렸음
+  const days = monthDays(2027, 1, { '2027-01-13': true });
+  const plan = planOf('three', 14, { special: { '2027-01-10': { D: 1, E: 2, N: 1 } } });
+  Object.assign(plan.rules, { run: 4, nights: 2, chief: true });
+  plan.people.forEach((one, i) => { one.chief = i >= 3 && i <= 8; });
+  plan.people[3].not = ['N'];
+  const fixed = blank(plan, days);
+  days.forEach(({ week }, d) => { if (week === 3) fixed[3][d] = OFF; });
+  fixed[0][4] = OFF; fixed[1][6] = '연차'; fixed[2][0] = 'N';
+  assert.equal(solveWell(plan, days, fixed).bads, 0);
+});
+test('사람이 모자라면 짜기 전에 앎, 그래도 표는 나옴', () => {
+  const days = monthDays(2027, 3);
+  const plan = planOf('three', 6);
+  const { need, have } = supply(plan, days);
+  assert.ok(need > have);
+  const { rows } = solve(plan, days, blank(plan, days), { rounds: 200000 });
+  assert.ok(check(plan, rows, days).some(({ kind }) => kind === 'short'));
+  assert.equal(offGoal(planOf('duty', 3), {}, days), null);
+  assert.equal(offGoal(plan, { offs: 4 }, days), 4);
+});
+test('쓰던 근무표 읽기', () => {
+  const grid = [['내과병동 2027년 1월 근무표'], ['번호', '성명', ...Array.from({ length: 31 }, (_, i) => i + 1), 'D', 'E'], ['', '', ...Array.from({ length: 31 }, () => '월')], [1, '김 민지', ...Array.from({ length: 31 }, (_, i) => ['D', 'd', 'Off', '/', 'N', '나이트', 'V', '교육', null][i % 9]), 9, 3], [2, '이수진', ...Array(31).fill('E'), 0, 31], ['', 'D 합계', ...Array(31).fill(3)]];
+  const { people, year, month } = readRoster(grid, KINDS.three.shifts);
+  assert.deepEqual([year, month, people.map(({ name }) => name)], [2027, 1, ['김 민지', '이수진']]);
+  assert.deepEqual(people[0].row.slice(0, 9), ['D', 'D', OFF, OFF, 'N', 'N', '연차', '교육', '']);
+  assert.equal(people[1].row.length, 31);
+  assert.equal(readRoster([['이름', '전화'], ['김민지', '010']], KINDS.three.shifts), null);
+  assert.deepEqual(['주', '야간', '비번'].map((text) => valueOf(text, KINDS.two.shifts)), ['주', '야', OFF]);
+  assert.deepEqual(readNames('이름\n1. 김민지\n이수진, 박서연\n\n김민지'), ['김민지', '이수진', '박서연', '김민지2']);
+});
+test('근무 시간 한 줄 읽기', () => {
+  assert.deepEqual(readShift('M 미드 근무 9:30 ~ 18:00'), { code: 'M', name: '미드 근무', start: '09:30', end: '18:00' });
+  assert.deepEqual(readShift('마 마감 1500-2400'), { code: '마', name: '마감', start: '15:00', end: '00:00' });
+  assert.deepEqual(['엉터리', 'D 데이', 'D 데이 25:00~30:00'].map(readShift), [null, null, null]);
+  assert.deepEqual(readShifts([['이름', 1, 2], ['D', '데이 07:00~15:00'], ['김민지', 'D']]).map(({ code }) => code), ['D']);
+});
+test('엑셀과 달력 파일', async () => {
+  const days = monthDays(2027, 2);
+  const plan = planOf('three', 13);
+  plan.people[0].name = '김<민지>';
+  const { rows } = solve(plan, days, blank(plan, days), { rounds: 100000 });
+  const bytes = new Uint8Array(await (new Blob([await toXlsx({ title: '2027년 2월 근무표', plan, rows, days })])).arrayBuffer());
+  assert.deepEqual([...bytes.slice(0, 2)], [0x50, 0x4b]);
+  const ics = toIcs({ name: '김민지', plan, row: ['N', ...days.slice(1).map(() => OFF)], days });
+  assert.match(ics, /DTSTART:20270201T230000\r\nDTEND:20270202T070000\r\nSUMMARY:나이트/);
+  assert.equal(ics.split('BEGIN:VEVENT').length, 2);
+});
+test('종이: 사람이 많으면 쪽을 나누고 밖으로 안 나감', () => {
+  const measure = (text, size) => [...text].length * size;
+  const days = monthDays(2027, 3);
+  for (const n of [1, 13, 45, 80]) {
+    const plan = planOf('three', n);
+    const rows = plan.people.map((_, p) => days.map((__, d) => ['D', 'E', 'N', OFF, '연차'][(p + d) % 5]));
+    const pages = tablePages({ title: '근무표', plan, rows, days }, measure);
+    assert.equal(pages.flat().filter(({ op, text }) => op === 'text' && /^사람\d+$/.test(text)).length, n);
+    for (const o of pages.flat()) assert.ok(o.x >= 0 && o.x + (o.w ?? o.width) <= WIDE.width + 1 && o.y <= WIDE.height, JSON.stringify(o));
+    assert.ok(cardOf({ month: 3, name: '김민지', plan, row: rows[0], days }, measure).length > 60);
+  }
+});
