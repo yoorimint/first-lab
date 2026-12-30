@@ -1,0 +1,105 @@
+// 문서를 AI용 글로 바꾸는 도구의 계산 검사
+import assert from 'node:assert/strict';
+import test from 'node:test';
+
+const at = (name) => import(new URL(`../wordpress/themes/first-lab/tools/markdown/js/${name}.js`, import.meta.url));
+const { fromPlain, parse, tableOf, together, toMarkdown } = await at('md');
+const { findSecrets, hide, restore, wordsOf } = await at('mask');
+const { orderText, ORDERS, split, toPaste } = await at('plan');
+const { fromPages, glue, gutterOf, markTorn } = await at('paper');
+const block = (html, more = {}) => ({ html, text: html.replace(/<[^>]*>/g, ''), ...more });
+
+test('글씨 꾸밈과 주소', () => {
+  const md = (html) => toMarkdown([block(html)]);
+  assert.equal(md('<p>가 <b> 나 </b>다 <i>라</i></p>'), '가 **나** 다 *라*');
+  assert.equal(md('<p><b>가</b><b>나</b> 다</p>'), '**가나** 다');
+  assert.equal(md('<p>10m<sup>2</sup> &amp; &lt;표&gt; &#44032;</p>'), '10m² & <표> 가');
+  assert.equal(md('<p><a href="https://a.kr/b?c=1&amp;d=2">여기</a></p>'), '[여기](https://a.kr/b?c=1&d=2)');
+  assert.equal(md('<p><b> , </b>끝</p>'), ', 끝');
+  assert.equal(parse('<p>가<br/>나</p>').kids[0].kids.length, 3);
+});
+test('제목은 가장 큰 것이 한 단계, 책 이름이 있으면 그 아래', () => {
+  assert.equal(toMarkdown([block('<p>가</p>', { level: 2 }), block('<p>나</p>', { level: 3 })]), '# 가\n\n## 나');
+  assert.equal(toMarkdown([block('<p>책</p>', { name: true }), block('<p>가</p>', { level: 1 })]), '# 책\n\n## 가');
+  assert.equal(together([{ name: '하나', md: '# 가\n\n글' }, { name: '둘', md: '나' }]), '# 하나\n\n## 가\n\n글\n\n# 둘\n\n나');
+  assert.equal(together([{ name: '하나', md: '# 가' }]), '# 가');
+  assert.equal(toMarkdown([block('<p>제1장 총칙</p>'), block('<p>제1조 목적</p>')]), '## 제1장 총칙\n\n제1조 목적');
+});
+test('목록', () => assert.equal(toMarkdown([block('<ol><li><p>가</p><ul><li>나</li></ul></li><li>다</li></ol>')]), '1. 가\n   - 나\n2. 다'));
+test('표: 합친 칸은 덮는 자리마다, 세로줄은 그대로 읽히게', () => {
+  assert.equal(toMarkdown([block('<table><tr><td rowspan="2">구분</td><td colspan="2">2026년</td></tr><tr><td>상반기</td><td>하반기</td></tr><tr><td>매출</td><td>1|2</td><td><p>3</p><p>4</p></td></tr></table>')]), '| 구분 | 2026년 | 2026년 |\n| --- | --- | --- |\n| 구분 | 상반기 | 하반기 |\n| 매출 | 1\\|2 | 3<br>4 |');
+});
+test('표 이름과 덧붙인 말은 표 밖으로, 되풀이되는 제목 줄에서 나눔', () => {
+  assert.equal(tableOf([['표 이름', ''], ['이름', '값'], ['가', '1'], ['둘째', ''], ['이름', '값'], ['나', '2'], ['소계', ''], ['다', '3'], ['※ 참고', '']]), '표 이름\n\n| 이름 | 값 |\n| --- | --- |\n| 가 | 1 |\n\n둘째\n\n| 이름 | 값 |\n| --- | --- |\n| 나 | 2 |\n| 소계 |  |\n| 다 | 3 |\n\n※ 참고');
+  assert.equal(tableOf([['', ''], ['', '']]), '');
+  assert.equal(tableOf([['한 칸']]), '한 칸');
+});
+test('줄마다 칸이 다른 신청서는 줄로 풂', () => {
+  const row = (...cells) => `<tr>${cells.map(([text, wide]) => `<td colspan="${wide}">${text}</td>`).join('')}</tr>`;
+  assert.equal(toMarkdown([block(`<table>${row(['성명', 3], ['생년월일', 5])}${row(['주소', 4], ['전화', 4])}${row(['가', 1], ['나', 2], ['다', 2], ['라', 3])}</table>`)]), '- 성명 | 생년월일\n- 주소 | 전화\n- 가 | 나 | 다 | 라');
+});
+test('붙여 넣은 표', () => assert.equal(fromPlain('\ufeff안내\r\n\r\n이름\t값\r\n가\t1\r\n끝'), '안내\n\n| 이름 | 값 |\n| --- | --- |\n| 가 | 1 |\n\n끝'));
+
+test('개인정보: 이름표로 바꾸고 그대로 되돌림', () => {
+  const text = '성명: 김하늘\n연락처 010-1234-5678, 김하늘님 앞. 주민번호 900101-1234567\n| 주소 | 서울시 강남구 테헤란로 12길 3, 101동 202호 (역삼동) |\n전화 010-1234-5678 로 연락 주세요. 매출 1,234,567원, 2026-12-30 회의, 제2026-123호';
+  const list = findSecrets(text);
+  const said = hide(text, list);
+  assert.deepEqual(list.map(({ label }) => label).sort(), ['이름1', '전화1', '주민번호1', '주소1'].sort());
+  for (const { text: value } of list) assert.ok(!said.includes(value), value);
+  assert.match(said, /매출 1,234,567원, 2026-12-30 회의, 제2026-123호/);
+  assert.match(said, /성명: \[이름1\]\n연락처 \[전화1\], \[이름1\]님 앞/);
+  assert.equal(restore(said, list).text, text);
+});
+test('주소 뒤의 문장은 남김', () => {
+  const [one] = findSecrets('물건은 서울시 마포구 월드컵로 25길 7 3층으로 보내고 돈은 나중에 냅니다.');
+  assert.equal(one.text, '서울시 마포구 월드컵로 25길 7 3층');
+});
+test('직접 적은 말', () => {
+  assert.deepEqual(wordsOf('한빛상사, 김 , a\n한빛상사'), ['한빛상사', '김']);
+  const list = findSecrets('한빛상사와 한빛은 다릅니다', ['한빛상사', '한빛']);
+  assert.equal(hide('한빛상사와 한빛은 다릅니다', list), '[가림1]와 [가림2]은 다릅니다');
+});
+test('AI 가 이름표를 조금 바꿔 적어도 되돌림', () => {
+  const list = [{ label: '전화1', text: '010-1' }, { label: '전화11', text: '010-11' }];
+  assert.deepEqual(restore('\\[전화1\\], [전화 11], 【전화1】, [전화2], [1]', list), { text: '010-1, 010-11, 010-1, [전화2], [1]', count: 3, left: ['전화2'] });
+});
+test('긴 번호의 속은 안 건드림', () => assert.equal(hide('12345678 1234', [{ label: '카드1', text: '1234' }]), '12345678 [카드1]'));
+
+test('길이대로 나눔: 빠지는 글이 없고, 제목과 빈 줄에서 끊고, 표에는 제목 줄을 다시', () => {
+  const text = Array.from({ length: 40 }, (_, i) => `# 제목 ${i}\n\n${'가나다 '.repeat(30)}`).join('\n\n');
+  const parts = split(text, 1000);
+  assert.ok(parts.every((part) => part.length <= 1000 && part.startsWith('# 제목')));
+  assert.equal(parts.join('').replace(/\s/g, ''), text.replace(/\s/g, ''));
+  const table = ['| 이름 | 값 |', '| --- | --- |', ...Array.from({ length: 100 }, (_, i) => `| 줄${i} | ${i} |`)].join('\n');
+  const cut = split(table, 400);
+  assert.ok(cut.length > 3 && cut.every((part) => part.startsWith('| 이름 | 값 |\n| --- | --- |\n| 줄')));
+  assert.equal(split('가'.repeat(2500), 1000).join('').length, 2500);
+});
+test('붙여 넣을 글', () => {
+  assert.deepEqual(toPaste('글', { order: '' }), ['글']);
+  assert.match(toPaste('글', { order: 'sum' })[0], /요약[^]*지어내지 말고[^]*---\n\n글$/);
+  assert.match(orderText({ order: '', hidden: true }), /이름표/);
+  assert.equal(orderText({ order: 'own', own: ' ' }), '');
+  const parts = toPaste('가 '.repeat(1000), { order: 'easy', size: 900 });
+  assert.ok(parts.length > 1 && /'네'라고만/.test(parts[0]) && !/쉬운 말/.test(parts[0]) && /쉬운 말/.test(parts.at(-1)));
+  assert.ok(ORDERS.length <= 9);
+});
+
+const line = (y, ...cells) => ({ y, size: cells[0].size ?? 10, tail: cells.at(-1).tail ?? false, runs: cells.map(({ x = 50, w, text, size = 10 }) => ({ x, y, w: w ?? text.length * size, size, text })) });
+test('PDF: 큰 글씨는 제목, 칸이 나란하면 표', () => {
+  const lines = [line(50, { text: '계약서', size: 20 }), line(90, { text: '아래와 같이 정한다.' }), line(120, { text: '품목' }, { x: 200, text: '값' }), line(140, { text: '사과' }, { x: 200, text: '100' }), line(180, { text: '제2장 끝' })];
+  assert.equal(fromPages([{ lines, width: 600 }]), '# 계약서\n\n아래와 같이 정한다.\n\n| 품목 | 값 |\n| --- | --- |\n| 사과 | 100 |\n\n## 제2장 끝');
+});
+test('PDF: 낱말 가운데서 넘어간 줄은 붙이고, 띄어야 할 곳은 띄움', () => {
+  assert.equal(glue('exam-\u000bple word\u000bnext'), 'example word next');
+  const lines = [line(50, { text: '가'.repeat(48), w: 480, tail: true }), line(65, { text: `${'나'.repeat(47)}보`, w: 480 }), line(80, { text: '낸다.' })];
+  assert.equal(fromPages([{ lines, width: 600 }]), `${'가'.repeat(48)} ${'나'.repeat(47)}보낸다.`);
+  assert.equal(markTorn([[line(1, { text: '가나' })]])[0][0].runs[0].text, '가나');
+});
+test('PDF: 두 단이면 왼쪽을 먼저', () => {
+  const lines = Array.from({ length: 20 }, (_, i) => line(50 + i * 15, { text: `왼쪽${i} ${'가'.repeat(17)}`, w: 220 }, { x: 320, text: `오른${i} ${'나'.repeat(17)}`, w: 220 }));
+  assert.ok(gutterOf(lines, 600) >= 270);
+  const md = fromPages([{ lines, width: 600 }]);
+  assert.ok(!md.includes('|') && md.indexOf('왼쪽19') < md.indexOf('오른0'), md.slice(0, 200));
+  assert.equal(gutterOf(Array.from({ length: 20 }, (_, i) => line(50 + i * 15, { text: '이름' }, { x: 320, text: '값' })), 600), null);
+});

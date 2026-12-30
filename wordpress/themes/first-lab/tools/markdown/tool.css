@@ -1,0 +1,30 @@
+/* 문서를 AI용 글로. 나머지 모양은 PDF 도구의 tool.css 를 같이 씀 (pages.json 의 uses) */
+.pt .md-note{margin:14px 0 0;max-width:760px;font-size:16px;line-height:1.55}
+.md .pt-quick{grid-template-columns:repeat(3,1fr);min-height:0}
+.md .pt-hello.is-over{outline:5px solid #ffe14d;outline-offset:-5px}
+.pt .md #why,.md #why{white-space:pre-line}
+.md-desk,.md-return{display:grid;gap:12px;max-width:860px;margin:0 auto;padding:18px max(14px,4vw) 22px}
+.md-desk>*,.md-return>*{min-width:0}
+.md-desk>[hidden]{display:none}
+.pt .md-name{margin:0;font-size:18px;font-weight:700;line-height:1.45;overflow-wrap:anywhere}
+.md :is(select,textarea,input[type=text]){width:100%;max-width:100%;font-size:17px}
+.md-more summary{display:flex;align-items:center;min-height:44px;color:var(--blue);font-size:16px;cursor:pointer}
+.md-more[open]{padding-bottom:6px}
+.pt .md-list{display:grid;gap:4px;list-style:none;margin:10px 0 0;padding:0}
+.pt .md-list li{display:flex;flex-wrap:wrap;align-items:center;gap:4px 12px;margin:0;padding:6px 0;border-bottom:1px solid var(--line);font-size:16px}
+.md-list b{flex:none;min-width:74px}
+.md-list span{flex:1 1 90px;min-width:0;overflow-wrap:anywhere}
+.pt .md-list button{padding:6px 10px;font-size:15px}
+.md-list .is-off :is(b,span){color:var(--soft);text-decoration:line-through}
+.pt .md-count{margin:0;font-size:16px;color:var(--soft)}
+.pt .md-view{max-height:46vh;margin:0;padding:14px;overflow:auto;border:1px solid var(--line);border-radius:6px;background:#f7f8fa;color:var(--ink);font:15px/1.6 inherit;font-family:inherit;white-space:pre-wrap;overflow-wrap:anywhere}
+.md-view mark{padding:1px 3px;border-radius:3px;background:#ffe27a;color:var(--ink)}
+.md-view i{color:var(--blue);font-style:normal}
+.md-return{border-top:1px solid var(--line)}
+.md-return[hidden]{display:none}
+.md-return button{justify-self:start}
+@media (max-width:760px){
+  .md .pt-quick{grid-template-columns:1fr}
+  .pt .md .pt-quick button{min-height:68px}
+  .md .pt-bar button{padding-left:10px;padding-right:10px}
+}

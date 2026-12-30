@@ -21,6 +21,7 @@ test('적는 법만 다른 말은 같은 말로 침', () => {
     ["I’m going to the bank.", "I'm gonna the bank"], ['An eighty-year-old woman is here.', 'an 80 year old woman is hear'], ['See you at ten.', 'sea you at 10'], ['It costs 3,500 won.', 'it costs three thousand five hundred one'],
   ]) assert.equal(heardAs(text, said).score, 1, `${text} / ${said}`);
 });
+test('시각을 붙여 받아써도 같은 말', () => { assert.equal(heardAs('How does five thirty sound?', 'How does 530 sound?').score, 1); assert.equal(heardAs('It is 530 won.', 'It is 530 won.').score, 1); assert.equal(heardAs('Five hundred thirty.', '530').score, 1); });
 test('다르게 들린 낱말을 짚음', () => {
   const { score, words, extra } = heardAs('Keep the change. Thank you.', 'keep the chain thank you so');
   assert.deepEqual(words.filter((w) => !w.ok).map((w) => [w.text, w.heard]), [['change.', 'chain']]);

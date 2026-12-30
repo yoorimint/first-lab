@@ -1,0 +1,127 @@
+// 파일 하나 → { name, md, note }. 한글·워드·PDF·파워포인트·엑셀·전자책·웹 문서·글·사진
+import { decode } from '../../pdf/js/decode.js';
+import { toLines, toRuns } from '../../pdf/js/text.js';
+import { openImage, tick } from '../../pdf/js/view.js';
+import { kindOf, readPhoto, unlock } from '../../diff/js/read.js';
+import { closeUnits } from '../../diff/js/paras.js';
+import { readBook } from '../../book/js/read.js';
+import { toBlocks } from '../../book/js/blocks.js';
+import { inOrder, openPackage } from '../../translate/js/office.js';
+import { openFile } from '../../excel/js/libs.js';
+import { textOf } from '../../excel/js/cells.js';
+import { fromPlain, tableOf, toMarkdown } from './md.js';
+import { fromPages } from './paper.js';
+
+export const ACCEPT = '.hwp,.hwpx,.docx,.docm,.pdf,.pptx,.ppsx,.xlsx,.xls,.xlsm,.csv,.epub,.html,.htm,.txt,.md,image/*';
+const OLD = { doc: '옛 워드 파일(.doc)이에요. 워드에서 .docx 로 저장한 뒤 넣어 주세요', ppt: '옛 파워포인트 파일(.ppt)이에요. .pptx 로 저장한 뒤 넣어 주세요', lock: '암호가 걸린 파일이에요. 원래 프로그램에서 암호를 푼 뒤 넣어 주세요' };
+const PHOTO = '사진 속 글자를 읽은 것이라 틀린 글자가 있을 수 있어요. 숫자와 이름은 원본과 맞춰 보세요';
+const LOST = '그림은 빼고 글과 표만 옮겼어요';
+
+/** more: { progress, askPassword } */
+export async function readFile(file, more) {
+  if (!file.size) throw new Error('속이 빈 파일이에요. 다른 파일을 골라 주세요');
+  if (/^(audio|video)\//.test(file.type)) throw new Error('소리나 영상이에요. 받아쓰기 도구에서 글로 바꾼 뒤 붙여 넣어 주세요');
+  const bytes = new Uint8Array(await file.arrayBuffer());
+  const type = /^image\//.test(file.type) ? 'photo' : /\.csv$/i.test(file.name) ? 'xls' : kindOf(bytes);
+  if (OLD[type] && !(type === 'lock' && /\.xls/i.test(file.name))) throw new Error(OLD[type]);
+  await tick();
+  let got;
+  try { got = await (READ[type === 'lock' ? 'xls' : type] ?? book)(bytes, { file, name: file.name, ...more }); } catch (e) {
+    throw /[가-힣]/.test(e.message) || e.stopped ? e : Object.assign(new Error('파일 속을 읽지 못했어요. 원래 프로그램에서 다시 저장한 뒤 넣어 주세요'), { cause: e });
+  }
+  const md = got.md.normalize('NFC').replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u200b\ufeff]/g, '').replace(/\n{3,}/g, '\n\n').trim();
+  if (!md) throw new Error('옮길 글이 없는 파일이에요. 그림으로만 된 문서라면 PDF 나 사진으로 저장해서 넣어 주세요');
+  return { name: file.name.normalize('NFC').replace(/\.\w{2,5}$/, '') || '문서', md, note: got.note ?? '' };
+}
+
+const READ = { txt, xls, pptx, pdf, photo };
+
+/* ---------- 한글·워드·전자책 ---------- */
+async function book(_, { file, ...more }) {
+  const { blocks, images } = await readBook(file, more);
+  return { md: toMarkdown(blocks), note: images.size ? LOST : '' };
+}
+
+/* ---------- 글·웹 문서 ---------- */
+function txt(bytes, { name }) {
+  const raw = decode(bytes);
+  if (raw === null) throw new Error('글이 든 파일이 아니에요. 한글, 워드, PDF, 엑셀, 파워포인트 파일을 골라 주세요');
+  if (!/^\s*(?:<!doctype html|<html[\s>])/i.test(raw)) return { md: /\.md$/i.test(name) ? raw.replace(/\r\n?/g, '\n') : fromPlain(raw) };
+  const page = new DOMParser().parseFromString(raw, 'text/html');
+  page.querySelectorAll('nav,script,style,noscript,svg').forEach((el) => el.remove());
+  return { md: toMarkdown(toBlocks(page.body)) };
+}
+
+/* ---------- 엑셀 ---------- */
+async function xls(_, { file, askPassword }) {
+  const book = await openFile(file, askPassword);
+  if (!book) throw Object.assign(new Error('stop'), { stopped: true });
+  const shown = book.sheets.filter(({ hidden }) => !hidden);
+  const sheets = shown.length ? shown : book.sheets;
+  const parts = sheets.map(({ name, grid }) => { const table = tableOf(filled(grid)); return sheets.length > 1 && table ? `# ${name}\n\n${table}` : table; });
+  const lost = book.sheets.length - sheets.length;
+  return { md: parts.filter(Boolean).join('\n\n'), note: lost ? `숨긴 시트 ${lost}개는 뺐어요` : '' };
+}
+const filled = (grid) => { const width = Math.max(...grid.map((row) => row.length)); return grid.map((row) => Array.from({ length: width }, (_, c) => textOf(row[c]))); };
+
+/* ---------- 파워포인트 ---------- */
+const all = (el, name) => [...el.getElementsByTagNameNS('*', name)];
+const kids = (el, name) => [...el?.children ?? []].filter((one) => one.localName === name);
+const say = (p) => [...p.querySelectorAll('*')].map((el) => ({ t: el.textContent, br: ' ' })[el.localName] ?? '').join('').trim();
+async function pptx(bytes) {
+  const pack = await openPackage(bytes);
+  const slides = inOrder(pack, pack.names(/^ppt\/slides\/slide\d+\.xml$/));
+  const shape = (el, out) => {
+    if (el.localName === 'tbl') { out.body.push(tableOf(evened(kids(el, 'tr').map((row) => kids(row, 'tc').map((cell) => all(cell, 'p').map(say).filter(Boolean).join('\n')))))); return; }
+    if (el.localName === 'Fallback') return; // 새 방식의 그림과 똑같은 것
+    if (el.localName === 'sp') {
+      const role = all(el, 'ph')[0]?.getAttribute('type');
+      if (/^(?:sldNum|dt|ftr)$/.test(role)) return;
+      const paras = all(el, 'p').map((p) => ({ text: say(p), deep: Number(kids(p, 'pPr')[0]?.getAttribute('lvl')) || 0 })).filter(({ text }) => text);
+      if (/itle/.test(role ?? '') && role !== 'subTitle' && !out.title) out.title = paras.map(({ text }) => text).join(' ');
+      else if (paras.length) out.body.push(paras.length > 1 ? paras.map((p) => `${'   '.repeat(p.deep)}- ${p.text}`).join('\n') : paras[0].text);
+      return;
+    }
+    [...el.children].forEach((kid) => shape(kid, out));
+  };
+  const parts = slides.map((path, i) => {
+    const out = { title: '', body: [] };
+    shape(pack.xml(path).documentElement, out);
+    const link = pack.xml(path.replace('slides/', 'slides/_rels/').concat('.rels'));
+    const memo = link && all(link, 'Relationship').find((el) => /notesSlide$/.test(el.getAttribute('Type')))?.getAttribute('Target');
+    const note = memo && pack.xml(memo.replace(/^\.\.\//, 'ppt/').replace(/^\//, ''));
+    const said = note ? all(note, 'sp').filter((sp) => all(sp, 'ph')[0]?.getAttribute('type') === 'body').flatMap((sp) => all(sp, 'p').map(say)).filter(Boolean).join(' ') : '';
+    return [`# ${i + 1}장${out.title ? `. ${out.title}` : ''}`, ...out.body, said && `> 발표자 메모: ${said}`].filter(Boolean).join('\n\n');
+  });
+  return { md: parts.join('\n\n'), note: pack.names(/^ppt\/media\//).length ? LOST : '' };
+}
+const evened = (rows) => { const width = Math.max(0, ...rows.map((row) => row.length)); return rows.map((row) => Array.from({ length: width }, (_, c) => row[c] ?? '')); };
+
+/* ---------- PDF·사진 ---------- */
+async function pdf(bytes, { name, askPassword, progress }) { return paper(await unlock(bytes, name, askPassword), name, progress); }
+async function photo(_, { file, name, progress }) { return paper(await openImage(file), name, progress); }
+async function paper(source, name, progress) {
+  const pages = await pagesOf(source, (r) => progress(r, 'PDF 를 읽는 중'));
+  if (pages.some(({ lines }) => lines.length)) return { md: fromPages(pages), note: '' };
+  return { md: closeUnits(fromPages(await pagesOf(await readPhoto(source, name, progress), () => {}))), note: PHOTO };
+}
+/** 쪽마다 [{ lines, width }]. 줄마다 끝에 빈칸이 있었는지(tail)를 남겨, 낱말 가운데서 넘어간 줄을 알아봄 */
+async function pagesOf(source, progress) {
+  const out = [];
+  for (let i = 0; i < source.count; i += 1) {
+    const page = await source.view.getPage(i + 1);
+    const view = page.getViewport({ scale: 1 });
+    const { items } = await page.getTextContent();
+    const gaps = items.filter(({ str, width }) => str && !str.trim() && width >= 0).map(({ transform: [, , , , e, f] }) => view.convertToViewportPoint(e, f));
+    const lines = toLines(toRuns(items, view)).map((line) => {
+      const last = line.runs.at(-1);
+      const tail = /\s$/.test(last.text) || gaps.some(([x, y]) => Math.abs(y - line.y) < line.size * 0.5 && x > last.x + last.w - line.size * 0.3);
+      return { ...line, tail };
+    });
+    out.push({ lines, width: view.width });
+    page.cleanup();
+    progress((i + 1) / source.count);
+    if (i % 10 === 9) await tick();
+  }
+  return out;
+}

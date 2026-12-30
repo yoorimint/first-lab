@@ -80,14 +80,17 @@ const wrapped = (right) => (out, one) => {
   if (homes.length && homes.every(Boolean)) homes.forEach((cell, i) => { Object.assign(cell, { text: cell.text + WRAP + one.cells[i].text, w: one.cells[i].w }); }); else out.push(one);
   return out;
 };
+const edgeOf = (lines) => Math.max(...lines.map(({ runs }) => runs.at(-1).x + runs.at(-1).w));
+/** 한 쪽의 줄 → [{ cells: [{ x, w, text }], size, gap }]. 문장과 칸 안에서 넘어간 줄은 WRAP 으로 이음 */
+export const rowsOf = (lines) => toParagraphs(lines, { glue: WRAP, starts }).reduce(wrapped(edgeOf(lines)), []);
 /** 쪽마다의 줄 → 문단. 줄이 끊긴 자리에는 WRAP 을 남김 (붙는지 띄는지는 견줄 때 정함) */
 export function fromPages(pages) {
   const out = [];
   let open = false; // 앞쪽의 마지막 문단이 아직 안 끝났는지
   for (const lines of bodyOnly(pages)) {
     if (!lines.length) continue;
-    const right = Math.max(...lines.map(({ runs }) => runs.at(-1).x + runs.at(-1).w));
-    const paras = toParagraphs(lines, { glue: WRAP, starts }).reduce(wrapped(right), []).map(({ cells }) => cells.map(({ text }) => text).join(CELL));
+    const right = edgeOf(lines);
+    const paras = rowsOf(lines).map(({ cells }) => cells.map(({ text }) => text).join(CELL));
     if (open && paras.length && !starts(paras[0], out.at(-1))) out.push(out.pop() + WRAP + paras.shift());
     out.push(...paras);
     const last = lines.at(-1).runs.at(-1);

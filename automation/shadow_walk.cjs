@@ -240,7 +240,7 @@ const PARTS = {
       '영상.webm': ['-i', lesson, ...screen, '-shortest', '-c:v', 'libvpx', '-c:a', 'libopus'], '영화.mkv': ['-i', lesson, ...screen, '-shortest', '-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-c:a', 'ac3'], '작은 소리 #1 (최종).mp3': ['-i', lesson, '-af', 'volume=0.08'],
       '긴 것.mp3': ['-stream_loop', '55', '-i', lesson, '-c', 'copy'], '소리 없음.webm': [...screen, '-t', '3', '-c:v', 'libvpx'], '조용함.mp3': ['-f', 'lavfi', '-i', 'anullsrc=r=24000:cl=mono', '-t', '8'],
     };
-    const make = (name) => { if (!fs.existsSync(at(name))) ff(...files[name], at(name)); return at(name); };
+    const make = (name) => { if (!fs.existsSync(at(name)) || fs.statSync(at(name)).mtimeMs < fs.statSync(lesson).mtimeMs) ff(...files[name], at(name)); return at(name); };
     const clock = (s) => `00:00:${s.toFixed(3).padStart(6, '0').replace('.', ',')}`;
     const lines = await (async () => { fs.copyFileSync(path.join(TOOL, 'js/lessons.js'), at('lessons.mjs')); return (await import(at('lessons.mjs'))).LESSONS.find((l) => l.id === 'hotel').lines; })();
     const caption = (name, key) => { fs.writeFileSync(at(name), TIMES.hotel.at.map(([from, to], i) => `${i + 1}\n${clock(from)} --> ${clock(to)}\n${lines[i][key]}\n`).join('\n')); return at(name); };

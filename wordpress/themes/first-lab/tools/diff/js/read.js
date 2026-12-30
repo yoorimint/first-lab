@@ -82,23 +82,27 @@ async function readHangul(bytes, { progress }) {
 }
 
 /* ---------- PDF ---------- */
-async function readPdf(bytes, { name, askPassword, progress }) {
-  let source;
-  for (let password; !source;) {
-    try { source = await openPdf(bytes, name, password); } catch (e) {
+async function readPdf(bytes, { name, askPassword, progress }) { return readPages(await unlock(bytes, name, askPassword), name, progress); }
+/** 암호가 걸렸으면 물어서 엶 */
+export async function unlock(bytes, name, askPassword) {
+  for (let password; ;) {
+    try { return await openPdf(bytes, name, password); } catch (e) {
       if (!(e instanceof NeedPassword)) throw e;
       password = await askPassword(name, e.message);
       if (password === null || password === undefined) throw Object.assign(new Error('stop'), { stopped: true });
     }
   }
-  return readPages(source, name, progress);
 }
 async function readPages(source, name, progress) {
   const pages = await pagesOf(source, (r) => progress(r, 'PDF 를 읽는 중'));
   if (pages.some((lines) => lines.length)) return { paras: fromPages(pages) };
+  return { paras: fromPages(await pagesOf(await readPhoto(source, name, progress), () => {})).map(closeUnits), scan: true, note: '사진 속 글자를 읽어서 견줬어요. 잘못 읽은 글자가 달라진 곳으로 나올 수 있으니, 저장하기 전에 원본과 맞춰 보세요' };
+}
+/** 사진뿐인 문서: 글자를 읽어 넣은 PDF 로 */
+export async function readPhoto(source, name, progress) {
   const read = await readable(source, (r, label) => progress(r, label ?? '사진 속 글자를 읽는 중'));
   if (!read) throw new Error('읽을 수 있는 글을 찾지 못했어요. 글자가 또렷하게 나온 사진이나 파일을 넣어 주세요');
-  return { paras: fromPages(await pagesOf(await openPdf(read, name), () => {})).map(closeUnits), scan: true, note: '사진 속 글자를 읽어서 견줬어요. 잘못 읽은 글자가 달라진 곳으로 나올 수 있으니, 저장하기 전에 원본과 맞춰 보세요' };
+  return openPdf(read, name);
 }
 async function pagesOf(source, progress) {
   const out = [];

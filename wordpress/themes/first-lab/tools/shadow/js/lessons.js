@@ -173,12 +173,12 @@ A | Hey, do you have a minute? | 저기, 잠깐 시간 돼요?
 B | Sure, what do you need? | 그럼요, 무슨 일이에요?
 A | I'm having trouble with this report. | 이 보고서가 잘 안 풀려서요.
 B | Let me see. Which part is it? | 어디 봐요. 어느 부분이에요?
-A | These numbers don't match last month's. | 이 숫자들이 지난달 것과 안 맞아요.
+A | These numbers are different from last month. | 이 숫자들이 지난달과 달라요.
 B | Oh, I think you're looking at the wrong file. | 아, 다른 파일을 보고 계신 것 같아요.
 A | Really? Can you send me the right one? | 정말요? 맞는 걸 보내 주실래요?
 B | I just sent it. Check your email. | 방금 보냈어요. 이메일 확인해 보세요.
 A | Thanks. You saved me a lot of time. | 고마워요. 덕분에 시간 많이 아꼈어요.
-B | Anytime. Let's get some coffee later. | 언제든지요. 이따 커피나 한잔해요.`),
+B | No problem. Let's get some coffee later. | 언제든지요. 이따 커피나 한잔해요.`),
   talk('interview', 2, '영어 면접 보기', `
 A | Tell me a little about yourself. | 자기소개를 간단히 해 주세요.
 B | I've been working in marketing for five years. | 저는 5년 동안 마케팅 일을 해 왔습니다.
