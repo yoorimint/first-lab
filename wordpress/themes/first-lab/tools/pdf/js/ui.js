@@ -141,7 +141,8 @@ export function showResult(files, { save = false } = {}) {
   $('doneText').setSelectionRange(0, 0);
   $('doneText').scrollTop = 0;
   $('done').querySelector('.pt-main').focus({ preventScroll: true }); // 자판만 쓰는 사람도 바로 저장
-  if (save) { saveFiles(results); saved(results); }
+  const choose = touch && file.pieces && isPhotos(file.pieces); // 휴대폰에서는 사진 묶음(zip)을 못 푸는 사람이 많아, 하나씩 받을지 보낼지 고르게 둠
+  if (save && !choose) { saveFiles(results); saved(results); }
 }
 
 /** 사진·영상·소리 하나를 만들었으면 저장하기 전에 보여 줌. 문서는 look(첫 쪽 그림)이 있으면 그것을 */
@@ -167,9 +168,10 @@ function saved(files) {
   on.saved();
   $('doneName').textContent = someNames(files);
   if (files[0].pieces) $('doneInfo').textContent = files[0].note;
+  else if (files.length > 1) $('doneInfo').textContent = `${files.length}개를 하나씩 저장했어요`;
   $('doneTitle').textContent = '저장했어요';
   $('donePlace').textContent = savedPlace();
-  $('doneSave').textContent = results[0].pieces ? saveWord(results[0]) : '다시 저장하기';
+  $('doneSave').textContent = results[0].pieces ? (files === results ? '묶음 다시 저장하기' : saveWord(results[0])) : '다시 저장하기';
   mainButton('doneClose'); // 저장 단추가 여전히 크면 저장이 안 된 줄 앎
 }
 

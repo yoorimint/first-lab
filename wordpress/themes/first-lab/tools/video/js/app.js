@@ -131,25 +131,6 @@ function tick() {
 /* ---------- 만들기 ---------- */
 const SAY = { shrink: '영상을 줄이는 중', cut: '자르는 중', gif: '움짤을 만드는 중', sound: '소리를 꺼내는 중' };
 
-/** 오래 걸리는 일을 화면이 꺼지지 않게 하고, 남은 시간과 그만두기를 보여 주며 함 */
-async function long(run) {
-  const label = SAY[job];
-  const awake = await navigator.wakeLock?.request('screen').catch(() => null);
-  let [stopped, cancel, began] = [false, () => {}, performance.now()];
-  let last = 0;
-  const onProgress = (ratio) => {
-    if (ratio < last) began = performance.now(); // 다시 만드는 중이면 시간도 새로 잼
-    last = ratio;
-    const passed = (performance.now() - began) / 1000;
-    progress(ratio, [`${label} ${Math.floor(ratio * 100)}%`, remaining(ratio, passed)].filter(Boolean).join('\n'));
-  };
-  try {
-    return await busy(label, async () => {
-      try { return await run({ onProgress, stopped: () => stopped, onCancel: (fn) => { cancel = fn; } }); } catch (e) { if (stopped) return null; throw e; }
-    }, { stop: () => { stopped = true; cancel(); } });
-  } finally { awake?.release().catch(() => {}); }
-}
-
 async function make() {
   document.activeElement?.blur?.();
   const { from, to } = picked();
@@ -165,7 +146,7 @@ async function make() {
     gif: async (w) => { const blob = await makeGif(movie, { ...part, ...v }, w); return blob && { name: name('움짤', 'gif'), blob }; },
     sound: async (w) => ({ name: name('소리', v.kind), ...(await takeSound(movie, { from, to, kind: v.kind }, w)) }),
   };
-  const made = await long(JOB[job]);
+  const made = await long(SAY[job], JOB[job]);
   if (!made) return;
   if (job === 'shrink' && made.blob.size >= movie.size) { toast('이미 충분히 작은 영상이라 더 줄지 않았어요. ‘더 작게’를 골라 보세요', false, 8000); return; }
   unsaved = true;

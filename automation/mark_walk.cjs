@@ -1,5 +1,6 @@
 // 사진 가리기 도구를 끝까지 눌러 봄: LC_ALL=C.UTF-8 node automation/mark_walk.cjs <주소> [화면 넣을 폴더] [얼굴 사진]
 // 사진 종류 × 그리는 것 × 색 × 굵기 × 모양을 모두 해 보고, 저장한 파일의 점을 세어 가려졌는지·나머지는 그대로인지 견줌
+const { download } = require('./download.cjs');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
@@ -75,7 +76,7 @@ function sideways(jpeg) {
     };
     const tap = async (x, y) => { const { y0, y1 } = await seen(); const [px, py] = await at(x, y0 + (y1 - y0) * y); await page.mouse.click(px, py); await page.waitForTimeout(80); return y0 + (y1 - y0) * y; };
     const save = async () => {
-      const [d] = await Promise.all([page.waitForEvent('download', { timeout: 60000 }), page.click('#save')]);
+      const d = await download(page, () => page.click('#save'));
       saves += 1;
       const file = path.join(dir, `받은-${saves}-${d.suggestedFilename()}`);
       await d.saveAs(file);

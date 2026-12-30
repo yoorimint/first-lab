@@ -40,7 +40,7 @@ if (who !== 'serve') {
     const watch = (page) => {
       me.page = page;
       page.on('filechooser', (chooser) => { me.chooser = chooser; me.news.push('파일 고르는 창이 떴음 → files 로 고르세요'); });
-      page.on('download', async (file) => { const to = `${me.dir}/${file.suggestedFilename()}`; me.news.push(`파일을 내려받음: ${to}`); await file.saveAs(to); });
+      page.on('download', async (file) => { const to = `${me.dir}/받은파일/${file.suggestedFilename()}`; me.news.push(`파일을 내려받음: ${to}`); await file.saveAs(to); });
       page.on('dialog', (dialog) => { me.news.push(`알림 창: ${dialog.message() || '이 페이지를 나갈까요?'} (확인을 누름)`); dialog.accept(); });
       page.on('pageerror', (error) => me.news.push(`(화면 뒤 오류: ${error.message})`));
     };
