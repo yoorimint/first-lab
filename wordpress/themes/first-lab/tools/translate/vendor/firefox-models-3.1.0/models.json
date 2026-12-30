@@ -1,0 +1,30 @@
+{
+  "en-ko": {
+    "pieces": 4,
+    "weight": 37483438,
+    "files": {
+      "model": 43849787,
+      "lex": 6449612,
+      "srcvocab": 791280,
+      "trgvocab": 815353
+    }
+  },
+  "ja-en": {
+    "pieces": 4,
+    "weight": 37309846,
+    "files": {
+      "model": 43977787,
+      "lex": 9348172,
+      "vocab": 1443222
+    }
+  },
+  "zh-en": {
+    "pieces": 4,
+    "weight": 37506899,
+    "files": {
+      "model": 43977787,
+      "lex": 9219192,
+      "vocab": 1359697
+    }
+  }
+}

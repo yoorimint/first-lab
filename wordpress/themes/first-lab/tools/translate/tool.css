@@ -1,0 +1,41 @@
+/* 문서 번역 도구. 나머지 모양은 PDF 도구의 tool.css 를 같이 씀 (pages.json 의 uses) */
+.tl .pt-quick{grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));min-height:0;max-width:820px}
+.tl .pt-quick span{font-size:16px}
+.pt .tl-note{margin:12px 0 0;font-size:16px}
+.pt .tl-note button{min-height:44px;margin-left:6px}
+.tl-desk{max-width:820px;margin:0 auto;padding:18px max(14px,4vw) 28px}
+.pt .tl-title{margin:0 0 6px;font-size:21px;font-weight:700;line-height:1.35;overflow-wrap:anywhere;scroll-margin:90px}
+.pt .tl-info{margin:0 0 12px;font-size:16px;color:var(--soft)}
+.pt .tl-tip{margin:14px 0 12px;font-size:16px;color:var(--soft)}
+.tl-tongue{display:inline-flex;align-items:center;gap:10px;font-size:16px}
+.pt .tl-tongue select{width:auto;min-width:120px;margin:0}
+.pt.tl #pasteText{display:block;width:100%;font-size:17px;line-height:1.6;resize:vertical}
+.tl-making{display:flex;gap:12px;align-items:center;margin-top:16px}
+.tl-making progress{flex:1}
+.tl-making button{flex:none}
+.tl-tools{display:flex;gap:10px;margin-bottom:12px}
+.pt .tl-tools input{flex:1;min-width:0;min-height:48px;margin:0;padding:8px 12px;border:1px solid #9aa1af;border-radius:3px;font:inherit;font-size:16px}
+.tl-tools button{flex:none}
+.pt .tl-list{list-style:none;margin:0;padding:0;border-top:1px solid var(--line)}
+.pt .tl-list li{margin:0;padding:12px 0 10px;border-bottom:1px solid var(--line)}
+.pt .tl-list .tl-place{margin:0 0 2px;font-size:14px;color:var(--soft)}
+.pt .tl-list .tl-from{margin:0 0 2px;font-size:15px;line-height:1.55;color:#5b6270;overflow-wrap:anywhere}
+.pt .tl-list .tl-to{margin:0 -6px;padding:6px;min-height:44px;font-size:17.5px;line-height:1.6;border-radius:4px;overflow-wrap:anywhere;cursor:text}
+.pt .tl-list .tl-to:hover{background:#f2f4f8}
+.pt .tl-list .tl-to:focus{outline:3px solid var(--blue);background:#fff}
+.pt .tl-list .tl-to:empty::before{content:"비워 두면 원문 그대로 저장돼요";color:var(--soft)}
+.pt .tl-list mark{background:#ffe58a;color:inherit}
+.tl #more{width:100%;margin-top:14px}
+.tl #look{width:100%;margin-bottom:12px}
+.pt.tl #sheet{width:min(94vw,900px)}
+.tl-sheet{max-height:68vh;margin-top:12px;overflow:auto;border:1px solid var(--line)}
+.tl-sheet canvas{display:block;width:100%;height:auto}
+.tl-turn span{min-width:72px;text-align:center;font-size:16px}
+.tl-turn .pt-main{margin-left:auto}
+.tl-list.is-pasted li{display:flex;flex-direction:column}
+.tl-list.is-pasted .tl-from{order:1;margin:8px 0 0}
+.tl .tl-hand{position:fixed;top:0;left:0;width:1px;height:1px;padding:0;opacity:0}
+@media (max-width:480px){
+  .tl-tools{flex-direction:column}
+  .tl .pt-bar button{padding-inline:12px}
+}
