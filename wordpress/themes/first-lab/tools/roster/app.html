@@ -2,7 +2,7 @@
   <section id="start" class="pt-start" aria-label="근무 방식 고르기">
     <div class="pt-hello">
       <p class="pt-ask" id="askJob">어떤 근무표를 짤까요?</p>
-      <button type="button" id="goOn" class="pt-main rs-on" hidden>하던 근무표 이어서 하기</button>
+      <div class="rs-olds" id="olds" role="group" aria-label="하던 표"></div>
       <div class="rs-kinds" id="kinds" role="group" aria-label="근무 방식"></div>
       <div class="rs-more"><button type="button" id="openOld">쓰던 근무표 엑셀 넣기</button><button type="button" id="example">예시로 먼저 보기</button></div>
       <input type="file" id="file" accept=".xlsx,.xls,.xlsm,.csv" hidden>

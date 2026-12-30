@@ -9,10 +9,11 @@ const shift = (code, name, start, end, hue) => ({ code, name, start, end, hue })
 export const KINDS = {
   three: { name: '3교대', note: '병동·생산', shifts: [shift('D', '데이', '07:00', '15:00', 0), shift('E', '이브닝', '15:00', '23:00', 1), shift('N', '나이트', '23:00', '07:00', 2)], need: { D: [3, 2], E: [2, 2], N: [2, 2] }, rules: { run: 5, nights: 3, rest: 2, fill: 'D' }, sample: 13 },
   two: { name: '2교대', note: '주간·야간', shifts: [shift('주', '주간', '08:00', '20:00', 0), shift('야', '야간', '20:00', '08:00', 2)], need: { 주: [2, 2], 야: [2, 2] }, rules: { run: 4, nights: 2, rest: 1, fill: '' }, sample: 8 },
-  crew: { name: '조별 교대', note: '4조 3교대 · 4조 2교대', hasCycle: true, sample: 8 },
-  shop: { name: '매장', note: '오픈·마감', shifts: [shift('오', '오픈', '09:00', '15:00', 0), shift('마', '마감', '15:00', '22:00', 1)], need: { 오: [1, 2], 마: [1, 2] }, rules: { run: 5, nights: 0, rest: 0, fill: '' }, sample: 5 },
+  crew: { name: '조별 교대', note: '4조 3교대 · 3조 2교대', hasCycle: true, sample: 8 },
+  shop: { name: '매장', note: '카페·편의점', way: '오픈·마감 두 번', other: 'day',  shifts: [shift('오', '오픈', '09:00', '15:00', 0), shift('마', '마감', '15:00', '22:00', 1)], need: { 오: [1, 2], 마: [1, 2] }, rules: { run: 5, nights: 0, rest: 0, fill: '' }, sample: 5 },
+  day: { name: '매장', way: '아침·오후·밤 세 번', isPart: true, shifts: [shift('아', '아침', '07:00', '15:00', 0), shift('오', '오후', '15:00', '23:00', 1), shift('밤', '밤', '23:00', '07:00', 2)], need: { 아: [1, 1], 오: [1, 1], 밤: [1, 1] }, rules: { run: 5, nights: 5, rest: 1, fill: '' }, sample: 6 },
   guard: { name: '경비', note: '24시간 격일', hasCycle: true, shifts: [shift('당', '당번', '07:00', '07:00', 2)], need: { 당: [1, 1] }, rules: { run: 1, nights: 1, rest: 1, fill: '', isDuty: true }, sample: 6 },
-  duty: { name: '당직', note: '하루 한 명', shifts: [shift('당', '당직', '18:00', '09:00', 2)], need: { 당: [1, 1] }, rules: { run: 1, nights: 1, rest: 1, fill: '', isDuty: true }, sample: 6 },
+  duty: { name: '당직', note: '하루 한 명', shifts: [shift('당', '당직', '18:00', '09:00', 2)], need: { 당: [1, 1] }, rules: { run: 1, nights: 1, rest: 1, fill: '', isDuty: true, isBlank: true }, sample: 6 }, // isBlank: 낮에는 출근하므로 안 서는 날을 '휴'로 적지 않음
 };
 
 const minutes = (text) => { const [h, m] = text.split(':').map(Number); return h * 60 + (m || 0); };
@@ -42,10 +43,13 @@ export function countRow(row, { shifts }, days) {
   });
   return out;
 }
-/** 표 오른쪽에 세는 것: 근무마다, 모두 더한 것, 쉰 날 */
+/** 표 오른쪽에 세는 것: 근무마다, 모두 더한 것, 쉰 날 (당직표는 쉰 날 대신 빨간 날에 선 수) */
 export const TOTAL = '계';
-export const sumsOf = (shifts) => [...shifts.map(({ code }) => code), ...(shifts.length > 1 ? [TOTAL] : []), OFF];
-export const sumIn = (count, label) => (label === OFF ? count.off : label === TOTAL ? Object.values(count.by).reduce((a, b) => a + b, 0) : count.by[label]);
+export const ON_RED = '빨간날';
+export const sumsOf = ({ shifts, rules }) => [...shifts.map(({ code }) => code), ...(shifts.length > 1 ? [TOTAL] : []), rules.isBlank ? ON_RED : OFF];
+/** 종이와 엑셀에 적는 말 */
+export const printed = (value, { rules }) => (rules.isBlank && value === OFF ? '' : value);
+export const sumIn = (count, label) => (label === ON_RED ? count.red : label === OFF ? count.off : label === TOTAL ? Object.values(count.by).reduce((a, b) => a + b, 0) : count.by[label]);
 /** 날마다 그 근무에 있는 사람 수 */
 export const countDay = (rows, d, code) => rows.reduce((n, row) => n + (row[d] === code ? 1 : 0), 0);
 
@@ -63,7 +67,7 @@ export function check(plan, rows, days) {
     const isFull = rows.every((row) => row[d]);
     for (const { code, name } of shifts) {
       const [has, need] = [countDay(rows, d, code), needOf(plan, day, code)];
-      if (isFull && has < need) say('short', true, d, `${day.day}일 ${name} ${need - has}명 모자람`);
+      if (isFull && has < need) out.push({ kind: 'short', bad: true, d, p: -1, code, text: `${day.day}일 ${name} ${need - has}명 모자람` });
       if (plan.rules.chief && need && has && !rows.some((row, p) => row[d] === code && people[p].chief)) say('chief', true, d, `${day.day}일 ${name}에 책임자가 없음`);
     }
   });
@@ -99,4 +103,15 @@ export function check(plan, rows, days) {
     }
   });
   return out.sort((a, b) => b.bad - a.bad || a.d - b.d);
+}
+
+/** 빈자리를 메울 만한 사람: 그날 쉬고 그 근무를 할 수 있는 사람 → [{ p, name, news 새로 깨지는 규칙, works 이 달 근무 수 }]. 탈이 적은 사람부터 */
+export function helpers(plan, rows, days, locks, d, code) {
+  const before = new Set(check(plan, rows, days).map(({ text }) => text));
+  return plan.people.flatMap((person, p) => {
+    if (rows[p][d] !== OFF || locks[p][d] || !canOf(person, plan.shifts).includes(code)) return [];
+    const next = rows.map((row, i) => (i === p ? row.map((value, day) => (day === d ? code : value)) : row));
+    const news = check(plan, next, days).filter(({ text, kind, p: who }) => who === p && kind !== 'off' && !before.has(text)).map(({ text }) => text.replace(`${person.name}: `, ''));
+    return [{ p, name: person.name, news, works: Object.values(countRow(rows[p], plan, days).by).reduce((a, b) => a + b, 0) }];
+  }).sort((a, b) => a.news.length - b.news.length || a.works - b.works);
 }

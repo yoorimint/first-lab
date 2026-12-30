@@ -1,6 +1,7 @@
-// 근무표 도구를 실제 브라우저로 모두 눌러 봄: LC_ALL=C.UTF-8 node automation/roster_walk.cjs <주소> <쓰던 근무표 폴더> <결과 폴더> [kinds|open|edit|cycle|save 가운데 하나만]
-// kinds: 방식 4 × 사람 수 × 달, open: 쓰던 근무표 읽어 다음 달 짜기, cycle: 조별로 돌아가는 차례 모두 × 두 달, edit: 칸·날짜·사람·규칙·근무를 모두 바꿔 봄, save: 방식 4 × 저장 5 × 휴대폰·컴퓨터
+// 근무표 도구를 실제 브라우저로 모두 눌러 봄: LC_ALL=C.UTF-8 node automation/roster_walk.cjs <주소> <쓰던 근무표 폴더> <결과 폴더> [kinds|open|edit|cycle|back|more|save 가운데 하나만]
+// kinds: 방식 4 × 사람 수 × 달, open: 쓰던 근무표 읽어 다음 달 짜기, back: 저장한 엑셀 다시 넣기, more: 남는 사람·빈자리·당직표, cycle: 조별로 돌아가는 차례 모두 × 두 달, edit: 칸·날짜·사람·규칙·근무를 모두 바꿔 봄, save: 방식 4 × 저장 5 × 휴대폰·컴퓨터
 const { chromium, devices } = require('playwright');
+const { execFileSync } = require('node:child_process');
 const { mkdirSync, readdirSync, statSync } = require('node:fs');
 const path = require('node:path');
 
@@ -34,11 +35,12 @@ const ask = async (page, values) => { // 창을 채우고 단추를 누름. 값:
   await page.waitForTimeout(150);
 };
 const make = async (page, id = '#go') => { await page.click(id); await page.waitForTimeout(120); await page.waitForFunction(() => !document.querySelector('#busy').open, null, { timeout: 120000 }); await page.waitForTimeout(100); };
-const start = async (page, kind, n) => { await page.locator('#kinds button', { hasText: new RegExp(`^${KINDS[kind]}`) }).click(); await ask(page, { 이름: Array.from({ length: n }, (_, i) => `직원${i + 1}`).join('\n') }); };
+const start = async (page, kind, n) => { // 매장은 하루 두 번
+  await page.locator('#kinds button', { hasText: new RegExp(`^${KINDS[kind]}`) }).click(); await ask(page, { 이름: Array.from({ length: n }, (_, i) => `직원${i + 1}`).join('\n') }); };
 const cell = (page, p, d) => page.locator(`#grid td[data-p="${p}"][data-d="${d}"] button`);
 const brush = (page, name) => page.locator('#brushes button', { hasText: new RegExp(`^${name}$`) }).click();
 const KINDS = ['3교대', '2교대', '매장', '당직'];
-const isFull = ({ rows }) => rows.every((row) => row.every(Boolean));
+const isFull = ({ rows, go }) => rows.every((row) => row.every(Boolean)) || (go === '저장하기' && rows.flat().every((value) => ['', '당', '휴', '연차'].includes(value))); // 당직표는 안 서는 날을 비움
 
 const PARTS = {
   async kinds(browser) {
@@ -63,7 +65,7 @@ const PARTS = {
       await page.setInputFiles('#file', path.join(from, file));
       await page.waitForFunction(() => document.querySelector('#ask').open || !document.querySelector('#why').hidden, null, { timeout: 60000 });
       if (/주소록/.test(file)) { check(`${file}: 근무표가 아니라고 알려 줌`, /못 찾았/.test(await page.textContent('#why'))); await close(); break; }
-      const guess = await page.inputValue('#ask input[type=text]');
+      const guess = await page.locator('#ask input[type=text]').count() ? await page.inputValue('#ask input[type=text]') : '저장한 것';
       await page.check(`#ask input[value=${how}]`);
       await ask(page, {});
       const got = await read(page);
@@ -98,7 +100,7 @@ const PARTS = {
       await brush(page, '맞바꾸기'); await cell(page, a, 20).click(); await cell(page, b, 20).click();
       let next = await read(page);
       say('맞바꾸기', next.rows[a][20] === 'N' && next.rows[b][20] === 'D' && next.fixed === now.fixed + 2, next);
-      if (next.bads.length) { await page.locator('#bads button').first().click(); say('살펴볼 곳을 누르면 그 칸으로', await page.evaluate(() => document.activeElement.closest('#grid') !== null)); }
+      if (next.bads.length) { await page.locator('#bads li button').first().click(); if (await page.locator('#ask[open]').count()) await page.click('#askCancel'); else say('살펴볼 곳을 누르면 그 칸으로', await page.evaluate(() => document.activeElement.closest('#grid') !== null)); }
       await page.click('#undo'); next = await read(page);
       say('되돌리기', JSON.stringify(next.rows) === JSON.stringify(now.rows), next);
       await make(page, '#again'); const other = await read(page);
@@ -124,7 +126,7 @@ const PARTS = {
       const more = await read(page);
       say('사람 바꾸면 남은 사람 표는 그대로', more.names.length === 15 && JSON.stringify(more.rows.slice(0, 13)) === JSON.stringify(next.rows.slice(0, 13)) && !more.rows[14].some(Boolean) && more.go === '자동으로 짜기', more);
       await make(page); const made = await read(page);
-      await page.reload(); await page.waitForSelector('.pt.is-ready'); await page.click('#goOn');
+      await page.reload(); await page.waitForSelector('.pt.is-ready'); await page.locator('#olds button').first().click();
       const again = await read(page);
       say('새로 열어도 이어짐', JSON.stringify(again.rows) === JSON.stringify(made.rows) && again.names.length === 15, again);
       await page.click('#after'); await make(page); const feb = await read(page);
@@ -154,7 +156,7 @@ const PARTS = {
     }
     const { page, close } = await open(browser);
     await start(page, 1, 12);
-    await page.click('#setRules'); await page.selectOption('#ask select', { index: 1 }); await ask(page, { '1일에 1조는': 3 });
+    await page.click('#setRules'); await page.selectOption('#ask select[name=cycle]', { index: 1 }); await page.selectOption('#ask select[name=step0]', '2'); await ask(page, {});
     await make(page); let now = await read(page);
     check('짜던 2교대에서 차례를 켬', now.rows[0].slice(0, 4).join('') === '야야휴휴' && !now.bads.length, now);
     await page.locator('#grid tbody th button').first().click(); await page.locator('#ask select').selectOption('2'); await ask(page, {});
@@ -163,6 +165,60 @@ const PARTS = {
     await page.click('#setRules'); await page.selectOption('#ask select', { index: 0 }); await ask(page, {});
     await make(page, '#again'); now = await read(page);
     check('차례를 끄면 다시 고르게 짬', isFull(now) && !now.names.some((name) => /조$/.test(name)), now);
+    await close();
+  },
+  async back(browser) { // 저장한 엑셀을 다시 넣으면 규칙·신청·조가 그대로 (2026-12-31 방문자: 신청한 날에 나이트가 들어감)
+    for (const [kind, n] of [[0, 12], [1, 8], [2, 5], [3, 6]]) {
+      const { page, close } = await open(browser);
+      await start(page, kind, n);
+      await brush(page, '쉬는 날'); await cell(page, 0, 4).click(); await cell(page, 0, 5).click();
+      if (kind < 2) { await page.click('#setRules'); await ask(page, { '이어서 일하는 날': 4 }); }
+      await make(page);
+      const was = await read(page);
+      await page.click('#go'); await page.check('#ask input[value=xlsx]');
+      const got = page.waitForEvent('download'); await page.click('#askGo');
+      const to = path.join(dir, `다시_${KINDS[kind]}.xlsx`); await (await got).saveAs(to);
+      await page.waitForSelector('#done.is-saved[open]'); await page.click('#doneClose'); await page.click('#home');
+      const edited = path.join(dir, `고침_${KINDS[kind]}.xlsx`); // 엑셀에서 한 칸을 고쳐 다시 저장한 것
+      execFileSync('/usr/bin/python3', ['-c', 'import openpyxl,sys; b=openpyxl.load_workbook(sys.argv[1]); b.worksheets[0]["H4"]="연차"; b.save(sys.argv[2])', to, edited], { stdio: 'ignore' });
+      for (const [name, file] of [['그대로', to], ['엑셀에서 고친 것', edited]]) {
+        await page.setInputFiles('#file', file); await page.waitForSelector('#ask[open]');
+        check(`${KINDS[kind]} ${name}: 몇 월인지 안 물음`, !await page.locator('#ask input[type=text]').count());
+        await page.check('#ask input[value=fix]'); await ask(page, {});
+        const now = await read(page);
+        if (name === '그대로') check(`${KINDS[kind]} ${name}: 표·신청·필요한 수가 같음`, JSON.stringify([now.rows, now.fixed, now.need, now.bads, now.lack]) === JSON.stringify([was.rows, was.fixed, was.need, was.bads, was.lack]), [was, now]);
+        else check(`${KINDS[kind]} ${name}: 고친 칸만 바뀌고 손댄 칸이 됨`, now.rows[0][6] === '연차' && now.fixed === was.fixed + 1, now);
+        await make(page, '#again');
+        const next = await read(page);
+        check(`${KINDS[kind]} ${name}: 다시 짜도 신청은 그대로`, next.rows[0][4] === '휴' && next.rows[0][5] === '휴', next);
+        await page.click('#home');
+      }
+      check(`${KINDS[kind]}: 하던 표가 덮이지 않고 따로 남음`, await page.locator('#olds button').count() === 3);
+      await close();
+    }
+  },
+  async more(browser) { // 매장 하루 세 번, 남는 사람, 빈자리 메우기, 당직표
+    const { page, close } = await open(browser, PHONE);
+    await page.locator('#kinds button', { hasText: '매장' }).click(); await page.check('#ask input[value=day]');
+    await ask(page, { 이름: '가\n나\n다\n라\n마\n바' });
+    for (const i of [0, 1]) { await page.locator('#grid tbody th button').nth(i).click(); await ask(page, { '밤 할 수 있음': false }); }
+    await make(page); let now = await read(page);
+    check('편의점: 하루 세 번 한 명씩, 밤 못 하는 두 사람은 밤이 없음', isFull(now) && !now.bads.length && now.rows[0].every((_, d) => ['아', '오', '밤'].every((code) => now.rows.filter((row) => row[d] === code).length === 1)) && ![...now.rows[0], ...now.rows[1]].includes('밤'), now);
+    await page.click('#home'); await page.locator('#kinds button', { hasText: '3교대' }).first().click(); await ask(page, { 이름: Array.from({ length: 13 }, (_, i) => `직원${i}`).join('\n') });
+    await make(page); now = await read(page);
+    check('남는 사람을 더 세우면 알려 줌', /필요한 수보다 \d+번 더/.test(now.sum), now.sum);
+    await page.click('#bads p button'); await page.waitForTimeout(300); await page.waitForFunction(() => !document.querySelector('#busy').open, null, { timeout: 60000 }); now = await read(page);
+    check('단추로 딱 맞춤', isFull(now) && !/더 넣었/.test(now.sum) && now.rows[0].every((_, d) => now.rows.filter((row) => row[d] === 'D').length <= 3), now);
+    await page.click('#home'); await page.locator('#kinds button', { hasText: '조별' }).click(); await page.selectOption('#ask select[name=cycle]', { index: 3 }); await ask(page, { 이름: '가\n나\n다\n라\n마\n바\n사\n아' });
+    await brush(page, '연차'); await cell(page, 0, 0).click(); await make(page); now = await read(page);
+    check('조별: 연차로 빈자리', now.bads.length === 1, now.bads);
+    await page.locator('#bads li button').first().click(); check('대신 설 사람을 보여 줌', await page.locator('#ask input[type=radio]').count() >= 2); await ask(page, {});
+    check('골라 넣으면 채워짐', !(await read(page)).bads.some((text) => /모자람/.test(text)));
+    await page.click('#home'); await page.locator('#kinds button', { hasText: '당직' }).click(); await ask(page, { 이름: '가\n나\n다\n라\n마' });
+    await page.locator('#grid tbody th button').first().click(); await ask(page, { '늘 쉬는 요일': '토, 일', '공휴일에도 늘 쉼': true });
+    check('늘 쉬는 날이 짜기 전에도 보임', (await read(page)).rows[0].filter((v) => v === '휴').length > 8);
+    await make(page); now = await read(page);
+    check('당직표: 안 서는 날은 비움', now.rows.flat().filter((v) => v === '당').length === now.rows[0].length && !now.rows.slice(1).flat().includes('휴') && /빨간 날 근무/.test(now.sum), now);
     await close();
   },
   async save(browser) {

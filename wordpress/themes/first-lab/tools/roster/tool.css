@@ -2,7 +2,9 @@
 .rs-kinds{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;max-width:900px}
 .pt .rs-kinds button{display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:68px;padding:8px 10px;border:0;border-radius:6px;background:#fff;color:var(--ink);font-size:18px;font-weight:700;line-height:1.3}
 .rs-kinds small{display:block;color:var(--soft);font-size:15px;font-weight:400}
-.pt .rs-on{min-height:58px;margin:0 0 14px;padding:0 24px;font-size:19px}
+.rs-olds{display:flex;flex-wrap:wrap;gap:10px}
+.pt .rs-olds button{min-height:50px;margin:0 0 14px;padding:6px 20px;border:0;border-radius:6px;background:#fff;color:var(--ink);font-size:18px;font-weight:700}
+.pt .rs-olds .pt-main{background:var(--red,#c4261d);color:#fff}
 .rs-more{display:flex;flex-wrap:wrap;gap:10px;margin-top:14px}
 .pt .rs-more button{min-height:48px;padding:0 18px;border:2px solid #fff;border-radius:6px;background:transparent;color:#fff;font-size:17px;font-weight:700}
 .pt .rs #why{margin:14px 0 0}
@@ -53,6 +55,7 @@
 .pt .rs-bad h2{margin:0 0 8px;font-size:19px;line-height:1.35}
 .pt .rs-bad ul{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:6px;margin:0;padding:0;list-style:none}
 .pt .rs-bad li{margin:0;padding:0}
+.pt .rs-bad p button{display:inline-block;width:auto;margin:4px 0}
 .pt .rs-bad button{width:100%;min-height:44px;padding:8px 12px;border:1px solid var(--line);border-radius:6px;background:#fff;color:var(--ink);font-size:16px;font-weight:400;line-height:1.4;text-align:left}
 .pt .rs-top [hidden],.pt .rs-bad [hidden]{display:none}
 @media (max-width:900px){.rs-set{grid-template-columns:1fr 1fr}}

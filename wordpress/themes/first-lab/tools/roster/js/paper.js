@@ -1,7 +1,7 @@
 // 근무표 → 가로 A4 (PDF·그림), 사람마다 한 달 달력. 그릴 것 목록만 만들고 그리기는 chat/js/paper.js
 import { WEEK } from './days.js';
 import { BLUE, hueOf, RED } from './look.js';
-import { countDay, countRow, needOf, OFF, sumIn, sumsOf } from './rules.js';
+import { countDay, countRow, needOf, OFF, printed, sumIn, sumsOf } from './rules.js';
 
 export const WIDE = { width: 842, height: 595 };
 export const CARD = { width: 360, height: 420 };
@@ -21,9 +21,9 @@ const dayColor = ({ week, holiday, isRed }) => (holiday || week === 0 ? RED : we
 /** 그림으로 저장할 때: 그린 데까지만 남긴 크기 */
 export const trim = (ops) => ({ width: WIDE.width, height: Math.ceil(Math.max(...ops.map(({ y, h = 0 }) => y + h))) + SIDE - 6 });
 /** 한 달 표 → 쪽들. 사람이 많으면 쪽을 나눔. isWall: 벽에 붙이는 종이라 줄과 글씨를 키워 한 장을 채움 */
-export function tablePages({ title, plan, rows, days }, measure, { isWall = false } = {}) {
+export function tablePages({ title, plan, rows, days, names = plan.people.map(({ name }) => name) }, measure, { isWall = false } = {}) {
   const { shifts, people } = plan;
-  const counts = sumsOf(shifts);
+  const counts = sumsOf(plan);
   const [name, sum] = [62, 19];
   const cell = (WIDE.width - SIDE * 2 - name - sum * counts.length) / days.length;
   const [top, head] = [58, 30];
@@ -44,12 +44,12 @@ export function tablePages({ title, plan, rows, days }, measure, { isWall = fals
       ops.push(words(measure, String(day.day), x, top + 2, cell, 14, { size: 12, bold: true, color: dayColor(day) }), words(measure, WEEK[day.week], x, top + 15, cell, 12, { size: 9.5, color: dayColor(day) }));
     });
     counts.forEach((code, i) => box(SIDE + name + days.length * cell + i * sum, top, sum, head, '#eef1f7', code, { size: 9, bold: true }));
-    people.slice(from, from + per).forEach((person, i) => {
+    people.slice(from, from + per).forEach((_, i) => {
       const y = top + head + i * tall;
       const row = rows[from + i];
       const count = countRow(row, plan, days);
-      box(SIDE, y, name, tall, '#fff', person.name, { size: Math.min(15, size), bold: true });
-      row.forEach((value, d) => { const { back, text } = hueOf(value, shifts, OFF); box(SIDE + name + d * cell, y, cell, tall, value === OFF && days[d].isRed ? '#fdf6f5' : back, value, { size, bold: value !== OFF, color: text }); });
+      box(SIDE, y, name, tall, '#fff', names[from + i], { size: Math.min(15, size), bold: true });
+      row.forEach((value, d) => { const { back, text } = hueOf(value, shifts, OFF); box(SIDE + name + d * cell, y, cell, tall, value === OFF && days[d].isRed ? '#fdf6f5' : back, printed(value, plan), { size, bold: value !== OFF, color: text }); });
       counts.forEach((code, c) => box(SIDE + name + days.length * cell + c * sum, y, sum, tall, '#fff', String(sumIn(count, code)), { size: Math.min(13, size) }));
     });
     const under = top + head + Math.min(per, people.length - from) * tall + 6;
@@ -58,6 +58,9 @@ export function tablePages({ title, plan, rows, days }, measure, { isWall = fals
       ops.push(words(measure, `${one.name} ${one.start}~${one.end}`, SIDE, y, name, 13, { size: 8, left: true }));
       days.forEach((day, d) => { const n = countDay(rows, d, one.code); ops.push(words(measure, String(n), SIDE + name + d * cell, y, cell, 13, { size: 9.5, bold: n < needOf(plan, day, one.code), color: n < needOf(plan, day, one.code) ? RED : '#5b6170' })); });
     });
+    const end = SIDE + name + days.length * cell + counts.length * sum;
+    const tallest = Math.min(per, people.length - from) * tall;
+    ops.push(rect(end, top, 0.5, head + tallest, LINE), rect(SIDE, top + head + tallest, end - SIDE + 0.5, 0.5, LINE)); // 오른쪽과 아래 끝 줄
     pages.push(ops);
   }
   return pages;
@@ -75,10 +78,10 @@ export function cardOf({ month, name, plan, row, days }, measure) {
     const [x, y] = [12 + (n % 7) * w, 92 + Math.floor(n / 7) * h];
     const value = row[d];
     const { back, text } = hueOf(value, plan.shifts, OFF);
-    ops.push(rect(x + 1, y + 1, w - 2, h - 2, value === OFF ? '#f4f5f8' : back), words(measure, String(day.day), x + 5, y + 3, 16, 13, { size: 9.5, color: value === OFF || !value ? dayColor(day) : text, left: true }), ...(value ? [words(measure, value, x + 2, y + 13, w - 4, h - 16, { size: 19, bold: value !== OFF, color: text })] : []));
+    ops.push(rect(x + 1, y + 1, w - 2, h - 2, value === OFF ? '#f4f5f8' : back), words(measure, String(day.day), x + 5, y + 3, 16, 13, { size: 9.5, color: value === OFF || !value ? dayColor(day) : text, left: true }), ...(printed(value, plan) ? [words(measure, value, x + 2, y + 13, w - 4, h - 16, { size: 19, bold: value !== OFF, color: text })] : []));
   });
   const { by, off } = countRow(row, plan, days);
-  ops.push(words(measure, [...plan.shifts.filter(({ code }) => by[code]).map((one) => `${one.name} ${by[one.code]}번`), `쉬는 날 ${off}일`].join('  ·  '), 12, 382, CARD.width - 24, 16, { size: 12, bold: true }));
+  ops.push(words(measure, [...plan.shifts.filter(({ code }) => by[code]).map((one) => `${one.name} ${by[one.code]}번`), ...(plan.rules.isBlank ? [] : [`쉬는 날 ${off}일`])].join('  ·  '), 12, 382, CARD.width - 24, 16, { size: 12, bold: true }));
   ops.push(words(measure, plan.shifts.filter(({ code }) => by[code]).map((one) => `${one.code} ${one.start}~${one.end}`).join('   '), 12, 398, CARD.width - 24, 14, { size: 10, color: '#5b6170' }));
   return ops;
 }

@@ -4,7 +4,7 @@ import test from 'node:test';
 
 const T = '../wordpress/themes/first-lab/tools/roster/js';
 const { holidays, monthDays, moveMonth } = await import(`${T}/days.js`);
-const { canFollow, check, countDay, countRow, isNight, KINDS, lengthOf, needOf, OFF, offGoal } = await import(`${T}/rules.js`);
+const { canFollow, check, countDay, countRow, helpers, isNight, KINDS, lengthOf, needOf, OFF, offGoal } = await import(`${T}/rules.js`);
 const { solve, solveWell, supply } = await import(`${T}/solve.js`);
 const { readNames, readRoster, readShift, readShifts, valueOf } = await import(`${T}/read.js`);
 const { toIcs, toXlsx } = await import(`${T}/write.js`);
@@ -13,6 +13,21 @@ const { cardOf, tablePages, trim, WIDE } = await import(`${T}/paper.js`);
 
 const planOf = (kind, n, more = {}) => ({ ...structuredClone(KINDS[kind]), people: Array.from({ length: n }, (_, i) => ({ name: `사람${i + 1}` })), ...more });
 const blank = (plan, days) => plan.people.map(() => days.map(() => ''));
+const { inflateRawSync } = await import('node:zlib');
+/** 압축을 풀어 봄 → { entries: { 이름: 글 } } */
+async function unzipped(bytes) {
+  const buf = Buffer.from(bytes);
+  const entries = {};
+  let at = buf.readUInt32LE(buf.lastIndexOf('PK\x05\x06', undefined, 'latin1') + 16);
+  while (buf.readUInt32LE(at) === 0x02014b50) {
+    const [method, size, n, more, note, from] = [buf.readUInt16LE(at + 10), buf.readUInt32LE(at + 20), buf.readUInt16LE(at + 28), buf.readUInt16LE(at + 30), buf.readUInt16LE(at + 32), buf.readUInt32LE(at + 42)];
+    const start = from + 30 + buf.readUInt16LE(from + 26) + buf.readUInt16LE(from + 28);
+    const data = buf.subarray(start, start + size);
+    entries[buf.toString('utf8', at + 46, at + 46 + n)] = (method ? inflateRawSync(data) : data).toString('utf8');
+    at += 46 + n + more + note;
+  }
+  return { entries };
+}
 const [D, E, N] = KINDS.three.shifts;
 
 test('공휴일: 음력 명절, 대체공휴일, 노동절·제헌절', () => {
@@ -136,6 +151,23 @@ test('조별 차례에서도 정해 둔 칸은 그대로', () => {
   const rows = rowsBy(plan, days, fixed);
   assert.deepEqual([rows[0].slice(0, 5).join(''), rows[1].slice(0, 5).join('')], ['연차야휴휴주', '야야휴휴주']);
 });
+test('빈자리를 메울 사람: 그날 쉬고 탈이 적은 사람부터', () => {
+  const days = monthDays(2027, 1);
+  const plan = planOf('two', 6, { cycle: { text: '주주야야휴휴', crews: 3, first: { key: '2027-01-01', step: 0 } }, need: { 주: [2, 2], 야: [2, 2] } });
+  plan.rules = { ...plan.rules, ...rulesBy(readCycle('주주야야휴휴', plan.shifts), plan.shifts) };
+  const fixed = blank(plan, days);
+  fixed[0][6] = '연차';
+  const rows = rowsBy(plan, days, fixed);
+  const locks = rows.map((row) => row.map(() => false));
+  const [short] = check(plan, rows, days);
+  assert.deepEqual([short.kind, short.d, short.code], ['short', 6, '주']);
+  const list = helpers(plan, rows, days, locks, 6, '주');
+  assert.ok(list.length === 2 && list.every(({ p, news }) => rows[p][6] === OFF && Array.isArray(news)), JSON.stringify(list));
+  rows[list[0].p][6] = '주';
+  assert.ok(!check(plan, rows, days).some(({ kind }) => kind === 'short'));
+  locks[list[1].p][6] = true;
+  assert.equal(helpers(plan, rows, days, locks, 6, '주').length, 0, '쉬겠다고 신청한 사람은 안 나옴');
+});
 test('사람이 모자라면 짜기 전에 앎, 그래도 표는 나옴', () => {
   const days = monthDays(2027, 3);
   const plan = planOf('three', 6);
@@ -167,11 +199,25 @@ test('엑셀과 달력 파일', async () => {
   const plan = planOf('three', 13);
   plan.people[0].name = '김<민지>';
   const { rows } = solve(plan, days, blank(plan, days), { rounds: 100000 });
-  const bytes = new Uint8Array(await (new Blob([await toXlsx({ title: '2027년 2월 근무표', plan, rows, days })])).arrayBuffer());
+  const bytes = new Uint8Array(await (new Blob([await toXlsx({ title: '2027년 2월 근무표', plan, rows, days, kept: `{"긴 글":"${'가'.repeat(70000)}"}` })])).arrayBuffer());
   assert.deepEqual([...bytes.slice(0, 2)], [0x50, 0x4b]);
+  const { entries } = await unzipped(bytes);
+  assert.match(entries['xl/workbook.xml'], /name="근무표 설정"[^>]*state="veryHidden"/);
+  assert.ok(entries['xl/worksheets/sheet1.xml'].includes('김&lt;민지&gt;'));
+  const kept = [...entries['xl/worksheets/sheet2.xml'].matchAll(/<t[^>]*>([^<]*)<\/t>/g)].map(([, text]) => text);
+  assert.ok(kept.length === 3 && kept.every((text) => text.length <= 32767), '엑셀은 칸 하나에 3만 2천 자까지');
   const ics = toIcs({ name: '김민지', plan, row: ['N', ...days.slice(1).map(() => OFF)], days });
   assert.match(ics, /DTSTART:20270201T230000\r\nDTEND:20270202T070000\r\nSUMMARY:나이트/);
   assert.equal(ics.split('BEGIN:VEVENT').length, 2);
+});
+test('당직표에는 안 서는 날을 비우고 빨간 날에 선 수를 적음', async () => { // 2026-12-31 방문자: '휴'가 가득해 결재에 못 붙임
+  const days = monthDays(2027, 2);
+  const plan = planOf('duty', 5);
+  const { rows } = solveWell(plan, days, blank(plan, days));
+  const texts = tablePages({ title: '당직표', plan, rows, days }, (text, size) => [...text].length * size).flat().filter(({ op }) => op === 'text').map(({ text }) => text);
+  assert.ok(!texts.includes(OFF) && texts.includes('빨간날'));
+  const { entries } = await unzipped(new Uint8Array(await new Blob([await toXlsx({ title: '당직표', plan, rows, days })]).arrayBuffer()));
+  assert.ok(!entries['xl/worksheets/sheet1.xml'].includes(`>${OFF}<`));
 });
 test('종이: 사람이 많으면 쪽을 나누고 밖으로 안 나감', () => {
   const measure = (text, size) => [...text].length * size;
