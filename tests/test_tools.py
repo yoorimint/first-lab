@@ -16,7 +16,7 @@ ROOT = Path(__file__).resolve().parent.parent
 THEME = ROOT / "wordpress" / "themes" / "first-lab"
 TOOLS = THEME / "tools"
 TOOL = TOOLS / "documents"
-APPS = {"documents": r"\.dt|#(pages|items)|post-title", "pdf": r"\.pt|#[a-z]", "hwp": r"\.(pt|hw)\b|\.hw-", "photo": r"\.(pt|ph)\b|\.ph-", "font": r"\.(pt|hf)\b|\.hf-", "video": r"\.(pt|vd)\b|\.vd-", "chat": r"\.(pt|kc)\b|\.kc-", "music": r"\.(pt|mu)\b|\.mu-", "mr": r"\.(pt|mr)\b|\.mr-", "voice": r"\.(pt|vo)\b|\.vo-", "excel": r"\.(pt|xl)\b|\.xl-", "dictation": r"\.(pt|dc)\b|\.dc-", "cards": r"\.(pt|cd)\b|\.cd-", "files": r"\.(pt|fr)\b|\.fr-", "ledger": r"\.(pt|lg)\b|\.lg-", "draw": r"\.(pt|dw)\b|\.dw-", "record": r"\.(pt|rc)\b|\.rc-", "send": r"\.(pt|sd)\b|\.sd-", "resume": r"\.(pt|rs)\b|\.rs-", "mark": r"\.(pt|mk)\b|\.mk-", "typing": r"\.(pt|ty)\b|\.ty-", "shrink": r"\.(pt|sk)\b|\.sk-", "upscale": r"\.(pt|up)\b|\.up-", "recall": r"\.(pt|rc)\b|\.rc-"}  # 도구 폴더 → tool.css 가 건드려도 되는 곳
+APPS = {"documents": r"\.dt|#(pages|items)|post-title", "pdf": r"\.pt|#[a-z]", "hwp": r"\.(pt|hw)\b|\.hw-", "photo": r"\.(pt|ph)\b|\.ph-", "font": r"\.(pt|hf)\b|\.hf-", "video": r"\.(pt|vd)\b|\.vd-", "chat": r"\.(pt|kc)\b|\.kc-", "music": r"\.(pt|mu)\b|\.mu-", "mr": r"\.(pt|mr)\b|\.mr-", "voice": r"\.(pt|vo)\b|\.vo-", "excel": r"\.(pt|xl)\b|\.xl-", "dictation": r"\.(pt|dc)\b|\.dc-", "cards": r"\.(pt|cd)\b|\.cd-", "files": r"\.(pt|fr)\b|\.fr-", "ledger": r"\.(pt|lg)\b|\.lg-", "draw": r"\.(pt|dw)\b|\.dw-", "record": r"\.(pt|rc)\b|\.rc-", "send": r"\.(pt|sd)\b|\.sd-", "resume": r"\.(pt|rs)\b|\.rs-", "mark": r"\.(pt|mk)\b|\.mk-", "typing": r"\.(pt|ty)\b|\.ty-", "shrink": r"\.(pt|sk)\b|\.sk-", "upscale": r"\.(pt|up)\b|\.up-", "recall": r"\.(pt|rc)\b|\.rc-", "letters": r"\.(pt|lt)\b|\.lt-"}  # 도구 폴더 → tool.css 가 건드려도 되는 곳
 
 
 @unittest.skipUnless(shutil.which("php"), "php 없음")
@@ -121,7 +121,7 @@ class ToolPagesTest(unittest.TestCase):
 
 class ToolFilesTest(unittest.TestCase):
     def test_calculation(self):
-        for name in ("test_documents_tool.mjs", "test_pdf_tool.mjs", "test_hwp_tool.mjs", "test_photo_tool.mjs", "test_font_tool.mjs", "test_video_tool.mjs", "test_chat_tool.mjs", "test_music_tool.mjs", "test_mr_tool.mjs", "test_voice_tool.mjs", "test_excel_tool.mjs", "test_dictation_tool.mjs", "test_cards_tool.mjs", "test_files_tool.mjs", "test_ledger_tool.mjs", "test_draw_tool.mjs", "test_record_tool.mjs", "test_send_tool.mjs", "test_resume_tool.mjs", "test_mark_tool.mjs", "test_typing_tool.mjs", "test_shrink_tool.mjs", "test_upscale_tool.mjs", "test_recall_tool.mjs"):
+        for name in ("test_documents_tool.mjs", "test_pdf_tool.mjs", "test_hwp_tool.mjs", "test_photo_tool.mjs", "test_font_tool.mjs", "test_video_tool.mjs", "test_chat_tool.mjs", "test_music_tool.mjs", "test_mr_tool.mjs", "test_voice_tool.mjs", "test_excel_tool.mjs", "test_dictation_tool.mjs", "test_cards_tool.mjs", "test_files_tool.mjs", "test_ledger_tool.mjs", "test_draw_tool.mjs", "test_record_tool.mjs", "test_send_tool.mjs", "test_resume_tool.mjs", "test_mark_tool.mjs", "test_typing_tool.mjs", "test_shrink_tool.mjs", "test_upscale_tool.mjs", "test_recall_tool.mjs", "test_letters_tool.mjs"):
             run = subprocess.run(["node", "--test", str(ROOT / "tests" / name)], capture_output=True, text=True)
             self.assertEqual(run.returncode, 0, run.stdout[-2000:] + run.stderr[-500:])
 

@@ -10,10 +10,11 @@ let on = { undo() {}, saved() {}, more: null, close() {} };
 
 /* ---------- 알림 ---------- */
 let toastTimer;
+/** undoable: true 면 '되돌리기' 단추, 글이면 그 이름의 단추 */
 export function toast(message, undoable = false, stay = undoable ? 6000 : 4200) {
   const el = $('toast');
   el.replaceChildren(message);
-  if (undoable) el.append(Object.assign(document.createElement('button'), { type: 'button', textContent: '되돌리기', onclick: () => { on.undo(); el.hidden = true; } }));
+  if (undoable) el.append(Object.assign(document.createElement('button'), { type: 'button', textContent: undoable === true ? '되돌리기' : undoable, onclick: () => { el.hidden = true; on.undo(); } }));
   ([...root.querySelectorAll('dialog[open]')].at(-1) ?? root).append(el); // 창이 떠 있으면 그 위에
   el.hidden = false;
   clearTimeout(toastTimer);
