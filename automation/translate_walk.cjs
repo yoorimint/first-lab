@@ -64,7 +64,7 @@ function textOf(saved) {
 
 async function every(browser) {
   const page = await open(browser);
-  for (const name of fs.readdirSync(from).filter((n) => !SKIP.includes(n)).sort()) {
+  for (const name of fs.readdirSync(from, { withFileTypes: true }).filter((f) => f.isFile() && !SKIP.includes(f.name)).map((f) => f.name).sort()) {
     await put(page, name);
     if (!check(`${name} 열림`, await page.isVisible('#work'), await text(page, 'why'))) continue;
     const notes = await page.isVisible('#warn') ? await text(page, 'warn') : '';
@@ -153,7 +153,7 @@ async function resume(browser) {
   await page.click('#go');
   await page.waitForFunction(() => !document.querySelector('#making').hidden && document.querySelectorAll('#list li').length > 10, null, { timeout: 120000 });
   await page.click('#halt');
-  check('그만두면 옮긴 데까지 남음', /일부만/.test(await text(page, 'info')) && await page.isVisible('#second'));
+  check('그만두면 옮긴 데까지 남음', /\d%만 옮겼어요/.test(await text(page, 'info')) && await page.isVisible('#second'));
   const before = await page.evaluate(() => document.querySelector('#info').textContent);
   await page.waitForTimeout(2500);
   check('그만둔 뒤 더 돌지 않음', before === await text(page, 'info'));
