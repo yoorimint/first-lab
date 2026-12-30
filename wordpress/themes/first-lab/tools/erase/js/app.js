@@ -11,7 +11,7 @@ import { samplePhoto } from './sample.js';
 const $ = (id) => document.getElementById(id);
 const root = document.querySelector('.pt');
 const touch = matchMedia('(pointer:coarse)').matches;
-const TOOLS = { brush: '지울 것을 덮어 칠하세요. 그림자까지 넉넉히 칠해야 깨끗해요.', loop: '지울 것을 빙 둘러 그리세요. 안쪽이 모두 칠해져요.', rub: '잘못 칠한 곳을 문지르면 칠이 빠져요.', move: '사진을 끌어서 옮기세요.' };
+const TOOLS = { brush: '지울 것을 덮어 칠하세요. 그림자까지 넉넉히, 가는 선은 붓을 줄여서요.', loop: '지울 것을 빙 둘러 그리세요. 안쪽이 모두 칠해져요.', rub: '잘못 칠한 곳을 문지르면 칠이 빠져요.', move: '사진을 끌어서 옮기세요.' };
 
 let photo = null; // { name, canvas, type, seeThrough }
 let done = []; // 되돌릴 일: { strokes: 그때의 칠 } 또는 { strokes, patches: [{ x, y, before, after }] }
@@ -40,13 +40,17 @@ function show() {
   $('move').hidden = board.zoom <= 1;
   if ((tool === 'move' && board.zoom <= 1) || (tool === 'rub' && !painted)) { use('brush'); return; }
   $('whole').hidden = board.zoom <= 1;
-  $('sizeBox').hidden = tool === 'loop' || tool === 'move';
-  $('go').hidden = !painted;
+  $('sizeBox').classList.toggle('is-off', tool === 'loop' || tool === 'move');
+  // 아래 단추는 자리가 안 바뀜: 못 쓰는 것은 흐리게만, 빨간 단추 자리에는 '지우기'나 '저장하기' 하나
+  $('go').disabled = !painted;
+  $('go').hidden = !painted && erased;
   $('save').hidden = painted || !erased;
-  $('before').hidden = !erased || painted;
+  $('before').disabled = !erased || painted;
   $('undo').disabled = !done.length;
   $('redo').disabled = !undone.length;
-  $('say').textContent = loading || note || TOOLS[tool];
+  const trying = photo?.sample && !painted && !erased;
+  $('say').textContent = trying ? '빨간 표지판을 문질러서 칠해 보세요. 그림자까지요.' : loading || note || TOOLS[tool];
+  $('say').classList.toggle('is-first', !painted && !erased);
 }
 function use(name) { tool = name; note = ''; board.use(name); show(); }
 
@@ -64,7 +68,7 @@ function begin(next) {
   $('start').hidden = true;
   $('work').hidden = $('bar').hidden = false;
   root.classList.add('has-pages');
-  board.open(photo.canvas);
+  board.open(photo.canvas, photo.seeThrough);
   use('brush');
   root.scrollIntoView({ block: 'start' });
   prepare();
@@ -72,7 +76,7 @@ function begin(next) {
 /** 칠하는 동안 미리 받아 둠 */
 function prepare() {
   const said = (text) => { loading = text; show(); };
-  ready((r) => said(`먼저 칠하고 계세요. 지우개를 준비하고 있어요 ${Math.min(99, Math.floor(r * 100))}% (처음 한 번)`))
+  ready((r) => said(`지울 것을 덮어 칠하세요. 그동안 지우개를 받고 있어요 ${Math.min(99, Math.floor(r * 100))}%`))
     .then((kind) => { engine = kind; said(''); }, (e) => { console.warn(e); said('지우개를 받지 못했어요. 인터넷을 확인하세요. 지울 때 다시 받아요.'); });
 }
 
@@ -177,7 +181,7 @@ function alphaOf(canvas) {
 function clearAgain({ data }, { data: gray }) {
   for (let i = 0; i < data.length; i += 4) {
     const a = 1 - gray[i] / 255;
-    data[i + 3] = a * 255;
+    data[i + 3] = a < 0.02 ? 0 : a > 0.98 ? 255 : a * 255; // 눈에 안 보이는 점이 남지 않게
     if (a > 0.004) for (let c = 0; c < 3; c += 1) data[i + c] = (data[i + c] - 255 * (1 - a)) / a;
   }
 }
@@ -221,11 +225,11 @@ setupUi({ saved: () => { unsaved = false; }, undo });
 const guarded = (run) => () => { if (looking) lookBefore(false); return run(); };
 $('open').addEventListener('click', () => $('file').click());
 $('other').addEventListener('click', () => {
-  if (unsaved) askOptions({ name: '저장하지 않은 사진이 있어요', hint: '다른 사진을 넣으면 지금 지운 것이 없어져요.', button: '그래도 다른 사진' }, () => $('file').click());
+  if (unsaved && !photo.sample) askOptions({ name: '저장하지 않은 사진이 있어요', hint: '다른 사진을 넣으면 지금 지운 것이 없어져요.', button: '그래도 다른 사진' }, () => $('file').click());
   else $('file').click();
 });
 $('none').addEventListener('click', () => { done.push({ strokes: board.strokes }); undone = []; board.strokes = []; use('brush'); });
-$('sample').addEventListener('click', () => begin({ name: '예시 바닷가.jpg', canvas: samplePhoto(), type: 'jpg' }));
+$('sample').addEventListener('click', () => { begin({ name: '예시 바닷가.jpg', canvas: samplePhoto(), type: 'jpg', sample: true }); });
 $('file').addEventListener('change', (e) => { const [file] = e.target.files; e.target.value = ''; take(file); });
 for (const b of $('tools').querySelectorAll('[data-tool]')) b.addEventListener('click', guarded(() => use(b.dataset.tool)));
 $('size').addEventListener('input', () => board.size(Number($('size').value)));
@@ -244,7 +248,7 @@ function middle() {
   const patch = lastErase()?.patches.at(-1);
   return patch ? [patch.x + patch.before.width / 2, patch.y + patch.before.height / 2] : null;
 }
-$('size').value = touch ? 34 : 44;
+$('size').value = touch ? 24 : 30;
 board.size(Number($('size').value));
 if (touch) $('pasteTip').remove();
 
@@ -255,5 +259,5 @@ const hasFiles = (e) => e.dataTransfer?.types.includes('Files');
 addEventListener('dragover', (e) => { if (hasFiles(e)) { e.preventDefault(); root.classList.add('is-over'); } });
 addEventListener('dragleave', (e) => { if (!e.relatedTarget) root.classList.remove('is-over'); });
 addEventListener('drop', (e) => { if (!hasFiles(e)) return; e.preventDefault(); root.classList.remove('is-over'); if (free()) take(e.dataTransfer.files[0]); });
-addEventListener('beforeunload', (e) => { if (unsaved) e.preventDefault(); });
+addEventListener('beforeunload', (e) => { if (unsaved && !photo.sample) e.preventDefault(); });
 root.classList.add('is-ready');

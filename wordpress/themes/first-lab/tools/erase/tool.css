@@ -7,14 +7,17 @@
 .pt .er-row button{padding:7px 13px}
 .pt .er-row button[hidden]{display:none}
 .er-size{display:flex;align-items:center;gap:8px;min-height:44px;font-size:15px}
-.er-size[hidden]{display:flex;visibility:hidden}
+.er-size.is-off{visibility:hidden}
 .pt .er-size input{width:150px;min-height:44px;padding:0;border:0;accent-color:var(--blue)}
 .pt .er-say{margin:0;padding:0 max(12px,4vw) 8px;font-size:15px;line-height:1.4;color:var(--soft)}
+.pt .er-say.is-first{font-size:17px;font-weight:700;color:var(--ink,#111)}
 .er-stage{height:66vh;height:66dvh;background:var(--blue)}
 .er #view{display:block;width:100%;height:100%;touch-action:none;cursor:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
 .er #view[data-tool="loop"]{cursor:crosshair}
 .er #view[data-tool="move"]{cursor:grab}
 .er #other{margin-right:auto}
+.pt.er .pt-bar .pt-main{min-width:158px}
+.er #before{min-width:142px}
 @media(max-width:640px){
   .er-row{gap:5px;padding:7px 8px}
   .pt .er-row button{padding:6px 10px;font-size:15px}

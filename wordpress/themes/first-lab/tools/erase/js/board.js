@@ -7,10 +7,22 @@ const EDGE = 14; // 사진 둘레에 비워 두는 자리. 여기서부터 그�
 
 const canvasOf = (width, height) => Object.assign(document.createElement('canvas'), { width: Math.max(1, Math.round(width)), height: Math.max(1, Math.round(height)) });
 
+/** 비치는 데를 알리는 바둑무늬. 크게 봐도 칸 크기는 같음 */
+function checks(ctx, scale) {
+  const tile = canvasOf(20, 20);
+  const pen = tile.getContext('2d');
+  pen.fillStyle = '#fff'; pen.fillRect(0, 0, 20, 20);
+  pen.fillStyle = '#d9dce3'; pen.fillRect(0, 0, 10, 10); pen.fillRect(10, 10, 10, 10);
+  const pattern = ctx.createPattern(tile, 'repeat');
+  pattern.setTransform(new DOMMatrix().scale(1 / scale));
+  return pattern;
+}
+
 /** view: 그림판. changed(): 칠한 것이 바뀜, moved(): 크기·자리가 바뀜 */
 export function boardOn(view, { changed, moved, missed }) {
   let photo = null;
   let seen = null; // 줄인 사진
+  let clear = false; // 비치는 데가 있는 그림
   let mask = null;
   let strokes = [];
   let live = null; // 지금 칠하는 것
@@ -20,6 +32,7 @@ export function boardOn(view, { changed, moved, missed }) {
   let [left, top] = [0, 0]; // 화면 왼쪽 위에 오는 사진 자리
   let over = null; // 지우기 전 모습을 볼 때 위에 덮는 조각들
   let hover = null;
+  let sizing = 0; // 붓 크기를 바꾸는 동안 가운데에 굵기를 보여 줌
   let frame = 0;
   const fingers = new Map();
   let pinch = null;
@@ -52,7 +65,7 @@ export function boardOn(view, { changed, moved, missed }) {
     ctx.clearRect(0, 0, view.width, view.height);
     ctx.setTransform(s, 0, 0, s, -left * s, -top * s);
     ctx.imageSmoothingQuality = 'high';
-    ctx.fillStyle = '#fff';
+    ctx.fillStyle = clear ? checks(ctx, s) : '#fff';
     ctx.fillRect(0, 0, photo.width, photo.height);
     const from = s > seen.width / photo.width ? photo : seen;
     ctx.drawImage(from, 0, 0, photo.width, photo.height);
@@ -61,9 +74,10 @@ export function boardOn(view, { changed, moved, missed }) {
     ctx.drawImage(mask, 0, 0, photo.width, photo.height);
     ctx.globalAlpha = 1;
     if (live?.kind === 'loop') outline(ctx, live, s);
-    if (hover && tool !== 'move' && tool !== 'loop') {
-      ctx.lineWidth = 2 / s * ratio;
-      for (const [color, r] of [['#fff', size / 2], ['#111', size / 2 + 1.5]]) { ctx.strokeStyle = color; ctx.beginPath(); ctx.arc(hover[0], hover[1], (r * ratio) / s, 0, 7); ctx.stroke(); }
+    const spot = sizing ? [left + w / 2 / scale(), top + h / 2 / scale()] : hover;
+    if (spot && tool !== 'move' && tool !== 'loop') {
+      ctx.lineWidth = (2 * ratio) / s;
+      for (const [color, r] of [['#fff', size / 2], ['#111', size / 2 + 1.5]]) { ctx.strokeStyle = color; ctx.beginPath(); ctx.arc(spot[0], spot[1], (r * ratio) / s, 0, 7); ctx.stroke(); }
     }
   }
   function outline(ctx, { points }, s) {
@@ -174,8 +188,9 @@ export function boardOn(view, { changed, moved, missed }) {
 
   return {
     draw,
-    open(canvas) {
+    open(canvas, seeThrough) {
       photo = canvas;
+      clear = seeThrough;
       const part = Math.min(1, MASK / Math.max(photo.width, photo.height));
       mask = canvasOf(photo.width * part, photo.height * part);
       [strokes, live, over, zoom, left, top] = [[], null, null, 1, 0, 0];
@@ -193,7 +208,7 @@ export function boardOn(view, { changed, moved, missed }) {
     set strokes(list) { strokes = list; again(); draw(); },
     get zoom() { return zoom; },
     use(name) { tool = name; view.dataset.tool = name; draw(); },
-    size(value) { size = value; draw(); },
+    size(value) { size = value; clearTimeout(sizing); sizing = setTimeout(() => { sizing = 0; draw(); }, 900); draw(); },
     /** 지우기 전 모습 보기 */
     cover(list) { over = list; draw(); },
     /** 크게. 칠한 곳이나 지운 곳(at: 사진 자리)을 가운데로 */

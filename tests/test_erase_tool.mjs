@@ -118,6 +118,12 @@ test('옆에 있는 줄이나 아직 안 지운 것을 베껴 오지 않음', ()
     assert.ok(low > 165, `가장 어두운 점 ${low}`);
   }
 });
+test('모델이 둘레보다 조금 밝게 그려도 네모 자국이 안 남음', () => {
+  const got = sand(2, 0);
+  for (let c = 0; c < 3; c += 1) for (let y = 0; y < 256; y += 1) for (let x = 0; x < 256; x += 1) got.out[c * 65536 + y * 256 + x] += 6 + x / 60;
+  const made = fillIn(got);
+  for (let i = 0; i < made.w * made.h; i += 1) assert.ok(Math.abs(made.data[i * 4] - 180) <= 1, `${made.data[i * 4]}`);
+});
 test('모두 칠해서 가져올 결이 없어도 멈추지 않음', () => {
   const got = sand(2, 40);
   got.hole.fill(1);

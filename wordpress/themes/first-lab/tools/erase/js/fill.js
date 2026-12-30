@@ -16,6 +16,7 @@ const EDGE = 10; // 바탕의 밝기가 이만큼 갈리면 무늬를 덜 옮김
 export function fillIn({ big, side, small, out, hole: painted, wait, n }) {
   const scale = side / n;
   const hole = spill(painted, small, out, n);
+  level(out, small, hole, wait, n);
   const soft = blur(hole, n);
   const base = new Float32Array(n * n * 3); // 지울 곳은 모델 것, 밖은 원래 것
   const plain = new Float32Array(n * n * 3);
@@ -68,6 +69,43 @@ function spill(painted, small, out, n) {
     edge = next;
   }
   return hole;
+}
+
+const SHIFT = 14; // 이보다 많이 다른 테두리는 밝기 차이가 아니라 딴 물건
+const TURNS = 160;
+/** 모델이 그린 것은 둘레보다 조금 밝거나 어두워서 매끈한 바닥에 네모 자국이 비침. 테두리의 밝기 차이를 안쪽으로 고르게 퍼뜨려 뺌 (out 을 고침) */
+function level(out, small, hole, wait, n) {
+  const all = n * n;
+  const wide = grow(hole, n, 1);
+  const rim = []; // 테두리에서 둘레와 바로 견줄 수 있는 칸
+  const inside = [];
+  for (let i = 0; i < all; i += 1) {
+    if (hole[i]) inside.push(i);
+    else if (wide[i] && !wait[i] && [0, 1, 2].every((c) => Math.abs(small[i * 4 + c] - out[c * all + i]) < SHIFT)) rim.push(i);
+  }
+  if (!rim.length) return;
+  const open = new Uint8Array(all);
+  for (const i of [...rim, ...inside]) open[i] = 1;
+  for (let c = 0; c < 3; c += 1) {
+    const gap = new Float32Array(all);
+    let mean = 0;
+    for (const i of rim) { gap[i] = small[i * 4 + c] - out[c * all + i]; mean += gap[i] / rim.length; }
+    for (const i of inside) gap[i] = mean;
+    for (let turn = 0; turn < TURNS; turn += 1) {
+      for (let k = 0; k < inside.length; k += 1) {
+        const i = inside[turn % 2 ? inside.length - 1 - k : k];
+        const x = i % n;
+        let [sum, count] = [0, 0];
+        if (x > 0 && open[i - 1]) { sum += gap[i - 1]; count += 1; }
+        if (x < n - 1 && open[i + 1]) { sum += gap[i + 1]; count += 1; }
+        if (i >= n && open[i - n]) { sum += gap[i - n]; count += 1; }
+        if (i < all - n && open[i + n]) { sum += gap[i + n]; count += 1; }
+        if (count) gap[i] += 1.8 * (sum / count - gap[i]);
+      }
+    }
+    for (const i of inside) out[c * all + i] += gap[i];
+    for (const i of rim) out[c * all + i] += gap[i];
+  }
 }
 
 /** 지울 곳에 심을 잔결. 원래 사진에서 '줄였다 다시 키운 것'을 뺀 나머지가 잔결 */

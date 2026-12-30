@@ -170,8 +170,11 @@ const PLACES = { mid: [[0.45, 0.42, 0.1, 0.16]], corner: [[0, 0, 0.12, 0.14]], t
   check('처음에는 지우기·저장 단추가 없음', !/go|save|before/.test(await seen()), await seen());
   await cover(page, 'brush', [PLACES.two[0]]);
   check('칠하면 지우기만 빨갛게', /go/.test(await seen()) && !/save/.test(await seen()), await seen());
+  const places = () => page.evaluate(() => ['other', 'before', 'undo', 'redo'].map((id) => Math.round(document.getElementById(id).getBoundingClientRect().left)).join());
+  const stood0 = await places();
   await page.click('#undo');
-  check('칠을 되돌리면 지우기 단추가 사라짐', !/go/.test(await seen()), await seen());
+  check('단추 자리가 안 바뀜 (되돌린 뒤)', stood0 === await places(), await places());
+  check('칠을 되돌리면 지우기 단추가 흐려짐', !/go/.test(await seen()), await seen());
   await page.click('#redo');
   await page.click('#rub');
   { const { at } = await mapper(page); await page.evaluate(() => { const z = document.querySelector('#size'); z.value = 140; z.dispatchEvent(new Event('input')); }); await drag(page, [[0.05, 0.25], [0.25, 0.25], [0.25, 0.35], [0.05, 0.15]].map(at)); }
@@ -185,6 +188,7 @@ const PLACES = { mid: [[0.45, 0.42, 0.1, 0.16]], corner: [[0, 0, 0.12, 0.14]], t
   await wipe(page);
   await cover(page, 'loop', [PLACES.two[1]]);
   await wipe(page);
+  check('단추 자리가 안 바뀜 (지운 뒤)', stood0 === await places(), await places());
   await judge('두 번에 나눠 지우기', plain, await save(page), PLACES.two);
   await page.click('#before');
   await page.screenshot({ path: path.join(shots, 'before.png') });

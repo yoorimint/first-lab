@@ -3,7 +3,7 @@
     <div class="pt-hello">
       <p class="pt-ask">무엇을 지우고 싶으세요? 사진을 넣어 주세요</p>
       <div class="er-open"><button type="button" id="open" class="pt-main">사진 고르기</button><button type="button" id="sample">예시로 해 보기</button></div>
-      <p class="er-tip">지나가는 사람, 전깃줄, 쓰레기, 얼룩, 사진에 찍힌 날짜를 손가락으로 칠하면 없어져요.</p>
+      <p class="er-tip">지나가는 사람, 전깃줄, 쓰레기, 얼룩, 사진에 찍힌 날짜를 쓱쓱 칠하면 없어져요.</p>
       <p class="er-tip" id="pasteTip">사진을 끌어다 놓거나 붙여 넣기(Ctrl+V)도 돼요.</p>
       <input type="file" id="file" accept="image/*,.heic,.heif" hidden>
     </div>
@@ -30,11 +30,11 @@
   <div id="bar" class="pt-bar" role="group" aria-label="마무리" hidden>
     <div>
       <button type="button" id="other">다른 사진</button>
-      <button type="button" id="undo">되돌리기</button>
+      <button type="button" id="before" disabled>원래 사진 보기</button>
+      <button type="button" id="undo" disabled>되돌리기</button>
       <button type="button" id="redo" disabled>다시 하기</button>
-      <button type="button" id="before" hidden>원래 사진 보기</button>
       <button type="button" id="save" class="pt-main" hidden>저장하기</button>
-      <button type="button" id="go" class="pt-main" hidden>칠한 곳 지우기</button>
+      <button type="button" id="go" class="pt-main" disabled>칠한 곳 지우기</button>
     </div>
   </div>
   {ui}
