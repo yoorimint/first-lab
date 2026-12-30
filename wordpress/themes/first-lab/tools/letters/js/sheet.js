@@ -21,8 +21,8 @@ function grid(rows, top, no, measure) {
       const size = [...text].length > 1 ? 12.5 : 15.5;
       const width = measure(text, size, false);
       const x = LEFT + c * CELL;
-      // 온점·반점은 칸의 왼쪽 아래, 여는 따옴표는 오른쪽 위에 적음
-      const at = /^[.,]/.test(text) ? x + 4 : /^[“‘]$/.test(text) ? x + CELL - width - 4 : x + (CELL - width) / 2;
+      // 온점·반점은 칸의 왼쪽 아래, 닫는 따옴표는 왼쪽 위, 여는 따옴표는 오른쪽 위에 적음
+      const at = /^[.,”’]/.test(text) ? x + 4 : /^[“‘]$/.test(text) ? x + CELL - width - 4 : x + (CELL - width) / 2;
       ops.push({ op: 'text', text, x: at, y: y + CELL * 0.74, size, bold: false, color: '#17191e', width });
     });
   });

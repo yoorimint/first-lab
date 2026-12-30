@@ -5,7 +5,7 @@
 .lt-count span{margin-right:6px;color:var(--soft)}
 .lt-count b{font-size:21px;font-weight:700;font-variant-numeric:tabular-nums}
 .lt-count .lt-big b{font-size:36px;line-height:1.1}
-.pt .lt-desk textarea{display:block;width:100%;height:min(46vh,420px);min-height:180px;padding:14px;border:1px solid var(--ink);font-size:18px;line-height:1.7;resize:vertical;scroll-margin-top:110px}
+.pt .lt-desk textarea{display:block;width:100%;height:min(38vh,340px);min-height:180px;padding:14px;border:1px solid var(--ink);font-size:18px;line-height:1.7;resize:vertical;scroll-margin-top:110px}
 .lt-goal{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;margin:12px 0}
 .lt-goal label{display:flex;gap:8px;align-items:center;font-size:16px;font-weight:600;white-space:nowrap}
 .pt .lt-goal :is(select,input){width:auto;min-height:44px;margin:0;font-size:16px}
@@ -14,10 +14,10 @@
 .pt .lt-goal p{margin:0;font-size:17px;font-weight:700}
 .pt .lt-goal .is-over{color:var(--red)}
 .lt-goal progress.is-over{accent-color:var(--red)}
-.lt-out{display:flex;flex-wrap:wrap;gap:8px}
+.lt-out{display:flex;flex-wrap:wrap;gap:8px;max-width:1000px;margin:0 auto;padding:14px max(14px,3vw)}
 .pt .lt-out button{min-height:48px}
-.pt .lt-out .pt-main{min-height:54px;padding:8px 26px;font-size:18px}
-.pt .lt-out button:disabled{opacity:.45}
+.pt .lt-out button:disabled,.pt .lt-count button:disabled{opacity:.45}
+.pt .lt-count .pt-main{min-height:48px;margin-left:auto;padding:6px 22px;font-size:17px}
 .lt-fix{padding:22px max(14px,3vw) 26px;background:var(--blue);color:#fff}
 .pt .lt-fix>*{max-width:1000px;margin-left:auto;margin-right:auto}
 .lt-fix .pt-quick{grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr));min-height:0}
@@ -33,11 +33,14 @@
 .pt .lt-detail li{margin:0}
 @media (max-width:560px){
   .lt-count{gap:2px 16px;padding:8px 0}
-  .lt-count .lt-big{flex-basis:100%}
+  .lt-count .lt-big{flex:1 0 50%;order:-2}
+  .pt .lt-count .pt-main{order:-1;padding:6px 14px}
   .lt-count b{font-size:18px}
   .lt-count .lt-big b{font-size:30px}
   .pt .lt-count p{font-size:15px}
-  .pt .lt-desk textarea{height:38vh;font-size:17px}
+  .pt .lt-desk textarea{height:32vh;font-size:17px;scroll-margin-top:120px}
+  .lt-fix{padding-top:14px}
+  .pt .lt-fix .pt-quick button{min-height:52px;padding:8px 10px}
+  .lt-fix .pt-quick span{display:none}
   .lt-fix .pt-quick{grid-template-columns:repeat(2,1fr)}
-  .pt .lt-out .pt-main{flex:1 1 100%}
 }

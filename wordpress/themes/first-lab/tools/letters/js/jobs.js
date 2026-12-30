@@ -6,7 +6,7 @@ import { turnKeys } from './keys.js';
 const pick = (name, label, options) => ({ name, type: 'radio', label, start: options[0][0], options });
 export const JOBS = [
   { id: 'join', first: true, name: '끊긴 줄 잇기', tip: 'PDF·메일에서 복사한 글', run: joinLines, said: (n) => `끊긴 줄 ${n}곳을 이었어요`, none: '이을 만큼 끊긴 줄이 없어요', fields: [pick('glue', '줄이 끊긴 자리', [['auto', '알아서 (낱말이 갈라졌으면 붙임)'], ['space', '늘 띄어 쓰기'], ['none', '늘 붙여 쓰기']])] },
-  { id: 'tidy', first: true, name: '빈 줄·빈칸 정리', tip: '두 칸 띄어 쓴 곳까지', run: tidy, said: (n) => `빈칸 ${n}개를 지웠어요`, none: '정리할 빈칸이 없어요', fields: [pick('blank', '빈 줄', [['one', '문단 사이 한 줄은 남기기'], ['none', '모두 지우기']])] },
+  { id: 'tidy', first: true, name: '빈 줄·빈칸 정리', tip: '두 칸 띄어 쓴 곳까지', run: tidy, said: (n) => `빈 줄과 빈칸 ${n}개를 지웠어요`, none: '정리할 빈칸이 없어요', fields: [pick('blank', '빈 줄', [['one', '문단 사이 한 줄은 남기기'], ['none', '모두 지우기']])] },
   { id: 'strip', first: true, name: '이모지·기호 지우기', tip: '😀 ★ ▶ 같은 것', run: strip, said: (n) => `${n}개를 지웠어요`, none: '지울 이모지나 기호가 없어요', fields: [pick('what', '무엇을 지울까요?', [['marks', '이모지와 장식 기호'], ['emoji', '이모지만'], ['all', '글자·숫자·문장부호가 아닌 것 모두']])] },
   { id: 'slips', first: true, name: '틀리기 쉬운 말', tip: '되요, 몇일, 할께' }, // app.js 에서 따로
   { id: 'replace', first: true, name: '찾아 바꾸기', tip: '한꺼번에 바꾸기', button: '모두 바꾸기', run: replaceAll, said: (n) => `${n}곳을 바꿨어요`, none: '찾는 말이 이 글에 없어요', fields: [{ name: 'find', type: 'text', label: '찾을 말 (줄 바꿈은 \\n)', start: '', need: '찾을 말을 적어 주세요' }, { name: 'put', type: 'text', label: '바꿀 말 (비우면 지워요)', start: '' }, { name: 'loose', type: 'check', label: '대문자와 소문자를 같게 보기', start: false }] },

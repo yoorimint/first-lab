@@ -18,7 +18,8 @@ const area = $('text');
 const LONG = 40000; // 이보다 길면 손을 멈췄을 때만 셈
 const BACK_MOST = 30;
 const past = []; // 단추로 고치기 전의 글들
-let fresh = null; // 단추로 막 고친 글 (그 뒤로 손대지 않았는지 봄)
+let fresh = null; // 단추로 막 고친 글. 그 뒤로 직접 쓰면 null
+let again = null; // 되돌리기 바로 전의 글 (되돌린 것을 다시 되돌릴 때)
 
 /* ---------- 세기 ---------- */
 let timer = 0;
@@ -32,14 +33,17 @@ function changed() {
 const keep = () => box.put({ kept: { text: area.value, goal: $('goal').value, own: $('own').value, way: $('way').value } });
 function draw() {
   const c = countsOf(area.value);
-  for (const key of ['all', 'tight', 'bytes', 'utf8', 'words', 'sentences', 'lines', 'paragraphs', 'sheets']) $(`n-${key}`).textContent = c[key].toLocaleString();
-  $('n-spoken').textContent = spoken(c.seconds);
   drawGoal(c);
+  const three = $('way').value === 'utf8' && !$('wayBox').hidden;
+  $('bytesName').textContent = `바이트(한글 ${three ? 3 : 2})`;
+  $('n-bytes').textContent = c[three ? 'utf8' : 'bytes'].toLocaleString();
+  for (const key of ['all', 'tight', 'utf8', 'words', 'sentences', 'lines', 'paragraphs', 'sheets']) $(`n-${key}`).textContent = c[key].toLocaleString();
+  $('n-spoken').textContent = spoken(c.seconds);
   $('back').hidden = !past.length;
   $('copy').disabled = $('save').disabled = $('wipe').disabled = !area.value;
   if ($('detail').open) drawWords();
 }
-const goalOf = () => Number(($('goal').value === 'own' ? $('own').value : $('goal').value).replace?.(/\D/g, '') ?? 0) || 0;
+const goalOf = () => Number(($('goal').value === 'own' ? $('own').value : $('goal').value).replace(/\D/g, '')) || 0;
 function drawGoal(c = countsOf(area.value)) {
   const most = goalOf();
   $('ownBox').hidden = $('goal').value !== 'own';
@@ -51,7 +55,9 @@ function drawGoal(c = countsOf(area.value)) {
   const over = now - most;
   $('meter').max = most;
   $('meter').value = Math.min(now, most);
+  const tail = way === 'all' && /\n\s*$/.test(area.value) ? ' (맨 끝의 빈 줄도 셈)' : '';
   $('goalSay').textContent = over > 0 ? `${over.toLocaleString()}${unit} 넘었어요` : over === 0 ? '딱 맞아요' : `${(-over).toLocaleString()}${unit} 더 쓸 수 있어요`;
+  $('goalSay').textContent += tail;
   for (const id of ['goalSay', 'meter']) $(id).classList.toggle('is-over', over > 0);
   $('pickOver').hidden = over <= 0;
 }
@@ -64,12 +70,14 @@ function drawWords() {
 /** 고른 부분이 있으면 그 부분만, 없으면 글 모두 */
 function target() {
   const [from, to] = [area.selectionStart, area.selectionEnd];
-  const part = to > from && to - from < area.value.length;
+  const part = to > from && to - from < area.value.length && !(over?.[0] === from && over[1] === to); // '넘은 부분 보기'가 고른 것은 빼고
   return part ? { from, to, part } : { from: 0, to: area.value.length, part };
 }
+let over = null; // '넘은 부분 보기'가 골라 보인 자리
 let spot = null; // 단추를 누른 순간 고른 자리 (물어보는 창이 뜨면 사라지므로)
 function put(text, said) {
-  past.push({ text: area.value });
+  past.push(area.value);
+  again = null;
   if (past.length > BACK_MOST) past.shift();
   area.value = area.value.slice(0, spot.from) + text + area.value.slice(spot.to);
   fresh = area.value;
@@ -80,18 +88,35 @@ function put(text, said) {
   toast(spot.part ? `고른 부분에서 ${said}` : said, true);
 }
 function back() {
-  const old = past.pop();
-  if (!old) return;
-  area.value = fresh = old.text;
+  if (!past.length) return;
+  const now = area.value;
+  area.value = fresh = past.pop();
   draw();
+  changed();
+  toast('고치기 전으로 돌아갔어요', true);
+  again = now;
+}
+/** 알림의 '되돌리기': 방금 고친 것을, 또는 방금 되돌린 것을 */
+function undo() {
+  if (again === null) { back(); return; }
+  past.push(area.value);
+  area.value = fresh = again;
+  again = null;
+  draw();
+  changed();
+}
+/** 직접 쓰기 시작하면 쓰기 전의 글도 한 단계로 남김 */
+function typed() {
+  if (fresh !== null && past.length && fresh !== area.value) past.push(fresh);
+  fresh = again = null;
   changed();
 }
 const mine = () => area.value.slice(spot.from, spot.to);
 function apply(job, values = {}) {
   const text = mine();
   const got = job.run(text, values);
-  if (!got.count || got.text === text) { toast(job.none); return; }
-  put(got.text, job.said(got.count.toLocaleString()));
+  if (!got.count || got.text === text) { toast(spot.part ? `고른 부분에는 없어요. 글 모두를 고치려면 고른 것을 풀고 눌러 주세요` : job.none, false, 5000); return; }
+  put(got.text, got.said || job.said(got.count.toLocaleString()));
 }
 function start(job) {
   if (!area.value.trim()) { toast('먼저 글을 쓰거나 붙여 넣어 주세요'); area.focus(); return; }
@@ -120,7 +145,7 @@ function askPaper() {
     name: '원고지로 뽑기',
     hint: '문단 첫 칸 비우기, 숫자와 영어 두 글자씩 같은 원고지 쓰는 법에 맞춰 옮겨 적어요. A4 한 장에 두 장씩 들어가요.',
     button: 'PDF 만들기',
-    fields: [{ name: 'title', type: 'text', label: '제목 (안 적어도 돼요)', start: '' }, { name: 'name', type: 'text', label: '학교·이름 (안 적어도 돼요)', start: '' }],
+    fields: [{ name: 'title', type: 'text', label: '제목 (안 적어도 돼요)', start: '' }, { name: 'school', type: 'text', label: '학교·학년 (안 적어도 돼요)', start: '' }, { name: 'name', type: 'text', label: '이름 (안 적어도 돼요)', start: '' }],
   }, async (v) => {
     const file = await busy('원고지에 옮겨 적는 중', async () => {
       const sheets = gridOf(mine(), v);
@@ -138,7 +163,8 @@ async function copy() {
   toast(`${countsOf(area.value).all.toLocaleString()}자를 복사했어요`);
 }
 function save() {
-  const first = area.value.trim().split('\n')[0].slice(0, 20);
+  const line = area.value.trim().split('\n')[0];
+  const first = line.length > 28 ? line.slice(0, 28).replace(/\s\S*$/, '') : line; // 낱말 가운데서 자르지 않음
   showResult([{ name: `${safeName(first || '글')}.txt`, blob: new Blob([area.value.replace(/\n/g, '\r\n')], { type: 'text/plain' }), note: `${countsOf(area.value).all.toLocaleString()}자` }], { save: true });
 }
 async function open(file) {
@@ -150,11 +176,11 @@ async function open(file) {
 }
 
 /* ---------- 단추 ---------- */
-setupUi({ undo: back });
+setupUi({ undo });
 for (const job of JOBS) {
   $(job.first ? 'tiles' : 'others').append(make('button', { type: 'button', onclick: () => start(job) }, ...(job.first ? [make('b', { textContent: job.name }), make('span', { textContent: job.tip })] : [job.name])));
 }
-area.addEventListener('input', changed);
+area.addEventListener('input', typed);
 // 단추로 고친 바로 뒤의 Ctrl+Z 는 그 고치기를 되돌림
 area.addEventListener('keydown', (e) => { if ((e.ctrlKey || e.metaKey) && !e.shiftKey && e.key.toLowerCase() === 'z' && past.length && fresh === area.value) { e.preventDefault(); back(); } });
 $('copy').addEventListener('click', copy);
@@ -164,9 +190,15 @@ $('wipe').addEventListener('click', () => { spot = { from: 0, to: area.value.len
 $('openFile').addEventListener('click', () => $('file').click());
 $('file').addEventListener('change', (e) => { const [file] = e.target.files; e.target.value = ''; if (file) open(file); });
 for (const type of ['dragover', 'drop']) area.addEventListener(type, (e) => { if (!e.dataTransfer?.types.includes('Files')) return; e.preventDefault(); if (type === 'drop') open(e.dataTransfer.files[0]); });
-for (const id of ['goal', 'way']) $(id).addEventListener('change', () => { drawGoal(); keep(); if (id === 'goal' && $('goal').value === 'own') $('own').focus(); });
+for (const id of ['goal', 'way']) $(id).addEventListener('change', () => {
+  const way = $('goal').selectedOptions[0].dataset.way;
+  if (id === 'goal') $('way').value = way ?? (/^\d+$/.test($('goal').value) && $('way').value !== 'tight' ? 'all' : $('way').value);
+  draw();
+  keep();
+  if (id === 'goal' && $('goal').value === 'own') $('own').focus();
+});
 $('own').addEventListener('input', () => { drawGoal(); changed(); });
-$('pickOver').addEventListener('click', () => { const at = overAt(area.value, goalOf(), $('way').value); area.focus(); area.setSelectionRange(at, area.value.length); });
+$('pickOver').addEventListener('click', () => { const at = overAt(area.value, goalOf(), $('way').value); over = [at, area.value.length]; area.focus(); area.setSelectionRange(...over); });
 $('detail').addEventListener('toggle', () => $('detail').open && drawWords());
 
 const kept = await box.get('kept');

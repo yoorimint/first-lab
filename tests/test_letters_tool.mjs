@@ -36,6 +36,12 @@ test('끊긴 줄 잇기', () => {
   const { text, count } = F.joinLines(pdf);
   assert.equal(text, '공고\n이 사업은 청년의 주거비 부담을 줄이기 위하여 마련되었습니다. 신청하려는 사람은 먼저 주민센터에 방문하여야 하며 서류를 냅니다.\n1. 신청서\n2. 통장 사본\n\n둘째 문단입니다. 그리고 이어지는 글은 다음과 같이 길게 이어집니다.');
   assert.equal(count, 3);
+  // 12/30 방문자: 칸이 차면 낱말 가운데서 끊는 공문
+  const letter = '이 사업은 부모와 떨어져 사는 청년의 주거비 부담을 줄이기 위하여 마련되었습\n니다. 신청하려는 사람은 신청서와 임대차계약서 사본을 가지고 주소지 주민센터\n에 방문하여야 합니다. 접수 기간은 2026년 3월 2일부터 3월 31일까지이며, 기간\n이 지나면 받지 않습니다. 중위소득 60퍼센트 이하인 사람이 받고 소득이 100퍼\n센트를 넘으면 받을 수 없으며, 한 달에 20만 원을 받습니다. 군에 입대하거\n나 다른 시도로 이사하면 지급을 멈춥니다. 자세한 내용은 주거복지과로 문의하시\n기 바랍니다. 신청서는 주민센터에서 받을 수 있고 우편으로도 받을 수 있는\n데 등기로 보내야 합니다.';
+  const whole = F.joinLines(letter).text;
+  for (const part of ['되었습니다', '주민센터에 방문', '기간이 지나면', '100퍼센트를', '입대하거나 다른', '문의하시기 바랍']) assert.ok(whole.includes(part), `${part} | ${whole}`);
+  const byWord = '이 사업은 부모와 떨어져 사는 청년의 주거비 부담을\n줄이기 위하여 마련되었습니다. 신청하려는 사람은 신청서와\n임대차계약서 사본을 가지고 주소지 주민센터에\n이 서류와 함께 방문하여야 합니다. 접수 기간\n안내는 누리집을 보세요.';
+  assert.equal(F.joinLines(byWord).text, byWord.replaceAll('\n', ' '));
   assert.equal(F.joinLines('This is a long sen-\ntence that goes on and on\nuntil the end.').text, 'This is a long sentence that goes on and on until the end.');
   assert.equal(F.joinLines(text).count, 0); // 두 번 눌러도 그대로
   assert.equal(F.joinLines('This is a long line that ends here.\nShort one').count, 0);
@@ -101,14 +107,15 @@ test('틀리기 쉬운 말: 틀린 것만 고침', () => {
 });
 
 test('원고지: 칸 규칙', () => {
-  const [page] = G.gridOf('어느 날, 형이 말했다. 2026년은 good Day!\n"그래. 가자." 그가 웃었다', { title: '나의 하루', name: '홍길동' });
+  const [page] = G.gridOf('어느 날, 형이 말했다. 2026년은 good Day!\n"그래. 가자." 그가 웃었다', { title: '나의 하루', school: '한빛초 5학년', name: '홍길동' });
   assert.equal(page.length, 10);
   assert.ok(page.every((row) => row.length === 20));
   assert.equal(page[1].join(''), '나의하루');
-  assert.deepEqual(page[3].slice(-5), ['홍', '길', '동', '', '']);
-  assert.deepEqual(page[5].slice(0, 7), ['', '어', '느', '', '날', ',', '형']); // 첫 칸 비움, 반점 뒤 안 비움
-  assert.ok(page[5].includes('20') && page[5].includes('go') && page[6].includes('D'));
-  assert.deepEqual(page[7].slice(0, 9), ['', '“', '그', '래', '.', '가', '자', '.”', '']);
+  assert.deepEqual(page[3].slice(-5), ['5', '학', '년', '', '']);
+  assert.equal(page[4].join(''), '홍길동');
+  assert.deepEqual(page[6].slice(0, 7), ['', '어', '느', '', '날', ',', '형']); // 첫 칸 비움, 반점 뒤 안 비움
+  assert.ok(page[6].includes('20') && page[6].includes('go') && page[7].includes('D'));
+  assert.deepEqual(page[8].slice(0, 9), ['', '“', '그', '래', '.', '가', '자', '.”', '']);
   const long = G.gridOf('가'.repeat(19) + '. 나'); // 줄 끝의 온점은 마지막 글자와 한 칸
   assert.equal(long[0][0][19], '가.');
   assert.equal(long[0][1][0], '나');

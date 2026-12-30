@@ -3,7 +3,31 @@ const lines = (text) => text.replace(/\r\n?/g, '\n').split('\n');
 const BULLET = /^\s*([-*•·▪▶■□○●◆※☞–—]|\d{1,3}[.)]\s|[가-힣a-zA-Z][.)]\s|[①-⑳]|\(\d+\)|제\s?\d+\s?[조장절항])/;
 const ENDS = /[.!?。…:;][)"'”’\]]*$/;
 /** 낱말 가운데서 끊겨야만 줄 앞에 올 수 있는 토막 */
-const TORN = /^(을|를|는|은|의|에|에서|에게|에는|에서는|으로|으로써|로|로서|와|과|들|들이|들을|들은|들의|까지|부터|니다|습니다|입니다|합니다|됩니다|였다|했다|한다|된다|었다|았다|하고|하며|하는|하여|되어|되는|이다|이며|이고)(?=[\s.,!?)]|$)/;
+const TORN = /^(을|를|는|은|의|에|에서|에게|에는|에서는|으로|으로써|로|로서|와|들|들이|들을|들은|들의|까지|부터|서부터|니다|습니다|입니다|합니다|됩니다|였다|했다|한다|된다|었다|았다|하고|하며|하는|하여|되어|되는|이다|이며|이고|기|며|면|고|던|게|도록|므로|거나)(?=[\s.,!?)]|$)/;
+const NO_END = /[겠었았였했됐갔왔봤졌않있없]$/; // 이 글자로 끝나는 낱말은 없음
+/** 낱말이 다 끝났음을 보여 주는 조사·어미 */
+const DONE = /(은|는|을|를|의|에|에서|에게|으로|로|와|과|도|만|까지|부터|고|며|면|여|어|아|서|한|할|된|될|인|던|게|히|지|려|및|또는|그리고|위하여|대한|따른)$/;
+const hasFinal = (c) => (c.charCodeAt(0) - 0xac00) % 28 > 0;
+
+/** 홀로 서는 흔한 말. 줄이 이것으로 시작하거나 끝나면 낱말이 갈라진 것이 아님 */
+const ALONE = new Set('이 저 때 때는 때문에 것 것은 것을 것이 것도 것입니다 수 수는 수가 수도 등 등을 등의 등이 및 또는 그 그런 그리고 그래서 다른 바로 다시 더 안 못 잘 다 첫 한 두 세 네 몇 각 매 이런 이렇게 그렇게 따로 함께 모두 먼저 가장 아주 너무 조금 많이 많은 같은 같이 새 새로 큰 작은 긴 좋은 좋습니다 있는 있습니다 있으며 있고 있을 있어 없는 없습니다 없이 없으면 않은 않는 않습니다 않고 않으면 않아 하는 합니다 하면 하고 할 한다 된 되는 됩니다 되면 되고 될 위해 위한 위하여 대한 대해 대하여 따라 따른 통해 경우 경우에는 경우는 후 뒤 뒤에 앞 앞에 중 중에 안에 밖에 위에 아래 아래에 사이 번 번째 개 명 년 월 일 시 분 원 이상 이하 이내 정도 쪽 쪽에 곳 곳이 곳은 줄 점 데 만큼 대로'.split(' '));
+const OPENED = /(^|\s)["'“‘([{「『]$/;
+
+/** 갈라진 낱말인가. byLetter: 낱말을 안 보고 칸이 차면 끊는 글 (한글 문서·공문 PDF). seen: 줄 가운데에 온전히 나온 낱말 */
+function isTorn(prev, next, { words, seen, byLetter }) {
+  const [a, b] = [prev.match(/[가-힣]+$/)?.[0] ?? '', next.match(/^[가-힣]+/)?.[0] ?? ''];
+  if (a && b) {
+    if (TORN.test(next) || NO_END.test(a) || (b === '나' && /[거이]$/.test(a)) || (b === '가' && !hasFinal(a.at(-1))) || (b === '다' && /[니이하았었는]$/.test(a))) return true;
+    for (const w of words) if (w.length > a.length && w.startsWith(a) && (a + b).startsWith(w) && (a.length > 1 || w.length > 2)) return true; // 같은 말이 다른 곳에 온전히 있음
+  }
+  if (!byLetter) return false;
+  if (OPENED.test(prev) || /^[.,!?%)\]}”’」』]/.test(next)) return true;
+  if (!a || !b) return /[A-Za-z0-9]$/.test(prev) ? /^([A-Za-z0-9]|[가-힣])/.test(next) && !ALONE.has(b) : false;
+  if (b === '이') return hasFinal(a.at(-1)) && a.length > 1;
+  // 칸이 차면 끊는 글에서는 낱말 가운데가 걸리는 일이 더 많음. 온전한 말이라는 증거가 쌓이면 띄움
+  const whole = (word) => (ALONE.has(word) ? 2 : seen.has(word) ? 1 : 0);
+  return whole(a) + whole(b) + (a.length > 1 && DONE.test(a) ? 1 : 0) - (b.length === 1 && !ALONE.has(b) ? 2 : 0) < 1;
+}
 
 /** PDF·메일에서 복사해 줄마다 끊긴 글을 문단으로 이음. glue: 'auto' 낱말이 갈라졌으면 붙임, 'space' 늘 띄움, 'none' 늘 붙임 */
 export function joinLines(text, { glue = 'auto' } = {}) {
@@ -11,26 +35,22 @@ export function joinLines(text, { glue = 'auto' } = {}) {
   const sizes = all.map((l) => l.length).filter((n) => n > 5).sort((a, b) => a - b);
   const full = sizes.length ? sizes[Math.floor(sizes.length * 0.85)] : 0;
   const wide = sizes.filter((n) => n >= full * 0.8).length > 1; // 비슷하게 꽉 찬 줄이 둘 이상이어야 문장 끝에서도 이음
+  const goesOn = (last, line) => Boolean(last?.trim() && line.trim()) && (!BULLET.test(line) || (/^다\.\s/.test(line) && /[니이하았었였한된는]$/.test(last))) && (ENDS.test(last) ? wide && last.length >= full * 0.8 : last.length >= Math.max(8, full * 0.6));
+  const seams = all.filter((line, i) => i && goesOn(all[i - 1], line));
+  const byLetter = seams.filter((line) => { const head = line.trimStart(); return TORN.test(head) || /^[가-힣](?=[\s.,]|$)/.test(head) && !ALONE.has(head[0]); }).length > seams.length * 0.12;
   const words = new Set(text.match(/[가-힣]{2,}/g) ?? []);
+  const seen = new Set(all.flatMap((line) => line.trim().split(/\s+/).slice(1, -1).map((w) => w.replace(/[^가-힣]/g, ''))).filter((w) => w.length > 1));
   const out = [];
-  let count = 0;
-  let last = ''; // 바로 앞 원래 줄
-  for (const line of all) {
-    const prev = out.at(-1);
-    const soft = prev !== undefined && prev.trim() && line.trim() && !BULLET.test(line) && (ENDS.test(last) ? wide && last.length >= full * 0.8 : last.length >= Math.max(8, full * 0.6));
-    if (!soft) { out.push(line); last = line; continue; }
-    const next = line.trimStart();
-    if (/[A-Za-z]-$/.test(prev) && /^[a-z]/.test(next)) out[out.length - 1] = prev.slice(0, -1) + next;
-    else {
-      const [a, b] = [prev.match(/[가-힣]+$/)?.[0] ?? '', next.match(/^[가-힣]+/)?.[0] ?? ''];
-      const torn = a && b && (TORN.test(next) || words.has(a + b));
-      const tight = glue === 'none' || (glue === 'auto' && torn);
-      out[out.length - 1] = prev + (tight ? '' : ' ') + next;
-    }
-    count += 1;
-    last = line;
-  }
-  return { text: out.join('\n'), count };
+  let [tight, loose] = [0, 0];
+  all.forEach((line, i) => {
+    if (!i || !goesOn(all[i - 1], line)) { out.push(line); return; }
+    const [prev, next] = [out.at(-1), line.trimStart()];
+    if (/[A-Za-z]-$/.test(prev) && /^[a-z]/.test(next)) { out[out.length - 1] = prev.slice(0, -1) + next; tight += 1; return; }
+    const stick = glue === 'none' || (glue === 'auto' && isTorn(prev, next, { words, seen, byLetter }));
+    out[out.length - 1] = prev + (stick ? '' : ' ') + next;
+    if (stick) tight += 1; else loose += 1;
+  });
+  return { text: out.join('\n'), count: tight + loose, said: glue === 'auto' && tight ? `끊긴 줄 ${tight + loose}곳을 이었어요 (붙임 ${tight}, 띄움 ${loose})` : '' };
 }
 
 /** 빈 줄·빈칸 정리 */

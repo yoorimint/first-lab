@@ -46,7 +46,7 @@ const KEEPS = {
     page.on('pageerror', (e) => errors.push(e.message));
     page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
     const value = () => page.inputValue('#text');
-    const put = (text) => page.evaluate((t) => { const el = document.querySelector('#text'); el.focus(); el.select(); el.value = t; el.setSelectionRange(0, 0); el.dispatchEvent(new Event('input', { bubbles: true })); }, text);
+    const put = (text) => page.evaluate((t) => { const el = document.querySelector('#text'); el.value = t; el.setSelectionRange(0, 0); el.dispatchEvent(new Event('input', { bubbles: true })); }, text);
     const said = async () => (await page.locator('#toast').textContent().catch(() => '')) ?? '';
     const quiet = () => page.evaluate(() => { const t = document.querySelector('#toast'); if (t) t.textContent = ''; });
     const wide = async (name) => { const over = await page.evaluate(() => [document.documentElement.scrollWidth - document.documentElement.clientWidth, ...[...document.querySelectorAll('dialog[open]')].map((d) => d.scrollWidth - d.clientWidth)]); check(`${screen} ${name} 옆으로 안 넘침`, over.every((n) => n <= 0), over); };
@@ -119,6 +119,11 @@ const KEEPS = {
     await page.focus('#text'); await page.keyboard.press('Control+z');
     check(`${screen} Ctrl+Z 로 되돌림`, (await value()) === '사과  둘\n배  셋\n감  넷', await value());
 
+    await put('되요'); await press('틀리기 쉬운 말'); await page.click('#askGo'); await page.focus('#text'); await page.keyboard.press('End'); await page.keyboard.type(' 끝');
+    await page.click('#back'); const first = await value(); await page.click('#toast button');
+    check(`${screen} 되돌려도 직접 쓴 글을 되살림`, first === '돼요' && (await value()) === '돼요 끝', `${first} ${await value()}`);
+    await page.click('#back'); await page.click('#back'); check(`${screen} 두 번 되돌리면 처음 글`, (await value()) === '되요', await value());
+
     /* 4. 글자 수 제한 */
     await put('가나 다라 마바사');
     for (const [way, most, left, at] of [['all', 5, '4자 넘었어요', '라 마바사'.length], ['tight', 7, '딱 맞아요'], ['bytes', 20, '4바이트 더 쓸 수 있어요'], ['utf8', 9, '14바이트 넘었어요']]) {
@@ -129,6 +134,10 @@ const KEEPS = {
     await wide('제한 켬');
     await page.fill('#own', ''); check(`${screen} 제한을 비우면 안 셈`, !(await page.isVisible('#goalSay')));
     for (const goal of ['300', '2000', '0']) { await page.selectOption('#goal', goal); check(`${screen} 제한 ${goal}`, (await page.isVisible('#goalSay')) === (goal !== '0')); }
+
+    await put('같은 줄입니다\n같은 줄입니다\n같은 줄입니다'); await page.selectOption('#goal', 'own'); await page.selectOption('#way', 'all'); await page.fill('#own', '10'); await page.click('#pickOver'); await press('겹친 줄 지우기');
+    check(`${screen} 넘은 부분을 본 뒤에도 글 모두를 고침`, (await value()) === '같은 줄입니다', await value());
+    await page.selectOption('#goal', '1500 u'); check(`${screen} 생활기록부는 한글 3바이트`, (await page.innerText('#n-bytes')) === '20' && /1,480바이트 더/.test(await page.innerText('#goalSay')), await page.innerText('#goalSay')); await page.selectOption('#goal', '0');
 
     /* 5. 복사·저장·파일 열기·이어 쓰기 */
     await put(NOTICE); await page.click('#copy'); await page.waitForTimeout(100);

@@ -35,8 +35,8 @@ function paragraph(text) {
   return rows;
 }
 
-/** 글 → 장들. 장은 줄 10개. title·name 은 첫 장 둘째·넷째 줄 */
-export function gridOf(text, { title = '', name = '' } = {}) {
+/** 글 → 장들. 장은 줄 10개. 제목은 첫 장 둘째 줄 가운데, 학교와 이름은 그 아래 오른쪽 */
+export function gridOf(text, { title = '', school = '', name = '' } = {}) {
   const blank = () => Array(COLS).fill('');
   const rows = [];
   const pairs = (t) => { const list = [...curly(t.trim())]; const out = []; for (let i = 0; i < list.length; i += 1) { if (list[i + 1] && isPair(list[i], list[i + 1])) { out.push(list[i] + list[i + 1]); i += 1; } else out.push(list[i] === ' ' ? '' : list[i]); } return out; };
@@ -45,9 +45,10 @@ export function gridOf(text, { title = '', name = '' } = {}) {
     const cells = pairs(title);
     for (let i = 0; i < cells.length; i += COLS - 4) { const part = cells.slice(i, i + COLS - 4); const row = blank(); const from = Math.floor((COLS - part.length) / 2); part.forEach((c, k) => { row[from + k] = c; }); rows.push(row); }
   }
-  if (name.trim()) {
-    rows.push(blank());
-    const part = pairs(name).slice(0, COLS - 2);
+  if (school.trim() || name.trim()) rows.push(blank());
+  for (const who of [school, name]) {
+    if (!who.trim()) continue;
+    const part = pairs(who).slice(0, COLS - 2);
     const row = blank();
     part.forEach((c, k) => { row[COLS - 2 - part.length + k] = c; });
     rows.push(row);
