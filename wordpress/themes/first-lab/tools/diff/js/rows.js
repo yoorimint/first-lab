@@ -20,6 +20,7 @@ export function compare(before, after, option = {}) {
   const rows = toRows(A, B, list);
   if (!option.inner) { rows.splice(0, rows.length, ...rows.flatMap((row) => split(row, option))); findMoves(rows, option); }
   labels(rows);
+  for (const row of rows) row.renumbered = row.kind !== 'same' && row.old.length > 0 && row.now.length > 0 && onlyHead(row);
   const kept = blocks.reduce((n, [, , size]) => n + size, 0);
   const count = { change: 0, add: 0, cut: 0, move: 0 };
   for (const { kind, from } of rows) if (kind !== 'same' && !(kind === 'move' && from)) count[kind] += 1;
@@ -184,18 +185,23 @@ function parts(side, from, to, marks) {
 
 /* ---------- 자리를 옮긴 문단, 조문 이름 ---------- */
 const LONG = 12; // 이보다 짧은 글은 옮긴 것인지 알 수 없음
+const titleOf = (paras) => headOf(textOf(paras)).match(/[(（](.+)[)）]$/)?.[1]; // '제3조(임금)' 의 임금
 const GRAM = 6;
 function findMoves(rows, option) {
   const body = (paras) => flat(textOf(paras).replace(HEAD, ''));
   const news = rows.filter(({ kind, now }) => kind === 'add' && body(now).length >= LONG).map((row) => ({ row, text: body(row.now) }));
   const index = new Map(); // 여섯 글자 묶음 → 그 글이 든 새 문단들
   news.forEach(({ text }, n) => { for (let i = 0; i + GRAM <= text.length; i += 1) { const k = text.slice(i, i + GRAM); const at = index.get(k); if (!at) index.set(k, [n]); else if (at.length < 8 && at.at(-1) !== n) at.push(n); } });
+  const titled = new Map(rows.filter(({ kind, now }) => kind === 'add' && titleOf(now)).map((row) => [titleOf(row.now), row]));
   for (const row of rows) {
-    const text = row.kind === 'cut' ? body(row.old) : '';
-    if (text.length < LONG) continue;
+    if (row.kind !== 'cut') continue;
+    const text = body(row.old);
+    const twin = titled.get(titleOf(row.old)); // 번호만 다른 같은 제목의 조
+    const same = twin?.kind === 'add' && alike(body(twin.now), text) > 0.4 ? twin : null;
+    if (!same && text.length < LONG) continue;
     const votes = new Map();
     for (let i = 0; i + GRAM <= text.length; i += 1) for (const n of index.get(text.slice(i, i + GRAM)) ?? []) votes.set(n, (votes.get(n) ?? 0) + 1);
-    const to = [...votes].sort((a, b) => b[1] - a[1]).slice(0, 3).map(([n]) => news[n]).find((one) => one.row.kind === 'add' && alike(one.text, text) > 0.8)?.row;
+    const to = same ?? [...votes].sort((a, b) => b[1] - a[1]).slice(0, 3).map(([n]) => news[n]).find((one) => one.row.kind === 'add' && alike(one.text, text) > 0.8)?.row;
     if (!to) continue;
     const inner = compare(row.old.map((para) => textOf([para])), to.now.map((para) => textOf([para])), { ...option, inner: true });
     const [old, now] = ['old', 'now'].map((side) => inner.rows.flatMap((one) => one[side]));
@@ -205,13 +211,19 @@ function findMoves(rows, option) {
 }
 
 /** '제3조(목적)', '제2장', '3.', '가.', '①' 처럼 문단 맨 앞의 이름 */
-const HEAD = /^\s*(제\s*\d+\s*[편장절관조](?:\s*의\s*\d+)?(?:\s*[(（][^)）\n]{1,40}[)）])?|부\s*칙|별\s*[표지](?:\s*제?\s*\d+\s*호?)?|\d+(?:[.-]\d+)*[.)]|[가-하][.)]|[①-⑳]|[IVXⅠ-Ⅻ]+\.)/;
+const HEAD = /^\s*(제\s*\d+\s*[편장절관조](?:\s*의\s*\d+)?(?:\s*[(（][^)）\n]{1,40}[)）])?|부\s*칙|별\s*[표지](?:\s*제?\s*\d+\s*호?)?|\d{1,3}(?:[.-]\d{1,3})*[.)](?!\d)|[가나다라마바사아자차카타파하][.)]|[①-⑳]|[IVXⅠ-Ⅻ]+\.)/;
 export const headOf = (text) => text.match(HEAD)?.[1].replace(/\s+/g, ' ') ?? '';
-const BIG = /^(제\s*\d+\s*[편장절관조]|부\s*칙|별\s*[표지]|\d+(?:[.-]\d+)*[.)]|[IVXⅠ-Ⅻ]+\.)/;
+/** 글은 그대로이고 맨 앞 번호만 바뀌었는지 */
+const onlyHead = ({ old, now }) => [old, now].every((paras) => paras.every((para) => para.every(({ text, on }, i) => !on || (i < 2 && headOf(textOf([para])).includes(text.trim())))));
+const BIG = /^(제\s*\d+\s*[편장절관조]|부\s*칙|별\s*[표지])/;
+const NUMBER = /^(\d|[IVXⅠ-Ⅻ])/;
+/** 줄마다 어느 조에 있는지. 조가 없는 문서는 '3.' 같은 번호로 */
 function labels(rows) {
   const last = { old: '', now: '' };
+  const step = (row, side, pattern) => { for (const para of row[side]) { const head = headOf(textOf([para])); if (pattern.test(head) && !(row.kind === 'move' && row.from)) last[side] = head; } };
+  const jo = rows.some((row) => row.now.concat(row.old).some((para) => BIG.test(headOf(textOf([para])))));
   for (const row of rows) {
-    for (const side of ['old', 'now']) for (const para of row[side]) { const head = headOf(textOf([para])); if (BIG.test(head) && !(row.kind === 'move' && row.from)) last[side] = head; }
+    for (const side of ['old', 'now']) step(row, side, jo ? BIG : NUMBER);
     row.label = row.now.length ? last.now : last.old;
   }
 }

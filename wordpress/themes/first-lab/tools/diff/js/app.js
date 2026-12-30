@@ -1,0 +1,220 @@
+// 화면 묶기: 문서 둘 넣기 → 달라진 곳 보기 → 대조표 저장
+import { docxFile, esc, xlsx } from '../../pdf/js/office.js';
+import { canvasBlob } from '../../pdf/js/view.js';
+import { askOptions, askPassword, busy, progress, reason, setupUi, showResult, toast } from '../../pdf/js/ui.js';
+import { drawPage, toPdf } from '../../hwp/js/convert.js';
+import { blankHwp } from '../../hwp/js/engine.js';
+import { ACCEPT, readDoc, readPaste } from './read.js';
+import { compare } from './rows.js';
+import { NOW, OLD } from './sample.js';
+import { fillHwp, inTable, KIND, STYLES, toSheet, toTable, toText, toTracked, toWordTable } from './table.js';
+
+const $ = (id) => document.getElementById(id);
+const root = document.querySelector('.pt');
+const make = (tag, props = {}, ...kids) => { const el = Object.assign(document.createElement(tag), props); el.append(...kids); return el; };
+const SIDES = ['old', 'now'];
+const HINT = matchMedia('(pointer: coarse)').matches ? '눌러서 파일 고르기' : '누르거나 끌어다 놓기';
+
+const docs = { old: null, now: null }; // { name, kind, paras, note }
+let found = null; // compare() 의 결과
+let show = 'diff'; // diff | number | all
+let marked = -1; // '다음 달라진 곳'으로 와 있는 줄
+
+/* ---------- 문서 넣기 ---------- */
+function slots() {
+  for (const side of SIDES) {
+    $(side).classList.toggle('is-in', Boolean(docs[side]));
+    $(side).lastElementChild.textContent = docs[side] ? `${docs[side].name} (누르면 바꿔요)` : HINT;
+  }
+}
+const say = (text = '') => { $('why').textContent = text; $('why').hidden = !text; };
+let asking = 'old'; // 파일 창을 연 칸
+
+/** 한꺼번에 둘을 넣으면 먼저 저장한 것이 고치기 전 */
+async function take(files, side) {
+  say();
+  let list = [...files];
+  if (!list.length) return;
+  if (list.length > 2) { say('문서를 두 개까지만 넣어 주세요.'); return; }
+  if (list.length === 2) list.sort((a, b) => a.lastModified - b.lastModified);
+  const places = list.length === 2 ? SIDES : [side];
+  const failed = [];
+  await busy('문서를 읽는 중', async () => {
+    for (const [i, file] of list.entries()) {
+      const place = places[i];
+      try { docs[place] = await readDoc(file, { progress, askPassword }); } catch (e) { if (!e.stopped) failed.push(`${file.name}: ${reason(e)}`); }
+    }
+  });
+  slots();
+  if (failed.length) { say(failed.join('\n')); return; }
+  go();
+  if (list.length === 2 && found) toast(`먼저 저장한 '${docs.old.name}'을 고치기 전으로 놓았어요`);
+}
+function go() {
+  if (!docs.old || !docs.now) return;
+  $('spaces').checked = false;
+  show = 'diff';
+  run();
+  $('start').hidden = true;
+  $('work').hidden = $('bar').hidden = false;
+  root.scrollIntoView();
+}
+function reset() {
+  Object.assign(docs, { old: null, now: null });
+  found = null;
+  $('start').hidden = false;
+  $('work').hidden = $('bar').hidden = true;
+  say(); slots();
+  root.scrollIntoView();
+}
+
+/* ---------- 견주기 ---------- */
+const option = () => ({ spaces: $('spaces').checked, marks: $('marks').checked, cases: $('cases').checked });
+function run() {
+  found = compare(docs.old.paras, docs.now.paras, option());
+  if (show === 'number' && !found.rows.some(({ numbers }) => numbers)) show = 'diff';
+  marked = -1;
+  $('oldName').textContent = docs.old.name;
+  $('nowName').textContent = docs.now.name;
+  $('renumberedBox').hidden = !found.rows.some(({ renumbered }) => renumbered);
+  warn();
+  draw();
+}
+/** 결과를 믿기 전에 알아야 할 것 */
+function warn() {
+  const notes = [];
+  if (found.alike < 0.3) notes.push('두 문서가 거의 다 달라요. 다른 문서를 고르지 않았는지 확인해 주세요.');
+  for (const side of SIDES) if (docs[side].note) notes.push(`${docs[side].name}: ${docs[side].note}.`);
+  $('warn').textContent = notes.join('\n');
+  $('warn').hidden = !notes.length;
+}
+const wanted = (row) => inTable(row) && ($('renumbered').checked || !row.renumbered);
+const picked = () => found.rows.filter((row) => row.kind === 'same' || row.from || wanted(row));
+
+function draw() {
+  const list = found.rows.filter(wanted);
+  const numbers = list.filter((row) => row.numbers);
+  const by = (kind) => list.filter((row) => row.kind === kind).length;
+  const parts = [['change', '고친 곳'], ['add', '새로 넣은 곳'], ['cut', '뺀 곳'], ['move', '자리 옮긴 곳']].filter(([kind]) => by(kind)).map(([kind, text]) => `${text} ${by(kind)}`);
+  $('sum').textContent = parts.length ? parts.join(', ') : '두 문서의 글이 똑같아요.';
+  for (const b of $('show').children) {
+    b.setAttribute('aria-pressed', b.dataset.show === show);
+    const n = { diff: list.length, number: numbers.length }[b.dataset.show];
+    b.textContent = { diff: '달라진 곳', number: '숫자가 바뀐 곳', all: '문서 전체' }[b.dataset.show] + (n === undefined ? '' : ` ${n}`);
+    b.hidden = b.dataset.show === 'number' && !n;
+  }
+  $('next').hidden = show !== 'all' || !list.length;
+  $('save').hidden = !list.length;
+  const rows = show === 'all' ? found.rows.filter((row) => !row.from) : show === 'number' ? numbers : list;
+  $('list').replaceChildren(...rows.map(line));
+  if (!rows.length) $('list').append(make('li', { className: 'is-same' }, nothing()));
+}
+/** 글이 똑같을 때: 띄어쓰기만 다른지도 알려 줌 */
+function nothing() {
+  const box = make('div', { className: 'df-none' }, '글꼴, 그림, 표 모양이 바뀐 것은 찾지 않아요.');
+  if (found.rows.some(({ off, renumbered }) => off || renumbered)) box.prepend('표에서 뺀 곳만 남았어요. ');
+  else if (!$('spaces').checked && compare(docs.old.paras, docs.now.paras, { ...option(), spaces: true }).rows.some(({ kind }) => kind !== 'same')) {
+    box.prepend('띄어쓰기는 다른 곳이 있어요. ');
+    box.append(' ', make('button', { type: 'button', textContent: '띄어쓰기도 비교하기', onclick() { $('spaces').checked = true; run(); } }));
+  }
+  return box;
+}
+const paraOf = (para) => make('p', {}, ...para.map(({ text, on }) => (on ? make('mark', { textContent: text }) : text)));
+function line(row) {
+  if (row.kind === 'same' || !wanted(row)) return make('li', { className: 'is-same' }, ...row.now.map(paraOf));
+  const side = (name, title, paras) => make('div', { className: `df-${name}` }, make('small', { textContent: title }), ...(paras.length ? paras.map(paraOf) : [make('p', { className: 'is-none', textContent: name === 'old' ? '없던 글이에요' : '빠졌어요' })]));
+  const out = make('button', { type: 'button', textContent: '표에서 빼기', onclick() { leave(row); } });
+  const el = make('li', { className: `is-${row.kind}` }, make('div', { className: 'df-top' }, ...(row.label ? [make('b', { textContent: row.label })] : []), make('i', { textContent: KIND[row.kind] }), ...(row.renumbered ? [make('i', { textContent: '번호만 바뀜' })] : []), out), make('div', { className: 'df-two' }, side('old', STYLES.plain[0], row.old), side('now', STYLES.plain[1], row.now)));
+  row.el = el;
+  return el;
+}
+let left = null; // 방금 표에서 뺀 줄
+function leave(row, off = true) {
+  left = row;
+  row.off = off;
+  draw();
+  if (off) toast('표에서 뺐어요', true);
+}
+function next() {
+  const list = found.rows.filter(wanted);
+  marked = (marked + 1) % list.length;
+  $('list').querySelector('.is-now')?.classList.remove('is-now');
+  list[marked].el.classList.add('is-now');
+  list[marked].el.scrollIntoView({ block: 'center' });
+}
+
+/* ---------- 저장 ---------- */
+const FORMS = [['hwp', '한글 (HWP)'], ['docx', '워드 (DOCX)'], ['pdf', 'PDF'], ['xlsx', '엑셀 (XLSX)'], ['text', '메일·카톡에 붙일 글'], ['track', '문서 전체에 고친 곳 표시 (워드 변경 내용 추적)']];
+const isTable = ({ form }) => ['hwp', 'docx', 'pdf'].includes(form);
+let last = null; // 저번에 고른 것
+function askSave() {
+  const mine = { hwp: 'hwp', docx: 'docx', pdf: 'pdf' };
+  askOptions({
+    name: '대조표 만들기',
+    button: '만들기',
+    fields: [
+      { name: 'form', label: '무엇으로 만들까요?', type: 'radio', options: FORMS, start: last?.form ?? mine[docs.now.kind] ?? 'hwp' },
+      { name: 'style', label: '표 모양', type: 'radio', options: [['plain', '고치기 전 | 고친 뒤'], ['law', '현행 | 개정안 (관공서 모양. 같은 글은 줄표로)']], start: last?.style ?? 'plain', when: isTable },
+      { name: 'title', label: '제목', type: 'text', start: last?.title ?? '신구대조표', when: (v) => v.form !== 'track' },
+    ],
+  }, (v) => { last = v; busy('대조표를 만드는 중', async () => showResult(await build(v))); });
+}
+async function build({ form, style, title: typed }) {
+  const title = typed.trim() || '신구대조표';
+  const table = toTable(picked(), { style: isTable({ form }) ? style : 'plain' });
+  const name = `${docs.now.name}_${form === 'track' ? '고친곳표시' : title}`.replace(/[\\/:*?"<>|\s]+/g, '_');
+  const file = (blob, end, more) => [{ name: `${name}.${end}`, blob, ...more }];
+  if (form === 'text') { const text = toText(table, title); return file(new Blob(['\ufeff', text], { type: 'text/plain' }), 'txt', { text }); }
+  if (form === 'track') return file(await docxFile(toTracked(picked(), esc)), 'docx');
+  if (form === 'docx') return file(await docxFile(toWordTable(table, title, esc)), 'docx');
+  if (form === 'xlsx') return file(await xlsx([{ name: '대조표', rows: toSheet(table), plain: true }]), 'xlsx');
+  const doc = await blankHwp(title + toText(table, ''), (r) => progress(r, '한글 파일 만드는 부품을 받는 중'));
+  try {
+    await fillHwp(doc, table, title, { rest: async (r) => { progress(r, '표를 채우는 중'); await new Promise((ok) => { setTimeout(ok); }); } });
+    const look = await canvasBlob(filled(drawPage(doc, 0, 1.5)), 'image/png');
+    return form === 'pdf' ? file(await toPdf(doc, (r) => progress(r, 'PDF 를 만드는 중')), 'pdf', { look }) : file(new Blob([doc.exportHwp()], { type: 'application/x-hwp' }), 'hwp', { look });
+  } finally { doc.free(); }
+}
+
+/** 미리 보기: 첫 쪽에서 글이 있는 데까지만 */
+function filled(page) {
+  const { data } = page.getContext('2d').getImageData(0, 0, page.width, page.height);
+  let end = data.length - 4;
+  while (end > 0 && data[end] > 200) end -= 4;
+  const margin = Math.round(page.width * 0.06);
+  const out = make('canvas', { width: page.width - margin * 2, height: Math.min(page.height, Math.ceil(end / 4 / page.width) + margin) - margin });
+  out.getContext('2d').drawImage(page, -margin, -margin);
+  return out;
+}
+
+/* ---------- 단추 ---------- */
+setupUi({ undo: () => leave(left, false) });
+$('file').accept = ACCEPT;
+$('file').addEventListener('change', () => { const files = [...$('file').files]; $('file').value = ''; take(files, asking); });
+for (const side of SIDES) $(side).addEventListener('click', () => { asking = side; $('file').click(); });
+for (const kind of ['dragover', 'dragleave', 'drop']) {
+  $('start').addEventListener(kind, (e) => {
+    e.preventDefault();
+    const over = e.target.closest('[data-side]');
+    for (const side of SIDES) $(side).classList.toggle('is-over', kind === 'dragover' && over === $(side));
+    if (kind === 'drop') take(e.dataTransfer.files, over?.dataset.side ?? (docs.old ? 'now' : 'old'));
+  });
+}
+$('paste').addEventListener('click', () => {
+  const empty = SIDES.filter((side) => !docs[side]);
+  const label = { old: '고치기 전 글', now: '고친 뒤 글' };
+  askOptions({ name: '글 붙여 넣기', button: '비교하기', fields: (empty.length ? empty : SIDES).map((side) => ({ name: side, label: label[side], type: 'area', start: '', need: `${label[side]}을 붙여 넣어 주세요` })) }, (v) => {
+    for (const side of SIDES) if (v[side] !== undefined) docs[side] = readPaste(v[side], label[side]);
+    slots(); go();
+  });
+});
+$('sample').addEventListener('click', () => { docs.old = readPaste(OLD, '청소 계약서_2026'); docs.now = readPaste(NOW, '청소 계약서_2027'); go(); });
+$('show').addEventListener('click', (e) => { const b = e.target.closest('[data-show]'); if (b) { show = b.dataset.show; marked = -1; draw(); } });
+for (const id of ['spaces', 'marks', 'cases']) $(id).addEventListener('change', run);
+$('renumbered').addEventListener('change', draw);
+$('swap').addEventListener('click', () => { [docs.old, docs.now] = [docs.now, docs.old]; run(); });
+$('other').addEventListener('click', reset);
+$('next').addEventListener('click', next);
+$('save').addEventListener('click', askSave);
+slots();
+root.classList.add('is-ready');

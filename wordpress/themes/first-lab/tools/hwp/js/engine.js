@@ -50,13 +50,34 @@ export function wrongFile(bytes) {
   return '한글 파일(HWP, HWPX)이 아니에요. 다른 파일을 골라 주세요';
 }
 
-export async function openHwp(bytes, progress) {
+async function opener(bytes, progress) {
   const wrong = wrongFile(bytes);
   if (wrong) throw new Error(wrong);
   const { HwpDocument } = await engine(progress);
-  const open = () => {
+  return () => {
     try { return new HwpDocument(bytes); } catch (e) { throw new Error(why(String(e))); }
   };
+}
+
+/** 화면에 그리지 않고 글만 */
+export async function readHwp(bytes, progress) {
+  const doc = (await opener(bytes, progress))();
+  const text = plainText(doc);
+  doc.free();
+  return text;
+}
+
+/** 새 한글 문서. text: 곧 채울 글 (글꼴을 미리 받아야 줄 폭이 맞음) */
+export async function blankHwp(text, progress) {
+  const { HwpDocument } = await engine(progress);
+  await loadFonts(text);
+  const doc = HwpDocument.createEmpty();
+  doc.createBlankDocument();
+  return doc;
+}
+
+export async function openHwp(bytes, progress) {
+  const open = await opener(bytes, progress);
   const first = open();
   await loadFonts(plainText(first));
   first.free();

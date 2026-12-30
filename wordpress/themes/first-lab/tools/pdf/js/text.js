@@ -24,6 +24,10 @@ export function toLines(runs) {
   return lines;
 }
 
+// 워드프로세서는 한글과 숫자·영어 사이를 저절로 조금 벌림 (글자 크기의 0.2배쯤). 띄어쓰기로 읽으면 '제 37 조'가 됨
+const MIXED = /[가-힣][\dA-Za-z]|[\dA-Za-z][가-힣]/;
+const spaced = (gap, size, left, right) => gap > size * (MIXED.test(left.slice(-1) + right[0]) ? 0.25 : 0.18) && !left.endsWith(' ') && !right.startsWith(' ');
+
 /** 줄 안에서 넓게 벌어진 곳을 칸 사이로 봄 */
 export function toCells(line) {
   const cells = [];
@@ -31,7 +35,7 @@ export function toCells(line) {
     const cell = cells.at(-1);
     const gap = cell ? run.x - (cell.x + cell.w) : 0;
     if (cell && gap < line.size * 1.1) {
-      cell.text += (gap > line.size * 0.18 && !cell.text.endsWith(' ') && !run.text.startsWith(' ') ? ' ' : '') + run.text;
+      cell.text += (spaced(gap, line.size, cell.text, run.text) ? ' ' : '') + run.text;
       cell.w = Math.max(cell.w, run.x + run.w - cell.x);
     } else cells.push({ x: run.x, y: line.y, w: run.w, size: run.size, text: run.text });
   }
@@ -40,18 +44,23 @@ export function toCells(line) {
 
 export const lineText = (line) => toCells(line).map((c) => c.text).join('  ');
 
-/** 줄 → 문단. 바로 아래이고 앞줄이 오른쪽 끝까지 찼으면 이어진 문장으로 봄 */
-export function toParagraphs(lines) {
+/**
+ * 줄 → 문단. 바로 아래이고 앞줄이 오른쪽 끝까지 찼으면 이어진 문장으로 봄.
+ * glue: 이을 때 넣는 글자. starts(글, 앞 글): 새 문단이 분명한지. 주면 긴 낱말이 통째로 넘어가 앞줄이 덜 찬 것도 이음
+ */
+export function toParagraphs(lines, { glue = ' ', starts } = {}) {
   const right = Math.max(0, ...lines.map((l) => l.runs.at(-1).x + l.runs.at(-1).w));
   const out = [];
   let prev = null;
   for (const line of lines) {
     const cells = toCells(line);
     const last = out.at(-1);
-    const end = prev && prev.runs.at(-1).x + prev.runs.at(-1).w;
+    const room = prev && right - prev.runs.at(-1).x - prev.runs.at(-1).w;
+    const [{ text, w }] = cells;
+    const word = starts ? (w * text.search(/\s|$/)) / Math.max(1, text.length) : 0; // 이 줄 첫 낱말의 너비
     const joins = prev && last.cells.length === 1 && cells.length === 1 && Math.abs(line.size - prev.size) < 1
-      && line.y - prev.y < line.size * 2.1 && end > right - line.size * 2.5;
-    if (joins) last.cells[0].text += ` ${cells[0].text}`; else out.push({ cells, size: line.size, gap: prev ? line.y - prev.y : 0 });
+      && line.y - prev.y < line.size * 2.1 && room < Math.max(line.size * 2.5, word) && !starts?.(text, last.cells[0].text);
+    if (joins) last.cells[0].text += glue + text; else out.push({ cells, size: line.size, gap: prev ? line.y - prev.y : 0 });
     prev = line;
   }
   return out;
