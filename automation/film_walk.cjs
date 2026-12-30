@@ -14,18 +14,30 @@ const run = (tool, args) => execFileSync(tool, ['-v', 'error', ...args], { maxBu
 
 /* ---------- 시험용 파일 ---------- */
 const make = (name, args) => { if (!fs.existsSync(at(name))) run('ffmpeg', ['-y', ...args, at(name)]); return at(name); };
-const MOVIE = ['-c:v', 'libx264', '-preset', 'veryfast', '-pix_fmt', 'yuv420p'];
+const COLOR = ['-vf', 'scale=out_color_matrix=bt709:out_range=tv,format=yuv420p', '-colorspace', 'bt709', '-color_primaries', 'bt709', '-color_trc', 'bt709', '-color_range', 'tv']; // 색 표시가 없는 작은 영상은 브라우저가 볼 때와 풀 때 색을 조금 다르게 어림함
+const MOVIE = [...COLOR, '-c:v', 'libx264', '-preset', 'veryfast'];
 const tone = (hz, long) => ['-f', 'lavfi', '-i', `sine=frequency=${hz}:sample_rate=48000:duration=${long},volume=4`];
 const F = {
   wide: make('가로.mp4', ['-f', 'lavfi', '-i', 'testsrc2=size=640x360:rate=30:duration=2', ...tone(440, 2), ...MOVIE, '-c:a', 'aac', '-shortest']),
   tall: make('세로.mp4', ['-f', 'lavfi', '-i', 'smptebars=size=360x640:rate=24:duration=2', ...tone(660, 2), ...MOVIE, '-c:a', 'aac', '-shortest']),
-  mute: make('소리없음.webm', ['-f', 'lavfi', '-i', 'color=c=orange:size=320x240:rate=15:duration=2', '-c:v', 'libvpx', '-b:v', '300k']),
+  mute: make('소리없음.webm', ['-f', 'lavfi', '-i', 'color=c=orange:size=320x240:rate=15:duration=2', ...COLOR, '-c:v', 'libvpx', '-b:v', '300k']),
   photo: make('사진.jpg', ['-f', 'lavfi', '-i', 'gradients=size=900x1200:c0=skyblue:c1=darkgreen:x0=0:y0=0:x1=0:y1=1200:duration=0.04', '-frames:v', '1']),
   music: make('음악.mp3', [...tone(880, 3), '-c:a', 'libmp3lame']),
 };
 const probe = (file) => JSON.parse(run('ffprobe', ['-show_streams', '-show_format', '-of', 'json', file]));
-const SMALL = 48;
-const frameAt = (file, t) => run('ffmpeg', ['-ss', String(t), '-i', file, '-frames:v', '1', '-vf', `scale=${SMALL}:${SMALL}:flags=area`, '-f', 'rawvideo', '-pix_fmt', 'rgb24', '-']);
+const GRID = 24;
+/** 칸마다 평균 색 (미리보기와 저장한 것을 같은 셈으로 줄여 견줌) */
+function average(data, width, height, step) {
+  const sum = new Float64Array(GRID * GRID * 3);
+  const n = new Float64Array(GRID * GRID);
+  for (let y = 0; y < height; y += 1) for (let x = 0; x < width; x += 1) {
+    const cell = Math.floor((y * GRID) / height) * GRID + Math.floor((x * GRID) / width);
+    n[cell] += 1;
+    for (let c = 0; c < 3; c += 1) sum[cell * 3 + c] += data[(y * width + x) * step + c];
+  }
+  return sum.map((v, k) => v / n[Math.floor(k / 3)]);
+}
+function frameAt(file, t, { width, height }) { return average(run('ffmpeg', ['-ss', String(t), '-i', file, '-frames:v', '1', '-f', 'rawvideo', '-pix_fmt', 'rgb24', '-']), width, height, 3); }
 /** 소리 → 0.1초마다의 세기 */
 function levels(file) {
   const raw = run('ffmpeg', ['-i', file, '-ac', '1', '-ar', '8000', '-f', 's16le', '-']);
@@ -61,7 +73,11 @@ async function begin(page, files, button = '[data-start=both]') { await choose(p
 const show = (page) => page.evaluate(() => { for (const d of document.querySelectorAll('.fm details')) d.open = true; });
 const pickClip = (page, n) => page.click(`#clips button >> nth=${n}`);
 async function seek(page, t) { await page.evaluate((v) => { const s = document.querySelector('#seek'); s.value = v; s.dispatchEvent(new Event('input')); }, t); await page.waitForTimeout(250); }
-const screen = (page, small = SMALL) => page.evaluate((n) => { const c = Object.assign(document.createElement('canvas'), { width: n, height: n }); const x = c.getContext('2d'); x.imageSmoothingQuality = 'high'; x.drawImage(document.querySelector('#view'), 0, 0, n, n); return [...x.getImageData(0, 0, n, n).data].filter((_, i) => i % 4 < 3); }, small);
+const screen = (page, small) => page.evaluate((n) => { const c = Object.assign(document.createElement('canvas'), { width: n, height: n }); const x = c.getContext('2d'); x.imageSmoothingQuality = 'high'; x.drawImage(document.querySelector('#view'), 0, 0, n, n); return [...x.getImageData(0, 0, n, n).data].filter((_, i) => i % 4 < 3); }, small);
+async function preview(page) {
+  const { width, height, data } = await page.evaluate(() => { const v = document.querySelector('#view'); const all = v.getContext('2d').getImageData(0, 0, v.width, v.height).data; let text = ''; for (let i = 0; i < all.length; i += 32768) text += String.fromCharCode(...all.subarray(i, i + 32768)); return { width: v.width, height: v.height, data: btoa(text) }; });
+  return average(Buffer.from(data, 'base64'), width, height, 4);
+}
 const gap = (a, b) => { let n = 0; for (let i = 0; i < a.length; i += 1) n += Math.abs(a[i] - b[i]); return n / a.length; };
 const totalOf = (page) => page.evaluate(() => Number(document.querySelector('#seek').max));
 const count = (page) => page.locator('#clips button').count();
@@ -91,8 +107,8 @@ async function same(page, label, spots = 4) {
   for (let i = 0; i < spots; i += 1) {
     const t = total * ((i + 0.37) / spots);
     await seek(page, t);
-    const far = gap(await screen(page), frameAt(file, t));
-    if (far > 9) { wrong.push(`${t.toFixed(2)}초 그림이 ${far.toFixed(1)}만큼 다름`); await page.locator('#view').screenshot({ path: at(`다름-${serial}-${i}.png`) }); }
+    const far = gap(await preview(page), frameAt(file, t, picture));
+    if (far > 6) { wrong.push(`${t.toFixed(2)}초 그림이 ${far.toFixed(1)}만큼 다름`); await page.locator('#view').screenshot({ path: at(`다름-${serial}-${i}.png`) }); }
   }
   check(label, !wrong.length, `${wrong.join(', ')} ${file}`);
   return { file, streams };
