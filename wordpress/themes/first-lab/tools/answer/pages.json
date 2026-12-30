@@ -1,0 +1,22 @@
+{
+  "ai-to-hwp": {
+    "type": "answer",
+    "uses": ["pdf", "hwp"],
+    "group": "문서·파일",
+    "title": "챗GPT 답을 한글(HWP)·워드 문서로",
+    "menu": "AI 답을 한글 문서로",
+    "short": "별표와 표를 정리해 보고서 모양으로 저장해요",
+    "seo_title": "챗GPT 답변 한글(HWP)·워드 문서로 바꾸기",
+    "description": "챗GPT와 제미나이가 써 준 답을 붙여 넣으면 별표와 # 표시를 정리하고 표와 수식을 살려, 보고서나 공문 모양의 한글(HWP)·워드·PDF 문서로 저장합니다.",
+    "app_name": "AI 답을 한글 문서로 바꾸는 도구",
+    "category": "BusinessApplication",
+    "features": [
+      "챗GPT·제미나이·클로드의 답을 HWP·HWPX·DOCX·PDF로 저장",
+      "세로줄로 적힌 표를 진짜 표로",
+      "LaTeX 수식을 한글 수식과 워드 수식으로",
+      "□ ○ - 보고서와 1. 가. 1) 공문 번호 모양",
+      "AI의 인사말·맺음말과 이모지 빼기",
+      "열려 있는 문서에 서식째 붙여 넣기"
+    ]
+  }
+}

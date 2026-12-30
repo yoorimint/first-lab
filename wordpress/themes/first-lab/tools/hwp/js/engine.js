@@ -75,12 +75,20 @@ export async function blankHwp(text, progress) {
   return doc;
 }
 
+/** HWPX 로 옮기면 줄의 세로 자리가 비어, 그대로 HWP 로 적으면 쪽이 엉뚱한 데서 나뉨. 한꺼번에 다시 재면 자리가 모두 같은 값이 되므로 문단마다 한 글자를 넣었다 뺌 */
+function measureAgain(doc) {
+  doc.reflowLinesegs();
+  for (let section = 0; section < doc.getSectionCount(); section += 1) {
+    for (let i = 0; i < doc.getParagraphCount(section); i += 1) { doc.insertText(section, i, 0, ' '); doc.deleteText(section, i, 0, 1); }
+  }
+}
 /** 새로 만든 문서를 파일로. HWP 는 HWPX 로 한 번 적었다 다시 읽어서 적음 (바로 적으면 새 표의 정보 칸이 표준보다 짧음) */
 export async function newHwpFile(doc, end) {
   const hwpx = doc.exportHwpx();
   if (end === 'hwpx') return hwpx;
   const { HwpDocument } = await engine();
   const again = new HwpDocument(hwpx);
+  measureAgain(again);
   const bytes = again.exportHwp();
   again.free();
   return bytes;

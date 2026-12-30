@@ -1,0 +1,43 @@
+<div class="pt an alignfull" data-task="{type}">
+  <section id="start" class="pt-start" aria-label="답 넣기">
+    <div class="pt-hello">
+      <p class="pt-ask" id="askJob">AI가 써 준 답을 붙여 넣으세요</p>
+      <p class="pt-cut" id="why" role="alert" hidden></p>
+      <textarea id="raw" rows="7" aria-labelledby="askJob" spellcheck="false" placeholder="챗GPT, 제미나이, 클로드의 답 아래에 있는 복사 단추를 누른 뒤 여기에 붙여 넣으세요"></textarea>
+      <div class="an-go">
+        <button type="button" id="paste" class="pt-main">복사한 답 붙여 넣기</button>
+        <button type="button" id="go" class="pt-main" hidden>문서로 만들기</button>
+        <button type="button" id="sample">예시로 먼저 해 보기</button>
+        <button type="button" id="again" hidden>방금 만든 문서로 돌아가기</button>
+      </div>
+      <p class="an-note">별표와 우물 정(#) 표시는 굵은 글씨와 제목으로, 세로줄로 적힌 표는 진짜 표로, 수식은 한글 수식으로 바꿔 줘요.</p>
+    </div>
+    <noscript><p class="pt-say">자바스크립트를 켜야 쓸 수 있어요.</p></noscript>
+  </section>
+
+  <section id="work" class="pt-work" aria-label="문서 모양" hidden>
+    <div class="an-desk">
+      <label class="pt-field an-title">제목<input type="text" id="title" autocomplete="off" placeholder="적으면 맨 위에 크게 들어가요"></label>
+      <p class="an-label" id="lookName">문서 모양</p>
+      <div class="an-looks" id="looks" role="group" aria-labelledby="lookName"></div>
+      <div class="an-row"><details id="cut" class="an-cut" hidden><summary></summary><ul></ul><button type="button" id="back">뺀 것 되살리기</button></details><button type="button" id="big">크게 보기</button><button type="button" id="fix">글 고치기</button><button type="button" id="print">인쇄하기</button></div>
+      <details class="an-more"><summary>글씨·여백 바꾸기</summary>
+        <div class="an-fields">
+          <label class="pt-field">글꼴<select id="font"></select></label>
+          <label class="pt-field">글씨 크기<select id="size"></select></label>
+          <label class="pt-field">줄 간격<select id="space"></select></label>
+          <label class="pt-choice"><input type="checkbox" id="number" checked><span>쪽 번호 넣기 (두 쪽부터)</span></label>
+          <label class="pt-choice"><input type="checkbox" id="narrow"><span>좌우 여백 좁게</span></label>
+          <label class="pt-choice"><input type="checkbox" id="chat" checked><span>AI의 인사말과 맺음말 빼기</span></label>
+          <label class="pt-choice"><input type="checkbox" id="picture" checked><span>이모티콘 빼기</span></label>
+          <label class="pt-choice"><input type="checkbox" id="link"><span>출처의 인터넷 주소도 적기</span></label>
+          <label class="pt-choice" id="endRow" hidden><input type="checkbox" id="end" checked><span>공문 끝에 '끝.' 적기</span></label>
+        </div>
+      </details>
+    </div>
+    <ol id="sheets" class="an-sheets"></ol>
+    <div id="read" class="an-read" hidden></div>
+  </section>
+
+  <div id="bar" class="pt-bar" role="group" aria-label="저장" hidden><div><button type="button" id="other">처음으로</button><button type="button" id="forms">워드·PDF<span class="an-wide">·복사</span></button><button type="button" id="save" class="pt-main">한글로 저장</button></div></div>
+{ui}</div>
