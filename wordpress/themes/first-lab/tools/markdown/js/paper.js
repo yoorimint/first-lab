@@ -53,12 +53,18 @@ export const glue = (text) => text
 /** 오른쪽 끝이 들쭉날쭉한 글: 문장이 안 끝났고 다음 줄이 이어지는 말이면 한 문단 */
 const goesOn = (before, text) => (/[\p{L},]$/u.test(before) && /^[a-z]/.test(text)) || (before.length > 20 && /[가-힣)](?:을|를|은|는|이|가|의|에|에서|와|과|및|또는|하여|하고|하는|되는|위한|따라)$/.test(before) && /^[가-힣「(\d]/.test(text) && !MARK.test(text));
 
+/** 글머리표가 글과 떨어져 있어 칸 둘로 보인 줄 → 목록 한 줄 */
+const bulleted = (row) => (row.cells.length === 2 && /^[•·▪■□●○◦\-–\ue000-\uf8ff]$/u.test(row.cells[0].text.trim()) ? { ...row, cells: [{ ...row.cells[1], text: `- ${row.cells[1].text}` }] } : row);
+const hasTable = ({ cells }) => cells.some(({ text }) => text.includes('\u0003'));
 const BIG = 1.15; // 본문보다 이만큼 크면 제목
 const MARK = /^(?:[□○●◦ㅇ■▶▷※☞*·•\-–]|\(?\d+[.)]|[①-⑳])/;
-/** pages: [{ lines, width }] → 마크다운 */
+const TABLE = /\u0003(\d+)\u0003/g; // 스캔에서 칸째로 읽은 표가 들어갈 자리
+/** pages: [{ lines, width, tables?: [{ md, x, y, w }] }] → 마크다운 */
 export function fromPages(pages) {
-  const kept = markTorn(bodyOnly(pages.map(({ lines }) => lines)));
-  const rows = kept.flatMap((lines, i) => inOrder(lines, pages[i].width).flatMap((part) => rowsOf(part).map((row) => ({ ...row, page: i }))));
+  const tables = pages.flatMap((page) => page.tables ?? []);
+  const place = ({ tables: own = [] }) => own.map((table) => ({ y: table.y, size: 10, runs: [{ ...table, size: 10, text: `\u0003${tables.indexOf(table)}\u0003` }] }));
+  const kept = markTorn(bodyOnly(pages.map(({ lines }) => lines))).map((lines, i) => [...lines, ...place(pages[i])].sort((a, b) => a.y - b.y));
+  const rows = kept.flatMap((lines, i) => inOrder(lines, pages[i].width).flatMap((part) => rowsOf(part).map((row) => ({ ...bulleted(row), page: i }))));
   const sizes = new Map();
   for (const { cells, size } of rows) { const key = Math.round(size * 2) / 2; sizes.set(key, (sizes.get(key) ?? 0) + cells.reduce((n, { text }) => n + text.length, 0)); }
   const usual = [...sizes].sort((a, b) => b[1] - a[1])[0]?.[0] ?? 10;
@@ -67,7 +73,7 @@ export function fromPages(pages) {
   const out = [];
   for (let i = 0; i < rows.length;) {
     let end = i;
-    while (end < rows.length && rows[end].cells.length > 1) end += 1;
+    while (end < rows.length && rows[end].cells.length > 1 && !hasTable(rows[end])) end += 1;
     if (end - i > 1) {
       out.push(tableOf(toGrid(rows.slice(i, end).map(({ cells }) => cells)).map((row) => row.map(glue))));
       i = end;
@@ -75,7 +81,8 @@ export function fromPages(pages) {
     }
     const row = rows[i];
     const text = glue(row.cells.map((cell) => cell.text).join('  ')).normalize('NFC').trim();
-    if (text && row.cells.length === 1 && !isHead(row) && out.length && !/^[#|]/.test(out.at(-1)) && goesOn(out.at(-1), text)) out.push(`${out.pop()} ${text}`);
+    if (hasTable(row)) out.push(text.replace(TABLE, (_, k) => `\n\n${tables[k].md}\n\n`).trim());
+    else if (text && row.cells.length === 1 && !isHead(row) && out.length && !/^[#|]/.test(out.at(-1)) && goesOn(out.at(-1), text)) out.push(`${out.pop()} ${text}`);
     else if (text) out.push(isHead(row) ? `${'#'.repeat(Math.min(3, heads.indexOf(Math.round(row.size)) + 1))} ${text}` : isChapter(text) ? `## ${text}` : text);
     i += 1;
   }

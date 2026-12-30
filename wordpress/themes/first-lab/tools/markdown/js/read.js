@@ -1,9 +1,10 @@
 // 파일 하나 → { name, md, note }. 한글·워드·PDF·파워포인트·엑셀·전자책·웹 문서·글·사진
 import { decode } from '../../pdf/js/decode.js';
 import { toLines, toRuns } from '../../pdf/js/text.js';
-import { openImage, tick } from '../../pdf/js/view.js';
-import { kindOf, readPhoto, unlock } from '../../diff/js/read.js';
+import { renderPage, tick } from '../../pdf/js/view.js';
+import { kindOf, unlock } from '../../diff/js/read.js';
 import { closeUnits } from '../../diff/js/paras.js';
+import { reader } from '../../photo/js/ocr.js';
 import { readBook } from '../../book/js/read.js';
 import { toBlocks } from '../../book/js/blocks.js';
 import { inOrder, openPackage } from '../../translate/js/office.js';
@@ -11,6 +12,7 @@ import { openFile } from '../../excel/js/libs.js';
 import { textOf } from '../../excel/js/cells.js';
 import { fromPlain, tableOf, toMarkdown } from './md.js';
 import { fromPages } from './paper.js';
+import { readPicture } from './scan.js';
 
 export const ACCEPT = '.hwp,.hwpx,.docx,.docm,.pdf,.pptx,.ppsx,.xlsx,.xls,.xlsm,.csv,.epub,.html,.htm,.txt,.md,image/*';
 const OLD = { doc: '옛 워드 파일(.doc)이에요. 워드에서 .docx 로 저장한 뒤 넣어 주세요', ppt: '옛 파워포인트 파일(.ppt)이에요. .pptx 로 저장한 뒤 넣어 주세요', lock: '암호가 걸린 파일이에요. 원래 프로그램에서 암호를 푼 뒤 넣어 주세요' };
@@ -98,20 +100,37 @@ async function pptx(bytes) {
 const evened = (rows) => { const width = Math.max(0, ...rows.map((row) => row.length)); return rows.map((row) => Array.from({ length: width }, (_, c) => row[c] ?? '')); };
 
 /* ---------- PDF·사진 ---------- */
-async function pdf(bytes, { name, askPassword, progress }) { return paper(await unlock(bytes, name, askPassword), name, progress); }
-async function photo(_, { file, name, progress }) { return paper(await openImage(file), name, progress); }
-async function paper(source, name, progress) {
+async function pdf(bytes, { name, askPassword, progress }) {
+  const source = await unlock(bytes, name, askPassword);
   const pages = await pagesOf(source, (r) => progress(r, 'PDF 를 읽는 중'));
-  if (pages.some(({ lines }) => lines.length)) return { md: fromPages(pages), note: '' };
-  return { md: closeUnits(fromPages(await pagesOf(await readPhoto(source, name, progress), () => {}))), note: PHOTO };
+  if (pages.some(({ lines }) => lines.length)) return { md: fromPages(pages) };
+  return scanned(source.count, (i) => renderPage(source, { index: i, rotate: 0 }, { dpi: 200 }), progress);
+}
+function photo(_, { file, progress }) { return scanned(1, () => file, progress); }
+/** 글자 정보가 없는 쪽들: 그림으로 보고 읽음 */
+async function scanned(count, picture, progress) {
+  await reader((r) => progress(r, '글자를 읽는 부품을 받는 중 (처음 한 번)'));
+  const pages = [];
+  for (let i = 0; i < count; i += 1) pages.push(await readPicture(await picture(i), (r) => progress((i + r) / count, `사진 속 글자를 읽는 중${count > 1 ? ` (${i + 1}/${count}쪽)` : ''}`)));
+  if (!pages.some(({ lines }) => lines.length)) throw new Error('읽을 수 있는 글을 찾지 못했어요. 글자가 또렷하게 나온 사진이나 파일을 넣어 주세요');
+  return { md: closeUnits(fromPages(pages)), note: PHOTO };
+}
+/** 글자가 눕거나 뒤집힌 쪽이면 바로 세우는 각도 */
+function leanOf(items, view) {
+  const letters = [0, 0, 0, 0];
+  for (const { str, transform: [a, b] } of items) {
+    const [[x0, y0], [x1, y1]] = [view.convertToViewportPoint(0, 0), view.convertToViewportPoint(a, b)];
+    letters[(Math.round(Math.atan2(y1 - y0, x1 - x0) / (Math.PI / 2)) + 4) % 4] += str.trim().length;
+  }
+  return ((4 - letters.indexOf(Math.max(...letters))) % 4) * 90;
 }
 /** 쪽마다 [{ lines, width }]. 줄마다 끝에 빈칸이 있었는지(tail)를 남겨, 낱말 가운데서 넘어간 줄을 알아봄 */
 async function pagesOf(source, progress) {
   const out = [];
   for (let i = 0; i < source.count; i += 1) {
     const page = await source.view.getPage(i + 1);
-    const view = page.getViewport({ scale: 1 });
     const { items } = await page.getTextContent();
+    const view = page.getViewport({ scale: 1, rotation: (page.rotate + leanOf(items, page.getViewport({ scale: 1 }))) % 360 });
     const gaps = items.filter(({ str, width }) => str && !str.trim() && width >= 0).map(({ transform: [, , , , e, f] }) => view.convertToViewportPoint(e, f));
     const lines = toLines(toRuns(items, view)).map((line) => {
       const last = line.runs.at(-1);

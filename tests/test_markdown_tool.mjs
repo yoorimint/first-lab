@@ -34,6 +34,16 @@ test('표 이름과 덧붙인 말은 표 밖으로, 되풀이되는 제목 줄�
   assert.equal(tableOf([['', ''], ['', '']]), '');
   assert.equal(tableOf([['한 칸']]), '한 칸');
 });
+test('합계 줄만 칸을 다르게 나눈 표는 열을 모아 표로 둠', () => {
+  const side = [[false, false, true, false, true], [false, false, true, false, true], [false, false, true, false, true], [false, true, true, false, true]];
+  const grid = [['번호', '품목', '품목', '금액', '금액'], ['1', '의자', '의자', '10', '10'], ['2', '책상', '책상', '20', '20'], ['합계', '합계', '합계', '30', '30']];
+  assert.equal(tableOf(grid, side), '| 번호 | 품목 | 금액 |\n| --- | --- | --- |\n| 1 | 의자 | 10 |\n| 2 | 책상 | 20 |\n| 합계 | 합계 | 30 |');
+});
+test('스캔에서 읽은 표는 제자리에, 떨어진 글머리표는 목록으로', () => {
+  const line = (y, ...runs) => ({ y, size: 10, runs: runs.map(([x, text]) => ({ x, y, w: text.length * 8, size: 10, text })) });
+  const md = fromPages([{ width: 600, lines: [line(20, [50, '위의 글이다.']), line(200, [50, '●'], [90, '첫째 할 일']), line(240, [50, '아래의 글이다.'])], tables: [{ md: '| 가 | 나 |\n| --- | --- |\n| 1 | 2 |', x: 50, y: 60, w: 400 }] }]);
+  assert.equal(md, '위의 글이다.\n\n| 가 | 나 |\n| --- | --- |\n| 1 | 2 |\n\n- 첫째 할 일\n\n아래의 글이다.');
+});
 test('줄마다 칸이 다른 신청서는 줄로 풂', () => {
   const row = (...cells) => `<tr>${cells.map(([text, wide]) => `<td colspan="${wide}">${text}</td>`).join('')}</tr>`;
   assert.equal(toMarkdown([block(`<table>${row(['성명', 3], ['생년월일', 5])}${row(['주소', 4], ['전화', 4])}${row(['가', 1], ['나', 2], ['다', 2], ['라', 3])}</table>`)]), '- 성명 | 생년월일\n- 주소 | 전화\n- 가 | 나 | 다 | 라');

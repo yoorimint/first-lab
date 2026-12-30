@@ -78,17 +78,41 @@ function gridOf(table) {
   return { grid: grid.map((row) => Array.from({ length: width }, (_, c) => row[c] ?? '')), side };
 }
 const FORM = 0.25; // 옆으로 합친 자리가 이보다 많으면 줄마다 칸이 다른 신청서 양식
+const STILL = 0.12; // 되풀이되는 열을 모은 뒤에도 이만큼 남으면 정말 양식
+const isForm = (grid, side, most = FORM) => {
+  const cols = (grid[0] ?? []).map((_, c) => c).filter((c) => grid.some((row, r) => !isBlank(row[c] ?? '') && !side[r][c]));
+  const wide = grid.map((row, r) => cols.filter((c) => side[r][c] && !isBlank(row[c])).length);
+  return cols.length > (most === FORM ? 3 : 2) && wide.reduce((a, b) => a + b, 0) > grid.length * cols.length * most && wide.filter(Boolean).length * 2 >= grid.length; // 합계 줄 하나만 합쳐진 표는 양식이 아님
+};
 /** 줄마다 [칸 글, …] → 마크다운 표. 빈 줄·빈 열은 빼고, 쪽을 짠 틀은 문단으로, 신청서 양식은 줄마다 '이름 | 이름' 으로 풂 */
-export function tableOf(grid, side = []) {
+export function tableOf(rawGrid, rawSide = []) {
+  const kept = rawGrid.map((_, r) => r).filter((r) => rawGrid[r].some((text) => !isBlank(text ?? '')));
+  const raw = [kept.map((r) => rawGrid[r].map((text) => text ?? '')), kept.map((r) => rawSide[r] ?? [])];
+  const [grid, side] = squeeze(...raw.map((rows) => rows.map((row) => [...row])));
+  if (isForm(...raw) && isForm(grid, side, STILL)) return formOf(...raw);
   const cols = (grid[0] ?? []).map((_, c) => c).filter((c) => grid.some((row, r) => !isBlank(row[c] ?? '') && !side[r]?.[c]));
-  const wide = grid.flatMap((row, r) => cols.map((c) => Boolean(side[r]?.[c] && !isBlank(row[c])))).filter(Boolean).length;
-  if (cols.length > 3 && wide > grid.length * cols.length * FORM) return formOf(grid, side);
   const rows = grid.map((row) => cols.map((c) => (row[c] ?? '').trim())).filter(filled);
   if (!rows.length) return '';
   if (cols.length === 1 || rows.length === 1 || rows.flat().some((text) => text.length > LONG_CELL)) {
     return rows.map((row) => { const full = row.filter((text, i) => text && text !== row[i - 1]); return full.length > 1 && full.every((text) => text.length < 60) ? full.join(' | ').replace(/\n/g, ' ') : full.join('\n\n'); }).join('\n\n');
   }
   return pieces(rows).map((part) => (typeof part === 'string' ? part : draw(part))).join('\n\n');
+}
+/** 줄 대부분에서 왼쪽 칸에 합쳐져 있는 열은 왼쪽 열로 모음 (맨 아래 합계 줄만 칸을 다르게 나눈 표). 여러 줄의 칸이 뭉치면 양식이라 그대로 둠 */
+function squeeze(grid, side) {
+  for (let c = (grid[0]?.length ?? 0) - 1; c > 0; c -= 1) {
+    const rows = grid.map((_, r) => r).filter((r) => side[r][c] || !isBlank(grid[r][c] ?? ''));
+    const own = rows.filter((r) => !side[r][c]);
+    if (!rows.length || own.length * 2 >= rows.length || own.length > Math.max(1, grid.length * 0.2)) continue;
+    for (const r of own) {
+      const before = side[r][c - 1] ? '' : grid[r][c - 1];
+      grid[r][c - 1] = [before, grid[r][c]].filter((text) => !isBlank(text)).join(' ');
+      side[r][c - 1] = false;
+    }
+    for (const row of grid) row.splice(c, 1);
+    for (const row of side) row.splice(c, 1);
+  }
+  return [grid, side];
 }
 /** 표 위의 이름과 아래의 덧붙인 말은 표 밖으로. 가운데 온 줄 제목은 그 아래에서 제목 줄이 되풀이될 때만 표를 나눔 */
 function pieces(rows) {

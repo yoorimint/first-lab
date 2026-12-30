@@ -7,7 +7,7 @@ import { openCorner, setupCorner } from './corner.js';
 import { doubtOdd, totals } from './grid.js';
 import { copyCells } from './copy.js';
 import { reader } from './ocr.js';
-import { guessCorners, isDark, openPhoto, scan } from './scan.js';
+import { bestWay, guessCorners, openPhoto, scan } from './scan.js';
 import { isDoubt, keep, setupSheet, show, undo } from './sheet.js';
 
 const XLSX = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
@@ -19,29 +19,13 @@ let job = 'table';
 let unsaved = false;
 
 /* ---------- 읽기 ---------- */
-/** 자신 있게 읽은 글자 수: 바로 선 사진일수록 큼 */
-const readable = ({ lines, sure }) => lines.join('').length * (sure.reduce((a, b) => a + b, 0) / (sure.length || 1)) ** 2;
-
 async function read(photo, corners, kind, note) {
   const got = await scan(photo, corners, kind, note);
   const line = (text) => [{ text, sure: 1 }];
   return { photo, corners, kind, canvas: got.canvas, lines: got.lines, sideways: got.sideways, sure: got.sure, title: got.before[0] ?? '', rows: [...got.before.map(line), ...doubtOdd(got.table, asNumber), ...got.after.map(line)] };
 }
 
-const UPRIGHT = 0.8; // 바로 선 사진은 흐려도 0.92 넘게, 거꾸로 선 사진은 0.73 아래로 읽힘
-
-/** 옆으로 눕거나 거꾸로 찍힌 사진, 검은 바탕 화면은 바꿔서 다시 읽고 가장 잘 읽힌 쪽을 씀 */
-async function readFile(file, note) {
-  const attempt = async (way) => { const photo = await openPhoto(file, way); const { corners, kind } = guessCorners(photo); return read(photo, corners, kind, note); };
-  let best = await attempt({});
-  const retry = async (way) => { const next = await attempt(way); if (readable(next) > readable(best) * 1.2) best = next; };
-  const negative = isDark(best.photo);
-  if (negative) await retry({ negative });
-  const average = best.sure.reduce((a, b) => a + b, 0) / (best.sure.length || 1);
-  if (best.sideways || average < 0.6 || best.lines.length < 3) for (const turn of [1, 3, 2]) await retry({ turn, negative });
-  else if (average < UPRIGHT) await retry({ turn: 2, negative });
-  return best;
-}
+const readFile = (file, note) => bestWay(async (way) => { const photo = await openPhoto(file, way); const { corners, kind } = guessCorners(photo); return read(photo, corners, kind, note); });
 
 /** 못 여는 사진이 섞여 있으면 그것만 빼고 읽음 → { read: 읽은 사진들, broken: 못 연 파일 이름들 } */
 async function readAll(list) {
