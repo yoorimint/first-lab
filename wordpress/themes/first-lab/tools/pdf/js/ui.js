@@ -112,6 +112,8 @@ const COPY_ALL = '글자 복사하기';
 const picked = () => $('doneText').value.slice($('doneText').selectionStart, $('doneText').selectionEnd);
 
 /** save: 이미 '저장하기'를 눌러 만든 것이면 또 누르게 하지 않고 바로 저장 */
+const saveWord = (file) => (file.pieces ? '묶어서 저장하기' : '저장하기');
+const MOST_EACH = 30; // 이보다 많으면 하나씩 받기가 더 번거로움
 export function showResult(files, { save = false } = {}) {
   results = files;
   const [file] = files;
@@ -121,23 +123,24 @@ export function showResult(files, { save = false } = {}) {
   const asText = file.text !== undefined;
   $('doneTitle').textContent = asText ? '글자를 꺼냈어요' : '다 만들었어요';
   $('donePlace').textContent = '';
-  $('doneName').textContent = asText ? '' : files.map((f) => f.name).join('\n');
-  $('doneInfo').textContent = file.note ?? fileSize(files.reduce((n, f) => n + f.blob.size, 0));
+  $('doneName').textContent = asText ? '' : file.pieces ? someNames(file.pieces) : files.map((f) => f.name).join('\n');
+  $('doneInfo').textContent = file.pieces ? `모두 ${file.pieces.length}개, ${fileSize(file.pieces.reduce((n, f) => n + f.blob.size, 0))}` : file.note ?? fileSize(files.reduce((n, f) => n + f.blob.size, 0));
   showPreview(files);
   $('doneText').hidden = $('doneCopy').hidden = !asText;
   $('doneText').value = file.text ?? '';
   $('doneCopy').textContent = COPY_ALL;
-  $('doneSave').textContent = asText ? '파일로 저장하기' : '저장하기';
+  $('doneSave').textContent = asText ? '파일로 저장하기' : saveWord(file);
+  $('doneEach').hidden = !(file.pieces?.length <= MOST_EACH); // 게시판에 한 장씩 올리는 사람은 묶음을 못 씀
   $('doneShare').hidden = asText || !shareable;
   $('doneShare').textContent = photos ? '사진첩·카톡으로 보내기' : '카톡·메일로 보내기';
-  mainButton(asText ? 'doneCopy' : photos && touch ? 'doneShare' : 'doneSave');
+  mainButton(asText ? 'doneCopy' : photos && touch ? 'doneShare' : touch && !$('doneEach').hidden ? 'doneEach' : 'doneSave');
   $('doneMore').hidden = !on.more || file.blob.type !== 'application/pdf' || file.closed;
   $('doneInApp').hidden = !isInApp();
   $('done').showModal();
   $('doneText').setSelectionRange(0, 0);
   $('doneText').scrollTop = 0;
   $('done').querySelector('.pt-main').focus({ preventScroll: true }); // 자판만 쓰는 사람도 바로 저장
-  if (save) { saveFiles(results); saved(); }
+  if (save) { saveFiles(results); saved(results); }
 }
 
 /** 사진·영상·소리 하나를 만들었으면 저장하기 전에 보여 줌. 문서는 look(첫 쪽 그림)이 있으면 그것을 */
@@ -153,17 +156,20 @@ function showPreview(files) {
 
 /** 다음에 누를 단추 하나만 빨갛게 */
 function mainButton(id) {
-  for (const b of $('done').querySelectorAll('.pt-actions button')) { b.classList.toggle('pt-main', b.id === id); b.classList.remove('pt-wide'); }
+  for (const b of $('done').querySelectorAll('.pt-actions button')) { b.classList.toggle('pt-main', b.id === id); }
 }
 
-function saved() {
+/** 파일이 여럿이면 앞의 셋만 */
+const someNames = (files) => files.slice(0, 3).map((f) => f.name).join('\n') + (files.length > 3 ? `\n외 ${files.length - 3}개` : '');
+/** files: 방금 내려받은 것. 받은 파일 이름을 보여 주고, 다음에 누를 단추는 닫기 */
+function saved(files) {
   on.saved();
+  $('doneName').textContent = someNames(files);
+  if (files[0].pieces) $('doneInfo').textContent = files[0].note;
   $('doneTitle').textContent = '저장했어요';
   $('donePlace').textContent = savedPlace();
-  $('doneSave').textContent = '다시 저장하기';
-  const big = $('done').querySelector('.pt-main');
-  mainButton(null);
-  big?.classList.add('pt-wide'); // 자리는 그대로 두어 옆 단추가 움직이지 않게
+  $('doneSave').textContent = results[0].pieces ? saveWord(results[0]) : '다시 저장하기';
+  mainButton('doneClose'); // 저장 단추가 여전히 크면 저장이 안 된 줄 앎
 }
 
 export function setupUi(hooks) {
@@ -171,7 +177,8 @@ export function setupUi(hooks) {
   $('askCancel').addEventListener('click', () => $('ask').close());
   $('pwCancel').addEventListener('click', () => $('pwBox').close(''));
   $('busy').addEventListener('cancel', (e) => e.preventDefault());
-  $('doneSave').addEventListener('click', () => { saveFiles(results); saved(); });
+  $('doneSave').addEventListener('click', () => { saveFiles(results); saved(results); });
+  $('doneEach').addEventListener('click', () => { saveFiles(results[0].pieces); saved(results[0].pieces); });
   $('doneShare').addEventListener('click', async () => { if (await shareFiles(toShare(results[0]))) on.saved(); });
   $('doneCopy').addEventListener('click', async () => {
     if (!picked()) $('doneText').select();

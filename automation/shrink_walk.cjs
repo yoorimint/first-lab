@@ -71,6 +71,7 @@ function opened(file) {
   const paths = Object.fromEntries(Object.entries(FILES).map(([n, b]) => [n, put(n, b)]));
   const real = {}; // 바로 세운 원래 그림
   for (const [n, b] of Object.entries(FILES)) real[n] = await seen(b);
+  paths['누운작은.jpg'] = put('누운작은.jpg', sideways(await maker.evaluate(() => { const c = Object.assign(document.createElement('canvas'), { width: 90, height: 60 }); const x = c.getContext('2d'); x.fillStyle = '#3a7'; x.fillRect(0, 0, 90, 60); return c.toDataURL('image/jpeg', 0.2); }).then((u) => Buffer.from(u.split(',')[1], 'base64'))));
   const broken = put('깨진것.jpg', Buffer.from([0xff, 0xd8, 0xff, 1, 2, 3]));
   const text = put('글.txt', Buffer.from('hello'));
 
@@ -102,7 +103,7 @@ function opened(file) {
       await page.click('#save');
       await page.waitForSelector('#result[open], dialog[open]');
       const direct = await Promise.race([waiting, page.waitForTimeout(1500).then(() => null)]);
-      const file = direct ?? (await Promise.all([page.waitForEvent('download'), page.locator('dialog[open] button', { hasText: /저장|받기/ }).first().click()]))[0];
+      const file = direct ?? (await Promise.all([page.waitForEvent('download'), page.click('#doneSave')]))[0];
       const to = path.join(shots, `${saves += 1}-${file.suggestedFilename()}`);
       await file.saveAs(to);
       await page.keyboard.press('Escape');
@@ -120,7 +121,7 @@ function opened(file) {
       if (list.length !== names.length || files.length !== names.length) wrong.push(`${names.length}장 가운데 ${files.length}장`);
       for (const [i, n] of names.entries()) {
         const file = names.length === 1 ? files[0] : files.find(([f]) => f.replace(/\.[^.]+$/, '') === called[i]);
-        const row = list.find((r) => r.name === n);
+        const row = file && list.find((r) => r.name === file[0]); // 목록에는 저장될 이름이 보임
         if (!file || !row) { wrong.push(`${n}: 없음`); continue; }
         const [fileName, bytes] = file;
         const kind = Object.keys(MAGIC).find((k) => MAGIC[k].every((v, j) => bytes[j] === v));
@@ -147,7 +148,7 @@ function opened(file) {
     await begin('light', every);
     await page.screenshot({ path: `${shots}/${screen}-light.png` });
     for (const type of pc ? TYPES : ['keep']) for (const [key, limit] of LIMITS) {
-      if (type === 'jpg' && key === 'auto' && heic) for (const n of ['IMG_0001.HEIC', '이름만.jpg']) { await page.locator('#list li', { hasText: n }).getByRole('button', { name: '빼기' }).click(); all.splice(all.indexOf(n), 1); } // 풀기가 오래 걸려 한 바퀴만
+      if (type === 'jpg' && key === 'auto' && heic) for (const n of ['IMG_0001.HEIC', '이름만.jpg']) { await page.locator(`#list li:has(b[title="${n}"])`).getByRole('button', { name: '빼기' }).click(); all.splice(all.indexOf(n), 1); } // 풀기가 오래 걸려 한 바퀴만
       await pick('type', type);
       await pick('limit', key);
       if (key === 'own') await pick('ownLimit', '30');
@@ -191,6 +192,12 @@ function opened(file) {
     await begin('light', [paths['누운것.jpg']]);
     let [bytes] = Object.values(await save());
     check(`${screen} 카메라 정보가 빠짐`, !bytes.includes('CAMERA1'));
+    check(`${screen} 지웠다고 알림`, /장소 정보는 지웠어요/.test(await page.innerText('.sk-look')));
+    await begin('light', [paths['누운작은.jpg']]);
+    let [tiny] = Object.values(await save());
+    let up = await seen(tiny);
+    check(`${screen} 그대로 둔 사진도 정보가 빠지고 바로 섬`, /화질을 그대로 두었어요/.test(await page.innerText('#list')) && !tiny.includes('CAMERA1') && up.width === 60 && up.height === 90, `${up?.width}×${up?.height} ${await page.innerText('#list')}`);
+    await begin('light', [paths['누운것.jpg']]);
     await page.click('#extra summary');
     await page.check('#extra input[type=checkbox]');
     await ready();
@@ -200,10 +207,10 @@ function opened(file) {
 
     /* 5. 증명사진: 끌고 키우고, 여러 장 넘기고, 인화 크기 적힘 */
     await begin('id', face ? [face, paths['작은.jpg']] : [paths['큰것.jpg'], paths['작은.jpg']]);
-    if (face) check(`${screen} 얼굴을 찾아 맞춤`, /얼굴을 가운데로/.test(await page.innerText('#faceSay')));
+    if (face) check(`${screen} 얼굴을 찾아 맞춤`, /얼굴을 가운데로 맞췄/.test(await page.innerText('#faceSay')));
     const look = () => page.evaluate(() => document.querySelector('#face').toDataURL());
     let before = await look();
-    await page.fill('#zoom', '2');
+    await page.fill('#zoom', '19');
     check(`${screen} 사진 크기 막대`, await look() !== before);
     before = await look();
     await page.locator('#face').scrollIntoViewIfNeeded();
@@ -217,7 +224,7 @@ function opened(file) {
     await page.click('#next');
     check(`${screen} 다음 사진`, await look() !== before && await page.isDisabled('#next'));
     await page.waitForTimeout(520); await ready();
-    check(`${screen} 작은 얼굴은 흐리다고 알림`, /흐릴 수 있어요/.test(await page.innerText('#list')));
+    check(`${screen} 작은 얼굴은 흐리다고 알림`, /얼굴이 작게 찍혀 흐려요/.test(await page.innerText('#list')));
     [bytes] = Object.values(await save());
     check(`${screen} 인화 크기 300dpi`, bytes.readUInt16BE(14) === 300 && bytes[13] === 1, bytes.subarray(0, 20).toString('hex'));
 
@@ -227,11 +234,36 @@ function opened(file) {
       await page.locator('#list button', { hasText: '화질 보기' }).nth(n).click();
       await page.waitForSelector('#compare[open]');
       const at = await page.evaluate(() => document.querySelector('#pairView').toDataURL());
-      await page.fill('#slide', '10'); await page.click('#closer');
+      await page.fill('#slide', '10');
+      const pic = await page.locator('#pair').boundingBox();
+      const shown = () => page.evaluate(() => document.querySelector('#pairView').toDataURL());
+      await page.mouse.click(pic.x + pic.width * 0.45, pic.y + pic.height * 0.3);
+      const near = await shown();
+      check(`${screen} 누른 곳이 커짐 ${n + 1}`, near !== at && /전체 보기/.test(await page.innerText('#closer')));
+      await page.mouse.move(pic.x + 200, pic.y + 100); await page.mouse.down(); await page.mouse.move(pic.x + 80, pic.y + 60, { steps: 4 }); await page.mouse.up();
+      check(`${screen} 크게 볼 때 끌어 옮김 ${n + 1}`, near !== await shown());
       check(`${screen} 견주기 ${n + 1}`, at !== await page.evaluate(() => document.querySelector('#pairView').toDataURL()));
       if (n === 0) await page.screenshot({ path: `${shots}/${screen}-compare.png` });
       await page.click('#pairClose');
     }
+
+    /* 할 일을 바꿔도 사진은 그대로 */
+    await begin('light', [paths['큰것.jpg'], paths['비친것.png']]);
+    for (const job of ['id', 'heic', 'size', 'type', 'light']) {
+      await page.selectOption('#jobPick', job); await page.waitForTimeout(300); await ready();
+      check(`${screen} 할 일 바꾸기 ${job}`, (await rows()).length === 2 && await page.isEnabled('#save') && await page.isVisible('#faceBox') === (job === 'id'));
+      if (job === 'type') check(`${screen} 비치던 곳이 흰색이 된다고 알림`, /흰색이 돼요/.test(await page.innerText('#list')));
+    }
+    /* 묶음을 하나씩 */
+    const each = [];
+    const catcher = (d) => each.push(d.suggestedFilename());
+    page.on('download', catcher);
+    await page.click('#save'); await page.waitForSelector('#done[open]');
+    await page.waitForTimeout(1500); each.length = 0;
+    await page.click('#doneEach'); await page.waitForTimeout(2500);
+    page.off('download', catcher);
+    check(`${screen} 저장한 뒤에는 닫기가 큰 단추`, await page.evaluate(() => document.querySelector('#done .pt-main').id === 'doneClose' && document.querySelectorAll('#done .pt-main').length === 1) && /큰것\.jpg/.test(await page.innerText('#doneName')));
+    check(`${screen} 하나씩 저장`, each.length === 2 && each.includes('큰것.jpg'), each.join(', '));
 
     /* 7. 틀린 파일·이상한 숫자·빼기·처음으로 */
     await page.goto(url);
@@ -242,11 +274,11 @@ function opened(file) {
       await page.waitForFunction((t) => new RegExp(t).test(document.querySelector('.pt').innerText), say.source, { timeout: 20000 }).then(() => check(`${screen} ${path.basename(file)} 알림`, true), () => check(`${screen} ${path.basename(file)} 알림`, false));
     }
     await begin('light', [paths['작은.jpg'], paths['웹.webp'], broken]);
-    check(`${screen} 깨진 것만 빠짐`, (await rows()).length === 2);
+    check(`${screen} 깨진 것만 빠지고 알림이 남음`, (await rows()).length === 2 && /깨진것\.jpg: 깨진 사진/.test(await page.innerText('#leftSay')));
     await pick('limit', 'own');
     for (const [typed, ok] of [['', false], ['가', false], ['0', false], ['-5', false], ['300', true], ['1.5MB', true], ['200 kb', true]]) {
       await pick('ownLimit', typed);
-      check(`${screen} 용량 칸 '${typed}'`, await page.isDisabled('#save') !== ok, await page.innerText('#sum'));
+      check(`${screen} 용량 칸 '${typed}'`, await page.isDisabled('#save') !== ok && !/바꾸는 중/.test(await page.innerText('#list')), await page.innerText('#sum'));
     }
     await page.locator('#list button', { hasText: '빼기' }).first().click();
     check(`${screen} 한 장 빼기`, (await rows()).length === 1);

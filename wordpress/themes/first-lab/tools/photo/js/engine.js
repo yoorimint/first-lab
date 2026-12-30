@@ -21,7 +21,7 @@ async function take(path, tell) {
 }
 
 /** files: [[주소, 크기], …] 를 한꺼번에 받아 풂. 이미 받은 것은 다시 받지 않음 */
-function takeAll(files, progress) {
+export function takeAll(files, progress) {
   const missing = files.filter(([path]) => !kept.has(path));
   const all = missing.reduce((n, [, size]) => n + size, 0);
   let got = 0;

@@ -95,3 +95,17 @@ test('부품이 모두 있고 형식마다 만드는 것이 있음', () => {
   for (const [, path] of worker.matchAll(/'(?:\.\.\/vendor\/)?([\w.-]+-\d+\.\d+\.\d+\/[\w.]+)'/g)) assert.ok(fs.existsSync(new URL(`vendor/${path}`, TOOL)), path);
   for (const type of Object.keys(size.TYPES)) assert.match(worker, new RegExp(`\\b${type}: async`));
 });
+
+test('화질을 그대로 두는 사진도 찍은 날·장소는 떼고, 눕혀 찍은 방향은 남김', () => {
+  const piece = (mark, body) => [0xff, mark, 0, body.length + 2, ...body];
+  const exif = (turn) => piece(0xe1, [69, 120, 105, 102, 0, 0, 73, 73, 42, 0, 8, 0, 0, 0, 2, 0, 0x12, 1, 3, 0, 1, 0, 0, 0, turn, 0, 0, 0, 0x25, 0x88, 4, 0, 1, 0, 0, 0, 77, 77, 77, 77, 0, 0, 0, 0]);
+  const photo = (turn) => Uint8Array.from([0xff, 0xd8, ...piece(0xe0, [74, 70, 73, 70, 0]), ...exif(turn), ...piece(0xe1, [104, 116, 116, 112]), ...piece(0xe2, [9]), ...piece(0xfe, [65]), ...piece(0xdb, [1, 2]), 0xff, 0xda, 5, 6]);
+  assert.deepEqual(info.parts(info.bare(photo(1))).map((p) => p.mark), [0xe0, 0xe2, 0xdb]);
+  const side = info.bare(photo(6));
+  assert.deepEqual(info.parts(side).map((p) => p.mark), [0xe0, 0xe1, 0xe2, 0xdb]);
+  assert.ok(!Buffer.from(side).includes(Buffer.from('MMMM')), '장소가 남음');
+  const left = info.parts(side)[1];
+  assert.equal(side[left.from + 28], 6);
+  assert.deepEqual([...side.slice(-4)], [0xff, 0xda, 5, 6]);
+  assert.ok(info.hasNotes(Buffer.from('RIFF....WEBPVP8X EXIF..')) && !info.hasNotes(Buffer.from('RIFF....WEBPVP8 ')));
+});

@@ -1,5 +1,5 @@
 // 일꾼에게 시키기와 사진 열기
-import { exifOf } from './info.js';
+import { exifOf, hasNotes } from './info.js';
 import { fitUnder } from './size.js';
 
 const file = new URL('./worker.js', import.meta.url).href;
@@ -39,7 +39,7 @@ export function kindOf(bytes) {
 /** 움직이는 그림인지 (GIF·WebP·PNG). 앞부분에 적혀 있음 */
 const isMoving = (bytes) => /NETSCAPE2\.0|ANIM|acTL/.test(String.fromCharCode(...bytes.subarray(0, 4000)));
 
-/** 사진 → { canvas, kind, exif, shrunk, seeThrough, moving } */
+/** 사진 → { canvas, kind, exif, noted(적힌 정보가 있음), shrunk, seeThrough, moving } */
 export async function openPhoto(blob) {
   const bytes = new Uint8Array(await blob.arrayBuffer());
   const kind = kindOf(bytes);
@@ -54,7 +54,7 @@ export async function openPhoto(blob) {
   const canvas = canvasOf(Math.floor(picture.width * scale), Math.floor(picture.height * scale));
   brush(canvas).drawImage(picture, 0, 0, canvas.width, canvas.height);
   picture.close();
-  return { canvas, kind, exif: exifOf(bytes), shrunk: scale < 1, moving: ['gif', 'webp', 'png'].includes(kind) && isMoving(bytes), seeThrough: ['png', 'webp', 'gif', 'avif'].includes(kind) && hasHoles(canvas) };
+  return { canvas, kind, exif: exifOf(bytes), noted: kind === 'heic' || (kind === 'jpg' ? !!exifOf(bytes) : hasNotes(bytes)), shrunk: scale < 1, moving: ['gif', 'webp', 'png'].includes(kind) && isMoving(bytes), seeThrough: ['png', 'webp', 'gif', 'avif'].includes(kind) && hasHoles(canvas) };
 }
 /** 비치는 곳이 있는지. 작게 줄여 봄 */
 function hasHoles(canvas) {

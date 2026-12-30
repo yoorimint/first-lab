@@ -17,18 +17,21 @@
 
   <section id="work" class="pt-work sk-work" aria-label="사진 바꾸기" hidden>
     <div class="sk-set" id="set">
-      <h2 class="pt-title" id="jobName"></h2>
+      <label class="pt-field sk-job">할 일<select id="jobPick"></select></label>
       <div id="main" class="sk-fields"></div>
       <div id="faceBox" class="sk-face" hidden>
+        <p class="sk-tip">머리 끝과 턱 끝을 점선에 맞추세요.</p>
         <canvas id="face" tabindex="0" aria-label="사진 자리 맞추기. 끌거나 화살표 자판으로 옮겨요"></canvas>
         <p id="faceSay" class="sk-tip" role="status"></p>
-        <label class="pt-field">사진 크기<input type="range" id="zoom" min="1" max="6" step="0.01" value="1"></label>
+        <label class="pt-field">사진 크기<input type="range" id="zoom" min="0" max="100" step="0.5" value="0"></label>
         <div class="sk-turn" id="turnFace"><button type="button" id="prev">◀ 앞 사진</button><output id="count"></output><button type="button" id="next">다음 사진 ▶</button></div>
       </div>
       <details id="extra"><summary>더 정하기</summary><div id="extraFields" class="sk-fields"></div></details>
     </div>
     <div class="sk-look">
       <p id="sum" class="sk-sum" role="status"></p>
+      <p id="leftSay" class="sk-tip sk-left" role="status" hidden></p>
+      <p id="infoSay" class="sk-tip"></p>
       <ul id="list" class="sk-list"></ul>
       <button type="button" id="more" class="sk-more">사진 추가</button>
     </div>
@@ -43,7 +46,8 @@
 
   <dialog id="compare" aria-labelledby="compareTitle">
     <h2 class="pt-title" id="compareTitle">화질 견주기</h2>
-    <div class="sk-pair" id="pair"><canvas id="pairView" role="img" aria-label="왼쪽은 원래 사진, 오른쪽은 줄인 사진"></canvas></div>
+    <div class="sk-pair" id="pair"><canvas id="pairView" role="img" aria-label="왼쪽은 원래 사진, 오른쪽은 바꾼 사진"></canvas></div>
+    <p id="pairTip" class="sk-tip"></p>
     <label class="pt-field sk-slide"><span id="pairSay"></span><input type="range" id="slide" min="0" max="100" value="50" aria-label="견줄 자리"></label>
     <div class="pt-actions"><button type="button" id="closer">크게 보기</button><button type="button" id="pairClose">닫기</button></div>
   </dialog>

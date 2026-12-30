@@ -6,7 +6,7 @@ export async function pack(name, files) {
   if (files.length === 1) return [{ name: `${name}_${files[0].name}`, blob: files[0].blob }];
   const entries = {};
   for (const f of files) entries[f.name] = new Uint8Array(await f.blob.arrayBuffer());
-  return [{ name: `${name}.zip`, blob: new Blob([await zip(entries)], { type: 'application/zip' }), note: `파일 ${files.length}개를 한 묶음(zip)으로 담았어요`, pieces: files }];
+  return [{ name: `${name}.zip`, blob: new Blob([await zip(entries)], { type: 'application/zip' }), note: `파일 ${files.length}개를 압축 파일(zip) 하나로 담았어요`, pieces: files }];
 }
 
 const LONGEST = 30000; // 브라우저가 그릴 수 있는 그림 높이
