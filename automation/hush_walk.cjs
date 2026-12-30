@@ -158,6 +158,7 @@ const picture = (file) => run('ffmpeg', ['-v', 'error', '-i', file, '-map', '0:v
     check('못 여는 파일: 앞의 것을 두고 이름과 까닭을 알림', /글\.txt.*보통/.test(await page.textContent('#note')) && await page.isVisible('#note'), await page.textContent('#note'));
     // 받아쓰기로 넘기기: 원본이 그대로 넘어가 바로 적힘
     await save(page, 'mp3', true);
+    check('글로 바꾸기: 처음 받는 크기를 미리 알림', /107MB/.test(await page.textContent('#doneNext')), await page.textContent('#doneNext'));
     await page.click('#doneNext');
     await page.waitForURL(/speech-to-text/);
     await page.waitForFunction(() => document.querySelector('#work') && !document.querySelector('#work').hidden, null, { timeout: 200000 });
@@ -168,6 +169,14 @@ const picture = (file) => run('ffmpeg', ['-v', 'error', '-i', file, '-map', '0:v
     await page.waitForSelector('#work:not([hidden])', { timeout: 60000 });
     await quiet(page);
     check('예시: 알림 없음', !(await page.isVisible('#note')));
+    await page.check('[name=leave][value=half]');
+    await load(page, make('보통.wav', FILES['보통.wav']));
+    check('예시에서 고른 정도는 내 파일에 안 따라옴', await page.isChecked('[name=leave][value=all]'));
+    await page.reload();
+    await page.waitForSelector('.pt.is-ready');
+    await page.click('#trySample');
+    await page.waitForSelector('#work:not([hidden])', { timeout: 60000 });
+    await quiet(page);
     const word = () => page.textContent('#play');
     const now = () => page.inputValue('#seek').then(Number);
     await page.click('#play');

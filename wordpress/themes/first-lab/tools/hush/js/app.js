@@ -6,6 +6,7 @@ import { drawWave } from '../../mr/js/look.js';
 import { openPlayer } from '../../sound/js/play.js';
 import { writeSound } from '../../sound/js/save.js';
 import { long } from '../../video/js/long.js';
+import { isReady as canWrite, WEIGHT as WRITER } from '../../dictation/js/libs.js';
 import { passTo } from '../../pdf/js/pass.js';
 import { openMovie, swapSound } from '../../video/js/movie.js';
 import { clock, length } from '../../video/js/plan.js';
@@ -93,10 +94,11 @@ async function take(file) {
   if (!store) { if (problem) sorry(file, problem); else toast('그만뒀어요'); return; }
   const { before, after } = store;
   if (isEmpty(before, store.seconds)) { sorry(file, EMPTY); return; }
+  if (work?.file.sample) Object.assign(wish, { leave: null, louder: null }); // 예시로 이것저것 눌러 본 것은 내 파일에 안 가져감
   work = { name: nameOf(file), file, picture: opened.picture, store, gains: gainsOf(after) };
   at = 0;
   root.querySelector('[name=ear][value=after]').checked = true;
-  if (wish.leave) root.querySelector(`[name=leave][value=${wish.leave}]`).checked = true;
+  root.querySelector(`[name=leave][value=${wish.leave ?? 'all'}]`).checked = true;
   $('louder').checked = wish.louder ?? isFaint(after);
   $('name').textContent = work.name;
   $('other').textContent = file.sample ? '내 파일 고르기' : '다른 파일';
@@ -128,12 +130,15 @@ function askSave() {
   }, async ({ kind }) => {
     const way = wayOf();
     const file = await long('파일을 만드는 중', (watch) => (kind === 'movie' ? movieFile(way, watch) : soundFile(way, kind, watch)));
-    if (file) showResult([file], { save: true });
+    if (file) showResult([{ ...file, next: await nextStep() }], { save: true });
   });
 }
-const madeFile = (blob, end, note = '') => blob && { name: `${safeName(work.name)}_잡음제거.${end}`, blob, note: `길이 ${clock(work.store.seconds).replace(/\.\d$/, '')}, ${fileSize(blob.size)}${note}`, next: { label: '이 녹음을 글로 바꾸기', go: toText } };
+const madeFile = (blob, end, note = '') => blob && { name: `${safeName(work.name)}_잡음제거.${end}`, blob, note: `길이 ${clock(work.store.seconds).replace(/\.\d$/, '')}, ${fileSize(blob.size)}${note}` };
 /** 받아쓰기는 잡음을 걷어 내기 전의 녹음을 더 정확히 적음 (12/30 세 녹음으로 견줌) */
-function toText() { leaving = true; passTo('speech-to-text', work.file); }
+async function nextStep() {
+  const first = await canWrite() ? '' : ` (처음 한 번 ${Math.round(WRITER / 1e6)}MB)`;
+  return { label: `글로 바꾸기${first}`, go() { leaving = true; passTo('speech-to-text', work.file); } };
+}
 const isMono = () => work.store.sides === 1;
 
 async function soundFile(way, kind, watch) {
