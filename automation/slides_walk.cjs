@@ -12,6 +12,7 @@ let bad = 0;
 const check = (name, ok, more = '') => { if (!ok) bad += 1; console.log(ok ? '좋음' : '나쁨', name, ok ? '' : String(more).slice(0, 300)); };
 const has = (tool) => { try { execFileSync('which', [tool]); return true; } catch { return false; } };
 
+const RULES = '/mnt/skills/public/pptx/scripts/office/validate.py'; // 파워포인트 규격 검사 (있는 기계에서만). 어긋나면 진짜 파워포인트가 '복구' 창을 띄움
 const TEXTS = {
   빈줄로: '봄 소풍 안내\n2026년 4월\n\n준비물\n물\n도시락\n돗자리\n\n시간표\n9시 모이기\n10시 출발',
   제목으로: '# 표지 제목\n이름\n\n## 줄\n- 가\n  - 작은 줄\n- 나 **굵게** 다\n\n## 숫자\n- 35% 줄어듦\n- 150명 손님\n\n## 차례\n1. 묻기: 직접\n2. 재기: 시간\n3. 하기: 바로\n\n## 상자\n- 하나: 설명\n- 둘: 설명\n- 셋: 설명\n\n## 견주기\n- 전\n  - 가\n- 뒤\n  - 나\n\n## 말\n> 한눈에 보여요\n손님\n메모: 천천히\n\n## 큰 제목만\n\n## 감사합니다\n질문 받습니다',
@@ -87,6 +88,7 @@ const plain = (t) => t.normalize('NFC').replace(/\*\*|\s|[\u0000-\u001f]/g, '');
       const file = await take(() => page.click('#save'));
       const deck = openDeck(file);
       check(`${screen} ${name} PPT 조각이 맞음`, !deck.lost.length, deck.lost.join(' | '));
+      if (fs.existsSync(RULES)) { let out = ''; try { out = execFileSync('python3', [RULES, file], { encoding: 'utf8' }); } catch (e) { out = `${e.stdout}`; } check(`${screen} ${name} 파워포인트 규격`, /PASSED/.test(out), out); }
       check(`${screen} ${name} PPT 장 수`, deck.text.length === pages, `${deck.text.length} ≠ ${pages}`);
       const all = plain(`${deck.text.join('')}${deck.notes}${deck.charts.map((c) => [...c.matchAll(/<c:v>([^<]*)</g)].map((m) => m[1]).join(' ')).join('')}`);
       // 본문의 낱말이 하나도 빠지지 않아야 함 (표시·인사말·장 번호는 빼고 봄). 그래프의 숫자는 쉼표를 뗀 값
@@ -146,6 +148,7 @@ const plain = (t) => t.normalize('NFC').replace(/\*\*|\s|[\u0000-\u001f]/g, '');
       const box = await page.locator('#view').boundingBox();
       const file = await take(() => page.click('#save'));
       const inside = execFileSync('unzip', ['-Z1', file], { encoding: 'utf8' }).split('\n').filter((n) => /media\//.test(n)).length;
+      if (fs.existsSync(RULES)) check(`${screen} 사진 든 PPT 규격`, /PASSED/.test(execFileSync('python3', [RULES, file], { encoding: 'utf8' })));
       check(`${screen} PPT 에 사진 ${pages}장`, inside === pages && !openDeck(file).lost.length, inside);
       const pdf = await saveOther('pdf', 'all');
       check(`${screen} PDF 에 사진`, execFileSync('pdfimages', ['-list', pdf], { encoding: 'utf8' }).split('\n').filter((l) => /jpeg/.test(l)).length === pages);

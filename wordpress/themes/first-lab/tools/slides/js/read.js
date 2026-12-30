@@ -12,6 +12,8 @@ const BULLET = /^(\s*)(?:[-*•·▪◦○●■□▶※]|–)\s+/;
 const NUMBER = /^(\s*)(\d{1,2})[.)]\s+/;
 const DIVIDER = /^\|?\s*:?-{2,}:?\s*(?:\|\s*:?-{2,}:?\s*)*\|?$/; // | --- | --- |
 
+/** '제목: ', '**부제:** ' 같은 이름표를 뗌 */
+const unlabel = (text) => text.replace(/^\*\*([^*]+[:：])\s*\*\*\s*/, (all, name) => (LABEL.test(name) ? '' : all)).replace(LABEL, '');
 const bare = (line) => line.replace(/\*\*|__/g, '').trim();
 const depth = (space) => (space.replace(/\t/g, '    ').length >= 2 ? 1 : 0);
 /** 표의 한 줄인가 → 칸들. 엑셀(탭)과 마크다운(|) */
@@ -68,7 +70,7 @@ function pageOf({ at, lines }) {
     if (/^>\s*/.test(text)) { page.quote += `${page.quote ? ' ' : ''}${bare(text.replace(/^>\s*/, ''))}`; continue; }
     const [dot, no] = [line.match(BULLET), line.match(NUMBER)];
     if (no) numbers += 1;
-    const body = (head ? `**${bare(head[1])}**` : line.replace(dot ? BULLET : no ? NUMBER : /^\s*/, '')).replace(LABEL, '').trim();
+    const body = unlabel(head ? `**${bare(head[1])}**` : line.replace(dot ? BULLET : no ? NUMBER : /^\s*/, '')).trim();
     if (body) page.items.push({ text: body, level: page.items.length ? depth((dot ?? no)?.[1] ?? '') : 0 });
   }
   const named = lines.find((l) => /^\W*제목\s*[:：]/.test(bare(l)));

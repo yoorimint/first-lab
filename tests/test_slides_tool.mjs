@@ -19,6 +19,7 @@ test('글을 장으로 나눔', () => {
   assert.deepEqual(readSlides('# 큰 제목\n\n## 하나\n\n- 가\n\n- 나\n\n## 둘\n- 다').map((s) => s.title), ['큰 제목', '하나', '둘']); // 제목 표시가 있으면 빈 줄은 상관없음
   const ai = '물론입니다! 발표 자료를 만들어 드릴게요.\n\n---\n\n**슬라이드 1: 표지**\n- 제목: 환경 보호\n- 부제: 우리가 할 일\n\n**슬라이드 2: 문제**\n- 쓰레기\n- 플라스틱\n발표 메모: 천천히\n말하기\n\n**슬라이드 3: 감사합니다**\n\n---\n필요하시면 더 자세히 써 드릴게요!';
   assert.deepEqual(readSlides(ai).map((s) => [s.kind, s.title, s.items.length, s.note]), [['cover', '환경 보호', 1, ''], ['list', '문제', 2, '천천히\n말하기'], ['end', '감사합니다', 0, '']]);
+  assert.deepEqual(readSlides('### 슬라이드 1: 표지\n**제목:** 바다 쓰레기\n**부제:** 줄일 수 있을까\n\n### 슬라이드 2: 나\n- 다').map((s) => [s.title, s.items.map((x) => x.text)]), [['바다 쓰레기', ['줄일 수 있을까']], ['나', ['다']]]);
   assert.deepEqual(readSlides('```markdown\n# 가\n\n## 나\n- 다\n```').map((s) => s.items.map((x) => x.text)), [[], ['다']]);
   assert.deepEqual(readSlides(' \n\n'), []);
 });
