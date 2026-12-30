@@ -14,6 +14,7 @@ import { addKorean, forgetOwn, keepOwn, loadOwn, MOST, openOwn as openSound, rea
 import { fromTyped, MOST_LINES, titleOf } from './typed.js';
 import { dropLine, dueKeys, fresh, GOOD, keyOf, markHard, nextLesson, nextLine, nextReview, partsOf, practiced, read, reviewed, seenCount, streak, todayCount, unmark } from './plan.js';
 import { draw } from './picture.js';
+import { liveliness } from './wave.js';
 import { EAR, hush, lessonSounds, listen, play as playSound } from './sound.js';
 import { cutWord, hearSentence, startsOf } from './words.js';
 
@@ -135,6 +136,7 @@ function fill(at) {
   $('share').value = at / run.items.length;
   $('en').textContent = en;
   $('ko').textContent = koOf();
+  $('read').textContent = item().read ?? '';
   $('hard').checked = Boolean(kept.cards[key]);
   $('typed').value = '';
   $('before').disabled = at === 0;
@@ -166,6 +168,9 @@ function look() {
   const en = (kept.set.en && !write) || done;
   $('en').classList.toggle('is-veiled', !en); // 자리는 남겨 단추가 움직이지 않게
   $('en').setAttribute('aria-hidden', String(!en));
+  $('seeRead').checked = kept.set.read;
+  $('seeRead').closest('label').hidden = write || !item().read;
+  $('read').hidden = !kept.set.read || !item().read || (write && !done); // 받아 적을 때는 답이 보이므로 맞춰 본 뒤에
   $('ko').hidden = !(kept.set.ko || done) || !item().ko;
   $('seeKo').closest('label').hidden = !item().ko;
 }
@@ -217,18 +222,19 @@ const secondsOf = ({ wave, rate }) => wave.length / rate;
 const HARD = $('hardSay').textContent;
 /** 원래 소리의 몇 배 걸렸는지 → 할 말 */
 const paceOf = (times) => (times > 1.6 ? '낱말 사이를 조금 더 이어서 말해 보세요.' : times > 1.25 ? '원래보다 조금 느려요.' : times > 0.85 ? '빠르기가 비슷해요.' : times > 0.7 ? '원래보다 조금 빨라요.' : '조금 더 천천히, 끝까지 말해 보세요.');
+const TUNE = { flat: ' 높낮이는 원래보다 밋밋해요. 힘주는 낱말에서 목소리를 더 올려 보세요.', alive: ' 높낮이도 잘 살아 있어요.' };
 async function showSpoken(sound, now) {
   finished();
   stage('done');
   $('compare').hidden = false;
   $('words').hidden = $('resultSay').hidden = $('wordsSay').hidden = true;
   const [first, second] = [secondsOf(sound), secondsOf(mine)];
-  $('advice').textContent = `원래 ${first.toFixed(1)}초, 나 ${second.toFixed(1)}초. ${paceOf(second / first)}`;
+  $('advice').textContent = `원래 ${first.toFixed(1)}초, 나 ${second.toFixed(1)}초. ${paceOf(second / first)}${TUNE[liveliness(sound, mine)] ?? ''}`;
   $('spokenSay').hidden = false;
   draw($('picture'), sound, mine);
   const ready = await earReady();
   if (now !== turn) return;
-  $('checkBox').hidden = ready;
+  $('check').hidden = ready;
   $('result').focus({ preventScroll: true });
   if (ready) await checkSpoken(now);
   if (now === turn) $('result').scrollIntoView({ block: 'nearest' });
@@ -245,15 +251,15 @@ async function checkSpoken(now = turn) {
   const load = (progress, signal) => listeners(progress, signal).catch((e) => { trouble = e; });
   if (await earReady()) team = await load(() => {}, new AbortController().signal);
   else {
-    team = await long('발음을 듣는 부품을 받는 중', (watch) => { const quit = new AbortController(); watch.onCancel(() => quit.abort()); return load((ratio) => watch.onProgress(ratio), quit.signal); });
+    team = await long('영어를 알아듣는 파일을 받는 중', (watch) => { const quit = new AbortController(); watch.onCancel(() => quit.abort()); return load((ratio) => watch.onProgress(ratio), quit.signal); });
   }
   if (now !== turn || spoken !== mine) return;
   if (!team) { $('resultSay').hidden = true; if (trouble && trouble.name !== 'AbortError') toast(reason(trouble), false, 9000); return; }
-  $('checkBox').hidden = $('spokenSay').hidden = true;
+  $('check').hidden = $('spokenSay').hidden = true;
   const words = await hearSentence(spoken);
   if (now !== turn || spoken !== mine) return;
   const { score, words: list } = heardAs(en, words.map((w) => w.text).join(' '));
-  showWords(list, score, { small: '작은 글자는 컴퓨터가 들은 말이에요', none: '알아들은 말이 없어요. 조금 더 크고 또렷하게 말해 보세요', all: '모든 낱말을 알아들었어요', some: (n, all) => `${all}낱말 중 ${n}낱말을 알아들었어요` });
+  showWords(list, score, { small: '작은 글자는 컴퓨터가 들은 말이에요', none: words.length ? '다른 말로 들렸어요. 원래 소리를 듣고 다시 따라 해 보세요' : '알아들은 말이 없어요. 조금 더 크고 또렷하게 말해 보세요', all: '모든 낱말을 알아들었어요', some: (n, all) => `${all}낱말 중 ${n}낱말을 알아들었어요` });
   judge(key, score);
 }
 
@@ -393,7 +399,7 @@ async function take(files) {
   if (parts.length < 2 && !heavy) { start(); return; }
   askOptions({
     name: parts.length > 1 ? '어느 부분을 연습할까요?' : '영어를 받아쓸까요?', button: '시작하기',
-    hint: [parts.length > 1 && `한 번에 ${MOST / 60}분씩 나눠요.`, heavy && '영어를 알아듣는 부품을 처음 한 번 받아요 (107MB, 와이파이를 권해요). 영어 자막 파일이 있으면 영상과 같이 고르세요. 그러면 받지 않아도 돼요.'].filter(Boolean).join(' '),
+    hint: [parts.length > 1 && `한 번에 ${MOST / 60}분씩 나눠요.`, heavy && '영어를 알아듣는 파일을 처음 한 번 받아요 (107MB, 와이파이를 권해요). 영어 자막 파일이 있으면 영상과 같이 고르세요. 그러면 받지 않아도 돼요.'].filter(Boolean).join(' '),
     fields: parts.length > 1 ? [{ name: 'from', type: 'select', label: '부분', options: parts, start: '0' }] : [],
   }, start);
 }
@@ -487,14 +493,14 @@ async function attachKorean() {
 setupUi({ undo: undoErase });
 for (const button of $('places').children) button.addEventListener('click', () => { place = button.dataset.place; home(); });
 for (const button of $('ways').children) button.addEventListener('click', () => { if (button.dataset.way === 'speak' && !canRecord()) { toast('이 브라우저는 마이크를 쓸 수 없어요. 크롬이나 사파리에서 열어 주세요', false, 7000); return; } mic?.cancel(); turn += 1; setWay(button.dataset.way); save(); stage('ready'); });
-for (const [id, key] of [['seeEn', 'en'], ['seeKo', 'ko']]) $(id).addEventListener('change', (e) => { kept.set[key] = e.target.checked; save(); look(); });
+for (const [id, key] of [['seeEn', 'en'], ['seeKo', 'ko'], ['seeRead', 'read']]) $(id).addEventListener('change', (e) => { kept.set[key] = e.target.checked; save(); look(); });
 $('hear').addEventListener('click', () => hear());
 $('slow').addEventListener('click', () => hear(SLOW));
 $('speak').addEventListener('click', speak);
 $('spoken').addEventListener('click', () => mic?.stop());
 $('hearFirst').addEventListener('click', () => hear(1, $('hearFirst')));
 $('hearMine').addEventListener('click', () => { if (mine) play(mine, { button: $('hearMine') }); });
-$('check').addEventListener('click', () => checkSpoken());
+$('check').addEventListener('click', () => askOptions({ name: '틀린 낱말 찾기', button: '받고 찾기', hint: '컴퓨터가 내 말을 듣고 낱말마다 맞았는지 알려 줘요. 처음 한 번 107MB를 받으니 와이파이에서 하세요. 다음부터는 저절로 알려 주고, 안 받아도 듣고 따라 하는 연습은 돼요.' }, () => checkSpoken()));
 $('hard').addEventListener('change', (e) => { const { key } = item(); if (e.target.checked) { markHard(kept, key); run.hard.add(key); } else { unmark(kept, key); run.hard.delete(key); } save(); });
 $('again').addEventListener('click', () => { turn += 1; $('typed').value = ''; stage('ready'); if (kept.set.way === 'speak') speak(); else { hear(); $('typed').focus({ preventScroll: true }); } });
 $('next').addEventListener('click', next);
@@ -503,6 +509,7 @@ $('before').addEventListener('click', () => line(run.at - 1));
 $('hearAll').addEventListener('click', hearAll);
 $('leave').addEventListener('click', () => { turn += 1; home(); });
 $('endLeave').addEventListener('click', home);
+$('typed').addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); checkTyped(); } });
 $('writeBox').addEventListener('submit', (e) => { e.preventDefault(); checkTyped(); });
 $('fix').addEventListener('click', fixText);
 $('korean').addEventListener('click', attachKorean);

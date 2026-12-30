@@ -3,7 +3,7 @@ import { dayNo, rate, streakOf } from '../../recall/js/plan.js';
 
 export const GOOD = 0.8; // 이만큼 알아들었으면 잘 말한 것
 /** kept: { cards: { '대화:줄': { at, day } } 다시 볼 문장, seen: { 대화: [한 줄의 번호] }, log: { 날: 한 문장 수 }, own: [내 자료의 목록], set: 고른 것들 } */
-export const fresh = () => ({ cards: {}, seen: {}, log: {}, own: [], set: { way: 'speak', en: true, ko: true } });
+export const fresh = () => ({ cards: {}, seen: {}, log: {}, own: [], set: { way: 'speak', en: true, ko: true, read: false } });
 export const keyOf = (id, at) => `${id}:${at}`;
 export const partsOf = (key) => { const cut = key.lastIndexOf(':'); return { id: key.slice(0, cut), at: Number(key.slice(cut + 1)) }; };
 

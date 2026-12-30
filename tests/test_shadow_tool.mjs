@@ -29,6 +29,18 @@ test('낱말마다 시작하는 때: 못 알아들은 낱말은 사이를 나눔
   const none = M.wordStarts('We never met before', [], 2);
   assert.ok(none.length === 4 && none.every((v, i) => !i || v > none[i - 1]) && none[3] < 2, String(none));
 });
+test('높낮이가 밋밋한지: 오르내림이 거의 없을 때만', () => {
+  const rate = 16000;
+  const voice = (half) => { let turn = 0; return { rate, wave: Float32Array.from({ length: rate * 2 }, (_, i) => { turn += (2 * Math.PI * 180 * 2 ** ((half * Math.sin((2 * Math.PI * i) / rate)) / 12)) / rate; return 0.3 * (Math.sin(turn) + 0.5 * Math.sin(2 * turn)); }) }; };
+  assert.equal(W.liveliness(voice(4), voice(1)), 'flat');
+  assert.equal(W.liveliness(voice(4), voice(4)), 'alive');
+  assert.equal(W.liveliness(voice(1), voice(1)), null); // 원래도 평평하면 말하지 않음
+  assert.equal(W.liveliness(voice(4), voice(2.4)), null); // 애매하면 말하지 않음
+});
+test('틀린 낱말 아래에는 적은 그대로', () => {
+  const { words } = heardAs("No, we haven't. I'm Jenny.", 'No I dont think so. Im jeny');
+  assert.ok(words.some((w) => w.heard === 'dont') && words.at(-1).heard === 'jeny' && !words.some((w) => /do not/.test(w.heard)), JSON.stringify(words));
+});
 test('이어서 할 줄은 마지막에 한 문장 다음, 뺀 줄 뒤는 당겨짐', () => {
   const kept = P.fresh();
   for (const n of [2, 3]) P.practiced(kept, 'x', n);
@@ -68,11 +80,15 @@ test('준비된 대화: 빈 줄이 없고 자리마다 여덟 가지까지, 둘�
   for (const { id, lines } of LESSONS) {
     assert.equal(lines.length, 10, id);
     assert.ok(new Set(lines.map((l) => l.who)).size === 1 || (lines.every((l) => l.by) && new Set(lines.map((l) => l.by)).size === 2), id);
-    for (const { who, en, ko } of lines) {
+    for (const { who, en, ko, read } of lines) {
       assert.match(who, /^[AB]$/, id);
       assert.match(en, /^[A-Z][\x20-\x7e]*[.?!]$/, en);
       assert.match(ko, /[가-힣].*[.?!]$/, ko);
       assert.equal(heardAs(en, en).score, 1, en);
+      assert.match(read, /^[가-힣 ,.?]+$/, en);
+      const beats = (en.match(/[aeiouy]+/gi) ?? []).length; // 소리마디 수가 크게 다르면 다른 문장의 것
+      assert.ok(read.replace(/[^가-힣]/g, '').length > beats * 0.75, `${en} / ${read}`);
+      assert.equal(read.split(',').length, en.split(',').length, `${en} / ${read}`);
     }
   }
 });
@@ -135,7 +151,7 @@ test('망가진 기록은 버리고 나머지는 살림', () => {
   assert.deepEqual(P.read('x'), P.fresh());
   const { cards, set } = P.read({ cards: { a: { at: { d: 'x' } }, b: { at: { d: 1, s: 1, h: 1, l: 1, n: 1 } } }, set: { way: 'write' } });
   assert.deepEqual(Object.keys(cards), ['b']);
-  assert.deepEqual(set, { way: 'write', en: true, ko: true });
+  assert.deepEqual(set, { way: 'write', en: true, ko: true, read: false });
 });
 
 const RATE = 16000;

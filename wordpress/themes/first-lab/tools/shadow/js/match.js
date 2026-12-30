@@ -69,9 +69,10 @@ export function heardAs(text, said) {
     if (i && j && cost[i][j] === step(i, j)) {
       i -= 1; j -= 1;
       if (isSame(want[i].word, got[j].word)) hits += 1; else words[want[i].at].ok = false;
-      words[want[i].at].heard.unshift(got[j].word);
+      words[want[i].at].heard.unshift(got[j].at);
       words[want[i].at].from = got[j].at;
     } else if (i && cost[i][j] === cost[i - 1][j] + 1) { i -= 1; words[want[i].at].ok = false; } else { j -= 1; extra.unshift(got[j].word); }
   }
-  return { words: words.map((w) => ({ ...w, heard: w.heard.join(' ') })), score: want.length ? hits / Math.max(want.length, got.length) : 0, extra };
+  const spoken = said.split(/\s+/).filter(Boolean);
+  return { words: words.map((w) => ({ ...w, heard: [...new Set(w.heard)].map((n) => spoken[n].replace(/^[^\w$']+|[^\w%']+$/g, '')).join(' ') })) /* 적은(들린) 그대로 */, score: want.length ? hits / Math.max(want.length, got.length) : 0, extra };
 }

@@ -71,5 +71,25 @@ export function melody(hz) {
   const voiced = hz.filter(Boolean).sort((a, b) => a - b);
   if (voiced.length < 4) return hz.map(() => null);
   const middle = voiced[voiced.length >> 1];
-  return hz.map((v) => { const up = v ? 12 * Math.log2(v / middle) : 99; return Math.abs(up) > 8 ? null : up; }); // 너무 동떨어진 것은 한 옥타브 잘못 잰 것
+  const ups = hz.map((v) => { const up = v ? 12 * Math.log2(v / middle) : 99; return Math.abs(up) > 8 ? null : up; }); // 너무 동떨어진 것은 한 옥타브 잘못 잰 것
+  let from = 0;
+  while (from < ups.length) { // 0.06초도 안 이어진 토막은 잘못 잰 것
+    let to = from;
+    while (to < ups.length && ups[to] !== null) to += 1;
+    if (to - from < 3) ups.fill(null, from, to);
+    from = to + 1;
+  }
+  return ups;
+}
+/** 오르내린 폭 (반음). 양 끝의 튀는 값은 뺌. 잴 것이 모자라면 null */
+const FEW = 12;
+export function swing(ups) {
+  const all = ups.filter((v) => v !== null).sort((a, b) => a - b);
+  return all.length < FEW ? null : all[Math.floor(all.length * 0.9)] - all[Math.floor(all.length * 0.1)];
+}
+/** 내 목소리가 원래보다 밋밋한지: 'flat' · 'alive' · null(말할 수 없음) */
+export function liveliness(first, mine) {
+  const [want, got] = [first, mine].map(({ wave, rate }) => swing(melody(pitches(wave, rate))));
+  if (want === null || got === null || want < 4) return null; // 원래 소리도 평평하면 견줄 것이 없음
+  return got < 3 ? 'flat' : got > want * 0.8 ? 'alive' : null;
 }

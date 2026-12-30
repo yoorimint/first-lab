@@ -12,7 +12,7 @@ import { openFile } from '../../excel/js/libs.js';
 import { textOf } from '../../excel/js/cells.js';
 import { fromPlain, tableOf, toMarkdown } from './md.js';
 import { fromPages } from './paper.js';
-import { readPicture } from './scan.js';
+import { ruledIn, readPicture } from './scan.js';
 
 export const ACCEPT = '.hwp,.hwpx,.docx,.docm,.pdf,.pptx,.ppsx,.xlsx,.xls,.xlsm,.csv,.epub,.html,.htm,.txt,.md,image/*';
 const OLD = { doc: '옛 워드 파일(.doc)이에요. 워드에서 .docx 로 저장한 뒤 넣어 주세요', ppt: '옛 파워포인트 파일(.ppt)이에요. .pptx 로 저장한 뒤 넣어 주세요', lock: '암호가 걸린 파일이에요. 원래 프로그램에서 암호를 푼 뒤 넣어 주세요' };
@@ -112,7 +112,7 @@ async function scanned(count, picture, progress) {
   await reader((r) => progress(r, '글자를 읽는 부품을 받는 중 (처음 한 번)'));
   const pages = [];
   for (let i = 0; i < count; i += 1) pages.push(await readPicture(await picture(i), (r) => progress((i + r) / count, `사진 속 글자를 읽는 중${count > 1 ? ` (${i + 1}/${count}쪽)` : ''}`)));
-  if (!pages.some(({ lines }) => lines.length)) throw new Error('읽을 수 있는 글을 찾지 못했어요. 글자가 또렷하게 나온 사진이나 파일을 넣어 주세요');
+  if (!pages.some(({ lines, tables }) => lines.length || tables.length)) throw new Error('읽을 수 있는 글을 찾지 못했어요. 글자가 또렷하게 나온 사진이나 파일을 넣어 주세요');
   return { md: closeUnits(fromPages(pages)), note: PHOTO };
 }
 /** 글자가 눕거나 뒤집힌 쪽이면 바로 세우는 각도 */
@@ -124,7 +124,7 @@ function leanOf(items, view) {
   }
   return ((4 - letters.indexOf(Math.max(...letters))) % 4) * 90;
 }
-/** 쪽마다 [{ lines, width }]. 줄마다 끝에 빈칸이 있었는지(tail)를 남겨, 낱말 가운데서 넘어간 줄을 알아봄 */
+/** 쪽마다 [{ lines, width, grids }]. 줄마다 끝에 빈칸이 있었는지(tail)를 남겨, 낱말 가운데서 넘어간 줄을 알아봄 */
 async function pagesOf(source, progress) {
   const out = [];
   for (let i = 0; i < source.count; i += 1) {
@@ -133,11 +133,12 @@ async function pagesOf(source, progress) {
     const view = page.getViewport({ scale: 1, rotation: (page.rotate + leanOf(items, page.getViewport({ scale: 1 }))) % 360 });
     const gaps = items.filter(({ str, width }) => str && !str.trim() && width >= 0).map(({ transform: [, , , , e, f] }) => view.convertToViewportPoint(e, f));
     const lines = toLines(toRuns(items, view)).map((line) => {
-      const last = line.runs.at(-1);
-      const tail = /\s$/.test(last.text) || gaps.some(([x, y]) => Math.abs(y - line.y) < line.size * 0.5 && x > last.x + last.w - line.size * 0.3);
-      return { ...line, tail };
+      const near = gaps.filter(([, y]) => Math.abs(y - line.y) < line.size * 0.5);
+      const runs = line.runs.map((run) => ({ ...run, tail: /\s$/.test(run.text) || near.some(([x]) => x > run.x + run.w - line.size * 0.3 && x < run.x + run.w + line.size) }));
+      const last = runs.at(-1);
+      return { ...line, runs, tail: last.tail || near.some(([x]) => x > last.x + last.w - line.size * 0.3) };
     });
-    out.push({ lines, width: view.width });
+    out.push({ lines, width: view.width, grids: lines.length ? await ruledIn(page, view.rotation, lines) : [] });
     page.cleanup();
     progress((i + 1) / source.count);
     if (i % 10 === 9) await tick();

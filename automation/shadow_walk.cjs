@@ -113,7 +113,7 @@ const PARTS = {
       await say(page);
       check('  말한 뒤에는 둘 다 보임', await shownEn(page) && await seen(page, 'ko'));
       check('  길이를 견줌', /원래 [\d.]+초, 나 [\d.]+초/.test(await text(page, 'advice')), await text(page, 'advice'));
-      if (await seen(page, 'check')) { check('  받기 전에도 견줄 수 있다고 알림', /받지 않아도/.test(await text(page, 'checkBox'))); await page.click('#check'); await settle(page); }
+      if (await seen(page, 'check')) { await page.click('#check'); check('  받기 전에 크기를 알리고 물어봄', /107MB.*안 받아도/.test(await text(page, 'askHint'))); await page.click('#askGo'); await settle(page); }
       await page.waitForFunction(() => /알아들/.test(document.querySelector('#resultSay').textContent), null, { timeout: 60000 });
       check('  맞게 말하면 모두 알아들음', await text(page, 'resultSay') === '모든 낱말을 알아들었어요', await text(page, 'words'));
       check('  어려운 문장으로 표시하지 않음', !(await page.isChecked('#hard')));
@@ -137,7 +137,7 @@ const PARTS = {
     check('다른 문장을 말하면 다르다고 함', /중 \d+낱말|알아들은 말이 없어요/.test(await text(page, 'resultSay')), await text(page, 'resultSay'));
     check('  저절로 어려운 문장', await page.isChecked('#hard'));
     await page.click('#words button');
-    check('  빨간 낱말을 누르면 그 낱말이 나옴', await page.$eval('#words button', (el) => el.classList.contains('is-on')));
+    check('  빨간 낱말을 누르면 그 낱말이 나옴', await page.waitForSelector('#words .is-on', { timeout: 3000 }).then(() => true, () => false));
     await page.waitForFunction(() => !document.querySelector('#words .is-on'), null, { timeout: 4000 });
     await page.click('#again');
     await page.waitForSelector('#talking:not([hidden])');
@@ -182,6 +182,20 @@ const PARTS = {
     await goTo(page, '카페');
     await page.click('#ways [data-way=write]');
     check('영어를 가림', !(await shownEn(page)) && !(await seen(page, 'seeEn')));
+    await page.click('#checkTyped');
+    await page.click('#leave');
+    await goTo(page, '카페');
+    check('한글로 읽기: 처음에는 꺼져 있고 받아 적을 때는 가림', !(await seen(page, 'seeRead')) && !(await seen(page, 'read')));
+    await page.click('#ways [data-way=speak]');
+    check('  처음에는 꺼져 있음', !(await page.isChecked('#seeRead')) && !(await seen(page, 'read')));
+    await page.check('#seeRead');
+    check('  따라 말할 때는 보임', await text(page, 'read') === '하이, 왓 캔 아이 겟 포 유?' && await seen(page, 'read'), await text(page, 'read'));
+    await page.click('#ways [data-way=write]');
+    check('  켜 둔 채 받아 적기로 가면 답을 안 보임', !(await seen(page, 'read')));
+    await page.click('#ways [data-way=speak]');
+    await page.uncheck('#seeRead');
+    check('  끄면 사라짐', !(await seen(page, 'read')));
+    await page.click('#ways [data-way=write]');
     await page.click('#checkTyped');
     check('비우고 누르면 알림', /적어 주세요/.test(await text(page, 'toast')));
     const tries = [['hi what can i get for you', /모두 맞았어요/, false], ['can i get an ice coffee please', /7낱말 중 6낱말/, false], ['sure', /6낱말 중 1낱말/, true], ['ㅁㄴㅇ', /어려웠네요/, true]];

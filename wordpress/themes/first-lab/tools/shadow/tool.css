@@ -2,6 +2,7 @@
 .sh .pt-quick{grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));min-height:0}
 .sh .sh-today{padding:20px max(14px,4vw)}
 .sh .sh-today .pt-main{margin-top:14px;min-height:58px;padding:8px 22px;font-size:18px;text-align:left;line-height:1.35}
+.pt .sh-own .pt-hint{color:#fff}
 .pt .sh-own ul{margin:12px 0;padding:0;list-style:none}
 .pt .sh-own li{display:flex;gap:8px;margin:0 0 8px}
 .pt .sh-own li button:first-child{flex:1;min-width:0;padding:10px 14px;text-align:left}
@@ -20,8 +21,10 @@
 .sh-card{padding:22px 0 16px;border-top:2px solid var(--ink)}
 .pt .sh-en{margin:0;font-size:clamp(25px,6.6vw,38px);font-weight:700;line-height:1.35;overflow-wrap:anywhere}
 .pt .sh-ko{margin:8px 0 0;font-size:18px;line-height:1.5;color:var(--soft)}
-.pt .sh-see{display:flex;flex-wrap:wrap;gap:4px 18px;margin:12px 0}
+.pt .sh-read{margin:6px 0 0;font-size:19px;line-height:1.5;color:var(--blue)}
+.pt .sh-see{display:flex;flex-wrap:wrap;gap:4px 16px;margin:10px 0}
 .sh-row{display:flex;gap:8px}
+.sh-card .sh-row{margin-top:12px}
 .pt .sh-row button{flex:1;min-height:52px;padding:6px 10px;font-size:17px}
 .pt .sh-big{display:block;width:100%;min-height:62px;font-size:19px}
 .sh-talking p{display:flex;gap:14px;align-items:center;margin:0 0 10px;font-size:19px}
@@ -34,12 +37,11 @@
 .pt .sh-say.is-good{color:#1f6f43}
 .pt .sh-words{margin:6px 0 4px;font-size:21px;line-height:1.5}
 .sh-words span{display:inline-block;vertical-align:top}
-.pt .sh-words .is-off{min-height:0;padding:2px 4px;border:0;background:none;font:inherit;text-align:left;cursor:pointer}
+.pt .sh-words .is-off{display:inline-flex;flex-direction:column;align-items:flex-start;vertical-align:top;min-height:0;padding:2px 4px;border:0;background:none;font:inherit;text-align:left;cursor:pointer}
 .sh-words .is-off b{color:var(--red);text-decoration:underline;text-underline-offset:4px}
 .sh-words .is-off small{display:block;font-size:14px;line-height:1.2;color:var(--soft)}
 .sh-result canvas{display:block;width:100%;margin:8px 0}
-.sh-check{margin-top:14px;padding-top:4px;border-top:1px solid var(--line)}
-.pt #check{width:100%;min-height:52px;margin-top:6px}
+.pt #check{width:100%;min-height:52px;margin-top:8px}
 .pt button.is-on{border-color:var(--blue);background:#eaf0fd;color:var(--blue)}
 .pt .sh-hard{margin:14px 0}
 .sh-foot{display:flex;flex-wrap:wrap;gap:8px;margin-top:20px;padding-top:14px;border-top:1px solid var(--line)}

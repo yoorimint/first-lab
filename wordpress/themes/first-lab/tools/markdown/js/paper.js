@@ -1,5 +1,5 @@
 // PDF 의 글자 자리 → 마크다운. 화면 없이 계산만 (검사: tests/test_markdown_tool.mjs)
-import { toGrid } from '../../pdf/js/text.js';
+import { toCells, toGrid } from '../../pdf/js/text.js';
 import { bodyOnly, rowsOf } from '../../diff/js/paras.js';
 import { WRAP } from '../../diff/js/rows.js';
 import { isChapter, tableOf } from './md.js';
@@ -16,6 +16,8 @@ export function gutterOf(lines, width) {
   }
   return null;
 }
+/** 줄의 한쪽 단만. 옆 단에 큰 제목이 나란히 있어도 제 글씨 크기로 */
+const part = (line, runs) => ({ ...line, runs, size: Math.max(...runs.map((run) => run.size ?? line.size)) });
 /** 두 단이면 왼쪽을 다 읽고 오른쪽을. 온 폭을 쓰는 줄(제목)이 나오면 거기서 끊음 */
 export function inOrder(lines, width) {
   const x = gutterOf(lines, width);
@@ -26,29 +28,68 @@ export function inOrder(lines, width) {
   for (const line of lines) {
     if (line.runs.some((r) => r.x < x && right(r) > x)) { flush(); out.push([line]); continue; }
     const [a, b] = [line.runs.filter((r) => r.x < x), line.runs.filter((r) => r.x >= x)];
-    if (a.length) left.push({ ...line, runs: a });
-    if (b.length) other.push({ ...line, runs: b });
+    if (a.length) left.push(part(line, a));
+    if (b.length) other.push(part(line, b));
   }
   flush();
-  return out.filter((part) => part.length);
+  return out.filter((one) => one.length);
 }
 
 /** 한글 낱말 가운데서 넘어간 줄에 하는 표시 (마지막 글자 바로 앞) */
 const TORN = '\u0002';
-/** 줄 끝에 빈칸을 남기는 문서면, 빈칸 없이 한글로 끝난 줄은 낱말 가운데서 넘어간 것 */
+/** 줄 끝에 빈칸을 남기는 문서면, 빈칸 없이 한글로 끝난 줄은 낱말 가운데서 넘어간 것. 표의 칸마다도 넘어가므로 줄 안의 토막도 봄 */
 export function markTorn(pages) {
   const all = pages.flat();
   if (all.filter(({ tail }) => tail).length <= all.length * 0.15) return pages;
-  return pages.map((lines) => lines.map((line) => {
-    const last = line.runs.at(-1);
-    return line.tail || !/[가-힣]$/.test(last.text) ? line : { ...line, runs: [...line.runs.slice(0, -1), { ...last, text: `${last.text.slice(0, -1)}${TORN}${last.text.slice(-1)}` }] };
-  }));
+  const mark = (run) => ({ ...run, text: `${run.text.slice(0, -1)}${TORN}${run.text.slice(-1)}` });
+  return pages.map((lines) => lines.map((line) => ({ ...line, runs: line.runs.map((run, i) => ((i === line.runs.length - 1 ? !line.tail : run.tail === false) && /[가-힣]$/.test(run.text) ? mark(run) : run)) })));
 }
 /** 넘어간 줄을 이음: 낱말 가운데면 붙이고, 영어 낱말을 나눈 줄표는 없애고, 나머지는 띄움 */
 export const glue = (text) => text
   .replace(new RegExp(`${TORN}(.)${WRAP}(?=[가-힣])`, 'g'), '$1')
   .replace(new RegExp(`([A-Za-z])-${WRAP}(?=[a-z])`, 'g'), '$1')
   .replace(new RegExp(WRAP, 'g'), ' ').replaceAll(TORN, '');
+
+const WIDE = 0.25; // 칸의 이만큼이 한 줄에 여러 토막을 담고 있으면 세로선이 없는 표
+/** 칸을 다 나눈 선인가. 논문의 표처럼 몇 줄마다 가로선만 그은 것이면 글자 자리로 나누는 편이 맞음. cells: [{ row, right 오른쪽 선, lines: [{ y, end 글이 끝난 자리, first 첫 낱말의 폭, parts 토막 수, text }] }] */
+export function isRuled(cells) {
+  if (cells.filter(({ lines }) => lines.some(({ parts }) => parts > 1)).length > cells.length * WIDE) return false;
+  if (cells.some(({ lines }) => lines.length > 2 && lines.every(({ text }) => /^[-+]?[\d.,]+%?$/.test(text)))) return false; // 숫자가 줄줄이 한 칸에
+  const more = cells.map((cell) => ({ row: cell.row, y: cell.lines.slice(1).map(({ y }) => y), loose: cell.lines.slice(1).some((line, i) => cell.right - cell.lines[i].end > line.first + line.size * 1.5) })); // loose: 다음 낱말이 들어갈 자리가 있는데 줄이 바뀐 칸
+  return !more.some((cell) => {
+    const row = more.filter(({ row }) => row === cell.row);
+    const level = row.filter(({ y }) => y.some((one) => cell.y.some((other) => Math.abs(one - other) < 2)));
+    return cell.loose && level.length > 1 && level.length * 2 > row.length; // 여러 줄이 높이를 맞춰 한 칸에 들어 있음
+  });
+}
+/** 선이 있는 표: 칸 안의 글을 줄마다 이어 표로 만들고, 나머지 글줄을 남김. grids: [{ rows, cols, cells: [{ row, col, rowSpan, colSpan, x, y, w, h }] }] */
+export function fillGrids(lines, grids = []) {
+  let rest = lines;
+  const tables = [];
+  for (const { rows, cols, cells } of grids) {
+    const height = (line) => line.y - line.size * 0.35; // 글자의 가운데 높이
+    const isIn = (run, line, { x, y, w, h }) => run.x + run.w / 2 > x && run.x + run.w / 2 < x + w && height(line) > y && height(line) < y + h;
+    const grid = rows.slice(1).map(() => cols.slice(1).map(() => ''));
+    const side = rows.slice(1).map(() => cols.slice(1).map(() => false));
+    const full = cells.map((cell) => ({ ...cell, right: cell.x + cell.w, lines: rest.map((line) => ({ ...line, runs: line.runs.filter((run) => isIn(run, line, cell)) })).filter(({ runs }) => runs.length).map((line) => {
+      const parts = toCells(line);
+      const text = parts.map((part) => part.text).join(' ');
+      return { x: parts[0].x, y: line.y, size: line.size, text, parts: parts.length, end: right(line.runs.at(-1)), first: (parts[0].w * text.split(' ')[0].length) / parts[0].text.length };
+    }) })).filter(({ lines: own }) => own.length);
+    if (full.length < Math.max(3, cells.length * 0.2) || !isRuled(full)) continue; // 그림이나 그래프의 선이거나 덜 그은 표
+    for (const cell of full) {
+      const text = glue(cell.lines.map(({ text: one }) => one).reduce((all, one) => `${all}${MARK.test(one) ? '\n' : WRAP}${one}`));
+      for (let r = 0; r < cell.rowSpan; r += 1) for (let c = 0; c < (cell.colSpan >= cols.length - 1 ? 1 : cell.colSpan); c += 1) { grid[cell.row + r][cell.col + c] = text; side[cell.row + r][cell.col + c] = c > 0; }
+    }
+    const md = tableOf(grid, side);
+    if (!md) continue;
+    const whole = { x: cols[0], y: rows[0], w: cols.at(-1) - cols[0], h: rows.at(-1) - rows[0] };
+    rest = rest.map((line) => ({ ...line, runs: line.runs.filter((run) => !isIn(run, line, whole)) })).filter(({ runs }) => runs.length);
+    const [from, to] = [Math.min(...full.map((cell) => Math.min(...cell.lines.map(({ x }) => x)))), Math.max(...full.flatMap((cell) => cell.lines.map(({ end }) => end)))];
+    tables.push({ md, y: whole.y, x: from, w: to - from }); // 글자가 있는 폭: 테두리는 옆 단으로 조금 넘어가기도 함
+  }
+  return { rest, tables };
+}
 
 /** 오른쪽 끝이 들쭉날쭉한 글: 문장이 안 끝났고 다음 줄이 이어지는 말이면 한 문단 */
 const goesOn = (before, text) => (/[\p{L},]$/u.test(before) && /^[a-z]/.test(text)) || (before.length > 20 && /[가-힣)](?:을|를|은|는|이|가|의|에|에서|와|과|및|또는|하여|하고|하는|되는|위한|따라)$/.test(before) && /^[가-힣「(\d]/.test(text) && !MARK.test(text));
@@ -59,16 +100,17 @@ const hasTable = ({ cells }) => cells.some(({ text }) => text.includes('\u0003')
 const BIG = 1.15; // 본문보다 이만큼 크면 제목
 const MARK = /^(?:[□○●◦ㅇ■▶▷※☞*·•\-–]|\(?\d+[.)]|[①-⑳])/;
 const TABLE = /\u0003(\d+)\u0003/g; // 스캔에서 칸째로 읽은 표가 들어갈 자리
-/** pages: [{ lines, width, tables?: [{ md, x, y, w }] }] → 마크다운 */
-export function fromPages(pages) {
-  const tables = pages.flatMap((page) => page.tables ?? []);
-  const place = ({ tables: own = [] }) => own.map((table) => ({ y: table.y, size: 10, runs: [{ ...table, size: 10, text: `\u0003${tables.indexOf(table)}\u0003` }] }));
-  const kept = markTorn(bodyOnly(pages.map(({ lines }) => lines))).map((lines, i) => [...lines, ...place(pages[i])].sort((a, b) => a.y - b.y));
+/** pages: [{ lines, width, tables?: [{ md, x, y, w }] 이미 읽은 표, grids?: 표 선(fillGrids) }] → 마크다운 */
+export function fromPages(raw) {
+  const pages = markTorn(bodyOnly(raw.map(({ lines }) => lines))).map((lines, i) => { const { rest, tables } = fillGrids(lines, raw[i].grids); return { lines: rest, width: raw[i].width, tables: [...raw[i].tables ?? [], ...tables] }; });
+  const tables = pages.flatMap((page) => page.tables);
+  const place = ({ tables: own }) => own.map((table) => ({ y: table.y, size: 10, runs: [{ ...table, size: 10, text: `\u0003${tables.indexOf(table)}\u0003` }] }));
+  const kept = pages.map((page) => [...page.lines, ...place(page)].sort((a, b) => a.y - b.y));
   const rows = kept.flatMap((lines, i) => inOrder(lines, pages[i].width).flatMap((part) => rowsOf(part).map((row) => ({ ...bulleted(row), page: i }))));
   const sizes = new Map();
   for (const { cells, size } of rows) { const key = Math.round(size * 2) / 2; sizes.set(key, (sizes.get(key) ?? 0) + cells.reduce((n, { text }) => n + text.length, 0)); }
   const usual = [...sizes].sort((a, b) => b[1] - a[1])[0]?.[0] ?? 10;
-  const isHead = ({ cells, size }) => cells.length === 1 && size > usual * BIG && cells[0].text.length <= 60 && !MARK.test(cells[0].text) && /[\p{L}]/u.test(cells[0].text);
+  const isHead = ({ cells, size }) => cells.length === 1 && size > usual * BIG && cells[0].text.length <= 60 && (!MARK.test(cells[0].text) || /^\d+[.)] \S/.test(cells[0].text)) && /[\p{L}]/u.test(cells[0].text);
   const heads = [...new Set(rows.filter(isHead).map(({ size }) => Math.round(size)))].sort((a, b) => b - a);
   const out = [];
   for (let i = 0; i < rows.length;) {
@@ -80,7 +122,7 @@ export function fromPages(pages) {
       continue;
     }
     const row = rows[i];
-    const text = glue(row.cells.map((cell) => cell.text).join('  ')).normalize('NFC').trim();
+    const text = glue(row.cells.map((cell) => cell.text).join('  ').replace(new RegExp(`${WRAP}(?=[•▪●] )`, 'g'), '\n\n')).normalize('NFC').trim().replace(/^[•·▪●] ?(?=\S)/gm, '- ');
     if (hasTable(row)) out.push(text.replace(TABLE, (_, k) => `\n\n${tables[k].md}\n\n`).trim());
     else if (text && row.cells.length === 1 && !isHead(row) && out.length && !/^[#|]/.test(out.at(-1)) && goesOn(out.at(-1), text)) out.push(`${out.pop()} ${text}`);
     else if (text) out.push(isHead(row) ? `${'#'.repeat(Math.min(3, heads.indexOf(Math.round(row.size)) + 1))} ${text}` : isChapter(text) ? `## ${text}` : text);

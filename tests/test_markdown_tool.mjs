@@ -37,7 +37,7 @@ test('표 이름과 덧붙인 말은 표 밖으로, 되풀이되는 제목 줄�
 test('합계 줄만 칸을 다르게 나눈 표는 열을 모아 표로 둠', () => {
   const side = [[false, false, true, false, true], [false, false, true, false, true], [false, false, true, false, true], [false, true, true, false, true]];
   const grid = [['번호', '품목', '품목', '금액', '금액'], ['1', '의자', '의자', '10', '10'], ['2', '책상', '책상', '20', '20'], ['합계', '합계', '합계', '30', '30']];
-  assert.equal(tableOf(grid, side), '| 번호 | 품목 | 금액 |\n| --- | --- | --- |\n| 1 | 의자 | 10 |\n| 2 | 책상 | 20 |\n| 합계 | 합계 | 30 |');
+  assert.equal(tableOf(grid, side), '| 번호 | 품목 | 금액 |\n| --- | --- | --- |\n| 1 | 의자 | 10 |\n| 2 | 책상 | 20 |\n| 합계 |  | 30 |');
 });
 test('스캔에서 읽은 표는 제자리에, 떨어진 글머리표는 목록으로', () => {
   const line = (y, ...runs) => ({ y, size: 10, runs: runs.map(([x, text]) => ({ x, y, w: text.length * 8, size: 10, text })) });
@@ -112,4 +112,22 @@ test('PDF: 두 단이면 왼쪽을 먼저', () => {
   const md = fromPages([{ lines, width: 600 }]);
   assert.ok(!md.includes('|') && md.indexOf('왼쪽19') < md.indexOf('오른0'), md.slice(0, 200));
   assert.equal(gutterOf(Array.from({ length: 20 }, (_, i) => line(50 + i * 15, { text: '이름' }, { x: 320, text: '값' })), 600), null);
+});
+/** 칸마다 선이 있는 표 */
+const ruled = (rows, cols) => ({ rows, cols, cells: rows.slice(1).flatMap((_, row) => cols.slice(1).map((__, col) => ({ row, col, rowSpan: 1, colSpan: 1, x: cols[col], y: rows[row], w: cols[col + 1] - cols[col], h: rows[row + 1] - rows[row] }))) });
+test('PDF: 선이 있는 표는 칸 안에서 넘어간 줄을 한 칸으로', () => {
+  const lines = [line(60, { text: '부문' }, { x: 150, text: '하는 일' }), line(90, { text: '운영', w: 80 }, { x: 150, text: '입고와 출고를', w: 90 }), line(104, { x: 150, text: '관리함', w: 30 }), line(130, { text: '전산' }, { x: 150, text: '점검' })];
+  assert.equal(fromPages([{ lines, width: 600, grids: [ruled([48, 70, 110, 140], [45, 145, 250])] }]), '| 부문 | 하는 일 |\n| --- | --- |\n| 운영 | 입고와 출고를 관리함 |\n| 전산 | 점검 |');
+});
+test('PDF: 몇 줄마다 가로선만 그은 표는 글자 자리로 나눔', () => {
+  const lines = [line(60, { text: '이름' }, { x: 250, text: '값' }), line(90, { text: '가' }, { x: 250, text: '1.5' }), line(105, { text: '나' }, { x: 250, text: '2.5' }), line(120, { text: '다' }, { x: 250, text: '3.5' })];
+  assert.equal(fromPages([{ lines, width: 600, grids: [ruled([48, 70, 130], [45, 240, 400])] }]), '| 이름 | 값 |\n| --- | --- |\n| 가 | 1.5 |\n| 나 | 2.5 |\n| 다 | 3.5 |');
+});
+test('PDF: 번호가 붙은 큰 글씨는 제목, 점은 목록', () => {
+  const lines = [line(50, { text: '1. 모집 부문', size: 14 }), line(80, { text: '• 학력 제한 없음' }), line(100, { text: '1. 이력서 한 부' })];
+  assert.equal(fromPages([{ lines, width: 600 }]), '# 1. 모집 부문\n\n- 학력 제한 없음\n\n1. 이력서 한 부');
+});
+test('PDF: 옆 단에 큰 제목이 나란히 있어도 본문은 제목이 아님', () => {
+  const lines = Array.from({ length: 20 }, (_, i) => line(50 + i * 15, { text: `왼쪽${i} ${'가'.repeat(17)}`, w: 220 }, { x: 320, text: `오른${i} ${'나'.repeat(17)}`, w: 220, size: i === 5 ? 16 : 10 })).map((one, i) => ({ ...one, size: i === 5 ? 16 : 10 }));
+  assert.ok(!/# 왼쪽/.test(fromPages([{ lines, width: 600 }])));
 });

@@ -91,7 +91,9 @@ export function tableOf(rawGrid, rawSide = []) {
   const [grid, side] = squeeze(...raw.map((rows) => rows.map((row) => [...row])));
   if (isForm(...raw) && isForm(grid, side, STILL)) return formOf(...raw);
   const cols = (grid[0] ?? []).map((_, c) => c).filter((c) => grid.some((row, r) => !isBlank(row[c] ?? '') && !side[r]?.[c]));
-  const rows = grid.map((row) => cols.map((c) => (row[c] ?? '').trim())).filter(filled);
+  const flat = grid.findIndex((_, r) => !side[r]?.some(Boolean));
+  const heads = Math.min(2, flat < 0 ? 2 : flat); // 제목 줄에서만 합친 칸의 글을 덮은 자리마다 되풀이함 ('1분기' 아래 매출·이익). 내용 줄은 한 번만
+  const rows = grid.map((row, r) => cols.map((c) => (r >= heads && side[r]?.[c] ? '' : (row[c] ?? '').trim()))).filter(filled);
   if (!rows.length) return '';
   if (cols.length === 1 || rows.length === 1 || rows.filter((row) => row.some((text) => text.length > LONG_CELL)).length * 3 > rows.length) {
     return rows.map((row) => { const full = row.filter((text, i) => text && text !== row[i - 1]); return full.length > 1 && full.every((text) => text.length < 60) ? full.join(' | ').replace(/\n/g, ' ') : full.join('\n\n'); }).join('\n\n');

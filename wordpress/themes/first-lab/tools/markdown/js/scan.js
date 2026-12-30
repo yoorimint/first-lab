@@ -3,6 +3,7 @@ import { fillGrid, hasInk, ruledGrid, spaceOut, splitWide } from '../../photo/js
 import { blobs, faintInk, inkOf, linesOnly, toGray } from '../../photo/js/image.js';
 import { findText, readText } from '../../photo/js/ocr.js';
 import { bestWay, guessCorners, isSideways, openPhoto, straighten } from '../../photo/js/scan.js';
+import { pdfJs } from '../../pdf/js/libs.js';
 import { toLines } from '../../pdf/js/text.js';
 import { tableOf } from './md.js';
 
@@ -68,17 +69,45 @@ function isTight({ text, xs, h }, line) {
 const isIn = (p, { rows, cols }) => p.x + p.w / 2 > cols[0] && p.x + p.w / 2 < cols.at(-1) && p.y + p.h / 2 > rows[0] && p.y + p.h / 2 < rows.at(-1);
 const overlap = (p, cell) => p.x < cell.x + cell.w && p.x + p.w > cell.x && p.y + p.h / 2 > cell.y && p.y + p.h / 2 < cell.y + cell.h;
 
-/** 쪽 안의 선 있는 표들. 큰 것부터 찾고, 그 속의 것은 건너뜀 */
-function gridsIn(inks, { width, height }) {
+/** 쪽 안의 선 있는 표들. 선이 이어진 덩어리마다 큰 것부터 (종이 가장자리는 이어져 있어도 칸이 없어 빠짐), 그다음에 선이 끊긴 표 */
+export function gridsIn(inks, { width, height }) {
   const found = [];
   const area = (b) => (b.right - b.left) * (b.bottom - b.top);
-  for (const box of blobs(inks[1], 200).filter((b) => area(b) > width * height * LEAST && b.right - b.left > width * 0.12).sort((a, b) => area(b) - area(a))) {
-    const middle = { x: box.left, y: box.top, w: box.right - box.left, h: box.bottom - box.top };
-    if (found.some((grid) => isIn(middle, grid))) continue;
-    const grid = inks.map((ink) => ruledGrid(linesOnly(ink, box), box)).filter(Boolean).sort((a, b) => b.cells.length - a.cells.length)[0];
-    if (grid && grid.cells.length > 2) found.push(grid);
-  }
+  const middle = (b) => ({ x: b.left, y: b.top, w: b.right - b.left, h: b.bottom - b.top });
+  const centre = ({ cols, rows }) => ({ x: cols[0], y: rows[0], w: cols.at(-1) - cols[0], h: rows.at(-1) - rows[0] });
+  const big = inks.map((ink) => blobs(ink, 200).filter((b) => area(b) > width * height * LEAST && b.right - b.left > width * 0.12).sort((a, b) => area(b) - area(a)));
+  const add = (box, grids) => {
+    const grid = grids.filter(Boolean).sort((a, b) => b.cells.length - a.cells.length)[0];
+    if (grid && grid.cells.length > 2 && !found.some((one) => isIn(centre(grid), one) || isIn(centre(one), grid))) found.push(grid);
+  };
+  const own = (blob, ink) => { const data = new Uint8Array(ink.data.length); for (const k of blob.pixels) data[k] = 1; return ruledGrid({ ...ink, data }, blob); };
+  for (const box of big[1]) add(box, [own(box, inks[1]), ...big[0].filter((b) => Math.abs(area(b) / area(box) - 1) < 0.1 && isIn(middle(b), { cols: [box.left, box.right], rows: [box.top, box.bottom] })).map((b) => own(b, inks[0]))]);
+  for (const box of big[1]) if (!found.some((grid) => isIn(middle(box), grid))) add(box, inks.map((ink) => ruledGrid(linesOnly(ink, box), box)));
   return found;
+}
+const SHARP = 1.6; // 72dpi 의 몇 배로 그려서 선을 볼지
+/** 글자가 든 PDF 쪽의 표 선: 쪽을 그린 뒤 글자를 지우고 남은 선에서 찾음. 자리는 쪽의 단위로 */
+export async function ruledIn(page, rotation, lines) {
+  const { OPS } = await pdfJs();
+  const { fnArray } = await page.getOperatorList();
+  if (fnArray.filter((op) => op === OPS.constructPath || op === OPS.rectangle).length < 4) return []; // 선이 없는 쪽
+  const view = page.getViewport({ scale: SHARP, rotation });
+  const canvas = Object.assign(document.createElement('canvas'), { width: Math.ceil(view.width), height: Math.ceil(view.height) });
+  const ctx = canvas.getContext('2d', { willReadFrequently: true });
+  ctx.fillStyle = '#fff';
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+  await page.render({ canvasContext: ctx, viewport: view }).promise;
+  for (const { y, runs } of lines) {
+    for (const { x, w, size } of runs) { // 둘레의 바탕색으로 덮음
+      const [left, top, wide, high] = [x, y - size * 0.8, w, size].map((v) => v * SHARP);
+      const [r, g, b] = ctx.getImageData(Math.max(0, Math.round(left) - 1), Math.max(0, Math.round(top + high / 2)), 1, 1).data;
+      ctx.fillStyle = `rgb(${r},${g},${b})`;
+      ctx.fillRect(left, top, wide, high);
+    }
+  }
+  const gray = toGray(ctx.getImageData(0, 0, canvas.width, canvas.height));
+  const small = (v) => v / SHARP;
+  return gridsIn([inkOf(gray, 24), faintInk(gray, 24)], canvas).map(({ rows, cols, cells }) => ({ rows: rows.map(small), cols: cols.map(small), cells: cells.map((cell) => ({ ...cell, x: small(cell.x), y: small(cell.y), w: small(cell.w), h: small(cell.h) })) }));
 }
 /** 합친 칸의 글을 덮는 자리마다 → [줄마다 [글, …], 옆으로 합쳐져 되풀이된 자리] */
 function spread(table) {
