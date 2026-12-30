@@ -223,6 +223,19 @@ export function chain(pages) {
   return groups;
 }
 
+/** '참고 문헌' 제목 아래의 목록. 옮기면 원문을 찾을 수 없으므로 그대로 둠 */
+export function referencesIn(units) {
+  const list = new Set();
+  let inside = false;
+  for (const unit of units) {
+    const text = unit.text.trim();
+    if (/^(?:\d+\.?\s*)?(?:references|bibliography|works cited|参考文献|參考文獻)$/i.test(text)) { inside = true; continue; }
+    if (/^(?:fig(?:ure)?\.?|table|appendix|supplement\w*)\b/i.test(text) || (text.length < 60 && /^(?:[A-Z]|\d+)?\.?\s*\p{Lu}[\p{L}\s-]+$/u.test(text))) inside = false;
+    if (inside) list.add(unit);
+  }
+  return list;
+}
+
 const PLAIN = /\b(?:the|of|and|is|are|to|in|for|we|by|with|that|this|be|as|on|a|an|from|or|where|which|at|while|not|can|it|has|have|was|were|our|all|if|when|than|into|using|use)\b/i;
 /** 그 문단이 글이 아니라 수식·기호·숫자 뭉치인지 */
 export function isFormula(text) {

@@ -298,7 +298,7 @@ $('trySample').onclick = async () => {
 };
 $('last').onclick = goOn;
 $('forget').onclick = async () => { await forget(); showLast(); toast('하던 번역을 지웠어요'); };
-$('home').onclick = () => { round += 1; running = false; screen('start'); showLast(); root.scrollIntoView({ block: 'start' }); }; // 하던 번역은 '이어서 하기'에 남음
+$('home').onclick = () => { if (doc?.pasted && some()) $('pasteText').value = ''; round += 1; running = false; screen('start'); showLast(); root.scrollIntoView({ block: 'start' }); }; // 하던 번역은 '이어서 하기'에 남음
 $('go').onclick = () => {
   if (!$('paste').hidden) {
     const text = $('pasteText').value;

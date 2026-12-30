@@ -1,6 +1,6 @@
 // 토막들을 모아 일꾼에게 나눠 맡기고, 돌아온 글을 다듬어 담음
 import { plainOf } from './runs.js';
-import { calm, easy, formally, halves, isStray, polish, polishTagged, shortWord, worthSaying } from './words.js';
+import { calm, easy, formally, halves, isStray, polish, polishTagged, shortWord, unecho, worthSaying } from './words.js';
 
 const BATCH = 1400; // 한 번에 맡길 글자 수: 크면 빠르고, 작으면 화면에 빨리 나옴
 const LONGEST = 1800; // 문장부호 없이 이보다 길면 나눠 맡김
@@ -38,7 +38,7 @@ export async function translate(units, lang, team, { onPart = () => {}, dropped 
     if (!said || dropped()) return;
     let at = 0;
     for (const [i, job] of list.entries()) {
-      let ko = said.slice(at, at += pieces[i].length).join(' ');
+      let ko = unecho(said.slice(at, at += pieces[i].length).join(' '), job.send);
       if (isStray(ko, job.send, lang)) ko = await again(job, say) ?? ko;
       if (dropped()) return;
       for (const unit of job.units) finish(unit, tone(ko), unit.text);
@@ -55,7 +55,7 @@ export async function translate(units, lang, team, { onPart = () => {}, dropped 
       const fresh = parts.filter((p) => p.ko === undefined);
       const said = await ask(fresh.map(({ text }) => ({ text, html })));
       if (!said) return null;
-      fresh.forEach((p, i) => { p.ko = said[i]; p.stray = isStray(said[i], p.text, lang); });
+      fresh.forEach((p, i) => { p.ko = unecho(said[i], p.text); p.stray = isStray(p.ko, p.text, lang); });
     }
     return parts.map((p) => p.ko).join(' ');
   }
