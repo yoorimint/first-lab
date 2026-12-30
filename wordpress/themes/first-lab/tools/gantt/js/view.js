@@ -30,7 +30,7 @@ export function makeView({ board, on }) {
 
   function draw(plan, { chosen, today }) {
     const span = spanOf(plan) ?? { start: today, end: today + 27 };
-    const unit = unitFor(plan.unit, span);
+    const unit = unitFor(plan.unit, span, true);
     const columns = columnsOf(span, unit, MORE[unit]);
     const from = columns[0].from;
     const days = columns.at(-1).to - from + 1;
@@ -87,9 +87,23 @@ export function makeView({ board, on }) {
     if (hadFocus) board.querySelector('.is-chosen .gt-name')?.focus({ preventScroll: true });
   }
 
+  /** 막대나 그 줄의 빈 곳을 누름: 고르고, 잇달아 두 번이면 고치기. 다시 그리면 칸이 새것이라 dblclick 은 안 옴 */
+  let last = { id: null, at: 0 };
+  document.addEventListener('pointerdown', (e) => { if (!board.contains(e.target)) last.id = null; }, true); // 사이에 다른 단추를 눌렀으면 두 번 누름이 아님
+  function pick(id) {
+    const isTwice = last.id === id && performance.now() - last.at < 450;
+    last = { id: isTwice ? null : id, at: performance.now() };
+    if (isTwice) { on.open(id); return; }
+    if (!board.querySelector(`.is-chosen[data-id="${id}"]`)) on.choose(id);
+    focus();
+  }
+  /** 마우스로 고른 뒤에도 자판(지우기·화살표)이 듣게 */
+  const focus = () => board.querySelector('.is-chosen .gt-name')?.focus({ preventScroll: true });
+
   /* ---------- 끌기 ---------- */
   let grab = null; // { row, box, part, x, by, left }
   let moved = false;
+  let isHandled = false; // 막대를 누른 일은 pointerup 에서 끝냄
   const dayBy = (e) => Math.round((e.clientX - grab.x + board.scrollLeft - grab.left) / now.scale);
   function preview() {
     const spot = dropped(grab.row, grab.part, grab.by, now);
@@ -97,7 +111,7 @@ export function makeView({ board, on }) {
     grab.box.querySelector('.gt-say').textContent = spot.start === spot.end ? dayName(spot.start) : `${dayName(spot.start)} ~ ${dayName(spot.end)}`;
   }
   board.addEventListener('pointerdown', (e) => {
-    moved = false;
+    moved = isHandled = false;
     const box = e.target.closest('.gt-bar');
     const id = box?.closest('.gt-row').dataset.id;
     const held = now?.rows.get(id);
@@ -120,13 +134,15 @@ export function makeView({ board, on }) {
     if (!grab || e.pointerId !== grab.pointer) return;
     const { row, part, by } = grab;
     grab = null;
-    if (!moved) { on.choose(row.id); return; }
+    isHandled = true;
+    if (!moved) { pick(row.id); return; }
     setTimeout(() => { moved = false; }, 0); // 뒤따르는 click 은 고르기가 아님
+    focus();
     on.set(row.id, e.type === 'pointerup' ? dropped(row, part, by, now) : { start: row.start, end: row.end });
   };
   board.addEventListener('pointerup', drop);
   board.addEventListener('pointercancel', drop);
-  board.addEventListener('dblclick', (e) => { const id = e.target.closest('.gt-lane')?.parentNode.dataset.id; if (id) on.open(id); });
+  board.addEventListener('click', (e) => { const id = !isHandled && e.target.closest('.gt-lane')?.parentNode.dataset.id; if (id) pick(id); }); // 막대 옆 빈 곳, 휴대폰에서 아직 안 고른 막대
 
   /** 고른 줄이 보이게 */
   function show(id) {

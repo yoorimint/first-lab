@@ -52,10 +52,11 @@ export function toJobs(found, { today, isWork, front = null }) {
   let last = front;
   const made = new Map(); // 읽은 것 → 일정
   return found.map((one) => {
-    if (one.kind === 'head') return { id: newId(), kind: 'head', name: one.name };
+    const dye = one.color === undefined ? {} : { color: one.color };
+    if (one.kind === 'head') return { id: newId(), kind: 'head', name: one.name, ...dye };
     const { long, name, who, done } = one;
     const start = one.start ?? openDay(last ? last.end + 1 : today, isWork);
-    const job = { id: newId(), kind: 'job', name, who, done, start, end: one.end ?? endOf(start, long, isWork) };
+    const job = { id: newId(), kind: 'job', name, who, done, ...dye, start, end: one.end ?? endOf(start, long, isWork) };
     if (one.front && made.has(one.front)) job.after = made.get(one.front).id; else if (long && last) job.after = last.id;
     made.set(one, job);
     last = job;

@@ -7,11 +7,13 @@ import { zipLib } from '../../pdf/js/libs.js';
 import { safeName } from '../../pdf/js/output.js';
 import { dayOf, shelf } from '../../pdf/js/shelf.js';
 import { askOptions, askPassword, busy, progress, setupUi, showResult, toast } from '../../pdf/js/ui.js';
+import { unitFor } from './columns.js';
 import { addMonths, countDays, endAfter, fromIso, iso, mondayOf, openDay, partsOf, spanText, todayNo } from './dates.js';
 import { toHwp } from './hwp.js';
 import { drawTable, toShapes } from './layout.js';
 import { HUE_NAMES, HUES } from './look.js';
 import { blankPlan, COLORS, fromOutline, fromPaste, fromText, isBehind, LOOKS, MOST, moveEnd, newId, settle, spanOf, toJobs, toText, UNITS } from './plan.js';
+import { MAIN_SHEET, MEMO, withMemo } from './memo.js';
 import { paintedCells, withMarks } from './paint.js';
 import { readGrid } from './read.js';
 import { SAMPLES } from './samples.js';
@@ -115,6 +117,17 @@ $('quick').addEventListener('submit', (e) => {
   $('line').value = '';
   view.show(chosen);
   $('line').focus({ preventScroll: true });
+});
+$('line').addEventListener('paste', (e) => { // 여러 줄이나 엑셀 칸을 붙이면 한꺼번에
+  const text = e.clipboardData.getData('text/plain');
+  if (!/[\t]|\n\s*\S/.test(text)) return;
+  e.preventDefault();
+  const { jobs } = fromPaste(text, { today });
+  if (!isRoom(jobs.length)) return;
+  const spot = spotFor();
+  change(() => { plan.jobs.splice(spot, 0, ...jobs); chosen = jobs.at(-1)?.id ?? chosen; });
+  view.show(chosen);
+  toast(`${jobs.length}줄을 넣었어요`, true);
 });
 function addHead() {
   const job = here();
@@ -337,8 +350,16 @@ async function openFile(file) {
   const book = await busy('파일을 여는 중', () => openBook(file, async (...given) => { $('busy').close(); const password = await askPassword(...given); if (password === null) isStopped = true; else $('busy').showModal(); return password; }));
   if (!book || isStopped) return;
   const cellText = (cell) => (isDate(cell) ? dayText(cell.v) : textOf(cell));
-  const sheets = book.sheets.filter(({ hidden }) => !hidden).map(({ name, grid }) => ({ name, rows: grid.map((row) => Array.from(row ?? [], cellText)) }));
-  const readAll = (all) => all.map(({ name, rows }) => ({ name, title: titleOf(rows), jobs: readGrid(rows, { today }) })).filter(({ jobs }) => jobs?.some(({ isSaid }) => isSaid));
+  const all = book.sheets.map(({ name, hidden, grid }) => ({ name, hidden, rows: grid.map((row) => Array.from(row ?? [], cellText)) }));
+  const sheets = all.filter(({ hidden }) => !hidden);
+  const [memo, main] = [MEMO, MAIN_SHEET].map((name) => all.find((one) => one.name === name)?.rows);
+  const again = memo && main && readGrid(main, { today });
+  if (again) { // 여기서 저장한 파일
+    const { look, found } = withMemo(memo, again);
+    open({ ...look, title: titleOf(main), jobs: toJobs(found, { today, isWork: look.isWork ?? true }) });
+    return;
+  }
+  const readAll = (list) => list.map(({ name, rows }) => ({ name, title: titleOf(rows), jobs: readGrid(rows, { today }) })).filter(({ jobs }) => jobs?.some(({ isSaid }) => isSaid));
   let found = readAll(sheets);
   if (!found.length && book.kind === 'xlsx') { const painted = await paintedIn(book.bytes); found = readAll(sheets.map(({ name, rows }) => ({ name, rows: withMarks(rows, painted.get(name) ?? []) }))); }
   if (!found.length) { tellWhy(`'${file.name}'에서 일정을 찾지 못했어요. 작업 이름과 시작·끝 날짜(또는 월마다 표시한 칸)가 있는 표여야 해요.`); return; }
@@ -403,8 +424,17 @@ async function fileOf({ kind, end, paper }) {
 /* ---------- 단추 잇기 ---------- */
 setupUi({ undo: () => step(past, next) });
 $('unit').replaceChildren(...Object.entries(UNITS).map(([value, name]) => make('option', { value, textContent: value === 'auto' ? '칸: 자동' : `칸: ${name}` })));
-$('unit').addEventListener('change', () => { change(() => { plan.unit = $('unit').value; }); if (chosen) view.show(chosen); });
-$('title').addEventListener('input', () => { const text = $('title').value; change(() => { plan.title = text; }); });
+$('unit').addEventListener('change', () => {
+  change(() => { plan.unit = $('unit').value; });
+  if (chosen) view.show(chosen);
+  const span = spanOf(plan);
+  const real = span && unitFor(plan.unit, span); // 종이에 쓸 칸
+  if (span && plan.unit !== 'auto' && real !== plan.unit) toast(`기간이 길어서 저장할 때는 '${UNITS[real]}'으로 나와요`, false, 5000);
+});
+let named = null; // 제목을 고치기 전의 일정표: 한 글자씩이 아니라 한 번에 되돌리게
+$('title').addEventListener('focus', () => { named = { text: shot(), chosen }; });
+$('title').addEventListener('input', () => { plan.title = $('title').value; keep(); });
+$('title').addEventListener('change', () => { if (!plan || !named || shot() === named.text) return; past = [...past, named].slice(-PAST); next = []; named = { text: shot(), chosen }; draw(); });
 $('title').addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.isComposing) $('title').blur(); });
 $('file').accept = isTouch ? '' : '.xlsx,.xls,.xlsm,.csv,.tsv,.ods,.txt,.md';
 $('blank').addEventListener('click', () => { open({}); $('line').focus(); });

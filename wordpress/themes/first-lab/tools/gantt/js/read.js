@@ -225,7 +225,7 @@ function ddayOf(lines, today) {
 /* ---------- 표 ---------- */
 const COLS = [
   ['group', /^(?:단계|구분|대분류|분류|공종|부문|단위과제)$/], ['name', /작업|업무|내용|항목|일정명|할일|과업|활동|세부|공정|추진|과제|^일정$|^이름$|task/i],
-  ['start', /시작|착수|개시|착공|start/i], ['end', /종료|완료일|끝|마감|준공|end/i], ['span', /기간|일시|날짜|^일정$|언제/], ['days', /일수|소요/],
+  ['start', /시작|착수|개시|착공|start/i], ['end', /종료|완료일|^완료(?:예정)?$|끝|마감|준공|end/i], ['span', /기간|일시|날짜|^일정$|언제/], ['days', /일수|소요/],
   ['who', /담당|책임|주관|수행|작업자|who/i], ['done', /진행률|진행율|진행도|진척|공정률|달성|완료율|%/], ['state', /상태|진행|현황/],
 ];
 const flat = (cell) => String(cell ?? '').replace(/\s+/g, ' ').trim();
@@ -277,7 +277,11 @@ export function readGrid(given, { today, base = null, isWork = true }) {
   const out = [];
   let group = '';
   const year = yearBy(body.map((row) => row.join(' ')), { today, base });
-  for (const row of body) {
+  /** '1' 밑에 '1.1'이 있는 번호 표에서 위쪽 줄 */
+  const codeOf = (row) => /^(\d+(?:\.\d+)*)\.?(?=\s|$)/.exec(row?.find((cell, c) => cell && c <= cols.indexOf('name')) ?? '')?.[1];
+  const isUpper = (i) => { const [code, below] = [codeOf(body[i]), codeOf(body[i + 1])]; return Boolean(code && below?.startsWith(`${code}.`)); };
+  for (const [i, row] of body.entries()) {
+    if (isUpper(i)) { out.push({ kind: 'head', name: cellOf(row, 'name') || cellOf(row, 'group') }); continue; }
     const [name, title] = [cellOf(row, 'name'), cellOf(row, 'group')];
     const where = { ...year, isWork };
     const spanAt = (text) => { const span = findSpan(text); return span && whenOf(span, null, where); };
@@ -300,7 +304,8 @@ export function readGrid(given, { today, base = null, isWork = true }) {
     if (!when && row.filter(Boolean).length === 1) { out.push({ kind: 'head', name: name || title }); continue; }
     out.push({ kind: 'job', name: name || title, who: cellOf(row, 'who').slice(0, 40), done, isSaid: Boolean(when), ...(when ?? { long: { n: 1, unit: 'w' } }) });
   }
-  return out.some(({ kind }) => kind === 'job') ? out : null;
+  while (out.length && out.at(-1).kind === 'head') out.pop(); // 표 밑에 적힌 설명
+  return out.length ? out : null;
 }
 /** 제목 줄이 없는 표: 칸에 든 것을 보고 짐작 */
 function guess(body, before) {

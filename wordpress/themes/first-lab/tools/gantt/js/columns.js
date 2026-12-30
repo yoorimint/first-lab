@@ -1,14 +1,15 @@
 // 기간을 칸으로 나눔: 하루·한 주·한 달·분기. 화면 없음 (검사: tests/test_gantt_tool.mjs)
 import { addMonths, dayNo, holidayOf, isRest, mondayOf, partsOf, WEEK } from './dates.js';
 
-const MOST = { day: 62, week: 53, month: 48, quarter: 80 }; // 이보다 많으면 한 단계 큰 칸으로
+const MOST = { day: 62, week: 53, month: 48 }; // 종이에서 이보다 많으면 한 단계 큰 칸으로
+const MOST_SEEN = { day: 400, week: 160, month: 120 }; // 화면은 옆으로 밀어 볼 수 있음
 const STEPS = ['day', 'week', 'month', 'quarter'];
 const FIT = { day: 42, week: 27 * 7, month: 27 * 31 }; // 자동: 이 날 수까지
-/** 고른 단위와 전체 기간 → 쓸 단위 */
-export function unitFor(unit, { start, end }) {
+/** 고른 단위와 전체 기간 → 쓸 단위. isSeen: 화면에 그릴 때 */
+export function unitFor(unit, { start, end }, isSeen = false) {
   const days = end - start + 1;
   if (!STEPS.includes(unit)) return STEPS.find((one) => days <= (FIT[one] ?? Infinity));
-  return STEPS.slice(STEPS.indexOf(unit)).find((one) => one === 'quarter' || columnsOf({ start, end }, one).length <= MOST[one]);
+  return STEPS.slice(STEPS.indexOf(unit)).find((one) => one === 'quarter' || columnsOf({ start, end }, one).length <= (isSeen ? MOST_SEEN : MOST)[one]);
 }
 
 const monthStart = (day) => day - partsOf(day).d + 1;

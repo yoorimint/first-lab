@@ -196,6 +196,21 @@ print(json.dumps({'load': z.testzip() or '', 'rows': [re.findall(r'<c r="([A-F])
   } finally { rmSync(dir, { recursive: true }); }
 });
 
+test('엑셀에서 고친 날짜는 따르고, 단계·이어 붙임·색은 쪽지에서 되살림', async () => {
+  const { memoRows, withMemo } = await import(new URL('memo.js', HOME));
+  const plan = { ...planOf('[준비]\n조사 1/4~1/8\n설계 3일\n[개발]\n제작 2주'), look: 'cell', unit: 'month' };
+  plan.jobs[1].color = 2;
+  const seen = rowsOf(plan).map(({ name, start, end }) => ({ kind: 'job', name, who: '', done: 0, start, end }));
+  const back = withMemo(memoRows(plan), seen);
+  assert.equal(back.look.look, 'cell');
+  const jobs = toJobs(back.found, { today: NOW, isWork: true });
+  assert.equal(toText({ jobs }), toText(plan));
+  assert.equal(jobs[1].color, 2);
+  seen[2].start += 7; seen[2].end += 7;
+  assert.deepEqual(toJobs(withMemo(memoRows(plan), seen).found, { today: NOW, isWork: true }).map(({ after }) => Boolean(after)), [false, false, false, false, false], '엑셀에서 옮긴 것은 그 날짜에');
+  assert.deepEqual(fromPaste('WBS\t업무\t시작\t완료\n1\t기획\t1/4\t1/15\n1.1\t조사\t1/4\t1/8\n1.2\t설계\t1/11\t1/15', { today: NOW }).jobs.map(say), ['[기획]', '조사|2027-01-04|2027-01-08||', '설계|2027-01-11|2027-01-15||'], '번호 표의 위쪽 줄은 단계');
+});
+
 test('달력 파일: 끝나는 날의 다음 날까지, 한 줄은 75바이트 안', () => {
   const ics = writes.toIcs({ ...planOf(`${'긴 이름, 쉼표; '.repeat(12)} 1/4~1/15 김민수\n보고 3/5`), title: '일정' });
   assert.match(ics, /DTSTART;VALUE=DATE:20270104\r\nDTEND;VALUE=DATE:20270116/);
