@@ -22,10 +22,11 @@ function texts(o, measure) {
     let x = o.x + r.left + (o.align === 'center' ? (o.w - width) / 2 : o.align === 'right' ? o.w - width : 0);
     const d = r.size * 0.24;
     const out = r.dot ? [rect(o.x + r.left - DOT(r.size), base - r.size * 0.34 - d / 2, d, d, o.color, d / 2)] : [];
-    for (const b of r.bits) { if (b.text.trim()) out.push({ op: 'text', text: b.text, x, y: base, size: r.size, bold: b.bold, color: b.color ?? o.color, width: b.width }); x += b.width; }
+    for (const b of r.bits) { if (b.text.trim()) out.push({ op: 'text', text: plainSpace(b.text), x, y: base, size: r.size, bold: b.bold, color: b.color ?? o.color, width: b.width }); x += b.width; }
     return out;
   });
 }
+const plainSpace = (t) => t.replace(/\u00a0/g, ' ');
 const label = (text, x, y, size, color, measure, { align = 'center', bold = false } = {}) => { const width = measure(text, size, bold); return text.trim() ? [{ op: 'text', text, x: x - (align === 'center' ? width / 2 : align === 'right' ? width : 0), y, size, bold, color, width }] : []; };
 
 function table(o, measure) {
@@ -40,7 +41,7 @@ function table(o, measure) {
     let x = o.x;
     r.forEach((lines, i) => {
       let line = y + (h - lines.length * o.size * 1.25) / 2 + o.size * 0.97;
-      for (const bits of lines) { let bx = x + 8; for (const b of bits) { if (b.text.trim()) out.push({ op: 'text', text: b.text, x: bx, y: line, size: o.size, bold: b.bold, color: ri ? t.ink : t.on, width: b.width }); bx += b.width; } line += o.size * 1.25; }
+      for (const bits of lines) { let bx = x + 8; for (const b of bits) { if (b.text.trim()) out.push({ op: 'text', text: plainSpace(b.text), x: bx, y: line, size: o.size, bold: b.bold, color: ri ? t.ink : t.on, width: b.width }); bx += b.width; } line += o.size * 1.25; }
       x += o.widths[i];
     });
     y += h;
@@ -63,35 +64,40 @@ export function sideOf(series, k, i) {
   return all.lastIndexOf(Math.min(...all)) === k ? 'bottom' : null;
 }
 export const FEW = 24; // 숫자를 적을 수 있는 만큼
-const show = (n) => Number(n.toFixed(2)).toLocaleString('en-US');
+/** 소수 자리를 맞춤: 4.2 와 3 이 섞이면 3.0 으로 */
+export const digitsOf = (values) => Math.min(2, Math.max(0, ...values.map((v) => (String(Number(v.toFixed(2))).split('.')[1] ?? '').length)));
+const shower = (digits) => (n) => n.toLocaleString('en-US', { minimumFractionDigits: digits, maximumFractionDigits: digits });
 function chart(o, measure) {
   const t = o.theme;
   const { low, high, step } = scaleOf(o.series.flatMap((s) => s.values));
   const many = o.series.length > 1;
-  const [top, bottom, left] = [o.y + (many ? 40 : 22), o.y + o.h - 30, o.x + Math.max(...[low, high].map((n) => measure(show(n), 13, false))) + 12];
+  const show = shower(digitsOf(o.series.flatMap((s) => s.values)));
+  const tick = shower(digitsOf([step]));
+  const [fine, plain, bold] = [13, 14, 15].map((n) => n * o.big); // 눈금, 이름, 값
+  const [top, bottom, left] = [o.y + (many ? 40 : 22), o.y + o.h - 30, o.x + Math.max(...[low, high].map((n) => measure(tick(n), fine, false))) + 12];
   const at = (v) => bottom - ((v - low) / (high - low)) * (bottom - top);
   const out = [];
-  for (let v = low; v <= high + step / 2; v += step) out.push(rect(left, at(v), o.x + o.w - left, Math.abs(v) < step / 9 ? 1.4 : 0.6, Math.abs(v) < step / 9 ? t.soft : t.tint), ...label(show(v), left - 8, at(v) + 4.5, 13, t.soft, measure, { align: 'right' }));
-  if (o.unit) out.push(...label(`(${o.unit})`, o.x, o.y + 8, 13, t.soft, measure, { align: 'left' }));
-  if (many) { let x = o.x + o.w; for (const [i, s] of [...o.series.entries()].reverse()) { const w = measure(s.name, 14, false); x -= w; out.push(...label(s.name, x, o.y + 12, 14, t.ink, measure, { align: 'left' })); x -= 18; out.push(rect(x, o.y + 1, 12, 12, o.colors[i])); x -= 18; } }
+  for (let v = low; v <= high + step / 2; v += step) out.push(rect(left, at(v), o.x + o.w - left, Math.abs(v) < step / 9 ? 1.4 : 0.6, Math.abs(v) < step / 9 ? t.soft : t.faint), ...label(tick(v), left - 8, at(v) + 4.5, fine, t.soft, measure, { align: 'right' }));
+  if (o.unit) out.push(...label(`(${o.unit})`, o.x, o.y + 8, fine, t.soft, measure, { align: 'left' }));
+  if (many) { let x = o.x + o.w; for (const [i, s] of [...o.series.entries()].reverse()) { const w = measure(s.name, plain, false); x -= w; out.push(...label(s.name, x, o.y + 12, plain, t.ink, measure, { align: 'left' })); x -= 18; out.push(rect(x, o.y + 1, 12, 12, o.colors[i])); x -= 18; } }
   const slot = (o.x + o.w - left) / o.labels.length;
   const bar = Math.min(64, (slot * 0.68) / o.series.length);
-  const size = Math.min(15, ...o.labels.map((l) => (15 * slot * 0.94) / Math.max(1, measure(l, 15, false))));
+  const size = Math.min(bold, ...o.labels.map((l) => (bold * slot * 0.94) / Math.max(1, measure(l, bold, false))));
   const values = o.series.length * o.labels.length <= FEW;
   o.labels.forEach((name, i) => {
     const mid = left + slot * (i + 0.5);
-    out.push(...label(name, mid, bottom + 20, Math.max(8, size), t.ink, measure));
+    out.push(...label(name, mid, bottom + 6 + bold, Math.max(8, size), t.ink, measure));
     if (o.kind === 'bar') o.series.forEach((s, k) => {
       const x = mid + (k - o.series.length / 2) * bar + 1;
       const [a, b] = [at(Math.max(0, s.values[i])), at(Math.min(0, s.values[i]))];
       out.push(rect(x, a, bar - 2, Math.max(1, b - a), o.colors[k]));
-      if (values) out.push(...label(show(s.values[i]), x + bar / 2 - 1, s.values[i] < 0 ? b + 15 : a - 6, Math.min(14, 14 * Math.min(1, (bar * 1.4) / measure(show(s.values[i]), 14, true))), t.ink, measure, { bold: true }));
+      if (values) out.push(...label(show(s.values[i]), x + bar / 2 - 1, s.values[i] < 0 ? b + 15 : a - 6, Math.min(bold, (bold * bar * 1.4) / measure(show(s.values[i]), bold, true)), t.ink, measure, { bold: true }));
     });
   });
   if (o.kind === 'line') o.series.forEach((s, k) => {
     const points = s.values.map((v, i) => [left + slot * (i + 0.5), at(v)]);
     out.push({ op: 'line', points, color: o.colors[k], thick: 3.2 });
-    points.forEach(([x, y], i) => { out.push(rect(x - 4.5, y - 4.5, 9, 9, o.colors[k], 4.5)); const side = sideOf(o.series, k, i); if (values && side) out.push(...label(show(s.values[i]), x, side === 'top' ? y - 11 : y + 22, 14, t.ink, measure, { bold: true })); });
+    points.forEach(([x, y], i) => { out.push(rect(x - 4.5, y - 4.5, 9, 9, o.colors[k], 4.5)); const side = sideOf(o.series, k, i); if (values && side) out.push(...label(show(s.values[i]), x, side === 'top' ? y - 11 : y + 12 + bold * 0.8, bold, t.ink, measure, { bold: true })); });
   });
   return out;
 }

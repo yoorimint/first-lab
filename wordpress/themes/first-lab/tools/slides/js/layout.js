@@ -17,7 +17,7 @@ export function wrap(runs, width, size, measure) {
     if (last && last.run === run) { last.text += text; last.width += w; } else lines.at(-1).push({ text, bold: run.bold, color: run.color, width: w, run });
     used += w;
   };
-  for (const run of runs) for (const word of run.text.split(/(\s+)/)) {
+  for (const run of runs) for (const word of run.text.split(/([^\S\u00a0]+)/)) {
     if (!word) continue;
     const w = measure(word, size, run.bold);
     if (/^\s+$/.test(word)) { if (used) push(' ', run, measure(' ', size, run.bold)); continue; }
@@ -33,14 +33,47 @@ const roomOf = (p, w, size) => w - (p.indent ?? 0) - (p.dot ? DOT(size) : 0);
 export function tall(paras, w, size, gap, measure) {
   return paras.reduce((n, p, i) => { const s = size * (p.size ?? 1); return n + wrap(p.runs, roomOf(p, w, s) * SAFE, s, measure).length * s * gap + (i ? (p.before ?? 0) * size : 0); }, 0);
 }
-/** 상자에 들어가는 가장 큰 글자로 */
+/** '12만 원' 처럼 숫자와 단위는 떨어지지 않게 (안 끊기는 빈칸) */
+const bind = (runs) => runs.map((r) => ({ ...r, text: r.text.replace(/(\d[\d,]*(?:\.\d+)?[천만억조]*) (?=(?:원|명|건|개|시간|분|초|일|주|년|배|점|곳|대|가지|마리|잔|장|쪽|권|km|kg|cm|%)(?![a-z]))/g, '$1\u00a0') }));
+/** 어색하게 끊긴 곳: 'cut' 낱말이 중간에서 잘림, 'lonely' 마지막 줄에 짧은 말 하나만 남음, 없으면 '' */
+function awkward(list, w, size, measure) {
+  let lonely = '';
+  for (const p of list) {
+    const own = size * (p.size ?? 1);
+    const room = roomOf(p, w, own) * SAFE;
+    if (p.runs.some((r) => r.text.split(/[^\S\u00a0]+/).some((word) => measure(word, own, r.bold) > room))) return 'cut';
+    const lines = wrap(p.runs, room, own, measure);
+    const last = lines.at(-1);
+    if (lines.length > 1 && !/\s/.test(last.map((b) => b.text).join('').trim()) && last.reduce((n, b) => n + b.width, 0) < room * 0.3) lonely = 'lonely';
+  }
+  return lonely;
+}
+const SHRINK = 0.76; // 어색함을 없애려고 줄여도 되는 만큼
+const CLEAR = 24; // 외톨이 낱말을 없애려고 이보다 작게는 안 함 (뒷자리에서 안 보임)
+/** 상자에 들어가는 가장 큰 글자로. big: 이용자가 고른 글씨 크기 */
 function text(box, paras, { most, least = 11, measure, big = 1, ...rest }) {
-  const list = paras.map((p) => (typeof p === 'string' ? { runs: runsOf(p) } : p)).filter((p) => p.runs.some((r) => r.text.trim()));
+  const list = paras.map((p) => (typeof p === 'string' ? { runs: runsOf(p) } : p)).filter((p) => p.runs.some((r) => r.text.trim())).map((p) => ({ ...p, runs: bind(p.runs) }));
   if (!list.length) return [];
   const gap = rest.gap ?? GAP;
   let size = Math.round(most * big);
   while (size > least && tall(list, box.w, size, gap, measure) > box.h) size -= size > 30 ? 2 : 1;
+  const best = [];
+  for (let n = size; n >= Math.max(least, size * SHRINK); n -= 1) {
+    const how = awkward(list, box.w, n, measure);
+    if (how === 'cut') continue;
+    if (!how && n >= Math.min(size, rest.role === 'title' ? CLEAR - 4 : CLEAR)) { best.unshift(n); break; }
+    best.push(n);
+  }
+  size = best[0] ?? size;
+  if (rest.single) while (size > least && wrap(list[0].runs, box.w * SAFE, size, measure).length > 1) size -= 1; // 큰 숫자는 꼭 한 줄로
   return [{ op: 'text', align: 'left', valign: 'top', gap, ...rest, ...box, size, paras: list }];
+}
+const highOf = (op, o) => (op ? tall(op.paras, op.w, op.size, op.gap, o.measure) : 0);
+/** 나란한 칸들은 글씨 크기를 같게 (가장 작은 것에 맞춤). cells: [[상자, 글들]] → 칸마다 그릴 것 */
+function alike(cells, how) {
+  const made = cells.map(([box, paras]) => text(box, paras, how));
+  const size = Math.min(...made.flat().map((one) => one.size));
+  return made.map((ops) => ops.map((one) => ({ ...one, size })));
 }
 const rect = (x, y, w, h, fill, r = 0) => ({ op: 'rect', x, y, w, h, fill, r });
 const bold = (t) => ({ runs: [{ text: t, bold: true }] });
@@ -62,7 +95,7 @@ function head(page, t, o) {
 const bodyBox = (page) => ({ x: M, y: 118, w: page.photo ? 470 : WIDE - M * 2, h: TALL - 118 - 44 });
 const side = (page) => (page.photo ? [{ op: 'photo', x: 560, y: 118, w: WIDE - 560 - M, h: TALL - 118 - 44, photo: page.photo }] : []);
 /** 줄이 몇 개 없으면 크고 넉넉하게 */
-const bullets = (items, wide = items.length < 5) => items.map((x) => ({ runs: runsOf(x.text), dot: true, indent: x.level ? 26 : 0, size: x.level ? 0.86 : 1, before: x.level ? 0.28 : wide ? 0.95 : 0.6 }));
+const bullets = (items, wide = items.length < 5) => items.map((x) => ({ runs: x.no ? [{ text: `${x.no}.\u00a0`, bold: true }, ...runsOf(x.text)] : runsOf(x.text), dot: !x.no, indent: x.level ? 26 : 0, size: x.level ? 0.86 : 1, before: x.level ? 0.28 : wide ? 0.95 : 0.6 }));
 
 const DRAW = {
   cover(page, t, o) {
@@ -84,7 +117,14 @@ const DRAW = {
   },
   list(page, t, o) {
     const plain = page.items.length === 1; // 문장 하나는 점 없이 크게
-    return [...head(page, t, o), ...text(bodyBox(page), plain ? [{ runs: runsOf(page.items[0].text) }] : bullets(page.items), { most: page.items.length < 4 && page.items.every((x) => x.text.length < 40) ? 40 : page.items.length < 5 ? 34 : 30, least: 11, color: t.ink, valign: plain ? 'middle' : 'top', ...o }), ...side(page)];
+    const top = head(page, t, o);
+    const title = top.at(-1).size; // 제목이 길어 작아졌으면 본문이 제목보다 커지지 않게
+    const few = page.items.length < 4 && page.items.every((x) => x.text.length < 40);
+    const most = Math.min(few ? 40 : page.items.length < 5 ? 34 : 30, title < 30 ? title / o.big : 99);
+    const body = text(bodyBox(page), plain ? [{ runs: runsOf(page.items[0].text) }] : bullets(page.items), { most, color: t.ink, valign: plain ? 'middle' : 'top', ...o });
+    for (const one of body) if (!plain) one.y += Math.min(46, Math.max(0, one.h - highOf(one, o)) * 0.22); // 줄이 적으면 조금 내려 아래만 비지 않게
+    for (const one of body) one.h -= one.y - 118;
+    return [...top, ...body, ...side(page)];
   },
   cards(page, t, o) {
     const list = groups(page.items);
@@ -93,57 +133,61 @@ const DRAW = {
     const box = bodyBox(page);
     const w = (box.w - (cols - 1) * 18) / cols;
     const full = (box.h - (rows - 1) * 18) / rows;
-    const lean = rows === 1 && list.every((x) => x.under.length < 2 && x.text.length < 70); // 한 줄로 늘어선 짧은 상자는 아래가 텅 비지 않게 낮춤
-    const h = lean ? 270 : full;
-    if (lean) box.y += 30;
-    const heads = list.map((x) => pair(x.text));
-    const size = Math.min(...heads.map(([name]) => text({ x: 0, y: 0, w: w - 36, h: Math.min(64, h * 0.4) }, [bold(name)], { most: 28, ...o })[0]?.size ?? 28));
-    const named = Math.max(...heads.map(([name]) => tall([bold(name)], w - 36, size, GAP, o.measure))) + 12; // 이름 줄이 가장 높은 상자에 맞춰 설명이 나란하게
-    const small = Math.min(...list.map((x, i) => text({ x: 0, y: 0, w: w - 36, h: h - 36 - named }, [heads[i][1], ...x.under.map((u) => u.text)].filter(Boolean), { most: 25, ...o })[0]?.size ?? 25));
-    return [...head(page, t, o), ...list.flatMap((x, i) => {
-      const [name, more] = heads[i];
+    const cells = list.map((x) => { const [name, more] = pair(x.text); return { name: x.no ? `${x.no}. ${name}` : name, rest: [more, ...x.under.map((u) => u.text)].filter(Boolean) }; });
+    const inner = { x: 0, y: 0, w: w - 36 };
+    const names = alike(cells.map((c) => [{ ...inner, h: Math.min(76, full * 0.42) }, [bold(c.name)]]), { most: 28, color: t.ink, ...o });
+    const named = Math.max(...names.map(([one]) => highOf(one, o))) + 12; // 이름 줄이 가장 높은 상자에 맞춰 설명이 나란하게
+    const rests = alike(cells.map((c) => [{ ...inner, h: full - 36 - named }, c.rest]), { most: 25, color: t.ink, ...o });
+    const h = Math.min(full, Math.max(rows > 1 ? 120 : 210, 36 + named + Math.max(0, ...rests.map(([one]) => highOf(one, o))) + 14)); // 상자를 글에 맞춰 낮춤
+    box.y += (box.h - h * rows - (rows - 1) * 18) * 0.3;
+    return [...head(page, t, o), ...cells.flatMap((c, i) => {
       const [cx, cy] = [box.x + (i % cols) * (w + 18), box.y + Math.floor(i / cols) * (h + 18)];
-      const rest = [more, ...x.under.map((u) => u.text)].filter(Boolean);
+      const put = (one, y, high, valign = 'top') => ({ ...one, x: cx + 18, y, h: high, valign });
       return [rect(cx, cy, w, h, t.tint), rect(cx, cy, w, 5, t.main),
-        ...text({ x: cx + 18, y: cy + 18, w: w - 36, h: rest.length ? named : h - 36 }, [bold(name)], { most: size, color: t.ink, valign: rest.length ? 'top' : 'middle', ...o }),
-        ...text({ x: cx + 18, y: cy + 18 + named, w: w - 36, h: h - 36 - named }, rest, { most: small, color: t.ink, ...o })];
+        ...names[i].map((one) => (c.rest.length ? put(one, cy + 18, named) : put(one, cy + 18, h - 36, 'middle'))),
+        ...rests[i].map((one) => put(one, cy + 18 + named, h - 36 - named))];
     }), ...side(page)];
   },
   steps(page, t, o) {
-    const list = groups(page.items);
+    const list = groups(page.items).map((x) => { const [name, more] = pair(x.text); return [name, [more, ...x.under.map((u) => u.text)].filter(Boolean)]; });
     const n = list.length;
     const w = (WIDE - M * 2 - (n - 1) * 20) / n;
-    const y = 170;
-    const top = Math.max(...list.map((x) => { const [one] = text({ x: 0, y: 0, w, h: 78 }, [bold(pair(x.text)[0])], { most: 27, ...o }); return one ? tall(one.paras, w, one.size, one.gap, o.measure) : 0; })) + 10; // 이름이 두 줄인 단계가 있어도 설명이 나란하게
-    return [...head(page, t, o), rect(M + w / 2, y + 26, (w + 20) * (n - 1), 4, t.tint), ...list.flatMap((x, i) => {
+    const box = { x: 0, y: 0, w };
+    const names = alike(list.map(([name]) => [{ ...box, h: 90 }, [bold(name)]]), { most: 27, color: t.ink, align: 'center', ...o });
+    const named = Math.max(...names.map(([one]) => highOf(one, o))) + 10; // 이름이 두 줄인 단계가 있어도 설명이 나란하게
+    const rests = alike(list.map(([, rest]) => [{ ...box, h: 190 }, rest]), { most: 21, color: t.ink, align: 'center', ...o });
+    const high = 74 + named + Math.max(0, ...rests.map(([one]) => highOf(one, o)));
+    const y = 118 + Math.max(0, TALL - 118 - 44 - high) * 0.4; // 가운데보다 조금 위
+    return [...head(page, t, o), rect(M + w / 2, y + 26, (w + 20) * (n - 1), 3, t.faint), ...list.flatMap((_, i) => {
       const cx = M + i * (w + 20);
-      const [name, more] = pair(x.text);
-      const rest = [more, ...x.under.map((u) => u.text)].filter(Boolean);
-      return [rect(cx + w / 2 - 28, y, 56, 56, t.main, 28), ...text({ x: cx + w / 2 - 28, y, w: 56, h: 56 }, [bold(String(i + 1))], { most: 24, color: t.on, align: 'center', valign: 'middle', ...o }),
-        ...text({ x: cx, y: y + 74, w, h: 78 }, [bold(name)], { most: 27, color: t.ink, align: 'center', ...o }),
-        ...text({ x: cx, y: y + 74 + top, w, h: 150 }, rest, { most: 21, color: t.ink, align: 'center', ...o })];
+      return [rect(cx + w / 2 - 28, y, 56, 56, t.main, 28), ...text({ x: cx + w / 2 - 28, y, w: 56, h: 56 }, [bold(String(i + 1))], { most: 24, color: t.on, align: 'center', valign: 'middle', ...o, big: 1 }),
+        ...names[i].map((one) => ({ ...one, x: cx, y: y + 74, h: named })),
+        ...rests[i].map((one) => ({ ...one, x: cx, y: y + 74 + named }))];
     })];
   },
   compare(page, t, o) {
     const list = groups(page.items).slice(0, 2);
     const w = (WIDE - M * 2 - 24) / 2;
-    return [...head(page, t, o), ...list.flatMap((x, i) => {
+    const names = alike(list.map((x) => [{ x: 0, y: 0, w: w - 36, h: 46 }, [bold(x.text.replace(/\*\*/g, '').replace(/[:：]$/, ''))]]), { most: 26, align: 'center', valign: 'middle', ...o });
+    const rests = alike(list.map((x) => [{ x: 0, y: 0, w: w - 44, h: TALL - 162 - 94 }, bullets(x.under.map((u) => ({ ...u, level: 0 })))]), { most: 29, color: t.ink, ...o });
+    const h = Math.min(TALL - 162, Math.max(220, 54 + 40 + Math.max(...rests.map(([one]) => highOf(one, o))) + 10));
+    const y = 118 + (TALL - 162 - h) * 0.3;
+    return [...head(page, t, o), ...list.flatMap((_, i) => {
       const cx = M + i * (w + 24);
-      const fill = [t.main, t.second][i];
-      return [rect(cx, 118, w, TALL - 162, t.tint), rect(cx, 118, w, 54, fill),
-        ...text({ x: cx + 18, y: 122, w: w - 36, h: 46 }, [bold(x.text.replace(/\*\*/g, '').replace(/[:：]$/, ''))], { most: 26, color: i ? '#17191e' : t.on, align: 'center', valign: 'middle', ...o }),
-        ...text({ x: cx + 22, y: 192, w: w - 44, h: TALL - 192 - 62 }, bullets(x.under.map((u) => ({ ...u, level: 0 }))), { most: 29, color: t.ink, ...o })];
+      return [rect(cx, y, w, h, t.tint), rect(cx, y, w, 54, [t.main, t.second][i]),
+        ...names[i].map((one) => ({ ...one, x: cx + 18, y: y + 4, color: i ? '#17191e' : t.on })),
+        ...rests[i].map((one) => ({ ...one, x: cx + 22, y: y + 74, h: h - 94 }))];
     })];
   },
   number(page, t, o) {
     const list = groups(page.items).map((x) => bigOf(x.text) ?? [x.text, '']);
     const w = (WIDE - M * 2 - (list.length - 1) * 24) / list.length;
-    const size = Math.min(...list.map(([n]) => text({ x: 0, y: 0, w: w - 10, h: 110 }, [bold(n)], { most: 84, least: 24, gap: 1.1, ...o })[0].size));
-    return [...head(page, t, o), ...list.flatMap(([n, say], i) => {
+    const box = { x: 0, w: w - 10, h: 120 };
+    const numbers = alike(list.map(([n]) => [{ ...box, y: 180 }, [bold(n)]]), { most: 84, least: 14, color: t.main, align: 'center', valign: 'bottom', gap: 1.1, single: true, ...o });
+    const says = alike(list.map(([, say]) => [{ ...box, y: 318 }, [say]]), { most: 24, color: t.ink, align: 'center', ...o });
+    return [...head(page, t, o), ...list.flatMap((_, i) => {
       const cx = M + i * (w + 24);
-      return [...(i ? [rect(cx - 13, 190, 2, 220, t.tint)] : []),
-        ...text({ x: cx + 5, y: 180, w: w - 10, h: 120 }, [bold(n)], { most: size, color: t.main, align: 'center', valign: 'bottom', gap: 1.1, ...o }),
-        ...text({ x: cx + 5, y: 318, w: w - 10, h: 120 }, [say], { most: 24, color: t.ink, align: 'center', ...o })];
+      return [...(i ? [rect(cx - 13, 190, 2, 220, t.faint)] : []), ...[...numbers[i], ...says[i]].map((one) => ({ ...one, x: cx + 5 }))];
     })];
   },
   quote(page, t, o) {
@@ -184,9 +228,9 @@ function graph(page, t, o, kind) {
   const own = page.table.length > 1; // 아니면 숫자 줄들로 그린 그래프
   const [top, ...rows] = tableOf(page) ?? page.table;
   const under = own && page.items.length ? 62 : 0;
-  const unit = rows[0][1].match(/[^\d.,\s\-₩$€¥]+$/)?.[0] ?? '';
+  const unit = rows[0][1].match(/[^\d.,\s\-₩$€¥]+$/)?.[0] ?? (top.length === 2 ? top[1].match(/\(([^()]{1,8})\)\s*$/)?.[1] : '') ?? ''; // '3건' 또는 머리글의 '남긴 양(kg)'
   return [...head(page, t, o), {
-    op: 'chart', kind, x: M, y: 112, w: WIDE - M * 2, h: TALL - 112 - 40 - under, unit, theme: t, colors: SERIES(t),
+    op: 'chart', kind, x: M, y: 112, w: WIDE - M * 2, h: TALL - 112 - 40 - under, unit, big: Math.min(1.35, o.big), theme: t, colors: SERIES(t),
     corner: top[0], labels: rows.map((r) => r[0]), series: top.slice(1).map((name, i) => ({ name: name || `값 ${i + 1}`, values: rows.map((r) => numberOf(r[i + 1]) ?? 0) })),
   }, ...note(page, t, o, under)];
 }
@@ -196,5 +240,5 @@ export function layoutOf(page, theme, measure, no = 0, big = 1) {
   const kind = DRAW[page.kind] && (page.kind !== 'photo' || page.photo) ? page.kind : 'list';
   const ops = DRAW[kind](page, theme, { measure, big });
   const full = ['cover', 'section', 'end', 'quote', 'photo'].includes(kind);
-  return [rect(0, 0, WIDE, TALL, theme.bg), ...ops, ...(no && !full ? text({ x: WIDE - M - 60, y: TALL - 34, w: 60, h: 20 }, [String(no)], { most: 12, color: theme.soft, align: 'right', measure }) : [])];
+  return [rect(0, 0, WIDE, TALL, theme.bg), ...ops, ...(no && !full ? text({ x: WIDE - M - 60, y: TALL - 34, w: 60, h: 20 }, [String(no)], { most: 13, color: theme.soft, align: 'right', role: 'number', measure }) : [])];
 }

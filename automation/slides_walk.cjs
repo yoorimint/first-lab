@@ -1,6 +1,7 @@
 // PPT 만들기: 드문 글 × 모든 모양 × 모든 디자인 × 모든 저장. node automation/slides_walk.cjs <주소> [폴더] [사진]
 // 저장한 PPT 를 풀어 글이 빠졌는지, 파일 조각이 서로 맞는지, 리브레오피스가 있으면 정말 열리는지까지 봄
 const { execFileSync } = require('node:child_process');
+const { download } = require('./download.cjs');
 const fs = require('node:fs');
 const path = require('node:path');
 const { chromium, devices } = require('playwright');
@@ -54,11 +55,7 @@ const plain = (t) => t.normalize('NFC').replace(/\*\*|\s|[\u0000-\u001f]/g, '');
     const put = async (text) => { if (await page.isVisible('#home')) await page.click('#home'); await page.click('#paste'); await page.fill('#text', text); await settle(); };
     /** 단추를 눌러 받은 파일 → 경로 */
     const take = async (press) => {
-      const wait = page.waitForEvent('download', { timeout: 60000 });
-      await press();
-      await page.waitForSelector('#done[open]');
-      if (/묶어서/.test(await page.innerText('#doneSave')) && (await page.innerText('#doneTitle')) !== '저장했어요') await page.click('#doneSave'); // 휴대폰은 사진 묶음을 저절로 안 받음
-      const file = await wait;
+      const file = await download(page, press);
       const to = path.join(dir, `${screen}-${Date.now()}-${file.suggestedFilename()}`);
       await file.saveAs(to);
       await page.click('#doneClose');
@@ -125,6 +122,14 @@ const plain = (t) => t.normalize('NFC').replace(/\*\*|\s|[\u0000-\u001f]/g, '');
     const printed = plain(execFileSync('pdftotext', [paper, '-'], { encoding: 'utf8' }));
     check(`${screen} 인쇄물: 두 장씩, 할 말도`, Number(execFileSync('pdfinfo', [paper], { encoding: 'utf8' }).match(/Pages:\s+(\d+)/)[1]) === Math.ceil(pages / 2) && ['천천히', '감사합니다', '150명'].every((w) => printed.includes(w)), printed.slice(0, 200));
     for (const size of ['1.3', '1.6', '1']) { await page.selectOption('#big', size); await settle(); const deck = openDeck(await take(() => page.click('#save'))); check(`${screen} 글씨 ${size}`, !deck.lost.length && deck.text.length === pages); }
+
+    /* 되돌리기·지우기·예전 것 */
+    const whole = await page.inputValue('#text');
+    await page.click('#text'); check(`${screen} 보기 글을 눌러도 전체 선택 안 됨`, await page.$eval('#text', (e) => e.selectionStart === e.selectionEnd));
+    await page.click('#clear'); check(`${screen} 지우고 내 글 넣기`, (await page.inputValue('#text')) === '');
+    await page.keyboard.type('새 글'); await page.waitForTimeout(100);
+    for (let i = 0; i < 3 && (await page.inputValue('#text')) !== whole; i += 1) await page.click('#undo');
+    check(`${screen} 여러 번 되돌리기`, (await page.inputValue('#text')) === whole);
 
     /* 3. 장 다루기: 넣기·옮기기·지우기·되돌리기, 고른 모양이 따라감 */
     await put(TEXTS.제목으로);

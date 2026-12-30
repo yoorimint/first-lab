@@ -9,6 +9,7 @@
         <button type="button" id="askAi"><b>AI에게 시킬 말 만들기</b><span>챗GPT·제미나이에 붙여 넣기</span></button>
       </div>
       <p class="sl-tries" role="group" aria-label="보기로 해 보기"><span>글이 없으면 보기로:</span> <button type="button" data-sample="school">학교 발표</button> <button type="button" data-sample="report">회사 보고</button> <button type="button" data-sample="lesson">수업</button> <button type="button" data-sample="shop">가게 소개</button></p>
+      <p class="sl-tries" id="olds" hidden><span>그 전 것:</span> <span id="oldList"></span></p>
       <p class="sl-tries" id="lastNote" hidden>지난번 것은 이 브라우저에만 있어요. <button type="button" id="forget">지우기</button></p>
     </div>
     <noscript><p class="pt-say">자바스크립트를 켜야 쓸 수 있어요.</p></noscript>
@@ -34,7 +35,7 @@
         <div class="sl-top"><p class="sl-name" id="lookName">디자인</p><label class="sl-name">글씨 크기 <select id="big"><option value="1">보통</option><option value="1.3">크게</option><option value="1.6">아주 크게</option></select></label></div>
         <div id="looks" role="group" aria-labelledby="lookName"></div>
       </div>
-      <label class="sl-name" for="text">글 (고치면 바로 바뀌어요)</label>
+      <div class="sl-top"><label class="sl-name" for="text">글 (고치면 바로 바뀌어요)</label><span class="sl-pair"><button type="button" id="undo">되돌리기</button><button type="button" id="clear">지우고 내 글 넣기</button></span></div>
       <textarea id="text" spellcheck="false" placeholder="# 발표 제목&#10;이름, 날짜&#10;&#10;## 첫 번째 장 제목&#10;- 내용&#10;- 내용"></textarea>
       <details><summary>글 적는 법</summary>
         <ul class="sl-how"><li><b>## 제목</b> 여기부터 새 장. 이 표시가 없는 글은 빈 줄마다 새 장</li><li><b>- 내용</b> 점 찍힌 줄. 두 칸 띄우고 적으면 작은 줄</li><li><b>- 34명 찬성</b> 숫자를 크게 (- 찬성 34명 도 돼요)</li><li><b>1. 이름: 설명</b> 차례 그림</li><li><b>&gt; 한마디</b> 크게 보여 줄 말</li><li><b>메모: 말할 내용</b> 화면에는 안 나오고 발표자만 봄</li><li>엑셀 표를 복사해 붙이면 표나 그래프</li></ul>

@@ -80,7 +80,7 @@ function pageOf({ at, lines }) {
     const [dot, no] = [line.match(BULLET), line.match(NUMBER)];
     if (no) numbers += 1;
     const body = unlabel(head ? `**${bare(head[1])}**` : line.replace(dot ? BULLET : no ? NUMBER : /^\s*/, '')).trim();
-    if (body) page.items.push({ text: body, level: page.items.length ? depth((dot ?? no)?.[1] ?? '') : 0 });
+    if (body) page.items.push({ text: body, level: page.items.length ? depth((dot ?? no)?.[1] ?? '') : 0, ...(no && { no: Number(no[2]) }) });
   }
   const named = lines.find((l) => /^\W*제목\s*[:：]/.test(bare(l)));
   if (named && page.items.length) { // '슬라이드 1: 표지' 아래에 '제목: 환경 보호' 가 따로 있는 글
@@ -89,6 +89,7 @@ function pageOf({ at, lines }) {
     if (k >= 0) { page.items.splice(k, 1); page.title = real; }
   }
   page.numbered = numbers > 1 && numbers === page.items.filter((i) => !i.level).length;
+  if (!page.numbered) for (const x of page.items) delete x.no;
   const wide = Math.max(0, ...page.table.map((r) => r.length));
   page.table = page.table.filter((r) => r.some(Boolean)).map((r) => Array.from({ length: wide }, (_, i) => r[i] ?? ''));
   return page;

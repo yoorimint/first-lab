@@ -3,6 +3,7 @@ import { wrap } from '../../video/js/gif.js';
 
 const FONT = '"IBM Plex Sans KR", sans-serif';
 const LOOKS = {
+  plain: { fill: '#fff' },
   edge: { fill: '#fff', edge: '#000' },
   yellow: { fill: '#ffe14d', edge: '#000' },
   band: { fill: '#fff', band: 'rgb(0 0 0 / .72)' },

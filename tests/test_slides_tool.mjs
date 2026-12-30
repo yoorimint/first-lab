@@ -38,6 +38,27 @@ test('숫자가 뒤에 와도 큰 숫자·그래프로', () => {
   assert.equal(kinds('가\n\n시도별\n- 서울 9명\n- 부산 8명\n- 대구 7명\n- 광주 6명\n- 울산 5명')[1], 'chart');
   assert.ok(!kindsFor(readSlides('가\n\n값\n- 무게 9kg\n- 사람 8명')[1]).includes('chart')); // 단위가 다르면 한 그래프에 못 그림
 });
+test('글씨: 큰 숫자는 한 줄, 숫자와 단위는 붙어 있고, 옆 칸끼리 같은 크기', () => {
+  const draw = (text, big) => { const p = readSlides(`표지\n\n${text}`)[1]; return layoutOf({ ...p, no: 1 }, THEMES.blue, measure, 2, big).filter((o) => o.op === 'text'); };
+  for (const big of [1, 1.6]) {
+    const numbers = draw('돈\n- 1,234,567,890원 올해 매출\n- 92% 다시 온 손님\n- 1,284건 받은 전화', big).filter((o) => o.single);
+    assert.equal(new Set(numbers.map((o) => o.size)).size, 1);
+    for (const o of numbers) assert.equal(wrap(o.paras[0].runs, o.w * 0.95, o.size, measure).length, 1);
+    const cards = draw('할 일\n- 배송 늦어짐: 눈이 많이 와서 이틀 늦었다\n- 몰림: 점심에 전화가 몰렸다\n- 반품: 색이 다르다', big);
+    assert.equal(new Set(cards.filter((o) => o.paras[0].runs[0].bold && o.y > 100).map((o) => o.size)).size, 1);
+  }
+  const kept = draw('값\n- 견적은 12만 원 정도다\n- 둘째 줄').flatMap((o) => o.paras.flatMap((p) => p.runs.map((r) => r.text))).join('');
+  assert.ok(kept.includes('12만\u00a0원'));
+});
+test('번호 붙은 줄은 여섯 개가 넘어도 번호가 남음', () => {
+  const p = readSlides(`가\n\n순서\n${Array.from({ length: 6 }, (_, i) => `${i + 1}. 일 ${i + 1}: 설명`).join('\n')}`)[1];
+  assert.ok(layoutOf({ ...p, no: 1 }, THEMES.blue, measure, 2).some((o) => o.paras?.[0].runs[0].text.startsWith('6. ')));
+});
+test('그래프: 머리글의 단위와 소수 자리', () => {
+  const p = readSlides('가\n\n잔반\n요일\t남긴 양(kg)\n월\t4.2\n화\t3')[1];
+  const texts = flatten(layoutOf({ ...p, no: 1 }, THEMES.blue, measure, 2), measure).map((o) => o.text);
+  for (const word of ['(kg)', '4.2', '3.0']) assert.ok(texts.includes(word), word);
+});
 test('인쇄물: 할 말이 종이를 벗어나지 않음', () => {
   for (const note of ['', '짧은 말', '긴 할 말입니다 '.repeat(120)]) { const slides = readSlides(SAMPLES.school.text).map((s, i) => ({ ops: flatten(layoutOf(s, THEMES.green, measure, i + 1), measure), note })); const pages = handout(slides, measure); assert.equal(pages.length, note.length > 100 ? 7 : 4); for (const o of pages.flat()) assert.ok((o.y ?? 0) <= SHEET.height && (o.x ?? 0) >= 0 && !(o.x + (o.w ?? o.width ?? 0) > SHEET.width + 1), JSON.stringify(o)); }
 });

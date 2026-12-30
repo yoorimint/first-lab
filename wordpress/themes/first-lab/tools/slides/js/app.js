@@ -31,7 +31,10 @@ let slides = [];
 let at = 0;
 let sample = ''; // 보기 글을 고치지 않고 두었는지
 let made = true; // 저장한 뒤로 안 고침
-let before = null; // 되돌릴 것
+let past = []; // 되돌릴 것들 (마지막이 가장 최근)
+let bring = null; // 지난번 것을 지웠을 때 되살리는 일
+let typed = 0; // 마지막으로 글을 친 때
+let id = 0; // 이 작품의 번호
 
 /* ---------- 글 → 장 ---------- */
 /** 고른 것을 새 장들에 옮김: 제목이 같은 장, 없으면 그 자리의 장 */
@@ -59,7 +62,8 @@ function dress(page, { kind, photo }) {
   return now;
 }
 function number() { let no = 0; slides = slides.map((s) => ({ ...s, no: s.kind === 'section' ? (no += 1) : 0 })); }
-const opsOf = (i, look = theme) => layoutOf(slides[i], THEMES[look], measure, i + 1, big);
+const [BLANK] = readSlides('# 발표 제목\n이름, 날짜').map((page) => ({ ...page, no: 0 })); // 글이 없을 때 디자인을 고르는 그림
+const opsOf = (i, look = theme) => layoutOf(slides[i] ?? BLANK, THEMES[look], measure, i + 1, big);
 /** width: 그림의 가로 픽셀 */
 const paint = (canvas, i, width, look) => drawPage(flatten(opsOf(i, look), measure), canvas, width / WIDE, SIZE);
 const small = (i, width, look) => { const canvas = make('canvas'); paint(canvas, i, width * 2, look); Object.assign(canvas.style, { width: `${width}px`, height: `${(width * 9) / 16}px` }); return canvas; };
@@ -70,10 +74,12 @@ function showPage() {
   const page = slides[at];
   const none = !page;
   for (const id of ['strip', 'save', 'other', 'show', 'kind', 'pickPhoto', 'add', 'up', 'down', 'remove']) $(id).disabled = none;
+  $('undo').disabled = !past.length;
+  $('clear').disabled = !text;
   $('where').textContent = none ? '글을 적으면 여기에 나와요' : `${at + 1} / ${slides.length}`;
   $('prev').disabled = none || at === 0;
   $('next').disabled = none || at === slides.length - 1;
-  if (none) { drawPage([{ op: 'rect', x: 0, y: 0, w: WIDE, h: TALL, fill: '#eef0f4' }], $('view'), 1, SIZE); $('dropPhoto').hidden = $('photoTip').hidden = $('memo').hidden = true; return; }
+  if (none) { drawPage([{ op: 'rect', x: 0, y: 0, w: WIDE, h: TALL, fill: '#eef0f4' }], $('view'), 1, SIZE); $('dropPhoto').hidden = $('photoTip').hidden = $('memo').hidden = true; $('kind').replaceChildren(); return; }
   paint($('view'), at, 1440);
   $('view').setAttribute('aria-label', `${at + 1}번째 장: ${page.title}`);
   const kinds = kindsFor(page);
@@ -111,7 +117,7 @@ function showLooks() {
 function render() {
   showPage();
   clearTimeout(later);
-  later = setTimeout(() => { showStrip(); if (slides.length) showLooks(); }, 160);
+  later = setTimeout(() => { showStrip(); showLooks(); }, 160);
 }
 function changed() { made = false; render(); remember(); }
 function go(i, fromStrip = false) {
@@ -137,16 +143,20 @@ function followCursor() {
 
 /* ---------- 고치기 ---------- */
 function setText(next) {
+  if (Date.now() - typed > PAUSE || !next.trim()) keep(); // 이어서 친 글은 한꺼번에 되돌림. 글이 통째로 없어질 때도 그 앞을 담아 둠
+  typed = Date.now();
   text = next;
   sample = '';
   build();
   changed();
 }
-const keep = () => { before = { text, extras: [...extras], at, theme }; };
+const PAUSE = 1200; // 밀리초
+const keep = () => { bring = null; typed = 0; past = [...past.slice(-49), { text, extras: [...extras], at, theme, sample }]; };
 function undo() {
-  if (!before) return;
-  ({ text, extras, at, theme } = before);
-  before = null;
+  if (bring) { bring(); bring = null; return; }
+  if (!past.length) return;
+  ({ text, extras, at, theme, sample } = past.pop());
+  typed = 0;
   $('text').value = text;
   build();
   changed();
@@ -218,7 +228,7 @@ const stop = () => { let stopped = false; return { stop: () => { stopped = true;
 async function savePptx() {
   const files = await busy('파워포인트 파일을 만드는 중', async () => {
     const bytes = await makePptx(slides.map((s, i) => ({ ops: opsOf(i), note: s.note })), THEMES[theme]);
-    return [{ name: `${safeName(titleOf())}.pptx`, blob: new Blob([bytes], { type: 'application/vnd.openxmlformats-officedocument.presentationml.presentation' }), note: `${slides.length}장. 파워포인트, 한쇼, 구글 슬라이드에서 글과 표를 고칠 수 있어요` }];
+    return [{ name: `${safeName(titleOf())}.pptx`, blob: new Blob([bytes], { type: 'application/vnd.openxmlformats-officedocument.presentationml.presentation' }), note: `${slides.length}장. 파워포인트, 한쇼, 구글 슬라이드에서 글과 표를 고칠 수 있어요${slides.some((s) => s.note) ? '. 할 말은 발표자 노트에 들어 있으니 남에게 보낼 때 확인하세요' : ''}` }];
   });
   if (files) { made = true; showResult(files, { save: true }); }
 }
@@ -226,13 +236,13 @@ async function savePptx() {
 async function savePdf(which, notes) {
   const flag = stop();
   const list = which === 'this' ? [at] : slides.map((_, i) => i);
-  const blob = await busy('PDF를 만드는 중', async () => {
+  const got = await busy('PDF를 만드는 중', async () => {
     let pages = list.map((i) => flatten(opsOf(i), measure));
     if (notes) pages = handout(pages.map((ops, k) => ({ ops, note: slides[list[k]].note })), measure);
     for (const page of pages) for (const o of page) if (o.op === 'photo') o.jpeg = await cutOut(o);
-    return makePdf(pages, titleOf(), (i) => { progress(i / pages.length, `PDF를 만드는 중 ${i + 1}/${pages.length}쪽`); return !flag.on; }, notes ? { page: SHEET } : SIZE);
+    return makePdf(pages, titleOf(), (i) => { progress(i / pages.length, `PDF를 만드는 중 ${i + 1}/${pages.length}쪽`); return !flag.on; }, notes ? { page: SHEET } : SIZE).then((made) => made && { made, many: pages.length });
   }, flag);
-  if (blob) showResult([{ name: `${safeName(titleOf())}${notes ? '_인쇄물' : ''}.pdf`, blob, note: `${list.length}장` }], { save: true });
+  if (got) showResult([{ name: `${safeName(titleOf())}${notes ? '_인쇄물' : ''}.pdf`, blob: got.made, note: notes ? `A4 ${got.many}쪽에 ${list.length}장` : `${list.length}장` }], { save: true });
 }
 async function savePictures(which) {
   const flag = stop();
@@ -244,7 +254,7 @@ async function savePictures(which) {
       if (flag.on) return null;
       progress(out.length / list.length, `그림을 만드는 중 ${out.length + 1}/${list.length}장`);
       paint(canvas, i, 1920);
-      out.push({ name: `${String(i + 1).padStart(2, '0')}.png`, blob: await new Promise((ok) => { canvas.toBlob(ok, 'image/png'); }) });
+      out.push({ name: `${safeName(titleOf())}_${String(i + 1).padStart(2, '0')}.png`, blob: await new Promise((ok) => { canvas.toBlob(ok, 'image/png'); }) });
     }
     return pack(safeName(titleOf()), out);
   }, flag);
@@ -290,29 +300,35 @@ async function copyAi() {
 }
 
 /* ---------- 이어서 하기 ---------- */
+const WORKS = 3; // 남겨 두는 작품 수. 새로 시작해도 앞의 것이 덮이지 않게
+const works = async () => (await store.get('list')) ?? [];
+const keepWork = async (work) => store.put({ list: [work, ...(await works()).filter((w) => w.id !== work.id)].slice(0, WORKS) });
+const nameOf = (work) => `${readSlides(work.text)[0]?.title.slice(0, 20) ?? ''} (${dayOf(work.when)})`;
 let saving = 0;
 function remember() {
   clearTimeout(saving);
   saving = setTimeout(() => {
     if (sample || !text.trim()) return;
-    store.put({ work: { text, theme, big, at, when: Date.now(), extras: extras.map(({ title, kind, photo }) => ({ title, kind, photo: photo && { ...photo, image: undefined } })) } });
+    keepWork({ id, text, theme, big, at, when: Date.now(), extras: extras.map(({ title, kind, photo }) => ({ title, kind, photo: photo && { ...photo, image: undefined } })) });
   }, 500);
 }
 async function showLast() {
-  const kept = await store.get('work');
-  $('last').hidden = $('lastNote').hidden = !kept?.text;
-  if (kept?.text) $('lastName').textContent = `${readSlides(kept.text)[0]?.title.slice(0, 20) ?? ''} (${dayOf(kept.when)})`;
+  const [kept, ...olds] = await works();
+  $('last').hidden = $('lastNote').hidden = !kept;
+  if (kept) $('lastName').textContent = nameOf(kept);
+  $('last').onclick = () => openLast(kept);
+  $('olds').hidden = !olds.length;
+  $('oldList').replaceChildren(...olds.map((w) => make('button', { type: 'button', textContent: nameOf(w), onclick: () => openLast(w) })));
 }
-async function openLast() {
-  const kept = await store.get('work');
-  if (!kept) return;
+async function openLast(kept) {
   const photos = await busy('여는 중', () => Promise.all(kept.extras.map((x) => (x.photo ? wake(x.photo).catch(() => undefined) : undefined))));
-  begin(kept.text, { theme: kept.theme, big: kept.big, extras: kept.extras.map((x, i) => ({ ...x, photo: photos?.[i] })), at: kept.at });
+  begin(kept.text, { id: kept.id, theme: kept.theme, big: kept.big, extras: kept.extras.map((x, i) => ({ ...x, photo: photos?.[i] })), at: kept.at });
 }
 
 /* ---------- 시작 ---------- */
 function begin(next, more = {}) {
-  [text, theme, extras, at, before] = [next, more.theme ?? theme, more.extras ?? [], more.at ?? 0, null];
+  [text, theme, extras, at, past, bring, typed] = [next, more.theme ?? theme, more.extras ?? [], more.at ?? 0, [], null, 0];
+  id = more.id ?? Date.now();
   sample = more.sample ?? '';
   big = more.big ?? 1;
   $('big').value = big;
@@ -342,14 +358,14 @@ $('askAi').addEventListener('click', () => askOptions(AI, giveAi));
 $('aiCopy').addEventListener('click', copyAi);
 $('aiClose').addEventListener('click', () => $('aiBox').close());
 $('aiGo').addEventListener('click', () => { $('aiBox').close(); begin(''); });
-$('last').addEventListener('click', openLast);
-$('forget').addEventListener('click', async () => { await store.clear(); showLast(); toast('지난번 것을 지웠어요'); });
-for (const b of document.querySelectorAll('[data-sample]')) b.addEventListener('click', () => { const s = SAMPLES[b.dataset.sample]; begin(s.text, { theme: s.theme, sample: b.dataset.sample }); toast('보기 글이에요. 글을 지우고 내 글을 붙여 넣으세요', false, 6000); });
+$('forget').addEventListener('click', async () => { const list = await works(); await store.clear(); showLast(); bring = async () => { await store.put({ list }); showLast(); }; toast('지난번 것들을 지웠어요', true); });
+for (const b of document.querySelectorAll('[data-sample]')) b.addEventListener('click', () => { const s = SAMPLES[b.dataset.sample]; begin(s.text, { theme: s.theme, sample: b.dataset.sample }); toast("보기 글이에요. 조금씩 고쳐도 되고, '지우고 내 글 넣기'를 눌러도 돼요", false, 6000); });
 $('file').addEventListener('change', () => { const [f] = $('file').files; $('file').value = ''; if (f) openText(f); });
 $('photoFile').addEventListener('change', () => { const [f] = $('photoFile').files; $('photoFile').value = ''; putPhoto(f); });
 
 $('text').addEventListener('input', () => { setText($('text').value); followCursor(); });
-$('text').addEventListener('focus', () => { if (sample) $('text').select(); }, { passive: true }); // 보기 글은 바로 덮어쓰게
+$('undo').addEventListener('click', undo);
+$('clear').addEventListener('click', () => { keep(); [$('text').value, text, sample] = ['', '', '']; build(); changed(); $('text').focus(); toast('글을 지웠어요. 내 글을 붙여 넣으세요', true); });
 for (const type of ['click', 'keyup']) $('text').addEventListener(type, followCursor);
 $('text').addEventListener('paste', (e) => { const photo = [...(e.clipboardData?.files ?? [])].find((f) => f.type.startsWith('image/')); if (photo && !e.clipboardData.getData('text')) { e.preventDefault(); putPhoto(photo); } });
 $('big').addEventListener('change', () => { big = Number($('big').value); changed(); });

@@ -2,6 +2,7 @@
 // pc·phone: 고르기 → 글 → 강조 → 사진 → 여러 장 → 저장 → 나갔다 와서 이어 하기. all: 크기 × 모양 × 색 × 글 × 사진 전부 그려 모음 그림으로 저장(눈으로 봄)
 // 하나라도 이상하면 '나쁨'과 종료코드 1. 사람 오리기는 사람 사진이 있어야 해서 CARDS_PERSON=<사진> 을 주면 함께 봄
 const { execFileSync } = require('node:child_process');
+const { download } = require('./download.cjs');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
@@ -25,7 +26,7 @@ async function open(browser, option, errors) {
   return page;
 }
 async function save(page) {
-  const [file] = await Promise.all([page.waitForEvent('download', { timeout: 60000 }), page.click('#save')]);
+  const file = await download(page, () => page.click('#save'));
   const to = at(file.suggestedFilename());
   await file.saveAs(to);
   await page.waitForSelector('#done[open]');

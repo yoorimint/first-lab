@@ -17,7 +17,7 @@
 .pt .sl-this .sl-name{display:flex;gap:8px;align-items:center;margin:0 6px 0 0;white-space:nowrap}
 .pt .sl-this select{width:auto;margin:0}
 .pt .sl-memo{margin:10px 0 0;padding:10px 12px;background:#fff4cc;font-size:16px;white-space:pre-line}
-.pt .sl-text textarea{height:min(46vh,430px);min-height:220px;padding:12px;border-color:var(--ink);line-height:1.6;resize:vertical}
+.pt .sl-text textarea{height:min(38vh,360px);min-height:220px;padding:12px;border-color:var(--ink);line-height:1.6;resize:vertical}
 .sl-text summary{display:flex;align-items:center;min-height:48px;font-size:16px;font-weight:600;cursor:pointer}
 .sl-text summary::before{content:"+";display:inline-block;width:1.1em}
 .sl-text details[open]>summary::before{content:"−"}
@@ -25,11 +25,14 @@
 .pt .sl-how li{margin:0 0 10px}
 .sl-how b{display:block}
 .sl-top{display:flex;flex-wrap:wrap;gap:4px 24px;align-items:center;justify-content:space-between}
+.sl-pair{display:flex;flex-wrap:wrap;gap:8px}
+.pt .sl-pair button{min-height:44px;padding:6px 14px;font-size:15px}
+.sl #oldList{display:inline-flex;flex-wrap:wrap;gap:8px}
 .pt .sl-top label{display:flex;gap:8px;align-items:center;white-space:nowrap}
 .pt .sl-top select{width:auto;margin:0}
-.sl #looks{display:flex;gap:10px;overflow-x:auto;padding:4px 4px 10px}
-.pt #looks button{flex:none;flex-direction:column;gap:4px;padding:5px;font-size:15px}
-.sl #looks canvas{display:block}
+.sl #looks{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;padding:4px 0 6px}
+.pt #looks button{min-width:0;flex-direction:column;gap:4px;padding:5px;font-size:15px}
+.pt.sl #looks canvas{display:block;width:100%!important;height:auto!important}
 .pt .sl-bar{display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end}
 .pt .sl-bar[hidden]{display:none}
 .pt .sl-bar button{min-height:50px}
@@ -43,6 +46,8 @@
 .sl-stage.is-quiet .sl-keys{position:absolute;inset:auto 0 0;opacity:0;pointer-events:none}
 .sl-stage.is-quiet #stageView{cursor:none}
 .pt .sl-keys button{min-height:46px}
+.pt .sl-keys #stageNext{min-width:7em}
+.sl-keys #stageWhere{min-width:4em;text-align:center}
 .sl-keys #stageTime{min-width:4em;font-size:20px;font-variant-numeric:tabular-nums}
 .sl-keys #stageTime:empty{display:none}
 .sl-note{flex:0 0 auto;max-height:34vh;overflow:auto;padding:12px max(16px,4vw);background:#fff;color:var(--ink)}

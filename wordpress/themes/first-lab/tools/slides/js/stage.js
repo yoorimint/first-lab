@@ -13,7 +13,7 @@ function draw() {
   $('stageView').setAttribute('aria-label', now.titleOf(at));
   $('stageWhere').textContent = `${at + 1} / ${count}`;
   $('stagePrev').disabled = at === 0;
-  $('stageNext').textContent = at === count - 1 ? '마지막 장이에요' : '다음';
+  $('stageNext').textContent = at === count - 1 ? '마지막 장' : '다음';
   $('stageNext').disabled = at === count - 1;
   $('stageTurn').hidden = innerWidth >= innerHeight;
   $('stageNote').hidden = !practice;
@@ -67,7 +67,14 @@ export function setupStage() {
     if ((e.key === ' ' || e.key === 'Enter') && e.target.closest('button')) return;
     if (KEYS[e.key]) { e.preventDefault(); go(KEYS[e.key]); }
   });
-  $('stageView').addEventListener('click', (e) => { const near = e.clientX < innerWidth * 0.25; go(near ? -1 : 1); stir(); });
+  let hidden = false; // 단추가 숨은 채로 눌렀는지
+  stage().addEventListener('pointerdown', () => { hidden = stage().classList.contains('is-quiet'); }, true);
+  $('stageView').addEventListener('click', (e) => {
+    if (hidden && e.clientY > innerHeight * 0.8) { stir(); return; } // 숨은 단추 자리를 누르면 넘기지 말고 단추부터 보여 줌
+    const near = e.clientX < innerWidth * 0.25;
+    go(near ? -1 : 1);
+    stir();
+  });
   $('stagePrev').addEventListener('click', () => { go(-1); stir(); });
   $('stageNext').addEventListener('click', () => { go(1); stir(); });
   $('stageEnd').addEventListener('click', close);
