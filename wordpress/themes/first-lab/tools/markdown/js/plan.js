@@ -2,7 +2,7 @@
 
 /** 시킬 일 [값, 고르는 칸의 말, AI 에게 보낼 말] */
 export const ORDERS = [
-  ['', '문서만 (물어볼 말은 AI에서 적기)', ''],
+  ['', '시키지 않고 문서만', ''],
   ['sum', '짧게 요약', '아래 문서를 요약해 주세요. 맨 위에 세 줄로 핵심을 적고, 그 아래에 중요한 숫자와 날짜, 조건을 목록으로 정리해 주세요.'],
   ['easy', '쉬운 말로 설명', '아래 문서를 이 분야를 모르는 사람도 알 수 있게 쉬운 말로 설명해 주세요. 어려운 낱말은 뜻을 풀어 주고, 나에게 어떤 영향이 있는지도 알려 주세요.'],
   ['ko', '우리말로 번역', '아래 문서를 자연스러운 우리말로 빠짐없이 번역해 주세요. 제목과 표의 모양은 그대로 두고, 전문 용어는 처음 나올 때 원래 말을 괄호에 적어 주세요.'],
@@ -15,7 +15,7 @@ export const ORDERS = [
 ];
 const HONEST = '문서에 없는 내용은 지어내지 말고 없다고 말해 주세요.';
 /** labels: 문서에 든 이름표들 (예: ['전화1', '이름1']), same: 같은 사람을 가리키는 짝 [['이름3', '이름1']] */
-const aboutLabels = (labels, same) => `${labels.slice(0, 2).map((one) => `[${one}]`).join(', ')}처럼 대괄호로 적힌 말은 개인정보를 가린 이름표이니 바꾸지 말고 그대로 써 주세요.${same.map(([call, name]) => ` [${call}]은 [${name}]을 부르는 말입니다.`).join('')}`;
+const aboutLabels = (labels, same) => `${labels.slice(0, 2).map((one) => `[${one}]`).join(', ')}처럼 대괄호로 적힌 말은 개인정보를 가린 이름표이니 바꾸지 말고 그대로 써 주세요.${same.length ? ` 같은 사람: ${same.map(([call, name]) => `[${name}] = [${call}]`).join(', ')}.` : ''}`;
 const ended = (text) => (!text || /[.!?。…]$/.test(text) ? text : `${text}.`);
 /** 맨 앞에 붙일 말 */
 export function orderText({ order, own = '', labels = [], same = [] }) {

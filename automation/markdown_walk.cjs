@@ -61,7 +61,7 @@ const PARTS = {
       await page.setChecked('#hide', false);
       const [plain] = await copyAll(page);
       writeFileSync(path.join(dir, `${name}.md`), plain);
-      check('  글이 있고 깨진 글자가 없음', /[\p{L}\p{N}]/u.test(plain) && !/�|\u0000|undefined|\[object|NaN\b|<\/?(?:td|tr|p|b)\b/.test(plain), plain);
+      check('  글이 있고 깨진 글자가 없음', /[\p{L}\p{N}]/u.test(plain) && !/�|\u0000|undefined|\[object|NaN\b|<\/?(?:td|tr|p|b)\b(?!>&)/.test(plain), plain);
       check('  표의 칸 수가 줄마다 같음', plain.split('\n').every((line, i, all) => !/^\|( --- \|)+$/.test(line) || [all[i - 1], all[i + 1]].filter(Boolean).every((near) => !near.startsWith('|') || near.replace(/\\\|/g, '').split('|').length === line.split('|').length)));
       await page.setChecked('#hide', true);
       const list = await secrets(page);

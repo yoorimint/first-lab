@@ -11,7 +11,7 @@ import { inOrder, openPackage } from '../../translate/js/office.js';
 import { openFile } from '../../excel/js/libs.js';
 import { textOf } from '../../excel/js/cells.js';
 import { fromPlain, tableOf, toMarkdown } from './md.js';
-import { fromPages } from './paper.js';
+import { fromPages, isMathy } from './paper.js';
 import { ruledIn, readPicture } from './scan.js';
 import { attachSmall, upright } from './small.js';
 
@@ -101,11 +101,10 @@ async function pptx(bytes) {
 const evened = (rows) => { const width = Math.max(0, ...rows.map((row) => row.length)); return rows.map((row) => Array.from({ length: width }, (_, c) => row[c] ?? '')); };
 
 /* ---------- PDF·사진 ---------- */
-const FORMULA = 30; // 지수·아래 글자가 이보다 많으면 수식이 많은 문서
 async function pdf(bytes, { name, askPassword, progress }) {
   const source = await unlock(bytes, name, askPassword);
   const pages = await pagesOf(source, (r) => progress(r, 'PDF 를 읽는 중'));
-  if (pages.some(({ lines }) => lines.length)) return { md: fromPages(pages), note: pages.reduce((n, { small }) => n + small, 0) > FORMULA ? '수식과 복잡한 표는 흐트러질 수 있어요. 숫자는 원본과 맞춰 보세요' : '' };
+  if (pages.some(({ lines }) => lines.length)) return { md: fromPages(pages), note: isMathy(pages) ? '수식과 복잡한 표는 흐트러질 수 있어요. 숫자는 원본과 맞춰 보세요' : '' };
   return scanned(source.count, (i) => renderPage(source, { index: i, rotate: 0 }, { dpi: 200 }), progress);
 }
 function photo(_, { file, progress }) { return scanned(1, () => file, progress); }
@@ -120,7 +119,8 @@ async function scanned(count, picture, progress) {
 /** 글자가 눕거나 뒤집힌 쪽이면 바로 세우는 각도 */
 function leanOf(items, view) {
   const letters = [0, 0, 0, 0];
-  for (const { str, transform: [a, b] } of items) {
+  const long = items.filter(({ str }) => str.trim().length > 12); // 그림 속 낱말들이 누워 있어도 문장이 바로 선 쪽을 따름
+  for (const { str, transform: [a, b] } of long.length > 2 ? long : items) {
     const [[x0, y0], [x1, y1]] = [view.convertToViewportPoint(0, 0), view.convertToViewportPoint(a, b)];
     letters[(Math.round(Math.atan2(y1 - y0, x1 - x0) / (Math.PI / 2)) + 4) % 4] += str.trim().length;
   }
@@ -133,7 +133,8 @@ async function pagesOf(source, progress) {
     const page = await source.view.getPage(i + 1);
     const { items } = await page.getTextContent();
     const view = page.getViewport({ scale: 1, rotation: (page.rotate + leanOf(items, page.getViewport({ scale: 1 }))) % 360 });
-    const { runs, count: small } = attachSmall(toRuns(upright(items, view), view));
+    const { items: standing, figure } = upright(items, view);
+    const { runs, count: small } = attachSmall(toRuns(standing, view));
     const gaps = items.filter(({ str, width }) => str && !str.trim() && width >= 0).map(({ transform: [, , , , e, f] }) => view.convertToViewportPoint(e, f));
     const lines = toLines(runs).map((line) => {
       const near = gaps.filter(([, y]) => Math.abs(y - line.y) < line.size * 0.5);
@@ -141,7 +142,7 @@ async function pagesOf(source, progress) {
       const last = own.at(-1);
       return { ...line, runs: own, tail: last.tail || near.some(([x]) => x > last.x + last.w - line.size * 0.3) };
     });
-    out.push({ lines, small, width: view.width, grids: lines.length ? await ruledIn(page, view.rotation, lines) : [] });
+    out.push({ lines, small, width: view.width, tables: figure ? [{ md: `(그림 속 글자: ${figure})`, x: 0, y: view.height, w: view.width }] : [], grids: lines.length ? await ruledIn(page, view.rotation, lines) : [] });
     page.cleanup();
     progress((i + 1) / source.count);
     if (i % 10 === 9) await tick();

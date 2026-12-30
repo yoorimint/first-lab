@@ -101,8 +101,9 @@ test('PDF: 큰 글씨는 제목, 칸이 나란하면 표', () => {
   const lines = [line(50, { text: '계약서', size: 20 }), line(90, { text: '아래와 같이 정한다.' }), line(120, { text: '품목' }, { x: 200, text: '값' }), line(140, { text: '사과' }, { x: 200, text: '100' }), line(180, { text: '제2장 끝' })];
   assert.equal(fromPages([{ lines, width: 600 }]), '# 계약서\n\n아래와 같이 정한다.\n\n| 품목 | 값 |\n| --- | --- |\n| 사과 | 100 |\n\n## 제2장 끝');
 });
+const { mend } = await import(new URL('../wordpress/themes/first-lab/tools/markdown/js/paper.js', import.meta.url));
 test('PDF: 낱말 가운데서 넘어간 줄은 붙이고, 띄어야 할 곳은 띄움', () => {
-  assert.equal(glue('exam-\u000bple word\u000bnext'), 'example word next');
+  assert.equal(mend(glue('exam-\u000bple word\u000bnext')), 'example word next');
   const lines = [line(50, { text: '가'.repeat(48), w: 480, tail: true }), line(65, { text: `${'나'.repeat(47)}보`, w: 480 }), line(80, { text: '낸다.' })];
   assert.equal(fromPages([{ lines, width: 600 }]), `${'가'.repeat(48)} ${'나'.repeat(47)}보낸다.`);
   assert.equal(markTorn([[line(1, { text: '가나' })]])[0][0].runs[0].text, '가나');
@@ -164,7 +165,7 @@ test('카톡: 말한 사람을 가리고, 성을 떼고 부른 말은 같은 사
   assert.match(said, /하나도 모르겠다/);
   assert.equal(list.find(({ text: value }) => value === '서준').of, list.find(({ text: value }) => value === '김서준').label);
   assert.equal(restore(said, list).text, text);
-  assert.match(orderText({ order: '', labels: ['이름1', '이름4'], same: [['이름4', '이름1']] }), /\[이름4\]은 \[이름1\]을 부르는 말입니다\.$/);
+  assert.match(orderText({ order: '', labels: ['이름1', '이름4'], same: [['이름4', '이름1']] }), /같은 사람: \[이름1\] = \[이름4\]\.$/);
 });
 const { attachSmall } = await import(new URL('../wordpress/themes/first-lab/tools/markdown/js/small.js', import.meta.url));
 test('PDF: 지수와 아래 글자, 각주 번호는 제 글자에', () => {
@@ -176,4 +177,24 @@ test('PDF: 지수와 아래 글자, 각주 번호는 제 글자에', () => {
 test('PDF: 3.2.1 처럼 번호가 붙은 짧은 줄은 제목', () => {
   const md = fromPages([{ lines: [line(50, { text: '3.2 자료 모으기' }), line(90, { text: '3.2.1 물어본 사람' }), line(130, { text: '1.1 계약 기간은 1년으로 한다' }), line(170, { text: '2.5 kg' })], width: 600 }]);
   assert.equal(md, '#### 3.2 자료 모으기\n\n##### 3.2.1 물어본 사람\n\n1.1 계약 기간은 1년으로 한다\n\n2.5 kg');
+});
+test('PDF: 줄 끝의 영어 줄표는 문서의 다른 낱말로 가려 없애거나 남김', () => {
+  const g = (text) => mend(glue(text));
+  assert.equal(g('the English language, English and to them, to go. English-\u000bto-German'), 'the English language, English and to them, to go. English-to-German');
+  assert.equal(g('attention is good. self-atten-\u000btion'), 'attention is good. self-attention');
+  assert.equal(g('English-to-\u000bGerman'), 'English-to-German');
+  assert.equal(g('trans-\u000blation'), 'translation');
+});
+test('PDF: 거듭제곱 속의 글자와 위아래가 같이 붙은 것', () => {
+  const run = (text, x, y, size, w = text.length * size * 0.5) => ({ text, x, y, w, size });
+  const { runs } = attachSmall([run('보통 글자가 많은 줄입니다', 50, 80, 10), run('10000', 50, 100, 10), run('2', 75.5, 96, 7), run('i/d', 79.2, 96, 7), run('model', 90, 97.2, 5), run('d', 50, 120, 10), run('model', 55.2, 122.5, 7), run('−0.5', 55.2, 115, 7)]);
+  assert.deepEqual(runs.map(({ text }) => text), ['보통 글자가 많은 줄입니다', '10000^(2i/d_model)', 'd_model^(-0.5)']);
+});
+
+test('"배송업자(이하" 의 끝 세 글자는 이름이 아님', () => {
+  assert.deepEqual(findSecrets('의약품 배송업자(이하 "업자"라 한다)가 전한다'), []);
+});
+test('PDF: 본문보다 작은 글줄의 띄어쓰기는 그대로', () => {
+  const { runs } = attachSmall([{ text: '보통 글자가 많은 줄입니다', x: 50, y: 80, w: 60, size: 10 }, { text: '근로기준법 ', x: 50, y: 20, w: 30, size: 7 }, { text: '시행규칙', x: 80.5, y: 20, w: 25, size: 7 }]);
+  assert.deepEqual(runs.map(({ text }) => text), ['보통 글자가 많은 줄입니다', '근로기준법 ', '시행규칙']);
 });

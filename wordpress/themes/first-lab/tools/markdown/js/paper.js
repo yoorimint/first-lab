@@ -44,10 +44,25 @@ export function markTorn(pages) {
   const mark = (run) => ({ ...run, text: `${run.text.slice(0, -1)}${TORN}${run.text.slice(-1)}` });
   return pages.map((lines) => lines.map((line) => ({ ...line, runs: line.runs.map((run, i) => ((i === line.runs.length - 1 ? !line.tail : run.tail === false) && /[가-힣]$/.test(run.text) ? mark(run) : run)) })));
 }
-/** 넘어간 줄을 이음: 낱말 가운데면 붙이고, 영어 낱말을 나눈 줄표는 없애고, 나머지는 띄움 */
+/** 줄 끝의 영어 줄표 자리. 없앨지 남길지는 문서를 다 읽은 뒤에 정함 (mend) */
+const HYPHEN = '\u0004';
+/** 'atten-/tion' → attention, 'English-/to' → English-to. 문서의 다른 곳에 나온 낱말로 가림 */
+export function mend(md) {
+  if (!md.includes(HYPHEN)) return md;
+  const known = new Set(md.toLowerCase().match(/[a-z]+(?:-[a-z]+)*/g));
+  const parts = new Set(md.replaceAll(HYPHEN, '\n').toLowerCase().match(/[a-z]{2,}/g));
+  return md.replace(new RegExp(`([A-Za-z]+)${HYPHEN}([A-Za-z]+)`, 'g'), (_, a, b) => {
+    const [x, y] = [a.toLowerCase(), b.toLowerCase()];
+    if (known.has(x + y)) return a + b;
+    const whole = known.has(`${x}-${y}`) || /^[A-Z]/.test(b) || (parts.has(x) && parts.has(y) && count(md, x) > 1 && count(md, y) > 1);
+    return whole ? `${a}-${b}` : a + b;
+  }).replaceAll(HYPHEN, '');
+}
+const count = (md, word) => md.match(new RegExp(`(?:^|[^A-Za-z])${word}(?![A-Za-z])`, 'gi'))?.length ?? 0;
+/** 넘어간 줄을 이음: 낱말 가운데면 붙이고, 영어 줄표는 표시만, 나머지는 띄움 */
 export const glue = (text) => text
   .replace(new RegExp(`${TORN}(.)${WRAP}(?=[가-힣])`, 'g'), '$1')
-  .replace(new RegExp(`([A-Za-z])-${WRAP}(?=[a-z])`, 'g'), '$1')
+  .replace(new RegExp(`([A-Za-z])-${WRAP}(?=[A-Za-z])`, 'g'), `$1${HYPHEN}`)
   .replace(new RegExp(WRAP, 'g'), ' ').replaceAll(TORN, '');
 
 const WIDE = 0.25; // 칸의 이만큼이 한 줄에 여러 토막을 담고 있으면 세로선이 없는 표
@@ -100,6 +115,8 @@ const hasTable = ({ cells }) => cells.some(({ text }) => text.includes('\u0003')
 const isRow = (row) => row.cells.length > 1 && !hasTable(row);
 /** 표의 줄 사이에 바짝 끼어 있는 짧은 말 하나 ('(A)', '소계') */
 const isBetween = (row, next) => next && isRow(next) && !hasTable(row) && row.cells[0].text.length <= 8 && row.gap < row.size * 1.6 && next.gap < next.size * 1.6 && row.page === next.page;
+const FORMULA = 30; // 지수·아래 글자가 이보다 많으면 수식이 많은 문서
+export const isMathy = (pages) => pages.reduce((n, { small = 0 }) => n + small, 0) > FORMULA;
 const BIG = 1.15; // 본문보다 이만큼 크면 제목
 const MARK = /^(?:[□○●◦ㅇ■▶▷※☞*·•\-–]|\(?\d+[.)]|[①-⑳])/;
 /** '3.2.1 자료 모으기' → 5단계 제목 (0이면 제목이 아님) */
@@ -117,6 +134,8 @@ export function fromPages(raw) {
   const usual = [...sizes].sort((a, b) => b[1] - a[1])[0]?.[0] ?? 10;
   const isHead = ({ cells, size }) => cells.length === 1 && size > usual * BIG && cells[0].text.length <= 60 && (!MARK.test(cells[0].text) || /^\d+[.)] \S/.test(cells[0].text)) && /[\p{L}]/u.test(cells[0].text);
   const heads = [...new Set(rows.filter(isHead).map(({ size }) => Math.round(size)))].sort((a, b) => b - a);
+  const mathy = isMathy(raw);
+  const told = new Set(); // 수식이 흐트러질 수 있다고 적은 쪽
   const out = [];
   for (let i = 0; i < rows.length;) {
     let end = i;
@@ -127,13 +146,14 @@ export function fromPages(raw) {
       continue;
     }
     const row = rows[i];
-    const text = glue(row.cells.map((cell) => cell.text).join('  ').replace(new RegExp(`${WRAP}(?=[•▪●] )`, 'g'), '\n\n')).normalize('NFC').trim().replace(/^[•·▪●] ?(?=\S)/gm, '- ');
+    let text = glue(row.cells.map((cell) => cell.text).join('  ').replace(new RegExp(`${WRAP}(?=[•▪●] )`, 'g'), '\n\n')).normalize('NFC').trim().replace(/^[•·▪●] ?(?=\S)/gm, '- ');
+    if (mathy && !told.has(row.page) && /[√∑∏∫]/.test(text)) { told.add(row.page); text += ` (수식이 흐트러졌을 수 있음: 원본 ${row.page + 1}쪽 확인)`; }
     if (hasTable(row)) out.push(text.replace(TABLE, (_, k) => `\n\n${tables[k].md}\n\n`).trim());
     else if (text && row.cells.length === 1 && !isHead(row) && out.length && !/^[#|]/.test(out.at(-1)) && goesOn(out.at(-1), text)) out.push(`${out.pop()} ${text}`);
     else if (text) out.push(isHead(row) ? `${'#'.repeat(Math.min(3, heads.indexOf(Math.round(row.size)) + 1))} ${text}` : isChapter(text) ? `## ${text}` : depthOf(text) && row.cells.length === 1 ? `${'#'.repeat(depthOf(text))} ${text}` : text);
     i += 1;
   }
-  return tight(out.filter(Boolean).join('\n\n'));
+  return tight(mend(out.filter(Boolean).join('\n\n')));
 }
 /** 나란한 목록은 사이를 띄우지 않음 */
 const tight = (md) => md.replace(/^(- .*|\d+[.)] .*)\n\n(?=(-|\d+[.)]) )/gm, (all, item, next) => (item.startsWith('- ') === (next === '-') ? `${item}\n` : all));

@@ -14,7 +14,7 @@ const isName = (text) => new RegExp(`^(?:남궁|황보|제갈|선우|독고|[${F
 const WORDY = /[를는에과와의을던]$/;
 const SAID = [
   new RegExp(`(?:${WHO})(?:\\s*[:：]\\s*|\\s+)(${NAME})(?:${JOSA})`, 'g'),
-  new RegExp(`(${NAME})\\s?[(（]\\s?이하`, 'g'),
+  new RegExp(`(?:^|[^가-힣])(${NAME})\\s?[(（]\\s?이하`, 'g'),
   new RegExp(`(?:^|[^가-힣])(${NAME})\\s?(?:${RANK})(?![가-힣]{2})`, 'g'),
   new RegExp(`(?:^|[^가-힣])(${NAME})\\s?[(（](?:인|서명|날인|印)[)）]`, 'g'),
 ];

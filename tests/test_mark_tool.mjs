@@ -109,3 +109,8 @@ test('더 긴 숫자의 속을 전화번호로 보지 않음', () => {
   assert.deepEqual(secretsIn('6 512 2048 1024 4096 8'), []);
   assert.equal(secretsIn('(02) 123-4567 로')[0].kind, '전화번호');
 });
+
+test('"이름으로", "성명 또는" 의 뒷말은 이름이 아님', () => {
+  assert.deepEqual(secretsIn('본인의 이름으로 저축'), []);
+  assert.deepEqual(secretsIn('대표자의 성명 또는 소재지'), []);
+});

@@ -11,7 +11,8 @@ import { SAMPLE } from './sample.js';
 const $ = (id) => document.getElementById(id);
 const root = document.querySelector('.pt');
 const make = (tag, props = {}, ...kids) => { const el = Object.assign(document.createElement(tag), props); el.append(...kids); return el; };
-const count = (text) => text.length.toLocaleString();
+const count = (text) => (text.length ?? text).toLocaleString();
+const LONG = 30000; // 이보다 길면 한 번에 안 들어가는 AI 도 있음
 const MOST_SHOWN = 60000; // 미리보기에 그릴 글자 수. 복사는 늘 다 됨
 
 let docs = []; // [{ name, md, note }]
@@ -20,6 +21,7 @@ let all = []; // 찾은 개인정보 [{ label, text, quiet }]
 const choice = new Map(); // 값 → 가릴지 (손님이 고른 것만)
 let parts = []; // 복사할 글들 [{ lead, body }]
 let at = 0; // 다음에 복사할 묶음
+let done = false; // 끝 묶음까지 복사했는지
 
 /* ---------- 되돌릴 이름표: AI 화면에 다녀오는 사이 이 화면이 새로 열려도 남게 ---------- */
 const KEEP = 'fl-markdown';
@@ -50,6 +52,7 @@ function open() {
   $('start').hidden = true;
   $('work').hidden = $('bar').hidden = false;
   refresh();
+  showReturn();
   if (first) root.scrollIntoView();
 }
 function reset() {
@@ -70,10 +73,10 @@ function reset() {
 const isHidden = ({ text, quiet }) => choice.get(text) ?? !quiet;
 const hidden = () => ($('hide').checked ? all.filter(isHidden) : []);
 const labelsOf = (list) => { const labels = list.map(({ label }) => label); return { labels, same: list.filter(({ of }) => of && labels.includes(of)).map(({ label, of }) => [label, of]) }; };
-/** ['이름1', '이름2', '전화1'] → '이름 2, 전화 1' */
+/** ['이름1', '이름2', '전화1'] → '이름 2, 전화 1'. 성을 떼고 부른 말은 같은 사람이라 세지 않음 */
 function countLabels(list) {
   const n = new Map();
-  for (const { label } of list) { const kind = label.replace(/\d+$/, ''); n.set(kind, (n.get(kind) ?? 0) + 1); }
+  for (const { label, of } of list) { if (of) continue; const kind = label.replace(/\d+$/, ''); n.set(kind, (n.get(kind) ?? 0) + 1); }
   return [...n].map(([kind, many]) => `${kind} ${many}`).join(', ');
 }
 function refresh() {
@@ -93,8 +96,11 @@ function write(text = together(docs)) {
   $('ownBox').hidden = order !== 'own';
   parts = toParts(hide(text, list), { order, own: $('own').value, size: Number($('size').value), ...labelsOf(list) });
   at = 0;
+  done = false;
   $('gone').hidden = true; // 바꾼 글은 다시 복사해야 함
   $('hideSay').textContent = `개인정보 가리기 (${list.length ? `${countLabels(list)}${all.some(({ label }) => label.startsWith('이름')) ? '' : ', 이름은 못 찾음'}` : all.length ? '가린 것 없음' : '찾은 것 없음'})`;
+  $('swap').textContent = list.length ? `이렇게 바꿨어요: ${list.slice(0, 2).map(({ label, text: from }) => `${from} → [${label}]`).join(', ')}` : '';
+  $('swap').hidden = !list.length;
   const firms = all.filter((one) => one.label.startsWith('회사') && !isHidden(one)).length;
   $('hideBox').hidden = !$('hide').checked;
   $('hideHint').textContent = $('hide').checked ? `${firms ? '회사 이름은 그대로 뒀으니, 가리려면 아래 목록에서 고르세요. ' : ''}빠진 이름이 보이면 아래에서 더 가려 주세요` : '이름과 번호가 그대로 들어가요';
@@ -104,7 +110,7 @@ function show() {
   const many = parts.length > 1;
   const { lead, body } = parts[at];
   const size = count(joined(parts[at]));
-  $('copy').textContent = many ? `${at + 1}번째 복사하기` : '복사하기';
+  $('copy').textContent = many ? (done ? '처음부터 다시 복사' : `${at + 1}번째 복사하기`) : '복사하기';
   $('count').textContent = many ? `${parts.length}번에 나눠 복사해요. 지금 ${at + 1}번째, ${size}자` : `복사될 글 ${size}자`;
   $('tableHint').hidden = !/^\| --- /m.test(body);
   $('lead').textContent = lead && `맨 앞에 붙는 말: ${lead}`;
@@ -119,10 +125,11 @@ function marked(text) {
   return text.split(/(\[[가-힣]+\d+\])/).filter(Boolean).map((bit) => (known.has(bit) ? make('mark', { textContent: bit }) : bit));
 }
 function listSecrets() {
-  $('list').replaceChildren(...all.map((one) => {
-    const { label, text } = one;
+  const people = all.filter(({ of }) => !of).flatMap((one) => [one, ...all.filter(({ of }) => of === one.label)]); // 부르는 말은 그 사람 바로 아래에
+  $('list').replaceChildren(...people.map((one) => {
+    const { label, text, of } = one;
     const off = !isHidden(one);
-    return make('li', { className: off ? 'is-off' : '' }, make('b', { textContent: label }), make('span', { textContent: text }), make('button', { type: 'button', textContent: off ? '가리기' : '가리지 않기', onclick() { choice.set(text, off); write(); listSecrets(); } }));
+    return make('li', { className: off ? 'is-off' : '' }, make('b', { textContent: label }), make('span', { textContent: of ? `${text} (${of}과 같은 사람)`.replace(/([2459])과/, '$1와') : text }), make('button', { type: 'button', textContent: off ? '가리기' : '가리지 않기', onclick() { choice.set(text, off); write(); listSecrets(); } }));
   }));
 }
 
@@ -132,19 +139,21 @@ async function copyText(text) {
   const box = make('textarea', { value: text });
   root.append(box);
   box.select();
-  const done = document.execCommand('copy');
+  const copied = document.execCommand('copy');
   box.remove();
-  return done;
+  return copied;
 }
 async function copy() {
   if (!await copyText(joined(parts[at]))) { toast('이 브라우저에서는 복사가 막혀 있어요. 파일로 저장을 눌러 주세요'); return; }
   remember();
-  if (at < parts.length - 1) { at += 1; show(); toast(`${at}번째를 복사했어요. AI에 붙여 넣고 와서 ${at + 1}번째를 복사하세요`, false, 7000); return; }
+  if (at < parts.length - 1) { at += 1; done = false; show(); toast(`${at}번째를 복사했어요. AI에 붙여 넣고 와서 ${at + 1}번째를 복사하세요`, false, 7000); return; }
   $('toast').hidden = true;
   $('goneTitle').textContent = parts.length > 1 ? `${parts.length}번째까지 다 복사했어요. AI에 붙여 넣으세요` : '복사했어요. 이제 AI에 붙여 넣으세요';
+  const size = joined(parts[at]).length;
   at = 0;
+  done = true;
   show();
-  $('goneSay').textContent = bareNote();
+  $('goneSay').textContent = [bareNote(), parts.length === 1 && size > LONG && `${count(size)}자라 AI에 따라 너무 길다고 할 수 있어요. 그러면 위의 '글이 너무 길다고 나오면'에서 나눠 복사하세요`].filter(Boolean).join('\n');
   $('goneSay').hidden = !$('goneSay').textContent;
   $('gone').hidden = false;
   $('gone').scrollIntoView({ block: 'start', behavior: 'smooth' });
@@ -160,7 +169,10 @@ function remember() {
   keep(labels);
   showReturn();
 }
-function showReturn() { $('return').hidden = !labels.length; }
+function showReturn() {
+  $('return').hidden = !labels.length;
+  $('returnTitle').textContent = $('work').hidden ? '아까 복사한 글에 AI가 답했나요?' : 'AI가 답했나요?';
+}
 function save() {
   const { order, own } = { order: $('order').value, own: $('own').value };
   const list = hidden();
