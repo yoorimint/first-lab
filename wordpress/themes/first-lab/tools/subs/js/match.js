@@ -81,10 +81,11 @@ function settle(cues, rate, shift, starts, near = NEAR) {
 }
 
 /* ---------- 중간부터 어긋난 자막 (광고를 뺀 판, 다른 판) ---------- */
-const REACH = 90; // 앞뒤로 이만큼까지 (초)
+const REACH = 600; // 앞뒤로 이만큼까지 (초)
 const GRID = 0.1;
 const COST = 5; // 밀림이 한 번 바뀔 때마다 치르는 값 (자막 열 개쯤이 더 잘 맞아야 바꿈)
 const FEW = 5;
+const ALREADY = 0.35; // 이만큼은 자막 만드는 사람마다 다름 → 맞는 자막으로 보고 안 건드림 (초)
 const LEAST = 10; // 한 토막에 있어야 하는 자막 수
 /** 자막마다 어디로 밀어야 잘 맞는지 보고, 몇 토막으로 나눠 밀지 정함 → [{ from: 자막 번호, shift }] */
 function pieces(cues, total, starts) {
@@ -130,8 +131,8 @@ function join(parts, count) {
 const whole = (shift) => [{ since: -Infinity, shift }];
 
 /**
- * voice: STEP 초마다 말소리일 가능성(0~1), cues: 자막 → { rate, parts: [{ since: 이 시각의 자막부터, shift }], sure }
- * 새 시각 = 옛 시각 × rate + shift. sure 는 다른 자리에 두었을 때보다 몇 배 잘 맞는지 (1 이면 아무 데나 둔 것과 같음)
+ * voice: STEP 초마다 말소리일 가능성(0~1), cues: 자막 → { rate, parts: [{ since: 이 시각의 자막부터, shift }], sure, weak }
+ * 새 시각 = 옛 시각 × rate + shift. sure 는 다른 자리에 두었을 때보다 몇 배 잘 맞는지 (1 이면 아무 데나 둔 것과 같음), weak 는 자리가 의심스러운 토막이 있는지
  */
 export function match(voice, cues) {
   const best = listener(voice, Math.max(...cues.map(({ to }) => to)) * Math.max(...RATES) + REACH);
@@ -154,7 +155,10 @@ export function match(voice, cues) {
   const now = moveAll(cues, answer);
   const heard = now.filter(({ from }) => from < voice.length * STEP).length;
   const { score, second } = best(now, 1);
-  return { ...answer, sure: heard < Math.min(FEW, cues.length / 2) ? 0 : score / Math.max(second, 0.01) }; // 몇 마디만 겹치면 우연히도 맞음 (중간에 끊긴 영상)
+  // 토막 하나만 따로 놓아 봐도 그 자리여야 믿을 만함
+  const weak = answer.parts.length > 1 && answer.parts.some(({ since }, i, all) => Math.abs(best(moveAll(cues.filter(({ from }) => from >= since && from < (all[i + 1]?.since ?? Infinity)), answer), 1).shift) > 5);
+  if (answer.rate === 1) for (const part of answer.parts) if (Math.abs(part.shift) < ALREADY) part.shift = 0;
+  return { ...answer, weak, sure: heard < Math.min(FEW, cues.length / 2) ? 0 : score / Math.max(second, 0.01) }; // 몇 마디만 겹치면 우연히도 맞음 (중간에 끊긴 영상)
 }
 
 /** 맞춘 결과를 자막에 */

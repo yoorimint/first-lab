@@ -8,7 +8,7 @@ const TOOLS = new URL('../wordpress/themes/first-lab/tools/', import.meta.url);
 const at = (name) => import(new URL(`subs/js/${name}.js`, TOOLS));
 const { bare, flatten, FORMATS, read, stamp, tidy, toEucKr, write } = await at('formats');
 const { between, match, moveAll, STEP, together } = await at('match');
-const { clock, explain, NOT_MINE, parseSeconds, polish, slide, spell, SURE } = await at('cues');
+const { clock, explain, NOT_MINE, dropped, parseSeconds, polish, polished, slide, spell, SURE } = await at('cues');
 const { subtitlesIn } = await at('mkv');
 const { decode } = await import(new URL('pdf/js/decode.js', TOOLS));
 const cuesOf = (text) => read(text).tracks[0].cues;
@@ -143,12 +143,17 @@ test('다듬기: 고른 것만', () => {
   near(polish(cues, { short: true })[0].to, 1, 0.01);
 });
 test('결과 안내', () => {
-  const cues = [{ from: 10 }];
+  const cues = Array.from({ length: 8 }, (_, i) => ({ from: 10 + i }));
   const say = (more) => explain({ rate: 1, parts: [{ shift: 0 }], sure: 3, ...more }, cues);
   assert.match(say({ parts: [{ shift: -3.42 }] }), /^자막을 모두 3\.4초 당겼어요\. 두세 군데/);
-  assert.match(say({ parts: [{ shift: 80 }], sure: 1.4 }), /^자막을 모두 1분 20초 늦췄어요\. .*확실하지 않아요/);
-  assert.equal(say({ parts: [{ shift: 0.1 }] }), '이미 잘 맞는 자막이에요.');
-  assert.match(say({ parts: [{ shift: 0 }, { shift: 25 }] }), /중간에 1번 더 어긋나 있어서 2토막/);
+  assert.match(say({ parts: [{ shift: 80 }], sure: 1.6 }), /^자막을 모두 1분 20초 늦췄어요\. .*다른 영상의 자막일 수도/);
+  assert.equal(say({ parts: [{ shift: 0.1 }] }), '이미 잘 맞는 자막이라 그대로 두었어요. 조금 어긋나 보이면 0.1초씩 옮겨 보세요.');
+  assert.match(say({ parts: [{ since: -Infinity, shift: 0 }, { since: 12, shift: 25 }] }), /처음은 그대로, 0:37부터 25초 늦췄어요/);
+  assert.match(explain({ rate: 1, parts: [{ shift: 3 }], sure: 3 }, cues.slice(0, 3)), /조금 틀릴 수 있어요/, '자막이 몇 개뿐이면');
+  assert.equal(dropped(76, 65), ' 영상이 시작하기 전이 된 자막 11개는 뺐어요.');
+  assert.equal(dropped(5, 5), '');
+  assert.equal(polished({ fixed: 2, gone: 2, left: 3 }), '2줄을 고치고 2줄을 뺐어요. 이제 3줄이에요.');
+  assert.equal(polished({ fixed: 0, gone: 1, left: 1200 }), '1줄을 뺐어요. 이제 1,200줄이에요.');
   assert.doesNotMatch(say({ rate: 1.04, parts: [{ shift: -5 }] }), /요\.\. /);
 });
 

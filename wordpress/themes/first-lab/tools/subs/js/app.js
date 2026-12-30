@@ -6,7 +6,7 @@ import { askOptions, busy, progress, reason, setupUi, showResult, toast } from '
 import { captionAt, drawCaption, readyFont } from '../../dictation/js/burn.js';
 import { openMovie, paintOver } from '../../video/js/movie.js';
 import { remaining } from '../../video/js/plan.js';
-import { clock, explain, NOT_MINE, parseSeconds, polish, slide, spell } from './cues.js';
+import { clock, dropped, explain, NOT_MINE, parseSeconds, polish, polished, slide, spell } from './cues.js';
 import { bare, flatten, read, tidy, toEucKr, write } from './formats.js';
 import { fit, sample, voiceIn, voiceOf } from './listen.js';
 import { between, moveAll, together } from './match.js';
@@ -77,18 +77,32 @@ async function open(label, work, option) {
 }
 
 /* ---------- 첫 화면: 할 일 고르기 ---------- */
+const subsIn = async (file) => ({ subs: await readSubs(file), name: file.name });
 const PAIRS = {
   auto: {
+    ask: '영상과 자막을 하나씩 넣어 주세요',
     films: true,
     slots: [['영상 고르기', 'MP4, MKV, 녹음 파일'], ['자막 고르기', 'SMI, SRT, VTT, ASS']],
     note: '영상 대신 싱크가 맞는 다른 나라 자막을 넣어도 돼요.',
-    read: [async (file) => (isFilm(file) ? { film: { file, name: baseName(file) }, name: file.name } : { guide: await readSubs(file), name: file.name }), async (file) => ({ subs: await readSubs(file), name: file.name })],
+    read: [async (file) => (isFilm(file) ? { film: { file, name: baseName(file) }, name: file.name } : { guide: await readSubs(file), name: `${file.name} (이 자막에 맞춰요)` }), subsIn],
     run: ([one, two]) => autoFit(two.subs, one),
   },
+  burn: {
+    ask: '영상과 자막을 하나씩 넣어 주세요',
+    films: true,
+    slots: [['영상 고르기', 'MP4, MOV, MKV'], ['자막 고르기', 'SMI, SRT, VTT, ASS']],
+    note: '새긴 자막은 다시 못 지워요. 원래 영상은 그대로 남아요.',
+    read: [async (file) => { if (!isFilm(file)) throw new Error('첫 칸에는 영상을 넣어 주세요'); return { film: { file, name: baseName(file) }, name: file.name }; }, subsIn],
+    run: async ([one, two]) => {
+      begin(two.subs, { film: one.film, name: one.film.name });
+      if (await shows()) askSave('mp4'); else state('이 브라우저에서는 화면이 안 열리는 파일이라 자막을 새길 수 없어요. MP4 영상으로 해 보세요.');
+    },
+  },
   merge: {
+    ask: '합칠 자막 두 개를 넣어 주세요',
     slots: [['위에 보일 자막', '예: 한글 자막'], ['아래에 보일 자막', '예: 영어 자막']],
-    note: '두 자막의 시각이 조금 달라도 맞춰서 합쳐요.',
-    read: Array(2).fill(async (file) => ({ subs: await readSubs(file), name: file.name })),
+    note: '두 자막의 시각이 다르면 위에 보일 자막에 맞춰요.',
+    read: [subsIn, subsIn],
     run: ([one, two]) => merge(one.subs, two.subs),
   },
 };
@@ -98,9 +112,11 @@ function showPair(job) {
   pair = job && { ...PAIRS[job], put: [] };
   $('pair').hidden = !pair;
   $('jobs').hidden = Boolean(pair);
-  $('askJob').textContent = !pair ? '자막을 어떻게 할까요?' : job === 'auto' ? '영상과 자막을 하나씩 넣어 주세요' : '합칠 자막 두 개를 넣어 주세요';
+  $('askJob').textContent = pair?.ask ?? '자막을 어떻게 할까요?';
   if (!pair) return;
   $('pairNote').textContent = pair.note;
+  $('pairSample').hidden = job !== 'auto';
+  $('pairGo').hidden = true;
   ['one', 'two'].forEach((id, i) => {
     const [title, hint] = pair.slots[i];
     const put = pair.put[i];
@@ -118,7 +134,12 @@ async function fill(i, file) {
   slot.classList.add('is-in');
   slot.querySelector('b').textContent = `${i + 1}. 넣었어요`;
   slot.querySelector('span').textContent = got.name;
-  if (mine.put[0] && mine.put[1]) await mine.run(mine.put);
+  if (mine.put[0] && mine.put[1]) await go();
+}
+/** 두 칸이 찼으면 시작. 그만두면 이 화면에 남으니 다시 시작할 단추를 보임 */
+async function go() {
+  $('pairGo').hidden = false;
+  await pair.run(pair.put);
 }
 /** 빈 칸에 알맞게 넣음 (여러 개를 한꺼번에 골랐거나 끌어다 놓았을 때) */
 async function fillAll(files, first) {
@@ -127,13 +148,17 @@ async function fillAll(files, first) {
   if (files.length > 1 && films.length && subs.length) { await fill(0, films[0]); await fill(1, subs[0]); } else if (files.length > 1) { await fill(0, files[0]); await fill(1, files[1]); } else await fill(first, files[0]);
 }
 
+/** 자막 하나를 열고 바로 그 일을 물어봄 */
+async function openThen(ask, files) {
+  const subs = await open('자막을 여는 중', async () => readSubs((files ?? await choose({}))[0]));
+  if (subs) { begin(subs); ask(); }
+}
 const JOBS = {
   auto: () => showPair('auto'),
   merge: () => showPair('merge'),
-  async shift(files) {
-    const subs = await open('자막을 여는 중', async () => readSubs((files ?? await choose({}))[0]));
-    if (subs) { begin(subs); askShift(); }
-  },
+  burn: () => showPair('burn'),
+  shift: (files) => openThen(askShift, files),
+  polish: () => openThen(askPolish),
   async convert(files) { askConvert(files ?? await choose({ many: true })); },
   async takeOut(files) { takeOut((files ?? await choose({ films: true }))[0]); },
 };
@@ -180,9 +205,10 @@ async function align(voice, failed) {
   const result = await busy('자막을 맞추는 중', () => fit(voice, cues()));
   if (!result) return;
   if (result.sure < NOT_MINE) { state(`${film?.cut ? '영상의 소리가 중간에 끝나서' : ''} 말소리와 맞는 자리를 찾지 못했어요. 이 영상의 자막이 맞는지 보고, 맞으면 ${film ? "'직접 맞추기'를" : "'몇 초 옮기기'를"} 써 주세요.`.trim()); return; }
-  const message = explain(result, cues());
+  const was = cues();
+  const message = explain(result, was);
   change(tracks.map((track) => ({ ...track, cues: moveAll(track.cues, result) })));
-  state(message + (film?.cut ? ' 영상의 소리가 중간에 끝나서 앞부분만 듣고 맞췄어요.' : ''));
+  state(message + dropped(was.length, cues().length) + (film?.cut ? ' 영상의 소리가 중간에 끝나서 앞부분만 듣고 맞췄어요.' : ''));
   const first = cues()[0];
   if (film && first) player.currentTime = Math.max(0, first.from - 1.5);
 }
@@ -192,9 +218,9 @@ async function merge(one, two) {
   const result = await busy('두 자막을 견주는 중', () => fit(voiceOf(top), low));
   if (!result) return;
   const far = result.sure > 1.5 && (result.rate !== 1 || result.parts.some(({ shift }) => Math.abs(shift) > 0.3));
-  begin({ ...one, tracks: [{ name: '', cues: together(top, far ? moveAll(low, result) : low) }] });
+  begin({ ...one, name: `${one.name}_합침`, tracks: [{ name: '', cues: together(top, far ? moveAll(low, result) : low) }] });
   safe = false;
-  state(`자막 두 개를 합쳤어요.${far ? ' 시각이 서로 달라서 아래 자막을 위 자막에 맞췄어요.' : result.sure < NOT_MINE ? ' 두 자막이 같은 영상의 것인지 확인해 보세요.' : ''}`);
+  state(`자막 두 개를 합쳤어요.${far ? ` 아래 자막이 ${result.parts.length > 1 || result.rate !== 1 ? '군데군데' : spell(result.parts[0].shift)} 어긋나 있어서 위 자막에 맞췄어요.` : result.sure < NOT_MINE ? ' 두 자막이 같은 영상의 것인지 확인해 보세요.' : ''}`);
 }
 
 /* ---------- 고치는 화면 ---------- */
@@ -238,6 +264,12 @@ player.addEventListener('error', () => {
 });
 player.addEventListener('loadedmetadata', () => $('playerBox').classList.toggle('is-sound', !player.videoWidth));
 
+/** 영상이 화면에 나오는지 (열릴 때까지 기다림) */
+const shows = () => new Promise((ok) => {
+  if (player.readyState > 0 || player.error) { ok(player.videoWidth > 0); return; }
+  for (const type of ['loadedmetadata', 'error']) player.addEventListener(type, () => ok(player.videoWidth > 0), { once: true });
+});
+
 /** 바꾸고, 되돌릴 수 있게 앞의 것을 남겨 둠 */
 function change(next) {
   if (next.some((track) => !track.cues.length)) { toast('자막이 하나도 안 남아서 그대로 두었어요'); return false; }
@@ -261,7 +293,7 @@ function draw(fresh = false) {
   $('undo').hidden = !past.length;
   shown = flatten(all.map((cue) => ({ ...cue, text: bare(cue.text) })).filter(({ text }) => text));
   if (fresh || list.children.length !== all.length) {
-    list.replaceChildren(...all.map(() => { const p = make('p', { contentEditable: EDITABLE, spellcheck: false }); p.setAttribute('role', 'textbox'); p.setAttribute('aria-label', '자막 글'); return make('li', {}, make('button', { type: 'button' }), p); }));
+    list.replaceChildren(...all.map(() => { const p = make('p', { contentEditable: hand ? 'false' : EDITABLE, spellcheck: false }); p.setAttribute('role', 'textbox'); p.setAttribute('aria-label', '자막 글'); return make('li', {}, make('button', { type: 'button' }), p); }));
   }
   all.forEach((cue, i) => {
     const [button, p] = list.children[i].children;
@@ -272,6 +304,9 @@ function draw(fresh = false) {
   follow();
 }
 
+const REST = 6000; // 목록을 직접 넘기고 나서 이만큼은 저절로 안 따라감 (ms)
+let touched = -REST;
+for (const type of ['wheel', 'touchmove', 'keydown']) window.addEventListener(type, () => { touched = performance.now(); }, { passive: true });
 let now = -1;
 function follow() {
   const t = player.currentTime;
@@ -285,7 +320,7 @@ function follow() {
   now = next;
   const row = $('list').children[now];
   row?.classList.add('is-now');
-  if (row && !player.paused && !hand && !$('list').contains(document.activeElement?.closest('p'))) row.scrollIntoView({ block: 'nearest' });
+  if (row && !player.paused && !hand && performance.now() - touched > REST && !$('list').contains(document.activeElement?.closest('p'))) row.scrollIntoView({ block: 'nearest' });
 }
 (function watch() { if (film && !player.paused) follow(); requestAnimationFrame(watch); }());
 for (const type of ['seeked', 'pause']) player.addEventListener(type, follow);
@@ -294,7 +329,8 @@ for (const type of ['seeked', 'pause']) player.addEventListener(type, follow);
 const moveBy = (seconds, since = -Infinity) => change(tracks.map((track) => ({ ...track, cues: slide(track.cues, seconds, Math.max(0, track.cues.findIndex(({ from }) => from >= since))) })));
 
 function nudge(seconds) {
-  if (moveBy(seconds)) state(`${spell(seconds)} ${seconds < 0 ? '당겼어요' : '늦췄어요'}. ${summary()}`);
+  const was = cues().length;
+  if (moveBy(seconds)) state(`${spell(seconds)} ${seconds < 0 ? '당겼어요' : '늦췄어요'}.${dropped(was, cues().length)} ${summary()}`);
 }
 
 function askShift() {
@@ -311,19 +347,23 @@ function askShift() {
     const seconds = parseSeconds(amount);
     if (!(seconds > 0)) { toast(`'${amount.trim()}'은 몇 초인지 모르겠어요. 2.5나 1분 20초처럼 적어 주세요`); return; }
     const by = way === 'late' ? -seconds : seconds;
-    if (range === 'since' ? moveBy(by, row.from) : moveBy(by)) state(`${range === 'since' ? `${clock(row.from)}부터 ` : '모두 '}${spell(by)} ${by < 0 ? '당겼어요' : '늦췄어요'}. ${summary()}`);
+    const was = cues().length;
+    if (range === 'since' ? moveBy(by, row.from) : moveBy(by)) state(`${range === 'since' ? `${clock(row.from)}부터 ` : '모두 '}${spell(by)} ${by < 0 ? '당겼어요' : '늦췄어요'}.${dropped(was, cues().length)} ${summary()}`);
   });
 }
 
 /* ---------- 직접 맞추기 ---------- */
-const HOW = '영상을 틀고, 말이 시작될 때 멈춘 다음 그 말이 적힌 줄을 누르세요.';
+const HOW = '영상을 틀고, 말이 시작될 때 멈춘 다음 그 말이 적힌 글자를 누르세요. 시각을 누르면 영상이 그 근처로 가요.';
 const APART = 60; // 두 곳이 이만큼(초) 떨어져 있어야 빠르기까지 맞춤
+/** 직접 맞추는 동안에는 글을 눌러도 고치는 칸이 안 열리게 */
+const canWrite = (yes) => { for (const p of $('list').querySelectorAll('p')) p.contentEditable = yes ? EDITABLE : 'false'; };
 function startHand() {
   hand = { base: tracks, spots: [] };
   $('handSay').textContent = HOW;
   $('mainBar').hidden = true;
   $('handBar').hidden = false;
   $('list').classList.add('is-hand');
+  canWrite(false);
   $('playerBox').scrollIntoView({ block: 'start' });
 }
 function endHand() {
@@ -331,6 +371,7 @@ function endHand() {
   $('mainBar').hidden = false;
   $('handBar').hidden = true;
   $('list').classList.remove('is-hand');
+  canWrite(true);
 }
 function pin(i) {
   player.pause();
@@ -351,7 +392,7 @@ function askPolish() {
   askOptions({
     name: '자막 다듬기', button: '다듬기',
     fields: [
-      { name: 'notes', type: 'check', label: '효과음 표시 지우기: [문 닫는 소리], (웃음), ♪', start: true },
+      { name: 'notes', type: 'check', label: '효과음과 노래 지우기: [문 닫는 소리], (웃음), ♪ 가사 ♪', start: true },
       { name: 'names', type: 'check', label: "말하는 사람 이름 지우기: '철수: 안녕' → '안녕'", start: false },
       { name: 'looks', type: 'check', label: '글자 색과 기울임 지우기', start: false },
       { name: 'short', type: 'check', label: '너무 빨리 사라지는 자막을 읽을 만큼 늘리기', start: false },
@@ -360,9 +401,10 @@ function askPolish() {
     const next = tracks.map((track) => ({ ...track, cues: polish(track.cues, what) }));
     const was = cues();
     const left = new Map(next[view].cues.map((cue) => [cue.n, cue]));
-    const count = was.filter((cue) => left.get(cue.n) !== cue).length;
-    if (!count) { toast('다듬을 곳이 없어요'); return; }
-    if (change(next)) state(`자막 ${count.toLocaleString('ko-KR')}개를 다듬었어요.${was.length > left.size ? ` ${was.length - left.size}개는 효과음뿐이라 뺐어요.` : ''}`);
+    const fixed = was.filter((cue) => left.has(cue.n) && left.get(cue.n) !== cue).length;
+    const gone = was.length - left.size;
+    if (!fixed && !gone) { toast('다듬을 곳이 없어요'); return; }
+    if (change(next)) state(polished({ fixed, gone, left: left.size }));
   });
 }
 
@@ -380,17 +422,17 @@ function toFile(type, code, title, list) {
   return {
     name: `${fileName(title)}.${type}`,
     blob: new Blob(old ? [old.bytes] : type === 'vtt' ? [text] : ['\ufeff', text], { type: MIME[type] }),
-    note: `자막 ${good.length.toLocaleString('ko-KR')}개${old?.lost ? `. EUC-KR에 없는 글자 ${old.lost}개는 물음표로 적었어요` : ''}`,
+    note: `자막 ${good.length.toLocaleString('ko-KR')}개${old?.lost ? `. EUC-KR에 없는 글자 ${old.lost}개는 물음표로 적었어요` : ''}${type === 'smi' || type === 'srt' ? '. 영상과 같은 폴더에 같은 이름으로 두면 자막이 저절로 떠요' : ''}`,
   };
 }
 
-function askSave() {
+function askSave(start = kind) {
   player.pause();
   const canBurn = film && player.videoWidth > 0;
   askOptions({
-    name: '무엇으로 저장할까요?', button: '저장하기', hint: film ? '영상과 같은 폴더에 같은 이름으로 두면 영상을 틀 때 자막이 저절로 떠요.' : '',
+    name: '무엇으로 저장할까요?', button: '저장하기', hint: film ? '' : '파일 이름을 영상과 똑같이 하면 영상을 틀 때 자막이 저절로 떠요.',
     fields: [
-      { name: 'type', type: 'radio', label: '파일 종류', start: kind, options: [...KINDS, ...(canBurn ? [['mp4', '자막을 입힌 영상 (MP4)']] : [])] },
+      { name: 'type', type: 'radio', label: '파일 종류', start, options: [...KINDS, ...(canBurn ? [['mp4', '자막을 새긴 영상 (MP4)']] : [])] },
       CODE,
       ...(canBurn ? [
         { name: 'look', type: 'select', label: '글씨 모양', start: 'edge', options: [['edge', '흰 글씨, 검은 테두리'], ['yellow', '노란 글씨'], ['band', '검은 띠']], when: ({ type }) => type === 'mp4' },
@@ -413,11 +455,11 @@ async function burn(title, look) {
   const awake = await navigator.wakeLock?.request('screen').catch(() => null);
   const began = performance.now();
   const captions = shown;
-  const made = await busy('자막을 입히는 중', async () => {
+  const made = await busy('자막을 새기는 중', async () => {
     try {
       await readyFont(captions.map(({ text }) => text).join('').slice(0, 3000));
       return await paintOver(await openMovie(film.file), (ctx, t, canvas) => drawCaption(ctx, captionAt(captions, t), canvas, look), {
-        onProgress: (r) => progress(r, `자막을 입히는 중 ${Math.round(r * 100)}%\n${remaining(r, (performance.now() - began) / 1000)}\n화면을 켜 두세요`),
+        onProgress: (r) => progress(r, `자막을 새기는 중 ${Math.round(r * 100)}%\n${remaining(r, (performance.now() - began) / 1000)}\n화면을 켜 두세요`),
         onCancel: (fn) => { cancel = fn; },
       });
     } catch (e) { if (stopped) return null; throw e; }
@@ -470,15 +512,19 @@ setupUi({ undo });
 $('jobs').addEventListener('click', (e) => { const { job } = e.target.closest('button')?.dataset ?? {}; if (job) { say(''); JOBS[job](); } });
 $('one').addEventListener('click', async () => fillAll(await choose({ films: pair.films, many: true }), 0));
 $('two').addEventListener('click', async () => fillAll(await choose({ films: pair.films, many: true }), 1));
+$('pairGo').addEventListener('click', go);
 $('pairBack').addEventListener('click', () => { say(''); showPair(null); });
-$('trySample').addEventListener('click', async () => {
+for (const id of ['trySample', 'pairSample']) $(id).addEventListener('click', trySample);
+async function trySample() {
   const got = await open('예시를 여는 중', async () => {
     const [movie, text] = await Promise.all([sample('sample.mp4'), sample('sample.json')]);
     const rows = JSON.parse(await text.text());
     return { movie: new File([movie], '식빵 굽기.mp4', { type: 'video/mp4' }), subs: { kind: 'srt', name: '식빵 굽기', tracks: [{ name: '', cues: rows.map(([from, to, said]) => ({ from, to, text: said })) }] } };
   });
-  if (got) await autoFit(got.subs, { film: { file: got.movie, name: '식빵 굽기' } });
-});
+  if (!got) return;
+  await autoFit(got.subs, { film: { file: got.movie, name: '식빵 굽기' } });
+  if (past.length) state(`${$('state').textContent} '되돌리기'를 누르면 어긋났던 모습을 볼 수 있어요.`);
+}
 document.querySelector('.sy-nudge').addEventListener('click', (e) => { const { by } = e.target.closest('button')?.dataset ?? {}; if (by) nudge(Number(by)); });
 $('undo').addEventListener('click', undo);
 $('shift').addEventListener('click', askShift);
@@ -495,8 +541,9 @@ $('list').addEventListener('click', (e) => {
   const row = e.target.closest('li');
   if (!row) return;
   picked = [...$('list').children].indexOf(row);
-  if (hand) { pin(picked); return; }
-  if (e.target.closest('button') && film) { player.currentTime = Math.max(0, cues()[picked].from - 0.6); player.play().catch(() => {}); }
+  const jump = e.target.closest('button');
+  if (hand && !jump) { pin(picked); return; }
+  if (jump && film) { touched = -REST; player.currentTime = Math.max(0, cues()[picked].from - 0.6); player.play().catch(() => {}); }
 });
 let editing = -1; // 고치기 시작한 줄은 한 번만 되돌릴 거리로 남김
 $('list').addEventListener('focusin', (e) => { const row = e.target.closest('p')?.parentElement; if (row) { picked = [...$('list').children].indexOf(row); editing = -1; } });
@@ -509,7 +556,7 @@ $('list').addEventListener('input', (e) => {
   safe = false;
 });
 $('other').addEventListener('click', () => { if (sure()) leave(); });
-$('save').addEventListener('click', askSave);
+$('save').addEventListener('click', () => askSave());
 window.addEventListener('beforeunload', (e) => { if (!safe) e.preventDefault(); });
 
 /** 끌어다 놓기: 넣은 것을 보고 할 일을 정함 */

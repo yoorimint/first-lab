@@ -174,6 +174,10 @@ const JOBS = {
     check('되돌리면 처음과 같음', Math.abs((await first())[5] - RIGHT[5].from) < 0.01 && await page.isHidden('#undo'));
 
     const noisy = RIGHT.map((c, i) => ({ ...c, ...(i === 0 && { text: '[음악]' }), ...(i === 1 && { text: '(한숨) 철수: <i>여기</i>요' }), ...(i === 2 && { text: '♪ 노래 ♪' }), ...(i === 3 && { to: c.from + 0.2 }) }));
+    await home(page);
+    await give(page, '[data-job=polish]', put('시끄러운.srt', srt(noisy)));
+    await page.click('#askGo');
+    check('첫 화면에서 바로 효과음 지우기', /고치고|뺐어요/.test(await text(page, 'state')), await text(page, 'state'));
     for (let n = 0; n < 16; n += 1) {
       const what = ['notes', 'names', 'looks', 'short'].filter((_, k) => n & (1 << k));
       await edit(page, put('시끄러운.srt', srt(noisy)));
@@ -189,7 +193,10 @@ const JOBS = {
     await pair(page, 'auto', film('말 없는 영상.mkv', '-c:v', 'copy', '-af', 'volume=0'), put('손으로.srt', srt(moved((t) => t * 0.96 + 5))));
     const pin = async (i) => { await page.evaluate((t) => new Promise((ok) => { const p = document.querySelector('#player'); p.onseeked = ok; p.currentTime = t; }), RIGHT[i].from); await page.locator('#list li').nth(i).click({ position: { x: 200, y: 20 } }); };
     await page.click('#hand');
+    await page.locator('#list button').nth(5).click();
+    check('직접 맞추는 중에 시각을 누르면 영상만 감', Math.abs(await page.evaluate(() => document.querySelector('#player').currentTime) - (RIGHT[5].from * 0.96 + 4.4)) < 1.5 && /시각을 누르면/.test(await text(page, 'handSay')));
     await pin(0);
+    check('직접 맞추는 중에는 글 고치는 칸이 안 열림', await page.evaluate(() => document.activeElement?.tagName !== 'P'));
     check('직접 맞추기 한 곳', /이 줄에 맞춰/.test(await text(page, 'handSay')));
     await pin(13);
     await page.click('#handEnd');
@@ -261,6 +268,17 @@ const JOBS = {
 
   async burn(browser) {
     const page = await open(browser);
+    await pair(page, 'burn', SAMPLE, put('좋은.srt', srt(RIGHT)));
+    check('첫 화면에서 새기기: 바로 글씨 모양을 고름', await page.isChecked('#ask input[value=mp4]') && await page.isVisible('#ask [name=look]') && await text(page, 'state').then((s) => !/맞췄|당겼|늦췄/.test(s)));
+    await page.click('#askCancel');
+    await page.click('#save');
+    check('저장하기는 자막 파일부터', await page.isChecked('#ask input[value=srt]'));
+    await page.click('#askCancel');
+    await home(page);
+    await page.click('[data-job=burn]');
+    await give(page, '#one', put('좋은.srt', srt(RIGHT)));
+    await page.waitForSelector('#why:not([hidden])');
+    check('영상 칸에 자막', /영상을 넣어/.test(await text(page, 'why')), await text(page, 'why'));
     const short = [film('wide.mp4', '-t', '6', '-vf', 'scale=640:360', '-c:a', 'copy'), film('tall.mp4', '-t', '6', '-vf', 'scale=640:360,crop=202:360', '-c:a', 'copy')];
     const file = put('짧은.srt', srt([{ from: 0.2, to: 5, text: '자막을 입힌 <i>모습</i>\n둘째 줄' }]));
     for (const movie of short) {
@@ -277,7 +295,7 @@ const JOBS = {
             await page.click('#ask label:has(input[value=mp4])');
             for (const [key, value] of Object.entries({ look, size, place })) await page.selectOption(`#ask [name=${key}]`, value);
             const got = await download(page, () => page.click('#askGo'), 200000);
-            const to = at(`입힘-${w}-${look}-${size}-${place}.mp4`);
+            const to = at(`새김-${w}-${look}-${size}-${place}.mp4`);
             await got.saveAs(to);
             await page.click('#doneClose');
             const pixels = execFileSync('ffmpeg', ['-v', 'error', '-ss', '2', '-i', to, '-frames:v', '1', '-vf', 'scale=20:30,format=gray', '-f', 'rawvideo', '-']);
@@ -285,7 +303,7 @@ const JOBS = {
             const rows = Array.from({ length: 30 }, (_, y) => Array.from({ length: 20 }, (__, x) => Math.abs(pixels[y * 20 + x] - plain[y * 20 + x])).reduce((a, b) => a + b));
             const spot = rows.indexOf(Math.max(...rows)) / 30;
             const probe = execFileSync('ffprobe', ['-v', 'error', '-show_entries', 'stream=codec_type:format=duration', '-of', 'csv=p=0', to], { encoding: 'utf8' });
-            check(`입히기 ${w} ${look} ${size} ${place}`, Math.max(...rows) > 60 && { low: spot > 0.55, middle: spot > 0.3 && spot < 0.7, high: spot < 0.45 }[place] && /audio/.test(probe) && Math.abs(Number(probe.trim().split('\n').at(-1)) - 6) < 0.3, `${spot.toFixed(2)} ${Math.max(...rows)}`);
+            check(`새기기 ${w} ${look} ${size} ${place}`, Math.max(...rows) > 60 && { low: spot > 0.55, middle: spot > 0.3 && spot < 0.7, high: spot < 0.45 }[place] && /audio/.test(probe) && Math.abs(Number(probe.trim().split('\n').at(-1)) - 6) < 0.3, `${spot.toFixed(2)} ${Math.max(...rows)}`);
           }
         }
       }
@@ -319,7 +337,7 @@ const JOBS = {
     await page.waitForFunction(() => /듣는 중 [1-9]/.test(document.querySelector('#busyText').textContent), null, { timeout: 60000 });
     await page.click('#busyStop');
     await quiet(page);
-    check('듣다가 그만두면 고르던 화면으로', await page.isVisible('#pair') && await page.isHidden('#work'));
+    check('듣다가 그만두면 고르던 화면으로, 다시 시작할 단추', await page.isVisible('#pairGo') && await page.isHidden('#work'));
     await give(page, '#one', [SAMPLE, good]);
     await working(page);
     check('그만둔 뒤 둘을 한꺼번에 골라도 됨', await page.isVisible('#work'));
@@ -335,6 +353,11 @@ const JOBS = {
       await page.click('#trySample');
       await page.waitForFunction(() => /당겼어요/.test(document.querySelector('#state').textContent), null, { timeout: 60000 });
       await page.waitForTimeout(400); await shot('3'); await wide('맞춘 뒤');
+      await page.locator('#list button').nth(1).click();
+      await page.mouse.wheel(0, 300);
+      const before = await page.evaluate(() => scrollY);
+      await page.waitForTimeout(1500);
+      check(`${name} 목록을 넘기는 동안 저절로 안 움직임`, await page.evaluate(() => scrollY) >= before);
       await page.locator('#list button').nth(6).click();
       await page.waitForFunction(() => document.querySelector('#over').textContent.includes('얇은 막'), null, { timeout: 8000 }).catch(() => {});
       check(`${name} 누른 줄의 자막이 영상 위에`, (await text(page, 'over').catch(() => '')).includes('얇은 막'));

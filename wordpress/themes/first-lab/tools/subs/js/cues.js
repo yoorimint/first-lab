@@ -46,13 +46,28 @@ export function polish(cues, { notes, names, looks, short }) {
 
 /* ---------- 안내 ---------- */
 const way = (seconds) => (Math.abs(seconds) < 0.15 ? '' : `${spell(seconds)} ${seconds < 0 ? '당겼어요' : '늦췄어요'}`);
-export const SURE = 1.6; // 이보다 덜 확실하면 확인해 달라고 함 (영화 두 편: 제 자막 1.9~2.7, 남의 자막 1.0~1.25)
-export const NOT_MINE = 1.35; // 이보다 낮으면 다른 영상의 자막
+export const SURE = 1.8; // 이보다 덜 확실하면 확인해 달라고 함 (영화 두 편을 섞어 180번: 제 자막 1.93부터, 남의 자막 1.59까지)
+export const NOT_MINE = 1.5; // 이보다 낮으면 다른 영상의 자막
+const FEW = 8; // 자막이 이보다 적으면 0.5초쯤 틀릴 수 있음
 /** 맞춘 결과를 한두 문장으로 */
-export function explain({ rate, parts, sure }, cues) {
-  const check = sure < SURE ? '말이 적거나 배경 소리가 커서 확실하지 않아요. 몇 군데 눌러서 확인해 주세요.' : '두세 군데 눌러서 확인해 보세요.';
-  if (parts.length > 1) return `중간에 ${parts.length - 1}번 더 어긋나 있어서 ${parts.length}토막으로 나눠 맞췄어요. ${check}`;
+export function explain({ rate, parts, sure, weak }, cues) {
+  const doubt = weak && sure >= SURE ? '확실하지 않은 곳이 있어요. 그 앞뒤를 눌러서 확인해 주세요.' : sure < SURE ? '확실하지는 않아요. 다른 영상의 자막일 수도 있으니 몇 군데 눌러서 확인해 주세요.' : cues.length < FEW ? '자막이 적어서 조금 틀릴 수 있어요. 눌러서 확인해 주세요.' : '';
+  const check = doubt || '두세 군데 눌러서 확인해 보세요.';
+  if (parts.length > 1) {
+    const each = parts.map(({ since, shift }, i) => `${i ? `${clock(cues.find(({ from }) => from >= since).from * rate + shift)}부터` : '처음은'} ${way(shift) || '그대로'}`);
+    return `중간부터 다르게 어긋난 자막이라 나눠서 맞췄어요. ${each.slice(0, 4).join(', ')}${each.length > 4 ? ` 등 ${each.length}군데` : ''}. ${doubt || '그 앞뒤를 눌러서 확인해 보세요.'}`;
+  }
   const first = cues[0].from * (rate - 1) + parts[0].shift;
   if (rate !== 1) return `뒤로 갈수록 어긋나는 자막이라 전체 빠르기를 맞췄어요. 첫 자막은 ${way(first) || '그대로 두었어요'}. ${check}`.replace('어요.. ', '어요. ');
-  return way(first) ? `자막을 모두 ${way(first)}. ${check}` : '이미 잘 맞는 자막이에요.';
+  return way(first) ? `자막을 모두 ${way(first)}. ${check}` : '이미 잘 맞는 자막이라 그대로 두었어요. 조금 어긋나 보이면 0.1초씩 옮겨 보세요.';
 }
+
+/** 다듬은 결과 */
+export function polished({ fixed, gone, left }) {
+  const lines = (n) => `${n.toLocaleString('ko-KR')}줄`;
+  const did = fixed && gone ? `${lines(fixed)}을 고치고 ${lines(gone)}을 뺐어요` : fixed ? `${lines(fixed)}을 고쳤어요` : `${lines(gone)}을 뺐어요`;
+  return `${did}. 이제 ${lines(left)}이에요.`;
+}
+
+/** 앞으로 당기다가 0초보다 앞이 되어 빠진 자막 */
+export const dropped = (was, left) => (was > left ? ` 영상이 시작하기 전이 된 자막 ${(was - left).toLocaleString('ko-KR')}개는 뺐어요.` : '');

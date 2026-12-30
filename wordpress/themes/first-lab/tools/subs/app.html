@@ -8,14 +8,17 @@
         <button type="button" data-job="shift"><b>몇 초씩 당기고 늦추기</b><span>자막 파일만 있으면 돼요</span></button>
         <button type="button" data-job="convert"><b>SMI·SRT 바꾸기</b><span>여러 개도 한꺼번에</span></button>
         <button type="button" data-job="merge"><b>자막 두 개 합치기</b><span>한글과 영어를 같이 띄워요</span></button>
+        <button type="button" data-job="polish"><b>[음악]·이름 지우기</b><span>대사만 깔끔하게 남겨요</span></button>
+        <button type="button" data-job="burn"><b>영상에 자막 새기기</b><span>카톡으로 보내도 자막이 보여요</span></button>
         <button type="button" data-job="takeOut"><b>영상에서 자막 꺼내기</b><span>MKV 안에 든 자막</span></button>
         <button type="button" id="trySample"><b>예시로 먼저 해 보기</b><span>3초 어긋난 요리 영상</span></button>
       </div>
       <div id="pair" class="sy-pair" hidden>
         <button type="button" id="one"><b>1. 고르기</b><span></span></button>
         <button type="button" id="two"><b>2. 고르기</b><span></span></button>
+        <button type="button" id="pairGo" class="pt-main" hidden>시작하기</button>
         <p class="sy-note" id="pairNote"></p>
-        <button type="button" id="pairBack">다른 일 고르기</button>
+        <div class="sy-side"><button type="button" id="pairBack">다른 일 고르기</button><button type="button" id="pairSample">파일이 없으면 예시로</button></div>
       </div>
       <input type="file" id="file" hidden>
     </div>
@@ -41,6 +44,7 @@
         <button type="button" id="addFilm">영상 소리에 맞추기</button>
         <button type="button" id="polish">자막 다듬기</button>
       </div>
+      <p class="sy-tip">글자를 누르면 고칠 수 있어요.</p>
       <ol class="sy-list" id="list"></ol>
     </div>
   </section>
