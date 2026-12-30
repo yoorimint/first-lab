@@ -85,7 +85,7 @@ async function every(browser) {
         const out = textOf(saved);
         const korean = (out.match(/[가-힣]/g) ?? []).length;
         const latin = (out.match(/[a-z]{3,}/g) ?? []).join('').length;
-        check(`${name} → ${way}`, korean > 5 && (way !== 'same' || korean > latin * 0.5 || /de\.txt|long/.test(name)), `한글 ${korean} 영어 ${latin}`);
+        check(`${name} → ${way}`, korean > 5 && (way !== 'same' || korean > latin * (/scan/.test(name) ? 3 : 0.5) || /de\.txt|long/.test(name)), `한글 ${korean} 영어 ${latin}`);
       } catch (e) { check(`${name} → ${way}`, false, e.message.split('\n')[0]); }
     }
   }
