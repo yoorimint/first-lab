@@ -16,7 +16,7 @@
 .up-slide b{font-weight:600}
 .up-row{display:flex;justify-content:space-between;align-items:center;gap:12px}
 .pt .up-tip{margin:0;font-size:15px;line-height:1.45;color:var(--soft)}
-.pt .up-tip:empty{display:none}
+.pt #note:empty{display:none}
 .up #care{width:100%;margin-top:8px}
 .up #care[hidden]{display:none}
 .up input[type=range]{padding:0;border:0;min-height:44px;accent-color:var(--blue)}
@@ -25,6 +25,7 @@
 .up #cut{width:min(94vw,860px);max-width:none}
 .up-cut{display:flex;justify-content:center;margin:12px 0;background:#e9ecf2}
 .up #cutView{display:block;max-width:100%;max-height:56vh;touch-action:none;cursor:crosshair}
+.pt #cutSay{min-height:2.9em}
 @media(max-width:799px){
   .up-work{display:block}
   .up-look{padding:14px;border-right:0;border-bottom:1px solid var(--line)}

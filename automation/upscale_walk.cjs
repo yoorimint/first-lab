@@ -46,6 +46,7 @@ const put = (name, bytes) => { const file = path.join(dir, name); fs.writeFileSy
   const text = put('글.txt', Buffer.from('hello'));
 
   for (const [screen, { defaultBrowserType, ...device }] of Object.entries(SCREENS)) {
+    if (process.env.ONLY && process.env.ONLY !== screen) continue; // 한 화면만: ONLY=phone
     const context = await browser.newContext({ ...device, locale: 'ko-KR', acceptDownloads: true });
     const page = await context.newPage();
     const errors = [];
@@ -102,8 +103,9 @@ const put = (name, bytes) => { const file = path.join(dir, name); fs.writeFileSy
     check(`${screen} 세기 100 으로 되돌림`, await picture() === full);
 
     /* 3. 견주기 */
-    const box = await page.locator('#pair').boundingBox();
     await page.fill('#slide', '10');
+    await page.locator('#pair').scrollIntoViewIfNeeded();
+    const box = await page.locator('#pair').boundingBox();
     check(`${screen} 막대로 견주기`, await picture() !== full);
     await page.mouse.click(box.x + box.width * 0.4, box.y + box.height * 0.5);
     check(`${screen} 누르면 커짐`, /전체 보기/.test(await page.innerText('#closer')));
@@ -117,6 +119,8 @@ const put = (name, bytes) => { const file = path.join(dir, name); fs.writeFileSy
     const cut = await page.locator('#cutView').boundingBox();
     const at = (x, y) => [cut.x + cut.width * x, cut.y + cut.height * y];
     await page.mouse.move(...at(0.2, 0.25)); await page.mouse.down(); await page.mouse.move(...at(0.4, 0.5), { steps: 5 }); await page.mouse.up();
+    const after = await page.locator('#cutView').boundingBox();
+    check(`${screen} 그리는 동안 사진이 안 밀림`, Math.abs(after.y - cut.y) < 1, `${cut.y} → ${after.y}`);
     await page.screenshot({ path: `${shots}/${screen}-cut.png` });
     await page.click('#cutGo'); await page.waitForSelector('#work:not([hidden])'); await done();
     const part = await save();
