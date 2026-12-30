@@ -1,5 +1,5 @@
-// 명단으로 문서 여러 장 만드는 도구를 실제 브라우저로 모두 눌러 봄: LC_ALL=C.UTF-8 node automation/merge_walk.cjs <주소> <한글 문서 폴더> <결과 폴더> [forms|files|own|screen 가운데 하나만]
-// forms: 서식 5 × 명단 6 × 저장 5, files: 문서마다 이름 자리를 눌러 정하고 HWP·HWPX·PDF, own: 자리를 스스로 찾는 문서들, screen: 휴대폰과 막히는 상황
+// 명단으로 문서 여러 장 만드는 도구를 실제 브라우저로 모두 눌러 봄: LC_ALL=C.UTF-8 node automation/merge_walk.cjs <주소> <한글 문서 폴더> <결과 폴더> [forms|files|own|same|screen 가운데 하나만]
+// forms: 서식 5 × 명단 6 × 저장 5, files: 문서마다 이름 자리를 눌러 정하고 HWP·HWPX·PDF, own: 자리를 스스로 찾는 문서들, same: 모두 똑같이 바꿀 글자, screen: 휴대폰과 막히는 상황
 const { chromium, devices } = require('playwright');
 const { execFileSync } = require('node:child_process');
 const { mkdirSync, readFileSync, readdirSync, writeFileSync } = require('node:fs');
@@ -18,7 +18,7 @@ async function open(browser, look = { viewport: { width: 1280, height: 900 } }) 
   const context = await browser.newContext({ ...more, permissions: ['clipboard-read', 'clipboard-write'], acceptDownloads: true });
   const page = await context.newPage();
   page.on('pageerror', (e) => check('화면 오류 없음', false, e.message));
-  page.on('console', (m) => { if (m.type() === 'error') check('화면 오류 없음', false, m.text()); });
+  page.on('console', (m) => { if (m.type() === 'error' && !/google\.com/.test(m.text())) check('화면 오류 없음', false, m.text()); });
   await page.goto(url);
   await page.waitForSelector('.pt.is-ready');
   return { page, close: () => context.close() };
@@ -132,6 +132,8 @@ async function files(browser) {
     await sheet.click({ position: { x: spot.x * box.width, y: spot.y * box.height } });
     if (!await page.isVisible('#ask')) { check(`${name}: 글자를 누르면 물어봄`, false, await page.textContent('#toast')); continue; }
     const word = await page.inputValue('#ask input[type=text]').catch(() => '');
+    await page.selectOption('#ask select', '이름');
+    if (await page.isVisible('#ask input[value=all]')) await page.check('#ask input[value=all]');
     await page.click('#askGo');
     await page.click('#pickDone');
     await idle(page);
@@ -216,6 +218,63 @@ async function own(browser) {
   await close();
 }
 
+/** 모두 똑같이 바꿀 글자: 종이에서 날짜를 눌러 새로 적음 */
+async function same(browser) {
+  const { page, close } = await open(browser);
+  const file = path.join(dir, 'own-날짜.hwp');
+  writeFileSync(file, Buffer.from(await makeDoc(page, ['{{이름}} 님', '1월 25일까지 냅니다']), 'base64'));
+  await page.setInputFiles('#file', file);
+  await idle(page);
+  await paste(page, LIST);
+  const at = await page.evaluate(async ([data, base]) => {
+    const { openHwp } = await import(`${base}/hwp/js/engine.js`);
+    const doc = await openHwp(Uint8Array.from(atob(data), (c) => c.charCodeAt(0)));
+    const { width, height } = JSON.parse(doc.getPageInfo(0));
+    const run = JSON.parse(doc.getPageTextLayout(0)).runs.find(({ text }) => text.includes('25'));
+    const n = run.text.indexOf('25');
+    doc.free();
+    return [(run.x + (run.charX[n] + run.charX[n + 1]) / 2) / width, (run.y + run.h / 2) / height];
+  }, [readFileSync(file).toString('base64'), BASE]);
+  const box = await page.locator('#sheets li').first().boundingBox();
+  await page.mouse.click(box.x + box.width * at[0], box.y + box.height * at[1]);
+  check('날짜만 골라짐', await page.inputValue('#ask input[name=text]') === '25일', await page.inputValue('#ask input[name=text]'));
+  check('직접 쓰기부터', await page.inputValue('#ask select') === '#same');
+  await page.locator('#ask input[name=same]').fill('31일');
+  await page.click('#askGo');
+  check('종이에 새 글자', /31일/.test(await page.locator('#sheets').innerText()));
+  await page.click('#pickDone');
+  await idle(page);
+  const to = path.join(dir, '날짜-만든.hwp');
+  await save(page, 'hwp', to);
+  const made = (await readHwp(page, to)).map(flat);
+  check('날짜를 모두 바꿈', made.length === 2 && made.every((text) => /1월31일까지냅니다/.test(text)), JSON.stringify(made));
+  await close();
+}
+
+/** 주소 라벨이 시중 용지(99.1×38.1mm 14칸)에 맞는 자리에 찍히는지, 자르는 선은 켤 때만 */
+async function labels(browser) {
+  const { page, close } = await open(browser);
+  await page.locator('#forms button', { hasText: /^주소 라벨$/ }).click();
+  await idle(page);
+  const names = ['가하나', '가두리', '가세나', '가네모'];
+  await paste(page, [['이름', '주소'], ...names.map((name) => [name, '서울특별시 중구 세종대로 110'])]);
+  const inks = [];
+  for (const on of [false, true]) {
+    await page.setChecked('#cuts', on);
+    await idle(page);
+    const file = path.join(dir, `라벨-${on}.pdf`);
+    await save(page, 'pdf', file);
+    const spots = names.map((name) => { const [, x, y] = new RegExp(`xMin="([\\d.]+)" yMin="([\\d.]+)"[^>]*>${name}`).exec(sh('pdftotext', ['-bbox', file, '-'])).map(Number); return [x * 25.4 / 72, y * 25.4 / 72]; });
+    const [[x0, y0], [x1, y1], [x2, y2]] = spots;
+    const near = (a, b) => Math.abs(a - b) < 0.4;
+    check(`라벨 ${on ? '선 있음' : '선 없음'}: 용지 간격`, near(x1 - x0, 101.6) && near(y1, y0) && near(x2, x0) && near(y2 - y0, 38.1) && x0 > 8 && x0 < 13 && y0 > 15.2 && y0 < 53, JSON.stringify(spots));
+    sh('pdftoppm', ['-r', '50', '-gray', '-singlefile', file, file.replace('.pdf', '')]);
+    inks.push(readFileSync(file.replace('.pdf', '.pgm')).filter((v) => v < 230).length);
+  }
+  check('자르는 선은 켤 때만', inks[1] - inks[0] > 300, inks.join());
+  await close();
+}
+
 async function screen(browser) {
   for (const [label, look] of [['작은 폰', { ...devices['Galaxy S9+'] }], ['아이폰', { ...devices['iPhone 13'] }], ['PC', undefined]]) {
     const { page, close } = await open(browser, look);
@@ -233,6 +292,7 @@ async function screen(browser) {
     await page.screenshot({ path: path.join(dir, `화면-${label}.png`) });
     await close();
   }
+  await labels(browser);
   const { page, close } = await open(browser);
   await page.locator('#forms button', { hasText: /^상장$/ }).click();
   await idle(page);
@@ -243,16 +303,17 @@ async function screen(browser) {
   await page.click('#addRow');
   await page.keyboard.type('추가된');
   await idle(page);
-  check('줄을 더하면 사람이 늘어남', await page.textContent('#listCount') === '4명', await page.textContent('#listCount'));
-  await page.click('#next'); await idle(page); await page.click('#next'); await idle(page); await page.click('#next'); await idle(page);
-  check('마지막 사람', /추가된 \(4\/4\)/.test(await page.textContent('#who')) && await page.isDisabled('#next'), await page.textContent('#who'));
+  check('줄을 더하면 사람이 늘어남', await page.textContent('#listCount') === '2명', await page.textContent('#listCount'));
+  check('예시는 비워짐', await page.locator('#list tbody tr').nth(1).locator('input').first().inputValue() === '');
+  await page.click('#next'); await idle(page);
+  check('마지막 사람', /추가된 \(2\/2\)/.test(await page.textContent('#who')) && await page.isDisabled('#next'), await page.textContent('#who'));
   await page.locator('#list tbody tr').last().locator('button').click();
   await idle(page);
-  check('줄을 빼면 앞 사람으로', /\(3\/3\)/.test(await page.textContent('#who')), await page.textContent('#who'));
+  check('줄을 빼면 앞 사람으로', /\(1\/1\)/.test(await page.textContent('#who')), await page.textContent('#who'));
   /* 열 이름을 바꿔도 자리가 따라감 */
   await page.fill('#list thead th:first-child input', '성명');
   await idle(page);
-  check('열 이름을 바꿔도 자리가 이어짐', await page.locator('#places .is-open').count() === 0, await page.locator('#places').innerText());
+  check('열 이름을 바꿔도 자리가 이어짐', await page.locator('#places .is-open').count() === 0 && /김\s*새\s*봄/.test(await page.locator('#places').innerText()), await page.locator('#places').innerText());
   /* 다른 서식에 다녀와도 명단과 글이 남음, 직함은 소속 뒤에 */
   await page.fill('#places textarea', '새로 쓴 글');
   await page.click('#other');
@@ -272,6 +333,13 @@ async function screen(browser) {
   await page.click('#doneClose');
   await page.fill('#places textarea', '짧은 글');
   await idle(page);
+  /* 이름이 빈 사람은 저장 전에 물어봄 */
+  await page.locator('#list tbody tr').nth(1).locator('input').nth(1).fill('3학년 1반');
+  await idle(page);
+  await page.click('#savePdf');
+  check('이름이 빈 사람을 물어봄', /빈 사람이 1명/.test(await page.textContent('#askTitle')) && /2번째/.test(await page.textContent('#askHint')), await page.textContent('#ask'));
+  await page.click('#askCancel');
+  check('빈 칸이 어디인지', /2번째 성명/.test(await page.textContent('#placeSay')), await page.textContent('#placeSay'));
   /* 빈 명단 */
   for (let i = 0; i < 3; i += 1) await page.locator('#list tbody tr button').first().click();
   await idle(page);
@@ -309,7 +377,7 @@ async function screen(browser) {
 
 (async () => {
   const browser = await chromium.launch();
-  for (const [name, run] of Object.entries({ forms, files, own, screen })) if (!only || only === name) { console.log(`── ${name}`); await run(browser); }
+  for (const [name, run] of Object.entries({ forms, files, own, same, screen })) if (!only || only === name) { console.log(`── ${name}`); await run(browser); }
   await browser.close();
   console.log(bad ? `나쁨 ${bad}개` : '모두 좋음');
   process.exit(bad ? 1 : 0);

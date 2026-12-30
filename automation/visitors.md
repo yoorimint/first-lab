@@ -470,3 +470,19 @@
 | doyun | pc | 연구원. 긴 조사 보고서. 표 일곱 칸, 각주, 출처 주소까지 넣고 PDF |
 
 점수: kyungja 6, mina 9, jaehyun 5, daeun 7, taesik 7, yuri 8, sangho 8, hyunwoo 8, eunji 6, doyun 5. 고친 뒤 다시 온 넷은 kyungja 8, jaehyun 8, eunji 8, doyun 7. 남은 바람은 쪽 아래에 놓이는 진짜 각주(doyun).
+
+## 명단으로 문서 여러 장 (mail-merge)
+| 이름 | 화면 | 사람과 하려는 일 |
+|---|---|---|
+| yunseo | pc | 초등학교 담임. 작년 상장 파일과 올해 명단으로 24장. 표시는 해 두지 않은 문서 |
+| sangchul | pc | 60대 관리소장. '○○동 ○○호 ○○○ 님, (금액)원' 안내문을 집마다 |
+| hyejin | pc | 20대 회사원. 워크숍 이름표에 회사·직함·이름, 연락처는 빼고, 칸 크기가 궁금함 |
+| okja | small | 70대 노인회 총무. 파일 없이 노래자랑 상장 세 장 |
+| minho | pc | 학원 원장. {{이름}}을 적어 둔 상담지, 학생별 PDF. 조사와 섞인 점수를 따짐 |
+| jungah | pc | 공장 안전교육 담당. 표의 빈칸에 채우기, 날짜 모양, 한 파일과 나눈 파일 둘 다 |
+| daeho | phone | 동창회 총무. 제목 줄도 우편번호도 없는 명단으로 주소 라벨 |
+| kyungsoo | pc | 의심 많음. 칸 고치기, 빈 칸, 같은 이름, 너무 긴 글, 파일을 바꿔 넣는 실수 |
+| sujin | phone | 동호회 총무. 회비 안내문을 회원마다 카톡으로 |
+| wonjae | pc | 한글 메일머지를 써 본 공무원. 칸이 많은 실제 민원 서식 |
+
+첫 점수: yunseo 8, sangchul 7, hyejin 4, okja 7, minho 9, jungah 8, daeho 7, kyungsoo 6, sujin 7, wonjae 8. 고친 뒤 다시 온 여섯은 hyejin 9, okja 8, sujin 8, sangchul 8, kyungsoo 8, daeho 8. 남은 바람은 이름표 크기 고르기(hyejin).

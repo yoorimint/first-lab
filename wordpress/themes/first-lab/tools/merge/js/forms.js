@@ -4,6 +4,7 @@ import { blankHwp, newHwpFile } from '../../hwp/js/engine.js';
 const PT = 100; // 1pt = 100 HWPUNIT
 const MM = 283.465;
 const LINE = (type, width, color = '#333333') => ({ type, width, color });
+const EDGE = 1; // 저장할 때 표 둘레에 늘 붙는 여백(mm). 종이 여백에서 그만큼 뺌
 const DOUBLE = 8; // 겹줄
 const FONT = '바탕';
 const PLAIN = '맑은 고딕'; // 계좌·주소처럼 붙임표(-)가 든 글은 이 글꼴이 고르게 나옴
@@ -15,6 +16,7 @@ const monthDay = (day) => `${day.getMonth() + 1}월 ${day.getDate()}일`;
 /**
  * lines: 문단들 [{ text, size, align, bold, before, after, space, gap 자간 }]. grid: 이름표처럼 같은 칸을 되풀이하는 표 { rows, cols, width, height (mm), lines }
  * list: 처음 보여 줄 예시 명단. set: 자리마다 무엇을 넣을지 — '=글' 모두 같은 글, '#no' 번호, '#today' 오늘, 없으면 같은 이름의 열. look: 자리의 모양
+ * paper: 맞춰 둔 라벨 용지 (있으면 자르는 선은 처음에 끔)
  * more: 명단에 직함 열이 있으면 뒤에 붙일 자리. texts: 골라 쓰는 글 [이름, 글]
  */
 export const FORMS = {
@@ -59,14 +61,15 @@ export const FORMS = {
   },
   tag: {
     name: '이름표', file: '이름표', margin: 15,
-    grid: { rows: 4, cols: 2, width: 90, height: 55, lines: [{ text: '{{소속}}', size: 15, align: 'center', after: 8 }, { text: '{{이름}}', size: 34, align: 'center', bold: true }] },
+    grid: { rows: 4, cols: 2, width: 90, height: 55, lines: [{ text: '{{소속}}', size: 18, align: 'center', after: 8 }, { text: '{{이름}}', size: 34, align: 'center', bold: true }] },
     list: { cols: ['이름', '소속'], rows: [['김민수', '기획팀'], ['이서연', '마케팅팀'], ['박지훈', '인사팀'], ['최유진', '영업팀'], ['정하늘', '기획팀'], ['한도윤', '재무팀'], ['오세린', '개발팀'], ['윤재호', '개발팀'], ['임나래', '영업팀']] },
     look: { 이름: 'wide' },
     more: '소속',
   },
   label: {
-    name: '주소 라벨', file: '주소_라벨', margin: 10, font: PLAIN,
-    grid: { rows: 7, cols: 2, width: 95, height: 38, lines: [{ text: '{{우편번호}}', size: 12, align: 'left', after: 2 }, { text: '{{주소}}', size: 12, align: 'left', after: 4 }, { text: '{{이름}} 귀하', size: 15, align: 'left', bold: true }], inset: 5 },
+    // 14칸 라벨 용지(99.1×38.1mm, 폼텍 3108 계열). 용지는 가운데가 2.5mm 벌어져 있어 칸을 그만큼 넓게 잡음
+    name: '주소 라벨', file: '주소_라벨', margin: 3.4, top: 15.15, font: PLAIN, paper: '폼텍 3108 같은 14칸 라벨 용지(99.1×38.1mm)',
+    grid: { rows: 7, cols: 2, width: 101.6, height: 38.1, size: '99.1×38.1', lines: [{ text: '{{우편번호}}', size: 12, align: 'left', after: 2 }, { text: '{{주소}}', size: 12, align: 'left', after: 4 }, { text: '{{이름}} 귀하', size: 15, align: 'left', bold: true }], inset: 6.5 },
     list: { cols: ['이름', '우편번호', '주소'], rows: [['김민수', '04524', '서울특별시 중구 세종대로 110'], ['이서연', '48058', '부산광역시 해운대구 센텀중앙로 79, 1203호'], ['박지훈', '35242', '대전광역시 서구 둔산로 100']] },
   },
   notice: {
@@ -75,8 +78,8 @@ export const FORMS = {
       { text: '{{제목}}', size: 28, align: 'center', bold: true, after: 34 },
       { text: '{{이름}} 님께', size: 18, align: 'left', bold: true, after: 16 },
       { text: '안녕하세요. {{모임}}입니다.', size: 16, align: 'left', after: 10 },
-      { text: '{{이름}} 님이 내실 회비는 {{금액}}원입니다. 아래 계좌로 {{기한}}까지 보내 주시면 감사하겠습니다.', size: 16, align: 'left', after: 24 },
-      { text: '· 내실 돈: {{금액}}원', size: 16, align: 'left', after: 6 },
+      { text: '{{이름}} 님의 이번 회비는 {{금액}}원입니다. 아래 계좌로 {{기한}}까지 보내 주시면 감사하겠습니다.', size: 16, align: 'left', after: 24 },
+      { text: '· 금액: {{금액}}원', size: 16, align: 'left', after: 6 },
       { text: '· 계좌: {{계좌}}', size: 16, align: 'left', after: 6 },
       { text: '· 기한: {{기한}}', size: 16, align: 'left', after: 40 },
       { text: '{{날짜}}', size: 16, align: 'center', after: 16 },
@@ -87,14 +90,15 @@ export const FORMS = {
   },
 };
 
-/** 서식 → 한글 파일의 바이트 */
-export async function drawForm({ lines, grid, border, margin, font = FONT }, progress) {
+/** 서식 → 한글 파일의 바이트. hasCuts: 칸마다 자르는 선 */
+export async function drawForm({ lines, grid, border, margin, top = margin, font = FONT }, hasCuts, progress) {
   const all = lines ?? grid.lines;
   const doc = await blankHwp(all.map(({ text }) => text).join(''), progress);
   const call = (name, ...args) => JSON.parse(doc[name](...args.map((arg) => (arg && typeof arg === 'object' ? JSON.stringify(arg) : arg))) || '{}');
   try {
-    const side = Math.round(margin * MM);
-    call('setPageDef', 0, { ...JSON.parse(doc.getPageDef(0)), marginLeft: side, marginRight: side, marginTop: side, marginBottom: grid ? 0 : side, marginHeader: 0, marginFooter: 0 });
+    const mm = (size) => Math.round((size - (grid ? EDGE : 0)) * MM);
+    const side = mm(margin);
+    call('setPageDef', 0, { ...JSON.parse(doc.getPageDef(0)), marginLeft: side, marginRight: side, marginTop: mm(top), marginBottom: grid ? 0 : side, marginHeader: 0, marginFooter: 0 });
     const fontId = doc.findOrCreateFontId(font);
     const charOf = ({ size, bold }) => ({ fontId, fontSize: size * PT, bold: Boolean(bold) });
     const paraOf = ({ align, before = 0, after = 0, space = 150 }) => ({ alignment: align, spacingBefore: before * PT * 2, spacingAfter: after * PT * 2, lineSpacing: space, lineSpacingType: 'Percent', koreanBreakUnit: 0 });
@@ -117,9 +121,9 @@ export async function drawForm({ lines, grid, border, margin, font = FONT }, pro
           call('insertTextInCell', 0, para, no, cell, n, 0, line.text);
         });
         grid.lines.forEach((line, n) => { call('applyCharFormatInCell', 0, para, no, cell, n, 0, line.text.length, charOf(line)); call('applyParaFormatInCell', 0, para, no, cell, n, paraOf(line)); });
-        const edge = LINE(1, 0, '#8c8c8c');
+        const edge = LINE(hasCuts ? 1 : 0, 0, '#8c8c8c');
         const pad = Math.round(inset * MM);
-        call('setCellProperties', 0, para, no, cell, { verticalAlign: 1, paddingLeft: pad, paddingRight: pad, paddingTop: 0, paddingBottom: 0, borderLeft: edge, borderRight: edge, borderTop: edge, borderBottom: edge });
+        call('setCellProperties', 0, para, no, cell, { verticalAlign: 1, applyInnerMargin: true, paddingLeft: pad, paddingRight: pad, paddingTop: 0, paddingBottom: 0, borderLeft: edge, borderRight: edge, borderTop: edge, borderBottom: edge });
       }
     }
     if (border) {

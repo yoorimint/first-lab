@@ -29,18 +29,22 @@ let stem = null; // 자리표가 든 본보기 (자리가 바뀌면 다시 만�
 let shown = null; // 미리 보는 문서
 let at = 0; // 지금 보는 장
 let isPicking = false;
-let isExample = false; // 명단이 아직 서식의 예시인지
 const kept = new Map(); // 서식마다 고쳐 쓴 자리 (다른 서식에 다녀와도 남게)
 let turn = 0;
 
 /* ---------- 명단 ---------- */
-const table = setupTable($('list'), (what) => { isExample = false; if (what === 'all') { match(); showPlaces(); } later(); });
+const table = setupTable($('list'), (what, old, name) => {
+  if (what === 'name') for (const place of places) for (const key of ['col', 'more']) if (place[key] === old) place[key] = name;
+  if (what === 'cell') for (const place of places) if (!place.byLook && !place.col.startsWith('#')) assign(place, place.col); // 새로 적은 값에 맞는 모양
+  if (what === 'all') { match(); showPlaces(); }
+  later();
+});
 const people = () => table.get().rows.length;
 function useList(list) {
   if (!list.rows.length) { toast('명단에 적힌 사람이 없어요'); return; }
   if (list.rows.length > MOST_PEOPLE) toast(`한 번에 ${MOST_PEOPLE}명까지 만들 수 있어요. 나머지는 나눠서 넣어 주세요`, false, 7000);
   table.set(list);
-  [at, isExample] = [0, false];
+  at = 0;
   if (!form) { cannot(`명단 ${people()}명을 받았어요. 이제 문서를 고르면 이 명단으로 채워요`); return; }
   if (!form.kind && !places.some(({ byHand }) => byHand)) [places, stem] = [look(), null]; // 새 명단에 맞춰 자리를 다시 찾음
   match();
@@ -71,7 +75,7 @@ async function begin(name, bytes, kind = '') {
   form?.doc.free();
   form = { kind, name, bytes, doc };
   [stem, at, isPicking] = [null, 0, false];
-  if (isExample || !people()) { isExample = Boolean(kind); table.set(kind ? FORMS[kind].list : EMPTY, isExample); } // 적어 둔 명단이 있으면 그대로 씀
+  if (table.isExample() || !people()) table.set(kind ? FORMS[kind].list : EMPTY, Boolean(kind)); // 적어 둔 명단이 있으면 그대로 씀
   places = kept.get(kind) ?? look();
   if (kind && !kept.has(kind)) preset(FORMS[kind]);
   match();
@@ -99,11 +103,16 @@ async function openForm(file) {
   if (SHEETS.test(file.name)) { await openList(file); return; } // 명단을 먼저 넣은 셈
   if (/\.docx?$/i.test(file.name)) { cannot('워드 파일은 아직 못 열어요. 워드에서 한글 파일로 저장하거나, 아래의 준비된 서식으로 만들어 주세요'); return; }
   if (!PAPERS.test(file.name)) { cannot('여기에는 한글 파일(HWP, HWPX)을 넣어 주세요'); return; }
+  $('cutsRow').hidden = true;
   await begin(safeName(file.name.normalize('NFC').replace(/\.\w+$/, '')), new Uint8Array(await file.arrayBuffer()));
 }
 function cannot(text) { $('why').textContent = text; $('why').hidden = false; }
-async function useForm(kind) {
-  const bytes = await busy('서식을 그리는 중', () => drawForm(FORMS[kind], (r) => progress(r, PARTING)));
+async function useForm(kind, hasCuts = !FORMS[kind].paper) {
+  const { grid, paper } = FORMS[kind];
+  $('cuts').checked = hasCuts;
+  $('cutsRow').hidden = !grid;
+  $('cutsSay').textContent = paper ? `자르는 선 넣기. ${paper}에 찍으면 끄고, 보통 종이에 찍어 자르면 켜세요` : '자르는 선 넣기';
+  const bytes = await busy('서식을 그리는 중', () => drawForm(FORMS[kind], hasCuts, (r) => progress(r, PARTING)));
   if (bytes) await begin(FORMS[kind].file, bytes, kind);
 }
 /** 처음 화면과 만드는 화면 오가기 */
@@ -139,14 +148,14 @@ function match() {
 const nameOf = (place) => (place.kind === 'spot' ? (place.label ? `${place.label} 칸` : '빈자리') : place.text.replace(/^\{\{\s*|\s*\}\}$/g, ''));
 const valuesOf = (col) => { const { cols, rows } = table.get(); const c = cols.indexOf(col); return c < 0 ? [] : rows.map((row) => row[c]); };
 const looksOf = (col) => { const list = table.get(); return looksFor(valuesOf(col), list.cols[nameColumn(list)] === col); };
-const choices = () => [...table.get().cols.filter(Boolean).map((name) => [name, name]), ['#same', '직접 쓰기 (모두 같게)'], ['#no', '번호 (1, 2, 3…)'], ['#today', '오늘 날짜'], ['#none', '비워 두기']];
+const choices = () => [...table.get().cols.filter(Boolean).map((name) => [name, name]), ['#same', '직접 쓰기'], ['#no', '번호 (1, 2, 3…)'], ['#today', '오늘 날짜'], ['#none', '비워 두기']];
 function showPlaces() {
   $('places').replaceChildren(...places.map((place, i) => {
     const name = nameOf(place);
     const options = [...(place.col ? [] : [['', '무엇을 넣을지 고르세요']]), ...choices()];
     const pick = make('select', { ariaLabel: `${name} 자리에 넣을 것` }, ...options.map(([value, textContent]) => make('option', { value, textContent, selected: value === place.col })));
     pick.addEventListener('change', () => { Object.assign(assign(place, pick.value), { byHand: true, isLeft: false, more: '' }); showPlaces(); refresh(); });
-    const controls = [pick, ...shapeOf(place, name), ...(place.col === '#same' ? sameOf(place, name) : []), ...(place.more ? [make('button', { type: 'button', textContent: `뒤에 붙인 ${place.more} 빼기`, onclick: () => { place.more = ''; showPlaces(); refresh(); } })] : [])];
+    const controls = [pick, ...shapeOf(place, name), ...(place.col === '#same' ? sameOf(place, name) : []), ...(place.more ? [make('button', { type: 'button', textContent: `${place.more} 빼기`, ariaLabel: `${name} 뒤에 붙인 ${place.more} 빼기`, onclick: () => { place.more = ''; showPlaces(); refresh(); } })] : [])];
     const out = make('button', { type: 'button', textContent: '빼기', ariaLabel: `${name} 자리 빼기`, onclick: () => { places.splice(i, 1); stem = null; showPlaces(); refresh(); } });
     const li = make('li', {}, make('b', { textContent: name }), ...(form.kind ? [] : [out]), make('div', { className: 'mg-with' }, ...controls));
     li.classList.toggle('is-open', !place.col);
@@ -168,7 +177,7 @@ function shapeOf(place, name) {
 function sameOf(place, name) {
   const area = overwrite(make('textarea', { rows: Math.min(6, Math.ceil(place.same.length / 17) || 1), value: place.same, ariaLabel: `${name} 자리에 모두 넣을 글`, oninput() { place.same = this.value; later(); } }), () => area.value === place.first);
   if (!place.texts) return [area];
-  const ready = make('select', { ariaLabel: `${name} 글 고르기` }, make('option', { value: '', textContent: '어울리는 글 고르기' }), ...place.texts.map(([title, value]) => make('option', { value, textContent: title, selected: value === place.same })));
+  const ready = make('select', { ariaLabel: `${name} 글 고르기` }, make('option', { value: '', textContent: '글 고르기' }), ...place.texts.map(([title, value]) => make('option', { value, textContent: title, selected: value === place.same })));
   ready.addEventListener('change', () => { if (!ready.value) return; Object.assign(place, { same: ready.value, first: ready.value }); showPlaces(); later(); });
   return [ready, area];
 }
@@ -178,18 +187,24 @@ function showState() {
   const many = people();
   const open = places.filter(({ col }) => !col).length;
   const unused = many ? unusedCols() : [];
-  const blanks = table.get().rows.filter((row, i) => places.some(({ col }) => col && !col.startsWith('#') && !valuesOf(col)[i])).length;
-  $('listCount').textContent = isExample ? `예시 ${many}명` : `${many}명`;
+  const blanks = blankCells();
+  $('listCount').textContent = table.isExample() ? `예시 ${many}명` : `${many}명`;
   $('pickPlace').hidden = Boolean(form?.kind);
   $('placeSay').textContent = !many ? '명단을 먼저 넣으면 들어갈 자리를 찾아 드려요.'
-    : isExample ? '지금은 예시예요. 명단과 글을 눌러서 내 것으로 바꾸세요.'
+    : table.isExample() ? '지금은 예시예요. 명단과 글을 눌러서 내 것으로 바꾸세요. 한 칸을 고치면 나머지 예시는 비워져요.'
       : !places.length ? '문서에서 명단과 맞는 자리를 못 찾았어요. 아래 단추를 누른 뒤 종이에서 이름이 들어갈 곳을 눌러 주세요.'
         : open ? `${open}곳에 무엇을 넣을지 골라 주세요.`
-          : `${blanks ? `명단에 빈 칸이 있는 사람이 ${blanks}명 있어요. ` : ''}종이에서 한 사람씩 넘겨 보세요.`;
-  $('unused').hidden = isExample || !places.length || !unused.length;
+          : `${blanks.length ? `명단의 빈 칸: ${shortList(blanks)}. ` : ''}종이에서 한 사람씩 넘겨 보세요.`;
+  $('unused').hidden = table.isExample() || !places.length || !unused.length;
   $('unusedSay').textContent = `명단의 ${unused.join(', ')} 열은 문서에 안 들어가요.`;
   $('useMore').hidden = !places.some(({ col, more }) => col && !col.startsWith('#') && !more);
 }
+/** 문서에 들어가는데 비어 있는 칸들. 아무도 안 적은 열은 일부러 비운 것으로 봄 */
+function blankCells() {
+  const used = [...new Set(places.map(({ col }) => col))].filter((col) => col && !col.startsWith('#') && valuesOf(col).some(Boolean));
+  return table.get().rows.flatMap((row, i) => used.filter((col) => !valuesOf(col)[i]).map((col) => `${callOf(row, i)} ${col}`));
+}
+const shortList = (names, most = 3) => `${names.slice(0, most).join(', ')}${names.length > most ? ` 말고도 ${names.length - most}곳` : ''}`;
 /** 안 쓴 열을 다른 자리의 뒤에 붙임 (소속 뒤에 직함) */
 function useMore() {
   const free = places.flatMap((place, i) => (place.col && !place.col.startsWith('#') && !place.more ? [[String(i), `${nameOf(place)} 뒤에`]] : []));
@@ -197,7 +212,7 @@ function useMore() {
   askOptions({ name: '더 넣기', button: '넣기', fields: [{ name: 'col', label: '넣을 것', type: 'select', options: cols.map((col) => [col, col]), start: cols[0] }, { name: 'no', label: '넣을 곳', type: 'radio', options: free, start: free[0][0] }] }, ({ col, no }) => { Object.assign(places[no], { more: col, byHand: true }); showPlaces(); refresh(); });
 }
 
-/* ---------- 종이에서 자리 더하기 ---------- */
+/* ---------- 종이에서 바꿀 글자 고르기 ---------- */
 /** 빈 곳을 눌렀을 때: 칸에 '주소'처럼 이름이 적혀 있으면 어디를 눌러도 그 바로 뒤 */
 function spotIn(hit) {
   const paras = parasOf(form.doc);
@@ -211,7 +226,7 @@ function spotIn(hit) {
 }
 /** 종이를 누름: 글자면 그 낱말을 바꾸고, 빈 곳이면 거기에 넣음 */
 function tap(e, page, li) {
-  if (!isPicking) return;
+  if ((!isPicking && (form.kind || !people())) || page >= form.doc.pageCount()) return;
   const box = li.getBoundingClientRect();
   const { width, height } = JSON.parse(form.doc.getPageInfo(page));
   const [x, y] = [((e.clientX - box.left) / box.width) * width, ((e.clientY - box.top) / box.height) * height];
@@ -219,26 +234,30 @@ function tap(e, page, li) {
   if (!hit) { toast('여기에는 넣을 수 없어요. 글자나 표의 빈칸을 눌러 주세요'); return; }
   if (places.length >= MOST_PLACES) { toast(`자리는 ${MOST_PLACES}곳까지 정할 수 있어요`); return; }
   const list = table.get();
-  const colField = (text, label) => { const best = bestFor(text, label, list); return { name: 'col', label: '넣을 것', type: 'select', options: [['', '고르세요'], ...choices()], start: best, need: '무엇을 넣을지 골라 주세요' }; };
+  const same = (start) => ({ name: 'same', label: '새로 적을 글자', type: 'text', start, need: '새로 적을 글자를 적어 주세요', when: ({ col }) => col === '#same' });
+  const colField = (text, label) => { const best = bestFor(text, label, list); return { name: 'col', label: '넣을 것', type: 'select', options: [['', '고르세요'], ...choices()], start: best || (text ? '#same' : ''), need: '무엇을 넣을지 골라 주세요' }; };
   const add = (place) => { places.push({ same: '', byHand: true, ...assign(place, place.col) }); stem = null; showPlaces(); drawTemplate(); };
   const near = layoutOf(form.doc, page).some((run) => run.text.trim() && x >= run.x - 6 && x <= run.x + run.w + 6 && y >= run.y - 4 && y <= run.y + run.h + 4);
   const text = textAt(form.doc, hit.at);
   const { from, to } = wordAt(text, hit.offset);
+  if (!isPicking && (!near || from === to)) return; // 넘겨 보다 빈 데를 누른 것
+  if (!isPicking) pickMode(true);
   if (!near || from === to) {
     const spot = spotIn(hit);
-    askOptions({ name: spot.label ? `'${spot.label}' 칸에 넣을까요?` : '이 빈자리에 넣을까요?', button: '넣기', fields: [colField('', spot.label)] }, ({ col }) => add({ kind: 'spot', ...spot, col }));
+    askOptions({ name: spot.label ? `'${spot.label}' 칸에 넣을까요?` : '이 빈자리에 넣을까요?', button: '넣기', fields: [colField('', spot.label), same('')] }, ({ col, same: text }) => add({ kind: 'spot', ...spot, col, same: text ?? '' }));
     return;
   }
   const word = [...text].slice(from, to).join('');
+  if (places.some((one) => one.kind === 'word' && one.text === word)) { toast(`'${word}'${josaAfter(word, '은')} 이미 정한 자리예요. 넣을 자리 목록에서 바꾸세요`); return; }
   const countOf = (value) => parasOf(form.doc).reduce((n, para) => n + para.text.split(value).length - 1, 0);
   const many = countOf(word);
   askOptions({
     name: '이 글자를 바꿀까요?', button: '바꾸기', fields: [
       { name: 'text', label: '바꿀 글자', type: 'text', start: word, need: '바꿀 글자를 적어 주세요', check: (value) => (places.some((one) => one.text === value && one.kind === 'word') ? '이미 정한 글자예요' : countOf(value) ? '' : '문서에 없는 글자예요. 문서에 적힌 그대로 써 주세요') },
-      colField(word, text.slice(0, 12)),
+      colField(word, text.slice(0, 12)), same(word),
       { name: 'where', label: `문서에 ${many}번 나와요`, type: 'radio', options: [['all', '나오는 곳 모두'], ['here', '누른 곳만']], start: many > 1 && word.length < 3 ? 'here' : 'all', when: ({ text: value }) => many > 1 && value === word },
     ],
-  }, ({ text: value, col, where }) => add(where === 'here' && value === word && many > 1 ? { kind: 'here', at: hit.at, offset: from, text: word, col } : { kind: 'word', text: value, col }));
+  }, ({ text: value, col, where, same: fresh = '' }) => add(where === 'here' && value === word && many > 1 ? { kind: 'here', at: hit.at, offset: from, text: word, col, same: fresh } : { kind: 'word', text: value, col, same: fresh }));
 }
 function pickMode(on) {
   isPicking = on;
@@ -267,7 +286,7 @@ async function makeStemNow() {
   form.sets = sets;
   $('setsRow').hidden = sets < 2;
   const grid = FORMS[form.kind]?.grid;
-  $('setsSay').textContent = `한 장에 ${sets}명씩 넣기${grid ? ` (한 칸 ${grid.width}×${grid.height}mm)` : ''}. 끄면 한 장이 모두 같은 사람이에요`;
+  $('setsSay').textContent = `한 장에 ${sets}명씩 넣기${grid ? ` (한 칸 ${grid.size ?? `${grid.width}×${grid.height}`}mm)` : ''}. 끄면 한 장이 모두 같은 사람이에요`;
 }
 /** 벌(n)과 되풀이(k)로 몇째 사람인지 찾아 글을 돌려줌 */
 function sayFrom(first) {
@@ -280,7 +299,7 @@ let waiting;
 function later() { clearTimeout(waiting); waiting = setTimeout(refresh, 350); }
 async function refresh() {
   clearTimeout(waiting);
-  showState();
+  if ($('places').contains(document.activeElement)) showState(); else showPlaces(); // 고르는 중인 칸은 안 건드림
   if (!form || isPicking) return;
   const mine = (turn += 1);
   try {
@@ -327,7 +346,7 @@ function drawSheets(doc, after = () => {}) {
 function drawTemplate() {
   drawSheets(form.doc, (li, page, width, height) => {
     const mark = (box, place, isSpot) => {
-      const el = make('i', { className: `mg-mark${isSpot ? ' is-spot' : ''}` }, make('span', { textContent: choices().find(([value]) => value === place.col)?.[1] ?? '?' }));
+      const el = make('i', { className: `mg-mark${isSpot ? ' is-spot' : ''}` }, make('span', { textContent: place.col === '#same' && place.same ? place.same : choices().find(([value]) => value === place.col)?.[1] ?? '?' }));
       Object.assign(el.style, { left: `${(box.x / width) * 100}%`, top: `${(box.y / height) * 100}%`, width: `${(box.w / width) * 100}%`, height: `${(box.h / height) * 100}%` });
       li.append(el);
     };
@@ -351,8 +370,11 @@ function whenReady(run) {
   const open = places.findIndex(({ col }) => !col);
   if (open >= 0) { stop(`'${nameOf(places[open])}' 자리에 무엇을 넣을지 골라 주세요`, $('places').children[open]); return; }
   const name = table.get().cols[nameColumn(table.get())];
-  if (!name || places.some(({ col, more }) => [col, more].includes(name))) { run(); return; }
-  askOptions({ name: `명단의 ${name}${josaAfter(name, '이')} 문서에 안 들어가요`, button: '그대로 저장', hint: '취소하고 종이에서 자리 더하기를 누르면 이름이 들어갈 곳을 정할 수 있어요.' }, run);
+  const isUsed = places.some(({ col, more }) => [col, more].includes(name));
+  const nameless = isUsed ? table.get().rows.flatMap((row, i) => (row[nameColumn(table.get())] ? [] : [`${i + 1}번째`])) : [];
+  if (nameless.length) { askOptions({ name: `${name}${josaAfter(name, '이')} 빈 사람이 ${nameless.length}명 있어요`, button: '그대로 저장', hint: `명단의 ${shortList(nameless)} 줄이에요.` }, run); return; }
+  if (!name || isUsed) { run(); return; }
+  askOptions({ name: `명단의 ${name}${josaAfter(name, '이')} 문서에 안 들어가요`, button: '그대로 저장', hint: '취소하고 종이에서 바꿀 글자 고르기를 누르면 이름이 들어갈 곳을 정할 수 있어요.' }, run);
 }
 const breath = () => new Promise((ok) => { setTimeout(ok); });
 async function fileOf(doc, kind, tell) {
@@ -366,7 +388,7 @@ function grownIn(doc, many) {
   const own = pages.length / many;
   const { rows } = table.get();
   const long = Array.from({ length: many }, (_, n) => n).filter((n) => pages.slice(n * own, (n + 1) * own).reduce((a, b) => a + b, 0) > form.doc.pageCount()).map((n) => (per > 1 ? `${n + 1}장째` : callOf(rows[n], n)));
-  return long.length ? `글이 길어 쪽이 늘어난 것: ${long.slice(0, 5).join(', ')}${long.length > 5 ? ` 말고도 ${long.length - 5}` : ''}` : undefined;
+  return long.length ? `글이 길어 쪽이 늘어난 것: ${shortList(long, 5)}` : undefined;
 }
 async function whole(kind) {
   const many = sheetCount();
@@ -422,6 +444,7 @@ $('addRow').addEventListener('click', () => table.addRow());
 $('addCol').addEventListener('click', () => askOptions({ name: '열 더하기', button: '더하기', fields: [{ name: 'name', label: '열 이름', type: 'text', start: '', placeholder: '예: 상 이름', need: '열 이름을 적어 주세요', check: (name) => (table.get().cols.some((col) => bare(col) === bare(name)) ? '이미 있는 이름이에요' : '') }] }, ({ name }) => table.addCol(name.trim())));
 $('pickPlace').addEventListener('click', () => pickMode(true));
 $('pickDone').addEventListener('click', () => pickMode(false));
+$('cuts').addEventListener('change', () => useForm(form.kind, $('cuts').checked));
 $('sets').addEventListener('change', () => { at = 0; refresh(); });
 const turnTo = (n) => { at += n; $('sheets').scrollTop = 0; refresh(); };
 $('prev').addEventListener('click', () => turnTo(-1));

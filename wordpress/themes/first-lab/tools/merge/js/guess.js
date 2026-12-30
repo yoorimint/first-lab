@@ -115,6 +115,8 @@ export function wordAt(text, offset) {
   const word = chars.slice(from, to).join('');
   const name = /^(.{2,4}?)(?:은|는|이|가|을|를|과|와|님|씨|의|에게|께)$/.exec(word)?.[1];
   if (name && name.length === 3 && PERSON.test(name)) to = from + 3;
+  const amount = /^\d[\d,.:~-]*(?:년|월|일|시|분|원|명|호|차|회|학년도|학년|반)?(?=(?:까지|부터|에서|에|은|는|이|가|을|를|의|으로|로|입니다)+$)/.exec(word)?.[0]; // '25일까지'는 '25일'만
+  if (amount && offset <= from + amount.length) to = from + amount.length;
   return at < 0 ? { from: 0, to: 0 } : { from, to };
 }
 /** 누른 글자나 칸 이름에 가장 어울리는 것: 열 이름, '#no', 못 고르면 '' */

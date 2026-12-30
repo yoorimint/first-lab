@@ -13,39 +13,48 @@ export function overwrite(el, isExample) {
   return el;
 }
 
-/** list: { cols, rows } 를 그 자리에서 고침. changed(왜): 'cell' 칸 하나, 'all' 통째 */
+/** list: { cols, rows } 를 그 자리에서 고침. changed(왜): 'cell' 칸 하나, 'name' 열 이름(옛 이름, 새 이름), 'all' 통째 */
 export function setupTable(table, changed) {
   let list = { cols: [], rows: [] };
-  let example = new Set(); // 아직 안 고친 예시의 글
+  let isExample = false; // 아직 안 고친 예시
   const draw = () => {
     const widths = list.cols.map((name, c) => widthOf([name, ...list.rows.slice(0, SHOWN).map((row) => row[c] ?? '')]));
     table.replaceChildren(
-      make('thead', {}, make('tr', {}, ...list.cols.map((name, c) => make('th', { scope: 'col' }, field(name, `${c + 1}번째 열 이름`, (text) => { list.cols[c] = text; }, -1, c, widths[c]))), make('th'))),
+      make('thead', {}, make('tr', {}, ...list.cols.map((name, c) => make('th', { scope: 'col' }, field(name, `${c + 1}번째 열 이름`, (text) => { const old = list.cols[c]; list.cols[c] = text; changed('name', old, text); }, -1, c, widths[c]))), make('th'))),
       make('tbody', {}, ...list.rows.slice(0, SHOWN).map((row, r) => make('tr', {},
-        ...list.cols.map((name, c) => make('td', {}, field(row[c] ?? '', `${r + 1}번째 줄 ${name}`, (text) => { row[c] = text; }, r, c, widths[c]))),
+        ...list.cols.map((name, c) => make('td', {}, field(row[c] ?? '', `${r + 1}번째 줄 ${name}`, (text) => { clearExample(); row[c] = text; changed('cell'); }, r, c, widths[c]))),
         make('td', {}, make('button', { type: 'button', textContent: '빼기', ariaLabel: `${r + 1}번째 줄 빼기`, onclick: () => { list.rows.splice(r, 1); draw(); changed('all'); } })))),
       ...(list.rows.length > SHOWN ? [make('tr', {}, make('td', { colSpan: list.cols.length + 1, textContent: `아래로 ${list.rows.length - SHOWN}줄이 더 있어요. 문서는 모두 만들어요.` }))] : [])),
     );
   };
+  /** 한 칸이라도 내 것을 적으면 나머지 예시는 비움: 예시 사람이 섞여 나가지 않게 */
+  function clearExample() {
+    if (!isExample) return;
+    isExample = false;
+    list.rows.forEach((row) => row.fill(''));
+    table.querySelectorAll('tbody input').forEach((el) => { if (el !== document.activeElement) el.value = ''; });
+  }
   function field(value, label, write, r, c, width) {
-    const el = make('input', { type: 'text', value, ariaLabel: label, autocomplete: 'off' });
-    overwrite(el, () => example.has(el.value));
+    const el = make('input', { type: 'text', value, ariaLabel: label, autocomplete: 'off', placeholder: r < 0 ? '열 이름' : '비어 있음' });
+    overwrite(el, () => isExample && r >= 0);
     el.style.width = `${width}px`;
-    el.addEventListener('input', () => { write(el.value.trim()); changed('cell'); });
+    el.addEventListener('input', () => { write(el.value.trim()); });
     el.addEventListener('paste', (e) => {
       const text = e.clipboardData.getData('text/plain');
       if (!/[\t\n]/.test(text.replace(/[\r\n]+$/, ''))) return; // 글 하나는 그 칸에
       e.preventDefault();
       if (r < 0 || list.rows.every((row) => row.every((cell) => !cell))) { set(fromText(text)); changed('all'); return; }
+      clearExample();
       cellsOf(text).forEach((cells, i) => { list.rows[r + i] ??= list.cols.map(() => ''); cells.forEach((cell, k) => { if (c + k < list.cols.length) list.rows[r + i][c + k] = cell; }); });
       draw();
       changed('all');
     });
     return el;
   }
-  const set = (next, isExample = false) => { example = new Set(isExample ? next.rows.flat() : []); list = { cols: [...next.cols], rows: next.rows.slice(0, MOST_PEOPLE).map((row) => next.cols.map((_, c) => row[c] ?? '')) }; draw(); };
+  const set = (next, asExample = false) => { isExample = asExample; list = { cols: [...next.cols], rows: next.rows.slice(0, MOST_PEOPLE).map((row) => next.cols.map((_, c) => row[c] ?? '')) }; draw(); };
   return {
     set,
+    isExample: () => isExample,
     get: () => ({ cols: list.cols, rows: list.rows.filter((row) => row.some(Boolean)) }),
     addRow() { list.rows.push(list.cols.map(() => '')); draw(); table.querySelector('tbody tr:last-child input')?.focus(); },
     addCol(name) { list.cols.push(name); list.rows.forEach((row) => row.push('')); draw(); changed('all'); },
