@@ -23,7 +23,7 @@ function wrap(ctx, text, width) {
   return line ? [...out, line] : out;
 }
 
-export async function drawCover({ title, author, look = 0, photo = null }, width = W) {
+export async function drawCover({ title, author, publisher = '', look = 0, photo = null }, width = W) {
   const { paper, ink, mark, kind } = LOOKS[look] ?? LOOKS[0];
   const canvas = Object.assign(document.createElement('canvas'), { width, height: Math.round((width * H) / W) });
   const ctx = canvas.getContext('2d');
@@ -53,5 +53,6 @@ export async function drawCover({ title, author, look = 0, photo = null }, width
   ctx.fillStyle = ink;
   lines.forEach((line, i) => ctx.fillText(line, left, 460 + i * size * 1.3));
   if (author) { ctx.font = `84px ${SERIF}`; ctx.fillText(wrap(ctx, author, room)[0], left, kind === 'frame' ? H - 420 : H * 0.7 + 90 + (kind === 'moon' || kind === 'line' ? 380 : 0)); }
+  if (publisher) { ctx.font = `60px ${SERIF}`; ctx.fillText(wrap(ctx, publisher, room)[0], left, H - 270); }
   return canvas;
 }

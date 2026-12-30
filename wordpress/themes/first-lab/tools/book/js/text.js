@@ -44,6 +44,7 @@ export function joinLines(lines) {
 
 /* ---------- 장 제목 ---------- */
 const LONGEST = 46; // 제목의 글자 수
+const SHORT = 24; // 빈 줄로만 떨어진 제목의 글자 수
 const LEAST = 60; // 글씨만 큰 줄은 뒤에 글이 이만큼은 있어야 제목 (날짜·이름·표어가 아님)
 const TRIM = /^[\s\u3000<>[\](){}《》〈〉【】「」『』=\-–—*■□◆◇●○★☆▶▷◈※#~_|:.]+|[\s\u3000<>[\](){}《》〈〉【】「」『』=\-–—*■□◆◇●○★☆◀◁◈※#~_|:]+$/g;
 // 한글 숫자는 '제'가 있거나 띄어 썼을 때만 ('이사장'·'사회'·'일부'는 낱말)
@@ -93,13 +94,17 @@ export function findHeads(paras, { way = 'auto', word = '' } = {}) {
   if (way === 'none') return [];
   if (way === 'number') return paras.flatMap(({ text }, i) => (text.length <= LONGEST && NUMBER.test(bare(text)) ? [give(i)] : []));
   if (way === 'word') { const want = word.trim(); return want ? paras.flatMap(({ text }, i) => (text.length <= 80 && (bare(text).startsWith(want) || text.trim().startsWith(want)) ? [give(i)] : [])) : []; }
-  if (way === 'gap') {
+  const apart = () => {
     const gaps = paras.map(({ gap }) => gap ?? 0);
     const usual = gaps.slice(1).sort((a, b) => a - b)[Math.floor(gaps.length * 0.5)] ?? 0;
-    return paras.flatMap(({ gap, text }, i) => (text && (gap > Math.max(usual, 1)) ? [{ ...give(i), title: bare(text).length <= LONGEST ? bare(text) : '' }] : []));
-  }
+    const cuts = paras.flatMap(({ gap, text }, i) => (text && gap > Math.max(usual, 1) ? [i] : []));
+    const start = texts.findIndex(Boolean); // 첫 토막은 앞에 빈 줄이 없어도 뒤에 글이 더 있으면 함께
+    if (cuts.length && start >= 0 && start + 1 < cuts[0]) cuts.unshift(start);
+    return cuts.map((i) => ({ ...give(i), title: bare(texts[i]).length <= LONGEST ? bare(texts[i]) : '' }));
+  };
+  if (way === 'gap') return apart();
   const marked = paras.flatMap(({ text, level }, i) => (level && level <= 3 && text.trim() ? [{ ...give(i, level) }] : []));
-  if (marked.length > 1) return squeeze(dropContents(marked, texts));
+  if (marked.length > 1) return squeeze(marked);
   let found = paras.flatMap(({ text }, i) => { const head = headOf(text); return head ? [{ at: i, ...head }] : []; });
   found = dropContents(found, texts);
   if (found.filter(({ title }) => !NAMED.test(title)).length < 2) {
@@ -108,20 +113,28 @@ export function findHeads(paras, { way = 'auto', word = '' } = {}) {
   }
   if (found.length < 2) {
     // 제목이라고 적히지는 않았지만 본문보다 글씨가 큰 짧은 줄
-    const large = paras.flatMap(({ text, big }, i) => (big && text.length <= LONGEST && i ? [{ ...give(i, big) }] : []));
+    const large = paras.flatMap(({ text, big }, i) => (big && text.length <= LONGEST ? [{ ...give(i, big) }] : []));
     const full = large.filter(({ at }, i) => texts.slice(at + 1, large[i + 1]?.at).join('').length >= LEAST);
     if (full.length > 1 && full.length > found.length) found = full;
   }
+  if (!found.length) {
+    // 시집처럼 빈 줄로만 떨어뜨려 놓은 짧은 제목들
+    const cuts = apart();
+    if (cuts.length > 2 && cuts.every(({ title, at }, i) => title && title.length <= SHORT && !/[.!?,"”]$/.test(title) && (cuts[i + 1]?.at ?? texts.length) - at > 1)) found = cuts;
+  }
   return squeeze(found);
 }
-/** 차례 쪽: 제목만 줄줄이 있고 같은 제목이 뒤에 또 나오면 앞의 것은 장이 아님 */
+/** 차례 쪽: 제목만 줄줄이 있고 같은 제목이 뒤에 또 나오면 앞의 것은 장이 아님. '1부' 바로 뒤의 '1장'처럼 깊어지기만 하는 것은 차례가 아님 */
 function dropContents(found, texts) {
-  const key = (title) => title.replace(/[\s.·…\d]+$/, '').replace(/\s/g, '');
+  const key = (title) => title.replace(/(?:[.·…\s]{2,}|\t)\d+$/, '').replace(/\s/g, '');
   const last = new Map(found.map(({ title }, i) => [key(title), i]));
-  return found.filter(({ title, at }, i) => {
-    const near = [found[i - 1], found[i + 1]].filter((x) => x && Math.abs(x.at - at) <= 2 && texts.slice(Math.min(x.at, at) + 1, Math.max(x.at, at)).join('').length < 60).length;
-    return !(near && last.get(key(title)) > i);
+  const runs = [];
+  found.forEach((head, i) => {
+    const before = found[i - 1];
+    if (before && texts.slice(before.at + 1, head.at).join('').length < 20) runs.at(-1).push(i); else runs.push([i]);
   });
+  const lists = new Set(runs.filter((run) => run.length > 2 && run.some((i, k) => k && found[i].level <= found[run[k - 1]].level)).flat());
+  return found.filter(({ title }, i) => !(lists.has(i) && last.get(key(title)) > i));
 }
 /** 깊이를 1부터 빈틈없이 */
 function squeeze(found) {

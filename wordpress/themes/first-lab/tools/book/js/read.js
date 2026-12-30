@@ -67,15 +67,17 @@ async function fromWord(bytes, shelf, mark) {
   const options = {
     transformDocument: (doc) => { visit(doc); for (const [text, big] of bigLines(body)) large.set(text, big); return doc; },
     convertImage: lib.images.imgElement(async (image) => { const data = new Uint8Array(await image.readAsArrayBuffer()); return { src: `book:${shelf.add(data) ?? ''}` }; }),
-    styleMap: ['u => u', 'strike => s', "p[style-name='Title'] => h1:fresh", "p[style-name='제목'] => h1:fresh", "p[style-name='Subtitle'] => p:fresh"],
+    styleMap: ['u => u', 'strike => s', "p[style-name='Title'] => p.book-title:fresh", "p[style-name='제목'] => p.book-title:fresh", "p[style-name='Subtitle'] => p:fresh"],
   };
   const { value } = await lib.convertToHtml({ arrayBuffer: bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) }, options);
   const page = new DOMParser().parseFromString(value, 'text/html');
   const notes = page.querySelector('li[id^="footnote-"],li[id^="endnote-"]')?.parentElement;
   if (notes) notes.before(Object.assign(page.createElement('h2'), { textContent: '주석' }));
   const blocks = toBlocks(page.body, { mark, image: (src) => src.replace(/^book:/, '') || null });
+  const name = blocks.slice(0, 6).find(({ name: own }) => own); // '제목' 모양으로 적은 줄은 책 제목
+  if (name) name.off = true;
   for (const block of blocks) if (!block.level && large.has(block.text)) block.big = large.get(block.text);
-  return { blocks };
+  return { blocks, ...(name ? { title: name.text } : {}) };
 }
 const textIn = (node) => (node.type === 'text' ? node.value : (node.children ?? []).map(textIn).join(''));
 /** 글씨 크기로 본 제목. lines: [{ text, size }] → [[글, 1~3], …] */

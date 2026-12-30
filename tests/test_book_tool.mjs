@@ -20,6 +20,7 @@ test('부와 장의 깊이, 앞의 차례 쪽은 장으로 안 봄', () => {
   assert.deepEqual(titles(`책\n\n차례\n제1부 봄\n제1화 만남\n제2화 비\n\n제1부 봄\n제1화 만남\n${body(9)}\n제2화 비\n${body(9)}\n3회 이상 갔다.`), ['2 차례', '1 제1부 봄', '2 제1화 만남', '2 제2화 비']);
   assert.deepEqual(titles(`제1화\n${body(5)}\n제2화\n${body(5)}`), ['1 제1화', '1 제2화']);
 });
+test('부 바로 뒤에 붙은 장은 차례 쪽이 아님', () => assert.deepEqual(titles(`1부\n이야기 1화\n${body(9)}\n이야기 2화\n${body(9)}\n2부\n이야기 1화\n${body(9)}`), ['1 1부', '2 이야기 1화', '2 이야기 2화', '1 2부', '2 이야기 1화']));
 test('숫자만 있는 제목은 차례로 늘고 사이에 글이 있을 때만', () => {
   assert.deepEqual(titles(`1\n${body(9)}\n2\n${body(9)}\n3\n${body(9)}`), ['1 1', '1 2', '1 3']);
   assert.deepEqual(titles(`1. 만남\n${body(9)}\n2. 비\n${body(9)}\n3. 끝\n${body(9)}`), ['1 1. 만남', '1 2. 비', '1 3. 끝']);
@@ -27,7 +28,7 @@ test('숫자만 있는 제목은 차례로 늘고 사이에 글이 있을 때만
 });
 test('나누는 방법을 고르면 그대로', () => {
   const raw = `가\n${body(3)}\n\n\n\n나\n${body(3)}\n\n\n\n이야기 셋\n${body(3)}`;
-  assert.equal(titles(raw, { way: 'gap' }).length, 2);
+  assert.equal(titles(raw, { way: 'gap' }).length, 3);
   assert.deepEqual(titles(raw, { way: 'word', word: '이야기' }), ['2 이야기 셋']);
   assert.deepEqual(titles(raw, { way: 'none' }), []);
   assert.deepEqual(titles(raw, { way: 'word', word: ' ' }), []);
@@ -53,6 +54,15 @@ test('폭에 맞춰 끊긴 줄만 잇고, 원래 짧은 줄은 그대로', () =>
 });
 test('파일 이름에서 책 제목과 지은이', () => {
   for (const [name, title, author] of [['[김하늘] 달빛 산책 1-58 (완).txt', '달빛 산책', '김하늘'], ['달빛 산책 1~120화 완결 @누구.txt', '달빛 산책', ''], ['[텍본] 가을 (1권).txt', '가을', ''], ['회사규정.hwp', '회사규정', ''], ['1984.txt', '1984', '']]) assert.deepEqual(T.nameToBook(name), { title, author }, name);
+});
+
+test('시집처럼 빈 줄로만 떨어진 짧은 제목', () => {
+  const poem = (name) => `${name}\n\n비를 지고\n집을 지고\n느릿느릿`;
+  assert.deepEqual(titles(['달팽이', '빵집 앞', '그림자놀이'].map(poem).join('\n\n\n\n')), ['1 달팽이', '1 빵집 앞', '1 그림자놀이']);
+  assert.deepEqual(titles(Array(4).fill('그는 창밖을 보았다.\n바람이 불었다.').join('\n\n\n\n')), []);
+});
+test('앞머리에 적힌 지은이', () => {
+  for (const [text, want] of [['정유진 지음', '정유진'], ['지은이: 김하늘', '김하늘'], ['저자 J. Smith', 'J. Smith'], ['글 쓰는 법을 배웠다', ''], ['그는 편지를 씀', ''], ['바람이 불었다.', '']]) assert.equal(P.authorIn([{ text: '제목' }, { text }]), want, text);
 });
 
 const cover = { ext: 'jpg', bytes: new Uint8Array([255, 216, 255]) };

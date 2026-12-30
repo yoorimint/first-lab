@@ -68,7 +68,7 @@ export function toBlocks(root, { image = () => null, mark = '', onId = () => {} 
       if (tag === 'HR') out.push(star());
       else if (/^H[1-6]$/.test(tag)) push(inline(stripId(kid)), kid, { level: Number(tag[1]) });
       else if (tag === 'TABLE' || tag === 'UL' || tag === 'OL') { const html = raw(kid); const text = clean(kid.textContent).trim(); if (html && (text || /<img/.test(html))) out.push({ text, gap: 0, html, lump: true }); } else if (tag === 'BLOCKQUOTE') { const inner = toBlocks(kid, { image, mark, onId: (x) => onId(x, out.length) }).map(({ html }) => html).join(''); if (inner) out.push({ text: clean(kid.textContent).trim(), gap: 0, html: `<blockquote>${inner}</blockquote>`, lump: true }); } else if (lumpy(kid) || tag === 'SVG') walk(kid);
-      else push(inline(stripId(kid)), kid);
+      else push(inline(stripId(kid)), kid, kid.className === 'book-title' ? { name: true } : {});
     }
     flush();
   };

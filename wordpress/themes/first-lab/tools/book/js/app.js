@@ -5,7 +5,7 @@ import { safeName } from '../../pdf/js/output.js';
 import { askOptions, askPassword, busy, progress, reason, setupUi, showResult, toast } from '../../pdf/js/ui.js';
 import { drawCover, LOOKS } from './cover.js';
 import { bookFiles, cssOf, LOOK } from './epub.js';
-import { chaptersOf, cutsOf, dropTitle, toText } from './plan.js';
+import { authorIn, chaptersOf, cutsOf, dropTitle, toText } from './plan.js';
 import { ACCEPT, fromText, lighten, readBook } from './read.js';
 import { SAMPLE } from './sample.js';
 import { WAYS } from './text.js';
@@ -58,6 +58,7 @@ function joined(parts, alone) {
   const blocks = [];
   const cuts = [];
   for (const part of parts) {
+    part.author ||= authorIn(part.blocks);
     dropTitle(part.blocks, part);
     const own = cutsOf(part.blocks.map((block) => (block.off ? { ...block, text: '', level: 0, big: 0 } : block)), { way: 'auto' });
     const from = blocks.length;
@@ -70,7 +71,8 @@ function joined(parts, alone) {
 function begun(parts) {
   const [first] = parts;
   const images = new Map(parts.flatMap((part) => [...part.images]));
-  return { ...joined(parts, parts.length === 1), images, title: parts.length > 1 ? sharedName(parts.map(({ title }) => title)) : first.title, author: first.author, look: first.cover ? PHOTO : 0, photo: null, photoBytes: first.cover, shape: { ...LOOK }, info: { colophon: false, publisher: '', isbn: '' }, id: crypto.randomUUID(), raw: parts.length === 1 ? first.raw : undefined };
+  const body = joined(parts, parts.length === 1); // 지은이를 여기서 찾아 채움
+  return { ...body, images, title: parts.length > 1 ? sharedName(parts.map(({ title }) => title)) : first.title, author: first.author, look: first.cover ? PHOTO : 0, photo: null, photoBytes: first.cover, shape: { ...LOOK }, info: { colophon: false, publisher: '', price: '', isbn: '' }, id: crypto.randomUUID(), raw: parts.length === 1 ? first.raw : undefined };
 }
 const sharedName = (names) => { let n = 0; while (names.every((name) => name[n] && name[n] === names[0][n])) n += 1; const text = names[0].slice(0, n).replace(/[\s\-_(\[제]+$/, '').trim(); return text.length > 1 ? text : names[0]; };
 async function begin(parts) {
@@ -82,7 +84,8 @@ async function begin(parts) {
   $('word').value = '';
   $('wordBox').hidden = $('covers').hidden = true;
   $('cover').setAttribute('aria-expanded', 'false');
-  here = 0;
+  chapters = chaptersOf(book.blocks, book.cuts);
+  here = Math.max(0, chapters.findIndex((chapter) => lettersIn(chapter) > 0)); // 제목만 있는 '1부' 대신 글이 있는 첫 장부터
   $('start').hidden = true;
   $('work').hidden = $('bar').hidden = false;
   warn(parts.map(({ note }) => note));
@@ -109,7 +112,7 @@ function refresh() {
   here = Math.max(0, Math.min(here, chapters.length - 1));
   const named = chapters.filter(({ title }) => title).length;
   $('count').textContent = named ? `목차 ${named}개` : '목차가 없어요';
-  $('toc').replaceChildren(...chapters.map((chapter, i) => make('li', { className: ['is-top', 'is-top', 'is-deep', 'is-deeper'][deepest() > 1 ? chapter.level : 0] ?? '' }, make('button', { type: 'button', onclick: () => go(i) }, chapter.title || '(첫 제목 앞의 글)', ' ', make('small', { textContent: sizeOf(chapter) })))));
+  $('toc').replaceChildren(...chapters.map((chapter, i) => make('li', { className: ['is-top', 'is-top', 'is-deep', 'is-deeper'][deepest() > 1 ? chapter.level : 0] ?? '' }, make('button', { type: 'button', onclick: () => go(i) }, chapter.title || (chapters.length > 1 ? '(첫 제목 앞의 글)' : '(책 전체)'), ' ', make('small', { textContent: sizeOf(chapter) })))));
   showPage();
 }
 const deepest = () => Math.max(1, ...chapters.map(({ level }) => level));
@@ -200,7 +203,7 @@ function redo() {
 }
 
 /* ---------- 표지 ---------- */
-const coverOf = (look, width) => drawCover({ title: $('title').value.trim(), author: $('author').value.trim(), look: Math.max(0, look), photo: look === PHOTO ? book.photo : null }, width);
+const coverOf = (look, width) => drawCover({ title: $('title').value.trim(), author: $('author').value.trim(), publisher: book.info.colophon ? book.info.publisher : '', look: Math.max(0, look), photo: look === PHOTO ? book.photo : null }, width);
 let drawing = 0;
 async function showCover() {
   drawing += 1;
@@ -241,11 +244,13 @@ function shape() {
     { name: 'both', type: 'check', label: '양쪽 끝 맞추기', start: now.both },
     { name: 'colophon', type: 'check', label: '맨 뒤에 판권 쪽 넣기 (서점에 낼 책)', start: info.colophon },
     { name: 'publisher', type: 'text', label: '펴낸곳', start: info.publisher, when: (v) => v.colophon },
+    { name: 'price', type: 'text', label: '정가', start: info.price, placeholder: '9,000원', when: (v) => v.colophon },
     { name: 'isbn', type: 'text', label: 'ISBN (있으면)', start: info.isbn, placeholder: '979-11-', when: (v) => v.colophon },
-  ] }, ({ indent, gap, both, colophon, publisher, isbn }) => {
+  ] }, ({ indent, gap, both, colophon, publisher, price, isbn }) => {
     if (colophon && isbn.trim() && !goodIsbn(isbn)) { toast('ISBN 숫자가 맞지 않아요. 13자리를 다시 확인하세요'); }
-    Object.assign(book, { shape: { indent, gap, both }, info: { colophon, publisher: publisher.trim(), isbn: goodIsbn(isbn) ? isbn.trim() : '' } });
+    Object.assign(book, { shape: { indent, gap, both }, info: { colophon, publisher: publisher.trim(), price: price.trim().replace(/^[\d,]+$/, '$&원'), isbn: goodIsbn(isbn) ? isbn.trim() : '' } });
     showPage();
+    showCover();
   });
 }
 /** 978·979 로 시작하는 13자리와 마지막 확인 숫자 */
@@ -257,9 +262,10 @@ const EPUB = 'application/epub+zip';
 async function epubOf(one, { title, author }) {
   const { zipSync, strToU8 } = await zipLib();
   const list = chaptersOf(one.blocks, one.cuts);
+  const info = one.info.colophon ? one.info : { colophon: false, publisher: '', price: '', isbn: '' };
   const used = new Set(list.flatMap(({ blocks }) => blocks.flatMap((i) => [...one.blocks[i].html.matchAll(/src="images\/([^"]+)"/g)].map((m) => m[1]))));
-  const cover = one.look === NO_COVER ? null : { ext: 'jpg', bytes: new Uint8Array(await (await canvasBlob(await drawCover({ title, author, look: Math.max(0, one.look), photo: one.look === PHOTO ? one.photo : null }), 'image/jpeg', 0.9)).arrayBuffer()) };
-  const files = bookFiles({ title, author, ...one.info, publisher: one.info.colophon ? one.info.publisher : '', isbn: one.info.colophon ? one.info.isbn : '', id: one.id, date: new Date(), look: one.shape, cover, chapters: list.map((chapter) => ({ ...chapter, html: chapter.blocks.map((i) => one.blocks[i].html).filter(Boolean) })), images: new Map([...one.images].filter(([name]) => used.has(name))) });
+  const cover = one.look === NO_COVER ? null : { ext: 'jpg', bytes: new Uint8Array(await (await canvasBlob(await drawCover({ title, author, publisher: info.publisher, look: Math.max(0, one.look), photo: one.look === PHOTO ? one.photo : null }), 'image/jpeg', 0.9)).arrayBuffer()) };
+  const files = bookFiles({ title, author, ...info, id: one.id, date: new Date(), look: one.shape, cover, chapters: list.map((chapter) => ({ ...chapter, html: chapter.blocks.map((i) => one.blocks[i].html).filter(Boolean) })), images: new Map([...one.images].filter(([name]) => used.has(name))) });
   await tick();
   const bytes = zipSync(Object.fromEntries(files.map(([path, body], i) => [path, [typeof body === 'string' ? strToU8(body) : body, { level: i && !/\.(jpg|png|gif)$/.test(path) ? 6 : 0 }]])));
   return { blob: new Blob([bytes], { type: EPUB }), count: list.filter(({ title: t }) => t).length };
@@ -270,11 +276,11 @@ function save() {
   const author = $('author').value.trim();
   if (!title) { toast('책 제목을 적어 주세요'); $('title').focus(); return; }
   if (!chapters.length) { toast('남은 글이 없어요'); return; }
-  askOptions({ name: '어떤 파일로 저장할까요?', button: '저장하기', fields: [{ name: 'kind', type: 'radio', label: '파일 종류', start: 'epub', options: [['epub', '전자책 (EPUB): 리디, 교보, 크레마, 킨들, 아이폰 도서'], ['txt', '글 파일 (TXT): 장마다 빈 줄로 나눔']] }] }, async ({ kind }) => {
+  askOptions({ name: '어떤 파일로 저장할까요?', button: '저장하기', fields: [{ name: 'kind', type: 'radio', label: '파일 종류', start: 'epub', options: [['epub', '전자책 (EPUB): 전자책 앱과 단말기에서 읽는 책'], ['txt', '글 파일 (TXT): 장마다 빈 줄로 나눔']] }] }, async ({ kind }) => {
     const file = await busy('책을 묶는 중', async () => {
       if (kind === 'txt') return { name: nameOf(title, author, 'txt'), blob: new Blob(['\ufeff', toText(chapters.map(({ title: t, blocks }) => ({ title: t, lines: blocks.map((i) => book.blocks[i].text).filter(Boolean) })))], { type: 'text/plain' }) };
       const { blob, count } = await epubOf(book, { title, author });
-      return { name: nameOf(title, author, 'epub'), blob, note: `목차 ${count}개, ${sizeText(blob.size)}` };
+      return { name: nameOf(title, author, 'epub'), blob, note: `목차 ${count}개, ${sizeText(blob.size)}. 전자책 앱에서 '내 파일'로 넣으면 열려요` };
     });
     if (file) showResult([file], { save: true });
   });
@@ -307,7 +313,7 @@ async function each(list) {
 }
 
 /* ---------- 단추 ---------- */
-const choose = (more = false) => { adding = more; $('file').value = ''; $('file').click(); };
+const choose = (more = false) => { adding = more; $('file').click(); };
 const pasted = (text, name = '붙여 넣은 글') => begin([{ title: name, author: '', cover: null, blocks: fromText(text), images: new Map(), note: '' }]);
 function leave() {
   book = null;
@@ -321,7 +327,7 @@ $('file').accept = ACCEPT;
 $('way').append(...Object.entries(WAYS).map(([value, textContent]) => make('option', { value, textContent })));
 $('open').addEventListener('click', () => choose());
 $('more').addEventListener('click', () => choose(true));
-$('file').addEventListener('change', () => take($('file').files));
+$('file').addEventListener('change', () => { const files = [...$('file').files]; $('file').value = ''; take(files); }); // 같은 파일을 또 고를 수 있게 비움
 $('sample').addEventListener('click', () => pasted(SAMPLE.text, SAMPLE.name.replace(/\.txt$/, '')));
 $('paste').addEventListener('click', () => askOptions({ name: '글 붙여 넣기', button: '책으로 만들기', fields: [{ name: 'title', type: 'text', label: '책 제목', start: '', need: '책 제목을 적어 주세요' }, { name: 'text', type: 'area', label: '글', start: '', need: '글을 붙여 넣어 주세요' }] }, ({ title, text }) => pasted(text, title.trim())));
 $('other').addEventListener('click', () => askOptions({ name: '처음으로 돌아갈까요?', hint: '지금 고치던 책은 없어져요.', button: '처음으로' }, leave));

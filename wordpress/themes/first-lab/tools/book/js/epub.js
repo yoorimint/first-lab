@@ -5,7 +5,7 @@ import { linkUp } from './plan.js';
 const PART = 180000; // 한 파일의 글자 수. 옛 전자책 기기는 큰 파일에서 느려지거나 멈춤
 export const LOOK = { indent: true, gap: false, both: true };
 /** 책의 모양. 글꼴과 크기는 읽는 기기에서 고르게 두고, 문단 모양만 정함 */
-export const cssOf = ({ indent, gap, both } = LOOK) => `body{margin:0 4%;line-height:1.75;word-break:break-all;overflow-wrap:break-word}
+export const cssOf = ({ indent, gap, both } = LOOK) => `body{margin:0 4%;line-height:1.75;word-break:normal;overflow-wrap:break-word}
 p{margin:${gap ? '0 0 0.9em' : '0'};text-indent:${indent ? '1em' : '0'};text-align:${both ? 'justify' : 'left'}}
 h1,h2,h3{margin:2.2em 0 1.6em;font-size:1.35em;line-height:1.4;text-align:left;text-indent:0;word-break:keep-all;page-break-after:avoid;break-after:avoid}
 h1{margin-top:4em;font-size:1.6em}
@@ -59,11 +59,11 @@ const depthOf = (nodes) => (nodes.length ? 1 + Math.max(...nodes.map(({ kids }) 
 const TYPES = { jpg: 'image/jpeg', png: 'image/png', gif: 'image/gif', svg: 'image/svg+xml', webp: 'image/webp' };
 
 /**
- * book: { title, author, publisher, isbn, lang, id, date(Date), look, colophon,
+ * book: { title, author, publisher, price, isbn, lang, id, date(Date), look, colophon,
  *   cover: { ext, bytes } | null, chapters: [{ title, level, html: [블록, …] }], images: Map(이름 → 점) }
  * → [[경로, 글 또는 점], …]. 첫 파일(mimetype)은 줄이지 않고 담아야 함
  */
-export function bookFiles({ title, author = '', publisher = '', isbn = '', lang = 'ko', id, date, look, colophon, cover, chapters, images = new Map() }) {
+export function bookFiles({ title, author = '', publisher = '', isbn = '', price = '', lang = 'ko', id, date, look, colophon, cover, chapters, images = new Map() }) {
   const files = [];
   const spine = []; // { id, href, linear }
   const items = []; // manifest
@@ -88,7 +88,7 @@ export function bookFiles({ title, author = '', publisher = '', isbn = '', lang 
   if (!toc.length) toc.push({ title, level: 1, href: `${items.find(({ href }) => /^c\d/.test(href))?.href ?? 'cover.xhtml'}` });
   if (colophon) {
     const day = `${date.getFullYear()}년 ${date.getMonth() + 1}월 ${date.getDate()}일`;
-    const rows = [author && `지은이 ${author}`, publisher && `펴낸곳 ${publisher}`, `펴낸날 ${day}`, isbn && `ISBN ${isbn}`].filter(Boolean);
+    const rows = [author && `지은이 ${author}`, publisher && `펴낸곳 ${publisher}`, `펴낸날 ${day}`, price && `정가 ${price}`, isbn && `ISBN ${isbn}`].filter(Boolean);
     put('colophon.xhtml', page('판권', `<section epub:type="colophon" class="colophon">\n<p class="name">${esc(title)}</p>\n${rows.map((row) => `<p>${esc(row)}</p>`).join('\n')}\n</section>`, lang), XHTML, { name: 'colophon', read: true });
     toc.push({ title: '판권', level: 1, href: 'colophon.xhtml' });
   }

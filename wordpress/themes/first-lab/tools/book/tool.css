@@ -42,5 +42,7 @@
   .pt .bk-turn button{flex:1 1 40%;padding:6px 8px}
   .bk-page{height:58vh;margin:0 10px 10px}
   .bk-spot{left:10px;right:10px;bottom:10px}
-  .bk .pt-bar button{padding-inline:11px}
+  .bk .pt-bar div{display:grid;grid-template-columns:repeat(3,1fr);width:100%}
+  .bk .pt-bar button{padding-inline:6px}
+  .bk .pt-bar .pt-main{grid-column:1/-1}
 }

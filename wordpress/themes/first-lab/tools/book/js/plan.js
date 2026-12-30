@@ -19,10 +19,18 @@ export function chaptersOf(blocks, cuts) {
   cuts.forEach((cut, i) => add(cut, cut.at + (cut.own ? 1 : 0), cuts[i + 1]?.at ?? blocks.length));
   return out;
 }
+/** 책 앞머리에 '홍길동 지음'·'지은이: 홍길동'으로 적힌 이름 */
+export function authorIn(blocks) {
+  for (const { text } of blocks.slice(0, 5)) {
+    const found = /^([가-힣]{2,5}|[A-Za-z][A-Za-z. ]{1,24}?)\s*(?:지음|씀|저)$/.exec(text.trim()) ?? /^(?:(?:지은이|글쓴이|작가|저자)\s*[:：|]?\s+|글\s*[:：|]\s*)([가-힣A-Za-z][가-힣A-Za-z. ]{1,19})$/.exec(text.trim());
+    if (found) return found[1].trim();
+  }
+  return '';
+}
 /** 책 앞머리에 제목·지은이만 적힌 줄은 표지와 겹치니 뺌 */
 export function dropTitle(blocks, { title, author }) {
   const bare = (text) => text.replace(/[\s<>《》「」『』[\]()]/g, '');
-  const known = new Set([title, author, `${title}${author}`, `지은이${author}`, `지은이:${author}`, `글${author}`].filter(Boolean).map(bare));
+  const known = new Set([title, author, `${title}${author}`, `지은이${author}`, `지은이:${author}`, `글쓴이${author}`, `저자${author}`, `작가${author}`, `${author}지음`, `${author}씀`, `${author}저`, `글${author}`].filter(Boolean).map(bare));
   for (const block of blocks.slice(0, 4)) { if (!block.text || !known.has(bare(block.text))) break; block.off = true; }
 }
 
