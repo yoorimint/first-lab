@@ -3,7 +3,7 @@ import { openFile } from '../../excel/js/libs.js';
 import { toTable } from '../../excel/js/table.js';
 import { textOf } from '../../excel/js/cells.js';
 import { dayOf } from '../../pdf/js/shelf.js';
-import { safeName } from '../../pdf/js/output.js';
+import { safeName, saveFile, savedPlace } from '../../pdf/js/output.js';
 import { askOptions, askPassword, busy, progress, reason, setupUi, showResult, toast } from '../../pdf/js/ui.js';
 import { choose, columnsOf, flip, guessPick, needsPick, raceGrid, readHtml, readText, settle, suit, timeLike, toData } from './data.js';
 import { hitAt, measure, paint, toSvg } from './draw.js';
@@ -68,15 +68,16 @@ const drawSoon = () => { waiting ||= requestAnimationFrame(() => { waiting = 0; 
 
 function stopPlay() { cancelAnimationFrame(playing); playing = 0; $('play').textContent = '움직여 보기'; }
 function play() {
-  if (playing) { stopPlay(); draw(); return; }
+  if (playing) { stopPlay(); draw(); $('tell').textContent = tip(); return; }
   const start = performance.now();
   const chart = ready();
   const long = secondsOf(chart, data) * 1000;
   $('play').textContent = '멈추기';
+  $('tell').textContent = '';
   const step = (time) => {
     const x = Math.min(1, Math.max(0, (time - start) / long));
     draw(chart.kind === 'race' ? x : Math.min(1, x / 0.55));
-    if (x >= 1) { stopPlay(); return; }
+    if (x >= 1) { stopPlay(); $('tell').textContent = tip(); return; }
     playing = requestAnimationFrame(step);
   };
   playing = requestAnimationFrame(step);
@@ -92,6 +93,7 @@ function refresh({ sheet = false } = {}) {
   for (const b of $('kinds').children) b.setAttribute('aria-pressed', b.dataset.kind === c.kind);
   for (const b of $('hues').children) b.setAttribute('aria-pressed', Number(b.dataset.hue) === c.hue);
   for (const id of ['title', 'unit', 'source']) if ($(id) !== document.activeElement || sheet) $(id).value = c[id];
+  options('tone', Object.entries(data.series.length > 1 || c.kind === 'pie' || c.kind === 'race' ? TONES : { many: '고른 색', gray: '흑백' }), c.tone);
   $('unit').placeholder = data.unit || '예: 만 원';
   for (const id of ['shape', 'big', 'tone', 'paper', 'values', 'sort', 'seconds', 'top']) $(id).value = String(c[id]);
   for (const id of ['fill', 'zero', 'solid']) $(id).checked = c[id];
@@ -99,6 +101,8 @@ function refresh({ sheet = false } = {}) {
   $('colBox').hidden = !(c.kind === 'pie' && many);
   if (!$('colBox').hidden) options('col', data.series.map((s, i) => [i, s.name]), Math.min(c.col, data.series.length - 1));
   $('raceBox').hidden = c.kind !== 'race';
+  const home = $(c.kind === 'race' ? 'raceShape' : 'lookShape'); // 영상은 가로·세로부터 정하므로 위로 올려 둠
+  if ($('shapeBox').parentElement !== home) home.append($('shapeBox'));
   $('lineBox').hidden = c.kind !== 'line';
   $('solidBox').hidden = c.kind !== 'pie';
   $('sortBox').hidden = ['line', 'race'].includes(c.kind) || (c.kind !== 'pie' && timeLike(data.labels));
@@ -108,11 +112,12 @@ function refresh({ sheet = false } = {}) {
   $('save').classList.toggle('pt-main', !now.example); // 지금 할 일 하나만 빨갛게
   markWrong();
   draw();
+  $('view').parentElement.classList.toggle('is-empty', Boolean(frame.empty));
   sayNotes();
   $('tell').textContent = tip();
   store();
 }
-const tip = () => (now.chart.focus ? '강조한 것을 다시 누르면 원래대로 돌아가요.' : now.chart.kind === 'race' ? "'움직여 보기'를 누르면 영상이 어떻게 나올지 보여요." : data.series.length ? '막대나 선을 누르면 그것만 색을 남겨 강조해요.' : '').replace('막대나 선', { pie: '조각', line: '선' }[now.chart.kind] ?? '막대');
+const tip = () => (playing ? '' : now.chart.focus ? '강조한 것을 다시 누르면 원래대로 돌아가요.' : now.chart.kind === 'race' ? "'움직여 보기'를 누르면 영상이 어떻게 나올지 보여요." : data.series.length ? '막대나 선을 누르면 그것만 색을 남겨 강조해요.' : '').replace('막대나 선', { pie: '조각', line: '선' }[now.chart.kind] ?? '막대');
 function sayNotes() {
   const notes = [...frame.notes];
   if (now.chart.kind === 'race' && data.labels.length < 3 && data.series.length) notes.push('순위 경주는 때가 셋은 넘어야 재미있어요. 줄마다 연도나 달을 적어 주세요.');
@@ -132,8 +137,9 @@ function markWrong() {
 
 // ── 표
 const widthOf = () => Math.max(2, ...now.grid.map((r) => r.length));
+const HINTS = [['', '이름'], ['예: 1월', '숫자']]; // 빈 칸에 흐리게: [첫 줄, 나머지 줄][첫 칸, 나머지 칸]
 function cellBox(r, c) {
-  const el = make('input', { type: 'text', value: now.grid[r]?.[c] ?? '', autocomplete: 'off', placeholder: r || !c ? '' : '이름' });
+  const el = make('input', { type: 'text', value: now.grid[r]?.[c] ?? '', autocomplete: 'off', placeholder: HINTS[Math.min(r, 1)][Math.min(c, 1)] });
   Object.assign(el.dataset, { r, c });
   el.setAttribute('aria-label', !r ? (c ? `${c}번째 칸 이름` : '표 왼쪽 위 칸') : c ? `${now.grid[r]?.[0] || `${r}번째 줄`}, ${now.grid[0]?.[c] || `${c}번째 칸`}` : `${r}번째 줄 이름`);
   if (c && r) el.inputMode = 'text';
@@ -180,6 +186,9 @@ $('sheet').addEventListener('keydown', (e) => {
   next?.focus();
   next?.select();
 });
+// 휴대폰에서 적는 동안에는 자판 때문에 자리가 좁아 그래프를 작게
+let typing;
+for (const [event, on] of [['focusin', true], ['focusout', false]]) $('sheet').addEventListener(event, () => { clearTimeout(typing); typing = setTimeout(() => $('view').parentElement.classList.toggle('is-typing', on), on ? 0 : 300); }); // 바로 키우면 누르던 단추가 밀려남
 $('sheet').addEventListener('focusin', ({ target }) => { if (target.matches('input') && target.matches(':focus-visible')) target.select?.(); });
 
 // ── 표 들이기
@@ -191,6 +200,12 @@ function take(cells, { name = '' } = {}) {
   if (needsPick(got.grid)) openPick(got.grid, meta); else put(got.grid, meta);
   return true;
 }
+/** 제목이 없으면 머리글로: '지점' 과 '12월 매출' → '지점별 12월 매출' */
+function titleOf(grid) {
+  const [corner = '', ...names] = grid[0].map((c) => String(c ?? '').trim());
+  if (names.length !== 1 || names[0].length < 2 || /^(값|합계|금액|숫자|개수|수량)$/.test(names[0])) return '';
+  return /^[가-힣]{1,5}$/.test(corner) && !/별$|^(항목|구분|이름|내용)$/.test(corner) ? `${corner}별 ${names[0]}` : names[0];
+}
 function put(grid, { title = '', unit = '', dropped = 0, raw = null, merged = 0 } = {}) {
   const from = now?.chart;
   if (now) remember();
@@ -200,7 +215,7 @@ function put(grid, { title = '', unit = '', dropped = 0, raw = null, merged = 0 
   let table = fits.turned ? flip(grid) : grid;
   if (picked === 'race') table = raceGrid(grid);
   const sort = picked === 'side' && !timeLike(table.slice(1).map((r) => r[0])) ? 'big' : wasExample ? '' : from.sort;
-  now = { id: now && !wasExample ? now.id : String(Date.now()), chart: { ...FRESH, ...(from ?? {}), kind: picked, title: title || (wasExample ? '' : from.title), unit: unit || (wasExample ? '' : from.unit), source: wasExample ? '' : from.source, sort, focus: null, col: 0 }, grid: table, example: false, raw };
+  now = { id: now && !wasExample ? now.id : String(Date.now()), chart: { ...FRESH, ...(from ?? {}), kind: picked, title: title || (wasExample ? titleOf(table) : from.title), unit: unit || (wasExample ? '' : from.unit), source: wasExample ? '' : from.source, sort, focus: null, col: 0 }, grid: table, example: false, raw };
   openWork();
   const says = [];
   if (dropped) says.push(`합계 ${dropped > 1 ? `${dropped}개는` : '줄은'} 빼고 그렸어요`);
@@ -309,7 +324,7 @@ $('blank').addEventListener('click', () => {
   refresh({ sheet: true });
   boxAt(race ? 0 : 1, race ? 1 : 0)?.focus();
 });
-$('wipe').addEventListener('click', () => { remember(); mineNow(); Object.assign(now, { grid: [['', '값'], ['', ''], ['', '']], raw: null }); now.chart.focus = null; refresh({ sheet: true }); toast('표를 비웠어요', true); });
+$('wipe').addEventListener('click', () => { remember(); mineNow(); Object.assign(now, { grid: [['', '값'], ['', ''], ['', '']], raw: null }); Object.assign(now.chart, { title: '', unit: '', source: '', focus: null }); refresh({ sheet: true }); toast('표를 비웠어요', true); });
 $('addCol').addEventListener('click', () => { remember(); const c = widthOf(); now.grid.forEach((_, r) => setCell(r, c, '')); refresh({ sheet: true }); $('sheet').scrollLeft = 1e6; boxAt(0, c)?.focus({ preventScroll: true }); });
 $('turn').addEventListener('click', () => {
   const g = now.grid.filter((r) => r.some((c) => String(c ?? '').trim()));
@@ -402,7 +417,11 @@ function openHow() {
 async function saveAs(way) {
   stopPlay();
   const file = await busy(`${way.name} 만드는 중`, way.run, way.long ? { stop: () => { halted = true; } } : {});
-  if (file) showResult([file]);
+  if (!file) return;
+  // 마우스를 쓰는 컴퓨터는 방금 고른 것을 바로 받음. 휴대폰은 사진첩·카톡으로 보낼 수 있어 다 된 창을 띄움
+  if (way.long || !matchMedia('(hover: hover) and (pointer: fine)').matches) { showResult([file]); return; }
+  saveFile(file);
+  toast(`${file.name} 저장했어요. ${savedPlace()}`, false, 6000);
 }
 $('save').addEventListener('click', openHow);
 $('howNo').addEventListener('click', () => $('how').close());

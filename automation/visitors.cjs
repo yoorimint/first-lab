@@ -1,6 +1,6 @@
 // 방문자 시험용 브라우저: 여러 명이 각자 화면을 갖고, 사진만 보며 누른다 (코드·요소 이름은 못 씀)
 // 켜기:  node automation/visitors.cjs serve <사진 둘 폴더> &
-// 쓰기:  node automation/visitors.cjs <이름> open <주소> [phone|small|pc]   ·   tap x y   ·   type 글   ·   paste 글파일   ·   key Enter
+// 쓰기:  node automation/visitors.cjs <이름> open <주소> [phone|small|pc]   ·   tap x y   ·   type 글   ·   key Enter
 //        folder 폴더 (폴더 고르는 창이 떴을 때. 그 폴더의 복사본으로 하니 진짜 파일은 그대로)   ·   inside (고른 폴더 안이 지금 어떤지)
 //        twice x y (두 번 누르기)   ·   paste 글파일 (여러 줄 붙여 넣기)   ·   swipe x1 y1 x2 y2 (길게 누르지 않고 바로 긋기)
 //        share tab|window|screen|cancel (화면 고르는 창이 떴을 때. 지어낸 화면이 나옴)
@@ -88,8 +88,6 @@ if (who !== 'serve') {
     paste: (me, file) => me.page.keyboard.insertText(require('node:fs').readFileSync(file, 'utf8')),
     write: async (me, pace, ...words) => { const cdp = await me.context.newCDPSession(me.page); for (const [i, line] of words.join(' ').split('/').entries()) { if (i) await me.page.keyboard.press('Enter'); await typeKorean(cdp, line, () => me.page.waitForTimeout(Math.max(20, 60000 / pace))); } },
     type: (me, ...words) => me.page.keyboard.type(words.join(' ')),
-    /** 다른 프로그램에서 복사해 온 글을 붙여 넣기: 파일에 든 글을 클립보드에 넣고 Ctrl+V (휴대폰은 길게 눌러 붙여 넣기와 같은 일) */
-    paste: async (me, ...file) => { const text = fs.readFileSync(file.join(' '), 'utf8'); await me.context.grantPermissions(['clipboard-read', 'clipboard-write']); await me.page.evaluate((t) => navigator.clipboard.writeText(t), text); await me.page.keyboard.press('Control+V'); },
     key: (me, key) => (key === 'F5' ? me.page.reload() : me.page.keyboard.press(key)), // 화면 없는 브라우저는 F5 로 새로고침이 안 됨
     scroll: (me, by) => me.page.mouse.wheel(0, +by),
     files: async (me, ...files) => { if (!me.chooser) throw new Error('파일 고르는 창이 안 떠 있어요'); await me.chooser.setFiles(files); me.chooser = null; },

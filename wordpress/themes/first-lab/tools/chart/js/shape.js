@@ -49,7 +49,8 @@ export function scaleOf(values, zero = true) {
   if (low === high) { if (low === 0) high = 1; else { const pad = Math.abs(low) * 0.1; low -= pad; high += pad; } }
   const raw = (high - low) / 5;
   const power = 10 ** Math.floor(Math.log10(raw));
-  const step = [1, 2, 2.5, 5, 10].map((n) => n * power).find((n) => n >= raw * 0.999);
+  const whole = list.every(Number.isInteger); // 사람 수처럼 정수뿐이면 눈금에 2.5 가 나오지 않게
+  const step = Math.max(whole ? 1 : 0, [1, 2, 2.5, 5, 10].map((n) => n * power).find((n) => n >= raw * 0.999 && !(whole && n > 1 && n % 1)));
   const from = Math.floor(low / step + 1e-9) * step;
   return { low: from, high: Math.ceil(high / step - 1e-9) * step, step };
 }
@@ -109,7 +110,8 @@ function outside(chart, { W, H, k, theme }, measure, names) {
   let beside = false; // 단위를 제목과 같은 줄에
   if (chart.title?.trim()) {
     const size = 38 * k;
-    const rows = wrap(chart.title, W - m * 2, size, measure, true).slice(0, 3);
+    let rows = wrap(chart.title, W - m * 2, size, measure, true).slice(0, 3);
+    for (let width = (W - m * 2) * 0.95; rows.length > 1 && width > W * 0.4; width *= 0.95) { const next = wrap(chart.title, width, size, measure, true); if (next.length > rows.length) break; rows = next; } // 마지막 줄에 낱말 하나만 남지 않게 고르게
     ops.push(...lines(rows, m, top + size * 0.86, size, theme.ink, { bold: true }));
     beside = Boolean(unit) && measure(rows.at(-1), size, true) + measure(unit, small) + 40 * k < W - m * 2;
     if (beside) ops.push({ op: 'text', text: unit, x: W - m, y: top + (rows.length - 1) * size * 1.25 + size * 0.86, size: small, color: theme.soft, align: 'right' });
@@ -464,13 +466,15 @@ export function raceOf(data) {
 const BLEND = 8; // 자리를 옮길 때 앞뒤로 살피는 장수
 /** t: 0 부터 1. 마지막 6% 는 멈춰서 결과를 보여 줌 */
 function racing(chart, data, box, area, t) {
-  const { k, theme, measure } = box;
+  const { k, theme, measure, notes } = box;
   const { filled, steps } = (data.race ??= raceOf(data));
   const top = Math.min(chart.top ?? 10, MOST.race, filled.length);
-  const now = clamp(t / 0.94, 0, 1) * (steps - 1);
+  const now = clamp(t / 0.9, 0, 1) * (steps - 1);
   const value = (c, when) => { const i = Math.min(Math.max(0, steps - 2), Math.floor(when)); const [a, b] = [filled[c][i], filled[c][Math.min(steps - 1, i + 1)]]; const f = when - i; return full(a) ? (full(b) ? a + (b - a) * f : a) : full(b) && f > 0.5 ? b : null; };
   const order = (when) => { const now = filled.map((_, c) => [c, value(c, when)]).filter(([, v]) => v !== null).sort((a, b) => b[1] - a[1] || a[0] - b[0]); const at = []; now.forEach(([c], r) => { at[c] = r; }); return at; };
   const around = Array.from({ length: BLEND * 2 + 1 }, (_, n) => order(clamp(now + ((n - BLEND) / BLEND) * 0.22, 0, steps - 1)));
+  const orders = new Set(Array.from({ length: steps }, (_, i) => order(i).join()));
+  if (orders.size === 1 && steps > 2 && filled.length > 1) notes.push('처음부터 끝까지 순위가 그대로인 표예요. 앞지르는 장면은 나오지 않아요.');
   const place = (c) => sum(around.map((at) => Math.min(at[c] ?? top + 1, top + 1))) / around.length;
   const digits = digitsOf(data.series.flatMap((s) => s.values));
   const bars = filled.map((_, c) => ({ c, v: value(c, now), r: place(c) })).filter((b) => b.v !== null && b.r < top).sort((a, b) => b.r - a.r);
@@ -483,16 +487,19 @@ function racing(chart, data, box, area, t) {
   const tails = Math.max(...data.series.flatMap((s) => s.values.filter(full).map((v) => measure(show(v, digits), size, true)))) + 14 * k;
   const room = area.w - wide - tails;
   const ops = [];
-  const label = cut(data.labels[Math.round(now)] ?? '', area.w * 0.6, clock, measure, true);
+  const label = cut(data.labels[Math.floor(now + 1e-9)] ?? '', area.w * 0.6, clock, measure, true);
   for (const { c, v, r } of bars) {
     const y = area.y + slot * (r + 0.14);
     const h = slot * 0.72;
-    const alpha = clamp(top - r, 0, 1);
+    const alpha = clamp(1 - (r - top + 1) * 2.5, 0, 1); // 순위 밖으로 나가는 막대는 연도 글씨에 닿기 전에 사라짐
     const s = data.series[c];
     const w = Math.max(2 * k, (Math.max(0, v) / most) * room);
     const fill = strong(chart, undefined, s.at) ? theme.colors[c % theme.colors.length] : theme.calm;
     const ry = Math.min(5 * k, w);
-    ops.push({ op: 'text', text: cut(s.name, wide - 14 * k, size, measure, true), x: area.x + wide - 14 * k, y: y + h / 2 + size * 0.36, size, bold: true, color: theme.ink, align: 'right', alpha }, { op: 'rect', x: area.x + wide, y, w, h, fill, r: [0, ry, ry, 0], alpha, hit: { col: s.at } }, { op: 'text', text: show(v, digits), x: area.x + wide + w + 10 * k, y: y + h / 2 + size * 0.36, size, bold: true, color: theme.ink, align: 'left', alpha });
+    const word = show(v, digits);
+    const under = (x, w) => ({ op: 'rect', x, y, w, h, fill: theme.bg, alpha }); // 앞지르는 동안 밀려나는 쪽의 글이 비쳐 겹쳐 보이지 않게
+    ops.push(under(area.x, wide), under(area.x + wide + w, measure(word, size, true) + 14 * k));
+    ops.push({ op: 'text', text: cut(s.name, wide - 14 * k, size, measure, true), x: area.x + wide - 14 * k, y: y + h / 2 + size * 0.36, size, bold: true, color: theme.ink, align: 'right', alpha }, { op: 'rect', x: area.x + wide, y, w, h, fill, r: [0, ry, ry, 0], alpha, hit: { col: s.at } }, { op: 'text', text: word, x: area.x + wide + w + 10 * k, y: y + h / 2 + size * 0.36, size, bold: true, color: theme.ink, align: 'left', alpha });
   }
   const end = area.x + area.w - Math.max(...data.labels.map((l) => Math.min(area.w * 0.6, measure(l, clock, true)))) - 36 * k;
   const done = area.x + (end - area.x) * (steps > 1 ? now / (steps - 1) : 1);

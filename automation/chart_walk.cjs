@@ -20,6 +20,7 @@ async function open(browser, options = { viewport: { width: 1366, height: 860 } 
   const context = await browser.newContext({ ...rest, acceptDownloads: true, locale: 'ko-KR' });
   await context.grantPermissions(['clipboard-read', 'clipboard-write'], { origin: new URL(url).origin }).catch(() => {});
   const page = await context.newPage();
+  page.touch = Boolean(rest.hasTouch);
   page.on('pageerror', (e) => check('화면 오류', false, e.message));
   await page.goto(url);
   await page.waitForSelector('.pt.is-ready');
@@ -34,12 +35,13 @@ const grid = (page) => page.evaluate(() => [...document.querySelectorAll('#sheet
 const kindNow = (page) => page.evaluate(() => document.querySelector('#kinds [aria-pressed=true]')?.dataset.kind);
 const look = (page) => page.evaluate(() => { const c = document.querySelector('#view'); return `${c.width}x${c.height}:${c.getContext('2d').getImageData(0, 0, c.width, c.height).data.reduce((a, v, i) => (a * 31 + v * (i % 7 + 1)) >>> 0, 7)}`; });
 const settled = (page) => page.waitForTimeout(450);
+const LONG = ['움직이는 영상', '움짤']; // 다 된 뒤 창을 띄우는 것. 나머지는 컴퓨터면 바로 저장
 async function save(page, name) {
   await page.click('#save');
-  const got = await download(page, async () => { await page.click(`#howList button:has(b:text-is("${name}"))`); await quiet(page); await page.waitForSelector('#done[open]'); await page.click('#doneSave'); }, 240000);
+  const got = await download(page, async () => { await page.click(`#howList button:has(b:text-is("${name}"))`); await quiet(page); if (LONG.includes(name) || page.touch) { await page.waitForSelector('#done[open]'); await page.click('#doneSave'); } }, 240000);
   const file = at(got.suggestedFilename().normalize('NFC'));
   await got.saveAs(file);
-  await page.click('#doneClose');
+  if (await page.isVisible('#done')) await page.click('#doneClose'); else check(`${name} 바로 저장하고 알려 줌`, /저장했어요/.test(await page.textContent('#toast')));
   return file;
 }
 
@@ -291,7 +293,7 @@ async function edits(browser) {
     check(`${kind} 그림 복사`, (await page.evaluate(async () => (await navigator.clipboard.read())[0].types.join())) === 'image/png', await page.textContent('#toast'));
     await page.click('#wipe'); await settled(page);
     await page.click('#save'); check(`${kind} 빈 표는 저장 안 함`, !(await page.isVisible('#how')) && (await page.isVisible('#toast')));
-    await page.click('#undo'); await settled(page); check(`${kind} 비운 표 되돌리기`, nums(await grid(page)) === nums(g2));
+    await page.click('#undo'); await settled(page); check(`${kind} 비운 표 되돌리기`, nums(await grid(page)) === nums(g2) && (await page.inputValue('#title')) !== '');
     await page.click('#home');
   }
   await page.waitForTimeout(600); await page.reload(); await page.waitForSelector('.pt.is-ready');
@@ -313,7 +315,14 @@ async function phone(browser) {
   for (const device of ['iPhone 13', 'Galaxy S9+', 'iPhone SE']) {
     const page = await open(browser, devices[device]);
     for (const kind of KINDS) {
-      await start(page, kind); await openLooks(page); await page.waitForTimeout(100);
+      await start(page, kind);
+      if (device === 'iPhone 13') { const file = await save(page, kind === 'race' ? '마지막 장면 그림' : '그림'); check(`${device} ${kind} 저장`, fs.statSync(file).size > 2e4); }
+      // 표에 적는 동안 표가 위에 붙은 그래프를 덮지 않고, 적는 칸이 보임
+      await page.click('#sheet input[data-r="2"][data-c="1"]'); await page.waitForTimeout(350);
+      const over = await page.evaluate(() => { const v = document.querySelector('.gr-view').getBoundingClientRect(); const cell = document.activeElement.getBoundingClientRect(); return { cover: [0.1, 0.5, 0.9].flatMap((x) => [0.2, 0.6, 0.95].map((y) => document.elementFromPoint(v.left + v.width * x, v.top + v.height * y))).some((e) => e?.closest('#sheet')), seen: cell.top >= v.bottom - 2 && cell.bottom < innerHeight, view: v.height / innerHeight }; });
+      check(`${device} ${kind} 적는 동안`, !over.cover && over.seen && over.view < 0.4, JSON.stringify(over));
+      await page.evaluate(() => document.activeElement.blur()); await page.waitForTimeout(400);
+      await openLooks(page); await page.waitForTimeout(100);
       const r = await page.evaluate(() => ({ over: document.documentElement.scrollWidth - innerWidth, small: [...document.querySelectorAll('.pt button, .pt select, .pt input:not([type=checkbox]):not([type=file])')].filter((e) => e.offsetParent && e.getBoundingClientRect().height < 40).map((e) => e.id || e.textContent), red: [...document.querySelectorAll('.pt .pt-main')].filter((e) => e.offsetParent && !e.closest('dialog')).length, tall: document.querySelector('.gr-view').getBoundingClientRect().height / innerHeight, bar: document.querySelector('#bar').getBoundingClientRect().height }));
       check(`${device} ${kind}`, r.over <= 0 && !r.small.length && r.red === 1 && r.tall < 0.56 && r.bar < 80, JSON.stringify(r));
       if (device === 'iPhone 13') await page.screenshot({ path: at(`폰-${kind}.png`) });

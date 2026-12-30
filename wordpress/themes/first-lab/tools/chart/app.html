@@ -35,6 +35,7 @@
         <div id="kinds" class="gr-row gr-chips" role="group" aria-labelledby="kindName"></div>
         <label class="gr-name gr-col" id="colBox" hidden>원으로 그릴 칸<select id="col"></select></label>
         <div id="raceBox" class="gr-two" hidden>
+          <span id="raceShape" class="gr-whole"></span>
           <label class="pt-field">영상 길이<select id="seconds"><option value="0">알맞게</option><option value="10">10초</option><option value="20">20초</option><option value="30">30초</option><option value="60">60초</option></select></label>
           <label class="pt-field">보여 줄 순위<select id="top"><option value="5">5위까지</option><option value="8">8위까지</option><option value="10">10위까지</option><option value="12">12위까지</option></select></label>
         </div>
@@ -58,7 +59,7 @@
       <details id="looks">
         <summary>크기·색·숫자 바꾸기</summary>
         <div class="pt-fields">
-          <div class="gr-two"><label class="pt-field">그림 크기<select id="shape"></select></label><label class="pt-field">글씨 크기<select id="big"></select></label></div>
+          <div class="gr-two"><span id="lookShape"><label class="pt-field" id="shapeBox">그림 크기<select id="shape"></select></label></span><label class="pt-field">글씨 크기<select id="big"></select></label></div>
           <div><p class="gr-name" id="hueName">색</p><div id="hues" class="gr-hues" role="group" aria-labelledby="hueName"></div></div>
           <div class="gr-two"><label class="pt-field" id="toneBox">색 쓰는 법<select id="tone"></select></label><label class="pt-field">바탕<select id="paper"><option value="light">흰 바탕</option><option value="dark">어두운 바탕</option></select></label></div>
           <div class="gr-two"><label class="pt-field">숫자 적기<select id="values"><option value="auto">알맞게</option><option value="on">되도록 모두</option><option value="off">안 적기</option></select></label><label class="pt-field" id="sortBox">차례<select id="sort"><option value="">표에 적힌 대로</option><option value="big">큰 것부터</option><option value="small">작은 것부터</option></select></label></div>
