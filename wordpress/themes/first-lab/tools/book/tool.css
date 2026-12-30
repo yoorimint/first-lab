@@ -6,7 +6,7 @@
 .pt .bk-cover{flex:none;flex-direction:column;gap:6px;padding:8px}
 .bk-cover canvas{display:block;width:96px;height:154px;border:1px solid var(--line)}
 .bk-names{flex:1;display:grid;gap:12px;max-width:560px}
-.bk-covers{display:flex;flex-wrap:wrap;gap:10px;padding:0 max(12px,4vw) 14px}
+.bk-covers{scroll-margin-bottom:150px;display:flex;flex-wrap:wrap;gap:10px;padding:0 max(12px,4vw) 14px}
 .pt .bk-covers button{flex-direction:column;gap:6px;padding:8px;font-size:14px}
 .pt .bk-covers button[aria-pressed=true]{background:#fff;color:var(--ink);box-shadow:0 0 0 3px var(--blue)}
 .bk-covers canvas{display:block;width:80px;height:128px;border:1px solid var(--line)}

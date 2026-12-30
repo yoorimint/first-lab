@@ -32,6 +32,9 @@ ${body}
 </body>
 </html>`;
 
+/** 판권에 적는 줄 */
+export const colophonRows = ({ author, publisher, day, date, price, isbn }) => [author && `지은이 ${author}`, publisher && `펴낸곳 ${publisher}`, `펴낸날 ${day || `${date.getFullYear()}년 ${date.getMonth() + 1}월 ${date.getDate()}일`}`, price && `정가 ${price}`, isbn && `ISBN ${isbn}`].filter(Boolean);
+
 /** 큰 장은 여러 파일로 */
 function slices(html) {
   const out = [[]];
@@ -87,7 +90,7 @@ export function bookFiles({ title, author = '', publisher = '', isbn = '', price
   }
   if (!toc.length) toc.push({ title, level: 1, href: `${items.find(({ href }) => /^c\d/.test(href))?.href ?? 'cover.xhtml'}` });
   if (colophon) {
-    const rows = [author && `지은이 ${author}`, publisher && `펴낸곳 ${publisher}`, `펴낸날 ${day || `${date.getFullYear()}년 ${date.getMonth() + 1}월 ${date.getDate()}일`}`, price && `정가 ${price}`, isbn && `ISBN ${isbn}`].filter(Boolean);
+    const rows = colophonRows({ author, publisher, day, date, price, isbn });
     put('colophon.xhtml', page('판권', `<section epub:type="colophon" class="colophon">\n<p class="name">${esc(title)}</p>\n${rows.map((row) => `<p>${esc(row)}</p>`).join('\n')}\n</section>`, lang), XHTML, { name: 'colophon', read: true });
     toc.push({ title: '판권', level: 1, href: 'colophon.xhtml' });
   }

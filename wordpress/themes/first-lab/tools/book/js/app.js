@@ -4,7 +4,7 @@ import { zipLib } from '../../pdf/js/libs.js';
 import { safeName } from '../../pdf/js/output.js';
 import { askOptions, askPassword, busy, progress, reason, setupUi, showResult, toast } from '../../pdf/js/ui.js';
 import { drawCover, LOOKS } from './cover.js';
-import { bookFiles, cssOf, LOOK } from './epub.js';
+import { bookFiles, colophonRows, cssOf, LOOK } from './epub.js';
 import { authorIn, chaptersOf, cutsOf, dropChapter, dropTitle, isVerse, toText, withVolumes } from './plan.js';
 import { ACCEPT, extOf, fromText, lighten, readBook } from './read.js';
 import { SAMPLE } from './sample.js';
@@ -306,9 +306,9 @@ function save() {
   const author = $('author').value.trim();
   if (!title) { toast('책 제목을 적어 주세요'); $('title').focus(); return; }
   if (!chapters.length) { toast('남은 글이 없어요'); return; }
-  askOptions({ name: '어떤 파일로 저장할까요?', button: '저장하기', fields: [{ name: 'kind', type: 'radio', label: '파일 종류', start: 'epub', options: [['epub', '전자책 (EPUB): 전자책 앱과 단말기에서 읽는 책'], ['txt', '글 파일 (TXT): 장마다 빈 줄로 나눔']] }] }, async ({ kind }) => {
+  askOptions({ name: '어떤 파일로 저장할까요?', button: '저장하기', fields: [{ name: 'kind', type: 'radio', label: '파일 종류', start: 'epub', options: [['epub', '전자책 (EPUB): 전자책 앱과 단말기에서 읽는 책'], ['txt', '글 파일 (TXT): 문단 사이를 한 줄씩 띄움']] }] }, async ({ kind }) => {
     const file = await busy('책을 묶는 중', async () => {
-      if (kind === 'txt') return { name: nameOf(title, author, 'txt'), blob: new Blob(['\ufeff', toText(chapters.map(({ title: t, blocks }) => ({ title: t, lines: blocks.map((i) => book.blocks[i].text).filter(Boolean) })))], { type: 'text/plain' }) };
+      if (kind === 'txt') return { name: nameOf(title, author, 'txt'), blob: new Blob(['\ufeff', toText(chapters.map(({ title: t, blocks }) => ({ title: t, lines: blocks.map((i) => book.blocks[i].text).filter(Boolean) })).concat(book.info.colophon ? [{ title: '판권', lines: [title, ...colophonRows({ author, date: new Date(), ...book.info })] }] : []))], { type: 'text/plain' }) };
       const { blob, count } = await epubOf(book, { title, author });
       return { name: nameOf(title, author, 'epub'), blob, note: `${count ? `목차 ${count}개, ` : ''}${sizeText(blob.size)}\n${whereToRead()}` };
     });

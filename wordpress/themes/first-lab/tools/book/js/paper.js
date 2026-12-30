@@ -107,16 +107,37 @@ function mathOf({ text, parts = [] }) {
   const base = parts.reduce((a, b) => (b.size > a.size * 1.05 ? b : a));
   return parts.map((part) => { const off = part.y - base.y; const tag = part.size > base.size * 0.85 || Math.abs(off) < base.size * 0.08 ? '' : off < 0 ? 'sup' : 'sub'; const word = esc(part.text.trim()); return tag && word ? `<${tag}>${word}</${tag}>` : word; }).join('').replace(/<\/(su[bp])><\1>/g, '');
 }
-function written(boxes) {
+/** 위아래로 쌓인 수식(분수·합·루트)인지. 글자로 펴면 뜻이 달라짐 */
+export const isStacked = ({ text, parts = [] }) => /[√∑∏∫]/.test(text) || parts.some((a, i) => parts.slice(i + 1).some((b) => Math.abs(a.y - b.y) > Math.max(a.size, b.size) * 0.55 && Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x) > Math.min(a.w, b.w) * 0.5 && Math.min(a.size, b.size) > Math.max(a.size, b.size) * 0.85));
+
+/** 줄 끝에서 갈려 붙은 말 가운데 원래 붙임표가 있던 것 → Map(붙은 꼴 → 붙임표 꼴). 같은 글에 쓰인 꼴을 보고 가림 */
+export function hyphensOf(blocks) {
+  const lines = blocks.flatMap((block) => block.lines.map((line, i, all) => [line.text?.trim() ?? '', all[i + 1]?.text?.trim() ?? '']));
+  const words = new Set(lines.flatMap(([line], i) => (/-$/.test(lines[i - 1]?.[0]) ? line.replace(/^\S+/, '') : line).replace(/\S+-$/, '').split(/[^A-Za-z-]+/)).map((word) => word.toLowerCase()));
+  const plain = new Set([...words].flatMap((word) => [word, ...word.split('-')]));
+  const out = new Map();
+  for (const [line, next] of lines) {
+    const [, before] = line.match(/([A-Za-z][A-Za-z-]*)-$/) ?? [];
+    const [after] = next.match(/^[a-z]+(?:-[A-Za-z]+)*/) ?? [];
+    if (!before || !after) continue;
+    const [left, right] = [before.split('-').at(-1), after.split('-')[0]].map((word) => word.toLowerCase());
+    if (words.has(`${before}-${after}`.toLowerCase()) || (!plain.has(left + right) && left.length > 1 && right.length > 1 && plain.has(left) && plain.has(right))) out.set(before + after, `${before}-${after}`);
+  }
+  return out;
+}
+
+const NONE = new Map();
+/** drawn: 그림으로 뜬 수식, hyphens: 붙임표를 되살릴 말 */
+function written(boxes, { drawn = NONE, hyphens = NONE } = {}) {
   const tokens = [];
-  const raw = boxes.map((b) => b.text.replace(TOKENS, (one) => String.fromCharCode(0xe000 + tokens.push(b.tokens[tokenIndex(one)]) - 1))).reduce(glue).trim();
+  const raw = boxes.map((b) => b.text.replace(TOKENS, (one) => String.fromCharCode(0xe000 + tokens.push(b.tokens[tokenIndex(one)]) - 1))).reduce(glue).trim().replace(/[A-Za-z][A-Za-z-]+/g, (word) => hyphens.get(word) ?? word);
   const fill = (how) => (one) => { const token = tokens[tokenIndex(one)]; return token ? how(token) : ''; };
-  return { text: raw.replace(TOKENS, fill(({ text }) => text)), html: esc(raw).replace(TOKENS, fill(mathOf)) };
+  return { text: raw.replace(TOKENS, fill(({ text }) => text)), html: esc(raw).replace(TOKENS, fill((token) => drawn.get(token) ?? mathOf(token))) };
 }
 
 const DPI = 170;
 /** 쪽에서 한 자리를 잘라 냄. 빈 종이면 null */
-function cutOut(canvas, scale, { x, y, w, h }) {
+function cutOut(canvas, scale, { x, y, w, h }, least = 6) {
   const [left, top, wide, tall] = [x, y, w, h].map((v) => Math.max(0, Math.round(v * scale)));
   const width = Math.min(wide, canvas.width - left);
   const height = Math.min(tall, canvas.height - top);
@@ -128,12 +149,13 @@ function cutOut(canvas, scale, { x, y, w, h }) {
   for (const most = 5 * scale; height - to < most && to > from && dark(to - 1);) to -= 1;
   let [x0, y0, x1, y1] = [width, height, -1, -1];
   for (let j = from; j < to; j += 1) for (let i = 0; i < width; i += 1) { const p = (j * width + i) * 4; if (data[p] + data[p + 1] + data[p + 2] < 690) { if (i < x0) x0 = i; if (i > x1) x1 = i; if (j < y0) y0 = j; if (j > y1) y1 = j; } }
-  if (x1 - x0 < 6 * scale || y1 - y0 < 4 * scale) return null; // 줄 하나나 점은 그림이 아님
+  if (x1 - x0 < least * scale || y1 - y0 < 4 * scale) return null; // 줄 하나나 점은 그림이 아님
   const pad = Math.round(3 * scale);
   const out = document.createElement('canvas');
   out.width = x1 - x0 + 1 + pad * 2; out.height = y1 - y0 + 1 + pad * 2;
   const paint = out.getContext('2d');
   paint.fillStyle = '#fff'; paint.fillRect(0, 0, out.width, out.height);
+  Object.assign(out, { top: (top + y0 - pad) / scale }); // 쪽에서의 위쪽 자리
   paint.drawImage(canvas, left + x0, top + y0, x1 - x0 + 1, y1 - y0 + 1, pad, pad, x1 - x0 + 1, y1 - y0 + 1);
   return out;
 }
@@ -145,22 +167,33 @@ export async function fromPaper(bytes, shelf, { name, askPassword, progress }) {
   /* 그림과 그림 설명은 문단 사이에 둠. 쪽을 넘어 이어지는 문단이면 그 문단이 끝난 뒤에 */
   const beside = new Map(); // 본문 상자 → 그 앞에 온 그림·설명
   const ends = []; // 쪽 끝에 남은 것
+  const more = { drawn: new Map(), hyphens: hyphensOf(raw.flatMap(({ blocks }) => blocks)) };
+  const add = async (cut) => shelf.add(await canvasBytes(cut, 'image/png'));
   for (const [i, page] of pages.entries()) {
     const holes = scanned ? [] : holesIn(page);
-    const canvas = holes.length ? await renderPage(source, { index: i, rotate: page.turn }, { dpi: DPI }) : null;
+    const stacked = scanned ? [] : [...page.body, ...page.notes].flatMap(({ tokens }) => tokens.filter(isStacked));
+    const canvas = holes.length || stacked.length ? await renderPage(source, { index: i, rotate: page.turn }, { dpi: DPI }) : null;
     const kept = [...page.body, ...page.notes, ...page.running];
     const covered = (b) => holes.some((h) => b.y + b.h / 2 > h.y && b.y + b.h / 2 < h.y + h.h && b.x + b.w / 2 > h.x && b.x + b.w / 2 < h.x + h.w);
     page.body = page.blocks.filter((block) => page.body.includes(block) || (!kept.includes(block) && !covered(block))); // 그림에도 못 들어간 글은 빠지지 않게 본문으로
+    for (const token of stacked) {
+      const root = (p) => /√/.test(p.text) && p.y < token.y - p.size * 0.3; // 큰 루트는 제자리가 글자 위쪽
+      const [up, down] = [Math.min(...token.parts.map((p) => p.y - p.size * (root(p) ? 0.12 : 1.05))), Math.max(...token.parts.map((p) => p.y + p.size * (root(p) ? 1 : 0.35)))];
+      const cut = cutOut(canvas, canvas.width / page.width, { x: token.x - 1, y: up, w: token.w + 1.5, h: down - up }, 2);
+      if (!cut) continue;
+      const tall = (cut.height * page.width) / canvas.width;
+      more.drawn.set(token, `<img src="images/${await add(cut)}" alt="${esc(token.text)}" style="height:${(tall / usual).toFixed(2)}em;vertical-align:${(-(cut.top + tall - token.y) / usual).toFixed(2)}em"/>`);
+    }
     const pics = new Map();
     for (const hole of holes) {
       const cut = cutOut(canvas, canvas.width / page.width, hole);
       if (!cut) continue;
-      pics.set(hole.before, [...(pics.get(hole.before) ?? []), picture(shelf.add(await canvasBytes(cut, 'image/png')))]);
+      pics.set(hole.before, [...(pics.get(hole.before) ?? []), picture(await add(cut))]);
     }
     let wait = [];
     for (const block of page.body) {
       wait.push(...(pics.get(block) ?? []));
-      if (block.caption) { const { text, html } = written([block]); wait.push(para(text, { html })); } else { beside.set(block, wait); wait = []; }
+      if (block.caption) { const { text, html } = written([block], more); wait.push(para(text, { html })); } else { beside.set(block, wait); wait = []; }
     }
     ends.push([...wait, ...(pics.get(null) ?? [])]);
     progress((i + 1) / pages.length, '그림과 표를 옮기는 중');
@@ -174,13 +207,13 @@ export async function fromPaper(bytes, shelf, { name, askPassword, progress }) {
   for (const boxes of chain(pages.map(({ body }) => body.filter((block) => !block.caption)))) {
     while (page < boxes[0].page) { blocks.push(...ends[page]); page += 1; }
     const [first, ...rest] = boxes;
-    const { text, html } = written(boxes);
+    const { text, html } = written(boxes, more);
     const level = !rest.length && first !== top ? headOf(first, usual) : 0;
     blocks.push(...beside.get(first), { ...para(text, { html }), ...(level ? { level, head: true } : {}), ...(first === top ? { off: true } : {}) });
     for (const box of rest) { while (page < box.page) { blocks.push(...ends[page]); page += 1; } blocks.push(...beside.get(box)); }
   }
   blocks.push(...ends.slice(page).flat());
-  const notes = (scanned ? [] : pages).flatMap((page) => page.notes.map((block) => written([block])));
+  const notes = (scanned ? [] : pages).flatMap((page) => page.notes.map((block) => written([block], more)));
   if (notes.length) blocks.push({ ...para('Notes'), level: 1, head: true }, ...notes.map(({ text, html }) => para(text, { html })));
   return { blocks, ...(top ? { title: written([top]).text } : {}), note: scanned ? '사진으로 된 PDF 라 글자를 읽어서 옮겼어요. 잘못 읽은 글자가 있을 수 있으니 미리보기에서 확인해 주세요.' : '그림·표·수식은 원래 모양 그대로 그림으로 넣었어요.' };
 }

@@ -152,3 +152,14 @@ test('한글 글은 논문 읽기로 보내지 않음', () => {
   assert.equal(F.isForeign(['We found that small errors grow. '.repeat(30)]), true);
   assert.equal(F.isForeign(['우리는 작은 차이가 커지는 것을 보았다. '.repeat(30), 'abstract '.repeat(20)]), false);
 });
+test('줄 끝에서 갈린 낱말은 붙이고, 원래 붙임표가 있던 말은 살림', () => {
+  const lines = (...list) => [{ lines: list.map((text) => ({ text })) }];
+  const got = F.hyphensOf(lines('the English source and the target text use a posi-', 'tion that is wise. The source-', 'target pair is multi and (multi-', 'plicative) works in English-to-', 'German tasks, an English-to-German set'));
+  assert.deepEqual([...got], [['sourcetarget', 'source-target']]);
+});
+test('쌓인 수식만 그림으로', () => {
+  const part = (text, x, y, w, size = 10) => ({ text, x, y, w, size });
+  assert.equal(F.isStacked({ text: '√dk', parts: [] }), true);
+  assert.equal(F.isStacked({ text: '1dk', parts: [part('1', 100, 90, 6), part('dk', 98, 102, 10)] }), true);
+  assert.equal(F.isStacked({ text: 'x2i', parts: [part('x', 100, 100, 6), part('2', 106, 95, 4, 6), part('i', 106, 104, 4, 6)] }), false);
+});
