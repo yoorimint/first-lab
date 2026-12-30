@@ -1,0 +1,34 @@
+<div class="pt df alignfull" data-task="{type}">
+  <section id="start" class="pt-start" aria-label="문서 넣기">
+    <div class="pt-hello">
+      <p class="pt-ask">비교할 두 문서를 넣어 주세요</p>
+      <p class="pt-cut" id="why" role="alert" hidden></p>
+      <div class="df-pair">
+        <button type="button" id="old" data-side="old"><b>1. 고치기 전 문서</b><span></span></button>
+        <button type="button" id="now" data-side="now"><b>2. 고친 뒤 문서</b><span></span></button>
+      </div>
+      <div class="df-side"><button type="button" id="paste">글 붙여 넣기</button><button type="button" id="sample">예시로 해 보기</button></div>
+      <p class="df-kinds">한글(HWP·HWPX), 워드, PDF, 파워포인트, 종이를 찍은 사진을 섞어 넣어도 돼요. 결과는 신구대조표나 고친 곳이 표시된 워드 파일로 받아요.</p>
+      <input type="file" id="file" multiple hidden>
+    </div>
+    <noscript><p class="pt-say">자바스크립트를 켜야 쓸 수 있어요.</p></noscript>
+  </section>
+
+  <section id="work" class="pt-work" aria-label="달라진 곳" hidden>
+    <div class="df-desk">
+      <div class="df-names"><p><b>고치기 전</b><button type="button" id="oldName">고치기 전 문서</button></p><p><b>고친 뒤</b><button type="button" id="nowName">고친 뒤 문서</button></p><button type="button" id="swap">앞뒤 바꾸기</button></div>
+      <p class="df-sum" id="sum" role="status"></p>
+      <p class="pt-cut" id="warn" hidden></p>
+      <div class="df-show" id="show" role="group" aria-label="볼 곳"><button type="button" data-show="diff">달라진 곳</button><button type="button" data-show="number">숫자가 바뀐 곳</button><button type="button" data-show="all">문서 전체</button></div>
+      <details class="df-how"><summary>비교 방법 바꾸기</summary>
+        <label><input type="checkbox" id="spaces">띄어쓰기도 따지기</label>
+        <label><input type="checkbox" id="marks" checked>쉼표·따옴표 같은 부호도 따지기</label>
+        <label><input type="checkbox" id="cases" checked>영어 대문자·소문자도 따지기</label>
+        <label id="renumberedBox" hidden><input type="checkbox" id="renumbered" checked>번호만 바뀐 곳도 넣기</label>
+      </details>
+      <ol class="df-list" id="list"></ol>
+    </div>
+  </section>
+
+  <div id="bar" class="pt-bar" role="group" aria-label="저장" hidden><div><button type="button" id="other">처음으로</button><button type="button" id="next" hidden>다음 달라진 곳</button><button type="button" id="words">카톡에 보낼 글</button><button type="button" id="save" class="pt-main">저장하기</button></div></div>
+{ui}</div>

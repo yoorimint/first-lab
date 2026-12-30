@@ -55,7 +55,7 @@ open('web.vtt','w').write('WEBVTT\n\nNOTE made by hand\n\nintro\n00:01.000 --> 0
 open('latin.txt','wb').write('The café opens at nine o’clock.\r\n\r\nPlease bring your own cup.'.encode('cp1252')); open('empty.txt','w').write(''); open('spaces.txt','w').write('  \n\n '); open('ko.txt','w').write('이미 한국어로 된 글입니다.'); open('sjis.txt','wb').write('明日は雨が降るでしょう。傘を持ってきてください。'.encode('shift_jis')); open('de.txt','w').write('Bitte lesen Sie diese Anleitung vor dem Gebrauch sorgfältig durch und bewahren Sie sie auf. '*8)
 open('film.smi','w',encoding='cp949').write('<SAMI><BODY>\n<SYNC Start=1000><P Class=KRCC>안녕하세요<P Class=ENCC>Where are we going?\n<SYNC Start=3000><P Class=ENCC>&nbsp;\n<SYNC Start=4000><P Class=ENCC>We are <i>almost</i> there.<br>Please wait.\n</BODY></SAMI>')
 open('fake.docx','wb').write(b'hello'); open('fake.pdf','wb').write(b'hello world'); open('old.hwp','wb').write(b'x'); open('movie.smi','w').write('x'); open('photo.jpg','wb').write(b'x')
-so=lambda f:subprocess.run(['soffice','--headless','--convert-to','pdf',f],stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
+so=lambda f:subprocess.run(['soffice',f'-env:UserInstallation=file:///tmp/soffice-{os.getpid()}','--headless','--convert-to','pdf',f],stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
 for f in ['rare.docx','ja.docx','cn.docx','rare.xlsx','rare.pptx','korean.docx','long.docx','manual.docx']:
     so(f); b=f.split('.')[0]; os.replace(b+'.pdf',f"p-{f.replace('.','-')}.pdf")
 S='p-manual-docx.pdf'

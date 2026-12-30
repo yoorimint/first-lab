@@ -126,7 +126,7 @@ export function showResult(files, { save = false } = {}) {
   const shareable = canShare(share);
   const photos = shareable && isPhotos(share);
   const asText = file.text !== undefined;
-  $('doneTitle').textContent = asText ? '글자를 꺼냈어요' : file.words?.title ?? '다 만들었어요';
+  $('doneTitle').textContent = file.words?.title ?? (asText ? '글자를 꺼냈어요' : '다 만들었어요');
   $('donePlace').textContent = '';
   $('doneName').textContent = asText ? '' : file.pieces ? someNames(file.pieces) : files.map((f) => f.name).join('\n');
   $('doneInfo').textContent = file.pieces ? `모두 ${file.pieces.length}개, ${fileSize(file.pieces.reduce((n, f) => n + f.blob.size, 0))}` : file.note ?? fileSize(files.reduce((n, f) => n + f.blob.size, 0));
@@ -156,11 +156,18 @@ export function showResult(files, { save = false } = {}) {
 function showPreview(files) {
   $('doneVideo').classList.toggle('is-sound', /^audio\//.test(files[0].blob.type)); // 소리만 있으면 검은 화면 없이 단추 줄만
   const one = files.length === 1 && !files[0].pieces ? files[0].look ?? files[0].blob : null;
+  $('doneBig').hidden = !files[0].look; // 문서의 첫 쪽은 글씨가 작아 안 읽힘
+  zoom(false);
   for (const [id, kind] of [['donePic', /^image\//], ['doneVideo', /^(video|audio)\//]]) {
     if ($(id).src) URL.revokeObjectURL($(id).src.split('#')[0]);
     $(id).hidden = !kind.test(one?.type);
     if ($(id).hidden) $(id).removeAttribute('src'); else $(id).src = `${URL.createObjectURL(one)}${id === 'doneVideo' ? '#t=0.001' : ''}`; // 아이폰은 틀기 전에 첫 장면을 안 보여 줌
   }
+}
+
+function zoom(on) {
+  $('done').classList.toggle('is-big', on);
+  $('doneBig').textContent = on ? '작게 보기' : '크게 보기';
 }
 
 /** 다음에 누를 단추 하나만 빨갛게 */
@@ -203,11 +210,14 @@ export function setupUi(hooks) {
     if (!picked()) $('doneText').select();
     const done = await navigator.clipboard?.writeText(picked()).then(() => true, () => false) || document.execCommand('copy');
     $('doneCopy').textContent = done ? '복사했어요' : '글자를 길게 눌러 복사하세요';
-    if (done) on.saved();
+    if (!done) return;
+    on.saved();
+    $('donePlace').textContent = touch ? '카톡이나 메일의 글칸을 길게 눌러 붙여 넣으세요' : '붙여 넣을 곳에서 Ctrl+V 를 누르세요';
   });
   $('doneText').addEventListener('select', () => { if (document.activeElement === $('doneText')) $('doneCopy').textContent = picked() === $('doneText').value ? COPY_ALL : '고른 글자만 복사하기'; });
   $('doneText').addEventListener('input', () => { results = [{ ...results[0], blob: new Blob(['\ufeff', $('doneText').value], { type: 'text/plain' }) }]; $('doneCopy').textContent = COPY_ALL; });
   $('doneMore').addEventListener('click', () => { $('done').close(); on.more(results[0]); });
+  $('doneBig').addEventListener('click', () => zoom(!$('done').classList.contains('is-big')));
   $('doneClose').addEventListener('click', () => { $('done').close(); on.close(); });
   $('done').addEventListener('close', () => $('doneVideo').pause());
 }

@@ -10,7 +10,7 @@ const all = (doc, ns, name) => [...doc.getElementsByTagNameNS(ns, name)];
 const byNumber = (a, b) => a.localeCompare(b, 'en', { numeric: true });
 
 /** 압축 속 XML 을 열고 고친 것만 다시 적음 */
-async function openPackage(source) {
+export async function openPackage(source) {
   const { unzipSync, zipSync, strFromU8, strToU8 } = await zipLib();
   const files = unzipSync(source);
   const docs = new Map();
@@ -141,7 +141,7 @@ export async function openSlides(bytes) {
   return { units, async save(put) { put(); await syncBooks(pack, units); return pack.pack(mime('pptx')); } };
 }
 /** 파일 번호가 아니라 화면에 나오는 차례로 */
-function inOrder(pack, slides) {
+export function inOrder(pack, slides) {
   const target = new Map([...pack.xml('ppt/_rels/presentation.xml.rels')?.querySelectorAll('Relationship') ?? []].map((r) => [r.getAttribute('Id'), `ppt/${r.getAttribute('Target').replace(/^\/ppt\//, '')}`]));
   const listed = [...pack.xml('ppt/presentation.xml')?.getElementsByTagName('p:sldId') ?? []].map((el) => target.get(el.getAttribute('r:id'))).filter((name) => slides.includes(name));
   return [...listed, ...slides.filter((name) => !listed.includes(name))];

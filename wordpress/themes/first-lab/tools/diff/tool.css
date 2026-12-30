@@ -1,0 +1,53 @@
+/* 문서 비교 도구. 나머지 모양은 PDF 도구의 tool.css 를 같이 씀 (pages.json 의 uses) */
+.df-pair{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr));gap:12px;max-width:860px}
+.pt .df-pair button{flex-direction:column;align-items:flex-start;justify-content:center;gap:6px;min-height:132px;padding:18px;border:3px dashed #9fb2e6;text-align:left}
+.pt .df-pair button.is-over{border-color:#ffe14d;background:#fffbe0}
+.pt .df-pair button.is-in{border:3px solid #ffe14d}
+.df-pair b{font-size:21px}
+.df-pair span{max-width:100%;font-size:16px;font-weight:400;color:var(--soft);overflow-wrap:anywhere}
+.pt .df-kinds{margin:12px 0;font-size:16px;line-height:1.55}
+.df-side{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.pt .df-side button{background:none;border-color:#fff;color:#fff}
+.df-desk{max-width:1040px;margin:0 auto;padding:18px max(14px,4vw) 28px}
+.df-names{display:grid;grid-template-columns:1fr 1fr auto;gap:8px 16px;align-items:center}
+.pt .df-names p{margin:0;min-width:0;font-size:16px;line-height:1.45;overflow-wrap:anywhere}
+.df-names b{display:block;font-weight:700;font-size:15px;color:var(--soft)}
+.pt .df-sum{margin:14px 0 10px;font-size:19px;font-weight:700;line-height:1.5}
+.df-show{display:flex;flex-wrap:wrap;gap:6px}
+.pt .df-show [aria-pressed="true"]{background:var(--ink);border-color:var(--ink);color:#fff}
+.df-how{margin:10px 0 4px;font-size:16px}
+.df-how summary{display:inline-flex;align-items:center;min-height:44px;color:var(--blue);cursor:pointer}
+.df-how label{display:flex;align-items:center;gap:10px;min-height:44px}
+.df-how label[hidden]{display:none}
+.df-how input{flex:none;width:22px;height:22px;margin:0}
+.pt .df-list{list-style:none;margin:8px 0 0;padding:0;border-top:2px solid var(--ink)}
+.pt .df-list li{margin:0;padding:12px 0 16px;border-bottom:1px solid var(--line);scroll-margin:20px 0 110px;content-visibility:auto;contain-intrinsic-size:auto 150px}
+.pt .df-list li.is-same{padding:6px 0;border:0;color:#4a4f5c;contain-intrinsic-size:auto 40px}
+.pt .df-list li.is-now{box-shadow:-6px 0 0 #ffe14d}
+.df-top{display:flex;align-items:center;flex-wrap:wrap;gap:4px 10px;margin:0 0 6px}
+.df-top b{font-size:17px;font-weight:700}
+.df-top i{padding:3px 8px;border-radius:4px;background:#eef0f5;font-size:14px;font-style:normal;font-weight:700}
+.is-add>.df-top i:first-of-type{background:#ffe9e6;color:#9d1f15}
+.is-cut>.df-top i:first-of-type{background:#e4ebff;color:#153c9c}
+.pt .df-top button{margin-left:auto;padding:6px 10px;border-color:transparent;background:none;font-size:15px;font-weight:400;color:var(--soft);text-decoration:underline}
+.df-two{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.df-two>div{min-width:0;padding:10px 12px;border-radius:6px;background:#f5f6f9}
+.df-two small{display:block;margin-bottom:2px;font-size:14px;color:var(--soft)}
+.pt .df-list p{margin:0;font-size:17px;line-height:1.65;white-space:pre-wrap;overflow-wrap:anywhere}
+.pt .df-list p+p{margin-top:6px}
+.pt .df-list mark{padding:1px 0;border-radius:2px;text-decoration:underline;text-decoration-thickness:2px;text-underline-offset:3px}
+.pt .df-old mark{background:#d6e2ff;color:#0f3491}
+.pt .df-now mark{background:#ffd9d4;color:#92190f}
+.df-two .is-none{color:var(--soft)}
+.pt .df-none{margin:18px 0;font-size:17px;line-height:1.6}
+.pt .df-names p button{display:inline;min-height:40px;padding:0;border:0;background:none;font-size:16px;font-weight:400;text-align:left;text-decoration:underline;text-underline-offset:4px;overflow-wrap:anywhere}
+.pt .df-list .is-off .df-two{opacity:.45}
+.pt .df-list .is-off .df-top button{color:var(--blue);font-weight:700}
+.df #why a{color:inherit;font-weight:700}
+@media (max-width:640px){
+  .df-names{grid-template-columns:1fr 1fr}
+  .df-names button{grid-column:1/-1}
+  .df-two{grid-template-columns:1fr;gap:6px}
+  .pt .df-pair button{min-height:104px}
+}
+@media (max-width:400px){.df .pt-bar button{padding-left:9px;padding-right:9px}}

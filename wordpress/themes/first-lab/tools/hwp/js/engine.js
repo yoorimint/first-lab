@@ -50,13 +50,44 @@ export function wrongFile(bytes) {
   return '한글 파일(HWP, HWPX)이 아니에요. 다른 파일을 골라 주세요';
 }
 
-export async function openHwp(bytes, progress) {
+async function opener(bytes, progress) {
   const wrong = wrongFile(bytes);
   if (wrong) throw new Error(wrong);
   const { HwpDocument } = await engine(progress);
-  const open = () => {
+  return () => {
     try { return new HwpDocument(bytes); } catch (e) { throw new Error(why(String(e))); }
   };
+}
+
+/** 화면에 그리지 않고 글만. hwpx(): 표의 칸까지 볼 수 있게 HWPX 로 옮긴 것 */
+export async function readHwp(bytes, progress) {
+  const open = await opener(bytes, progress);
+  const using = (read) => { const doc = open(); try { return read(doc); } finally { doc.free(); } };
+  return { text: using(plainText), hwpx: () => using((doc) => doc.exportHwpx()) };
+}
+
+/** 새 한글 문서. text: 곧 채울 글 (글꼴을 미리 받아야 줄 폭이 맞음) */
+export async function blankHwp(text, progress) {
+  const { HwpDocument } = await engine(progress);
+  await loadFonts(text);
+  const doc = HwpDocument.createEmpty();
+  doc.createBlankDocument();
+  return doc;
+}
+
+/** 새로 만든 문서를 파일로. HWP 는 HWPX 로 한 번 적었다 다시 읽어서 적음 (바로 적으면 새 표의 정보 칸이 표준보다 짧음) */
+export async function newHwpFile(doc, end) {
+  const hwpx = doc.exportHwpx();
+  if (end === 'hwpx') return hwpx;
+  const { HwpDocument } = await engine();
+  const again = new HwpDocument(hwpx);
+  const bytes = again.exportHwp();
+  again.free();
+  return bytes;
+}
+
+export async function openHwp(bytes, progress) {
+  const open = await opener(bytes, progress);
   const first = open();
   await loadFonts(plainText(first));
   first.free();

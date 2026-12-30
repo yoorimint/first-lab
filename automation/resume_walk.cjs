@@ -11,6 +11,7 @@ const TOOLS = path.join(__dirname, '../wordpress/themes/first-lab/tools');
 const SCREENS = { phone: devices['Galaxy S9+'], pc: { viewport: { width: 1280, height: 850 } } };
 fs.mkdirSync(shots, { recursive: true });
 const flat = (s) => s.normalize('NFC').replace(/\s/g, '');
+const textIn = (file, tries = 3) => flat(execFileSync('pdftotext', ['-raw', file, '-'], { encoding: 'utf8' })) || (tries ? textIn(file, tries - 1) : ''); // 바쁠 때 가끔 빈 답이 옴
 
 (async () => {
   const { SAMPLE } = await import(path.join(TOOLS, 'resume/js/sample.js'));
@@ -79,7 +80,7 @@ const flat = (s) => s.normalize('NFC').replace(/\s/g, '');
         const want = [...(hasResume && what !== 'essay' ? [doc.name, ...(doc.jobs ?? []).map((j) => j.work), ...(doc.papers ?? []).map((p) => p.name)] : []), ...(what !== 'resume' ? (doc.essays ?? []).map((e) => e.text) : [])].filter(Boolean).map(flat);
         const secret = hide && /한빛대학교|1996|마포구/;
         if (type === 'pdf') {
-          const said = flat(execFileSync('pdftotext', ['-raw', files[0], '-'], { encoding: 'utf8' }));
+          const said = textIn(files[0]);
           const missing = want.find((w) => w.length < 400 && !said.includes(w));
           if (missing) check(where, false, `빠짐 ${missing.slice(0, 40)}`);
           if (secret && secret.test(said)) check(where, false, '가려야 할 것이 보임');
@@ -96,11 +97,11 @@ const flat = (s) => s.normalize('NFC').replace(/\s/g, '');
         tried += 1;
       }
     }
-    execFileSync('soffice', ['--headless', '--convert-to', 'pdf', '--outdir', dir, ...words.map((w) => w.copy)], { stdio: 'ignore' });
+    execFileSync('soffice', [`-env:UserInstallation=file://${require('os').tmpdir()}/soffice-${process.pid}`, '--headless', '--convert-to', 'pdf', '--outdir', dir, ...words.map((w) => w.copy)], { stdio: 'ignore' });
     for (const { where, copy, want, secret } of words) {
-      const said = flat(execFileSync('pdftotext', ['-raw', copy.replace('.docx', '.pdf'), '-'], { encoding: 'utf8' }));
+      const said = textIn(copy.replace('.docx', '.pdf'));
       const missing = want.find((w) => w.length < 400 && !said.includes(w));
-      if (missing || (secret && secret.test(said))) check(where, false, missing ? `워드에서 빠짐 ${missing.slice(0, 40)}` : '가려야 할 것이 보임');
+      if (missing || (secret && secret.test(said))) check(where, false, missing ? `워드에서 빠짐 ${missing.slice(0, 40)} ← ${path.basename(copy)} ${said.length}자 ${said.slice(0, 80)}` : '가려야 할 것이 보임');
     }
     check(`${screen} 모든 조합 ${tried}가지 저장`, tried > 150, String(tried));
 

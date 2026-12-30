@@ -95,7 +95,7 @@ const plain = (t) => t.normalize('NFC').replace(/\*\*|\s|[\u0000-\u001f]/g, '');
       const missing = words.filter((w) => !all.includes(w) && !all.includes(w.replace(/,/g, '')));
       check(`${screen} ${name} 글이 모두 들어감`, !missing.length, missing.slice(0, 6).join(' / '));
       if (screen === 'pc' && has('soffice')) {
-        execFileSync('soffice', ['--headless', '--convert-to', 'pdf', '--outdir', dir, file], { stdio: 'ignore', timeout: 120000 });
+        execFileSync('soffice', [`-env:UserInstallation=file://${require('os').tmpdir()}/soffice-${process.pid}`, '--headless', '--convert-to', 'pdf', '--outdir', dir, file], { stdio: 'ignore', timeout: 120000 });
         const info = execFileSync('pdfinfo', [file.replace(/\.pptx$/, '.pdf')], { encoding: 'utf8' });
         check(`${name} 다른 프로그램에서 열림`, Number(info.match(/Pages:\s+(\d+)/)?.[1]) === pages, info);
       }
