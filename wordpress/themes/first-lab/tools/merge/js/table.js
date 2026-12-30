@@ -1,0 +1,40 @@
+// 명단 표: 칸마다 고쳐 쓰고, 엑셀에서 복사한 것을 아무 칸에나 붙여 넣음
+import { cellsOf, fromText, MOST_PEOPLE } from './list.js';
+
+const SHOWN = 200; // 이보다 많은 줄은 화면에 안 늘어놓음 (만들 때는 모두 씀)
+const make = (tag, props = {}, ...kids) => { const el = Object.assign(document.createElement(tag), props); el.append(...kids); return el; };
+
+/** list: { cols, rows } 를 그 자리에서 고침. changed(왜): 'cell' 칸 하나, 'all' 통째 */
+export function setupTable(table, changed) {
+  let list = { cols: [], rows: [] };
+  const draw = () => {
+    table.replaceChildren(
+      make('thead', {}, make('tr', {}, ...list.cols.map((name, c) => make('th', { scope: 'col' }, field(name, `${c + 1}번째 열 이름`, (text) => { list.cols[c] = text; }, -1, c))), make('th'))),
+      make('tbody', {}, ...list.rows.slice(0, SHOWN).map((row, r) => make('tr', {},
+        ...list.cols.map((name, c) => make('td', {}, field(row[c] ?? '', `${r + 1}번째 줄 ${name}`, (text) => { row[c] = text; }, r, c))),
+        make('td', {}, make('button', { type: 'button', textContent: '빼기', ariaLabel: `${r + 1}번째 줄 빼기`, onclick: () => { list.rows.splice(r, 1); draw(); changed('all'); } })))),
+      ...(list.rows.length > SHOWN ? [make('tr', {}, make('td', { colSpan: list.cols.length + 1, textContent: `아래로 ${list.rows.length - SHOWN}줄이 더 있어요. 문서는 모두 만들어요.` }))] : [])),
+    );
+  };
+  function field(value, label, write, r, c) {
+    const el = make('input', { type: 'text', value, ariaLabel: label, autocomplete: 'off' });
+    el.addEventListener('input', () => { write(el.value.trim()); changed('cell'); });
+    el.addEventListener('paste', (e) => {
+      const text = e.clipboardData.getData('text/plain');
+      if (!/[\t\n]/.test(text.replace(/[\r\n]+$/, ''))) return; // 글 하나는 그 칸에
+      e.preventDefault();
+      if (r < 0 || list.rows.every((row) => row.every((cell) => !cell))) { set(fromText(text)); changed('all'); return; }
+      cellsOf(text).forEach((cells, i) => { list.rows[r + i] ??= list.cols.map(() => ''); cells.forEach((cell, k) => { if (c + k < list.cols.length) list.rows[r + i][c + k] = cell; }); });
+      draw();
+      changed('all');
+    });
+    return el;
+  }
+  const set = (next) => { list = { cols: [...next.cols], rows: next.rows.slice(0, MOST_PEOPLE).map((row) => next.cols.map((_, c) => row[c] ?? '')) }; draw(); };
+  return {
+    set,
+    get: () => ({ cols: list.cols, rows: list.rows.filter((row) => row.some(Boolean)) }),
+    addRow() { list.rows.push(list.cols.map(() => '')); draw(); table.querySelector('tbody tr:last-child input')?.focus(); },
+    addCol(name) { list.cols.push(name); list.rows.forEach((row) => row.push('')); draw(); changed('all'); },
+  };
+}

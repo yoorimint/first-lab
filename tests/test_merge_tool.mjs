@@ -1,0 +1,85 @@
+// 명단으로 문서를 여러 장 만드는 도구의 계산 검사
+import assert from 'node:assert/strict';
+import test from 'node:test';
+
+const at = (name) => import(new URL(`../wordpress/themes/first-lab/tools/merge/js/${name}.js`, import.meta.url));
+const { dateOf, endingOf, josaAfter, LOOKS, looksFor, wonOf } = await at('words');
+const { fillXml, markOf, repeat, setsIn, stemOf } = await at('fill');
+const { columnFor, guess } = await at('guess');
+const { cellsOf, fileNames, fromText } = await at('list');
+
+test('받침과 조사', () => {
+  assert.deepEqual(['민수', '길동', '서울', 'A동 1', '2', 'LG', 'Kim', '김철수(부장)', '♥'].map(endingOf), ['', '있음', 'ㄹ', 'ㄹ', '', '', '있음', '있음', null]);
+  assert.deepEqual([['민수', '은(는)'], ['길동', '은(는)'], ['민수', '을'], ['서울', '(으)로'], ['부산', '로'], ['제주', '으로'], ['길동', '와'], ['민수', '이(가)']].map((two) => josaAfter(...two)), ['는', '은', '를', '로', '으로', '로', '과', '가']);
+});
+test('돈을 한글로', () => {
+  assert.deepEqual([0, 10000, 1234000, 100000000, 20300050, 1000000000001].map(wonOf), ['영', '일만', '일백이십삼만사천', '일억', '이천삼십만오십', '일조일']);
+  assert.equal(LOOKS.won.to('1,234,000원'), '일백이십삼만사천');
+  assert.equal(LOOKS.won.to('미정'), '미정');
+});
+test('날짜와 모양 고르기', () => {
+  assert.deepEqual(['2027-01-05', '2027. 1. 5.', '2027년 1월 5일', '20270105', '2027-02-30', '1/5'].map(dateOf), [[2027, 1, 5], [2027, 1, 5], [2027, 1, 5], [2027, 1, 5], null, null]);
+  assert.deepEqual(looksFor(['50000', '1,200,000']), ['as', 'comma', 'won']);
+  assert.deepEqual(looksFor(['2027-01-05', '']), ['as', 'long', 'dots']);
+  assert.deepEqual(looksFor(['김민수', '남궁민'], true), ['as', 'wide']);
+  assert.deepEqual(looksFor(['장려상', '금상'], false), ['as'], '상 이름은 띄어 쓴 이름이 아님');
+  assert.deepEqual(looksFor([]), ['as']);
+  assert.equal(LOOKS.wide.to('홍길동'), '홍 길 동');
+});
+test('자리표 채우기: 글자 지키기, 줄바꿈, 조사, 글자 모양이 갈린 조사', () => {
+  const [a, b] = [markOf(0), markOf(1)];
+  const say = (k) => ['김민수', 'A&B <사>\n둘째'][k];
+  assert.equal(fillXml(`<hp:t>${a}은(는) ${b}</hp:t>`, say), '<hp:t>김민수는 A&amp;B &lt;사&gt;<hp:lineBreak/>둘째</hp:t>');
+  assert.equal(fillXml(`<hp:t>${a}</hp:t></hp:run><hp:run><hp:t>을 부름</hp:t>`, say), '<hp:t>김민수</hp:t></hp:run><hp:run><hp:t>를 부름</hp:t>');
+  assert.equal(fillXml(`<hp:t>${a}은행 ${a}이라 ${a}가 ${a}로서</hp:t>`, () => '길동'), '<hp:t>길동은행 길동이라 길동이 길동으로서</hp:t>', '낱말의 첫 글자는 조사가 아님');
+  assert.equal(fillXml(`<hp:t>${a}은 </hp:t>`, () => ''), '<hp:t>은 </hp:t>');
+});
+test('한 쪽에 여러 명: 되풀이된 자리마다 다음 사람', () => {
+  const [a, b] = [markOf(0), markOf(1)];
+  const xml = `<hp:t>${a}</hp:t><hp:t>${b}</hp:t><hp:t>${a}</hp:t><hp:t>${b}</hp:t>`;
+  const cell = (text) => `<hp:tc name=""><hp:p><hp:t>${text}</hp:t></hp:p><hp:cellAddr/></hp:tc>`;
+  const tableOf = (...cells) => `<hp:tbl id="1"><hp:tr>${cells.map(cell).join('')}</hp:tr></hp:tbl>`;
+  assert.equal(setsIn([tableOf(a + b, a + b, a + b, a + b)]), 4);
+  assert.equal(setsIn([tableOf(a, b, a, b, '')]), 2, '이름 칸과 소속 칸이 따로');
+  assert.equal(setsIn([tableOf('성명', a, '금액', b)]), 1);
+  assert.equal(setsIn([tableOf('성명', a) + tableOf('신청인', a)]), 1, '한 사람의 이름이 두 번 나오는 신청서');
+  assert.equal(setsIn([tableOf(a, a) + `<hp:t>${a}</hp:t>`]), 1);
+  assert.equal(setsIn([`<hp:t>${a} 귀하</hp:t><hp:t>${a}</hp:t>`]), 1, '이름이 두 번 나오는 편지');
+  assert.equal(setsIn([tableOf(a, `${a} 님`)]), 1);
+  assert.equal(fillXml(xml, (k, n) => `${n}${'가나'[k]}`), '<hp:t>0가</hp:t><hp:t>0나</hp:t><hp:t>1가</hp:t><hp:t>1나</hp:t>');
+});
+test('사람마다 구역을 늘려 이음', () => {
+  const stem = stemOf({ 'Contents/section0.xml': `<s><hp:startNum pageStartsOn="BOTH" page="0" pic="0"/>${markOf(0)}</s>`, 'Contents/section1.xml': '<s><hp:startNum page="0"/>둘째 구역</s>', 'Contents/content.hpf': '<opf:manifest></opf:manifest><opf:spine></opf:spine>', 'Contents/header.xml': '<hh:head secCnt="2">' });
+  const out = repeat(stem, 3, (n) => () => `사람${n}`);
+  assert.equal(Object.keys(out).filter((name) => /section\d/.test(name)).length, 6);
+  assert.match(out['Contents/section4.xml'], /page="1".*사람2/);
+  assert.match(out['Contents/section5.xml'], /page="0"/);
+  assert.equal(out['Contents/content.hpf'].split('<opf:itemref').length - 1, 4);
+  assert.match(out['Contents/header.xml'], /secCnt="6"/);
+  assert.match(repeat(stem, 1, () => () => '하나')['Contents/section0.xml'], /page="0"/, '한 사람이면 원래 쪽 번호 그대로');
+});
+test('명단 읽기: 제목 줄이 있을 때와 없을 때, 이름만, 빈 칸', () => {
+  assert.deepEqual(fromText('이름\t금액\n김민수\t50,000\n이서연\t'), { cols: ['이름', '금액'], rows: [['김민수', '50,000'], ['이서연', '']] });
+  assert.deepEqual(fromText('김민수\t금상\n이서연\t은상'), { cols: ['이름', 'B열'], rows: [['김민수', '금상'], ['이서연', '은상']] });
+  assert.deepEqual(fromText('김민수\t010-1234-5678\n이서연\t010-2222-3333').cols, ['이름', '전화번호']);
+  assert.deepEqual(fromText('김민수\n이서연\n'), { cols: ['이름'], rows: [['김민수'], ['이서연']] });
+  assert.deepEqual(fromText('성명\n김민수'), { cols: ['성명'], rows: [['김민수']] });
+  assert.deepEqual(fromText(' \n'), { cols: [], rows: [] });
+  assert.deepEqual(fromText('이름\t전화\n김민수\t01012345678').rows, [['김민수', '01012345678']]);
+  assert.deepEqual(cellsOf('가\t"첫 줄\n둘째 줄"\n나\t'), [['가', '첫 줄\n둘째 줄'], ['나', '']]);
+  assert.deepEqual(fileNames(['가', '나', '가', '가']), ['가', '나', '가_2', '가_3']);
+});
+test('자리 짐작: 표시해 둔 문서', () => {
+  const list = { cols: ['성명', '상 이름', '금액'], rows: [['김민수', '금상', '50000']] };
+  assert.equal(columnFor('이름', list.cols), 0);
+  assert.deepEqual(guess([{ text: '{{이름}} 님께 {{상이름}}과 {{도장}}을 [참고]' }], [], list).map(({ text, col }) => [text, col]), [['{{이름}}', '성명'], ['{{상이름}}', '상 이름'], ['{{도장}}', '']]);
+  assert.deepEqual(guess([{ text: '제목' }], ['이름', '없는것'], list).map(({ kind, col }) => [kind, col]), [['field', '성명'], ['field', '']]);
+});
+test('자리 짐작: 한 사람 것으로 채워 둔 문서, ○○○, 표의 빈칸', () => {
+  const list = { cols: ['이름', '상 이름', '학년'], rows: [['김민수', '금상', '3'], ['이서연', '은상', '3']] };
+  assert.deepEqual(guess([{ text: '은상' }, { text: '성명 이서연' }], [], list).map(({ text, col }) => [text, col]), [['이서연', '이름'], ['은상', '상 이름']]);
+  assert.deepEqual(guess([{ text: '위 ○○○ 학생은' }], [], list).map(({ text, col }) => [text, col]), [['○○○', '이름']]);
+  const cell = (row, col) => ({ table: 't', row, col, colSpan: 1 });
+  const found = guess([{ text: '성  명', cell: cell(0, 0), at: 'a' }, { text: '', cell: cell(0, 1), at: 'b' }, { text: '학년: ', at: 'c' }], [], list);
+  assert.deepEqual(found.map(({ at: spot, offset, col }) => [spot, offset, col]), [['b', 0, '이름'], ['c', 3, '학년']]);
+});
