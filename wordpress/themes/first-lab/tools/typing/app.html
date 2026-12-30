@@ -1,0 +1,51 @@
+<div class="pt ty alignfull" data-task="{type}">
+  <section id="start" class="pt-start" aria-label="연습 고르기">
+    <div class="pt-hello">
+      <p class="pt-ask" id="askJob">무엇을 쳐 볼까요?</p>
+      <div class="pt-quick" role="group" aria-labelledby="askJob">
+        <button type="button" data-mode="minute"><b>1분 타수 재기</b><span>지금 내 속도가 궁금할 때</span></button>
+        <button type="button" data-mode="short"><b>짧은 글</b><span>한 줄씩 열 줄</span></button>
+        <button type="button" data-mode="long"><b>긴 글</b><span>이야기·시·헌법 조문</span></button>
+        <button type="button" data-mode="word"><b>낱말</b><span>낱말 30개</span></button>
+        <button type="button" data-mode="step"><b>자리 익히기</b><span>자판을 안 보고 치려면</span></button>
+        <button type="button" data-mode="english"><b>영어</b><span>영어 문장 열 줄</span></button>
+        <button type="button" data-mode="mine"><b>내 글로 연습</b><span id="mineNote">외울 글·업무 문구 붙여 넣기</span></button>
+        <button type="button" data-mode="weak" id="weakJob" hidden><b>자주 틀리는 글쇠</b><span id="weakKeys"></span></button>
+      </div>
+    </div>
+    <div id="past" class="ty-past" hidden>
+      <p id="pastSay"></p>
+      <div id="chart" class="ty-chart" role="img"></div>
+      <details class="ty-log"><summary>지난 기록 보기</summary><ol id="log"></ol><button type="button" id="forget">기록 지우기</button></details>
+    </div>
+    <noscript><p class="pt-say">자바스크립트를 켜야 쓸 수 있어요.</p></noscript>
+  </section>
+
+  <section id="work" class="pt-work ty-desk" aria-label="치기" hidden>
+    <div class="ty-top">
+      <output id="speed">0</output><span>타</span>
+      <output id="exact">100%</output>
+      <span id="what" class="ty-what"></span>
+      <span id="left"></span>
+      <button type="button" id="quit">그만하기</button>
+    </div>
+    <div class="ty-sheet" id="sheet">
+      <p id="before" class="ty-near" aria-hidden="true"></p>
+      <p id="line" class="ty-line" aria-label="따라 칠 글"></p>
+      <textarea id="typed" class="ty-typed" rows="1" aria-label="여기에 따라 치세요" autocapitalize="off" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="next"></textarea>
+      <p id="after" class="ty-near" aria-hidden="true"></p>
+    </div>
+    <p class="pt-say" id="say" role="status"></p>
+    <p id="hands" class="ty-hands" hidden>왼손은 <b>ㅁㄴㅇㄹ</b>, 오른손은 <b>ㅓㅏㅣ;</b> 위에 올려 두고 시작하세요. ㄹ과 ㅓ 글쇠의 볼록한 점에 집게손가락이 와요.<span>글쇠 아래 색: <i>새끼</i><i>약지</i><i>가운데</i><i>왼손 집게</i><i>오른손 집게</i></span></p>
+    <div id="board" class="ty-board" aria-hidden="true"></div>
+  </section>
+
+  <section id="result" class="ty-result" aria-label="결과" tabindex="-1" hidden>
+    <p id="gotName" class="ty-name"></p>
+    <p class="ty-big"><b id="gotSpeed"></b><span>타/분</span></p>
+    <p id="gotSay"></p>
+    <dl id="gotMore" class="ty-more"></dl>
+    <div class="pt-actions"><button type="button" id="nextStep" class="pt-main" hidden></button><button type="button" id="again" class="pt-main">한 번 더</button><button type="button" id="weakGo" hidden>틀린 글쇠만 연습</button><button type="button" id="home">다른 연습</button><button type="button" id="share">결과 복사</button></div>
+  </section>
+  {ui}
+</div>
