@@ -453,3 +453,4 @@
 | sohee | phone | 중학생. 붙여 넣기로 카톡 내용을 요약시키기. 전화번호 가리기 |
 | dongwoo | pc | 대학원생. 영어 논문 PDF. 길어서 나눠 넣기, 번역 시키기 |
 | kyungmi | pc | 50대. AI 가 준 답(이름표가 든 글)을 도로 원래 이름으로 바꾸기 |
+첫 점수 jiwon 8, youngsik 6, yujeong 5, okja 3, hyejin 8, minseok 7, taeyang 5, sohee 6, dongwoo 4, kyungmi 9 (첫 점수 8·6·5·3·8·7·5·6·4·9). 고친 뒤 다시 온 넷은 yujeong 8, okja 5, sohee 8, dongwoo 6. 그 뒤에 수식·줄 끝 붙임표·그림 속 글자를 더 고침.

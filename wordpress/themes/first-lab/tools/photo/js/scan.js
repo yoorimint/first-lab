@@ -43,7 +43,24 @@ export function guessCorners(photo) {
   return { kind, corners: corners.map((p) => ({ x: p.x / scale, y: p.y / scale })) };
 }
 
-/** 귀퉁이를 네모로 펴되, 표 밖의 제목·비고도 남게 사진 끝까지 폄. inside = 편 그림에서 표 자리 */
+const UPRIGHT = 0.8; // 바로 선 사진은 흐려도 0.92 넘게, 거꾸로 선 사진은 0.73 아래로 읽힘
+/** 자신 있게 읽은 글자 수: 바로 선 사진일수록 큼 */
+const readable = ({ lines, sure }) => lines.join('').length * (sure.reduce((a, b) => a + b, 0) / (sure.length || 1)) ** 2;
+/** 옆으로 눕거나 거꾸로 찍힌 사진, 검은 바탕 화면은 바꿔서 다시 읽고 가장 잘 읽힌 쪽을 씀. attempt({ turn, negative }) → { photo, lines, sure, sideways, … } */
+export async function bestWay(attempt) {
+  let best = await attempt({});
+  const retry = async (way) => { const next = await attempt(way); if (readable(next) > readable(best) * 1.2) best = next; };
+  const negative = isDark(best.photo);
+  if (negative) await retry({ negative });
+  const average = best.sure.reduce((a, b) => a + b, 0) / (best.sure.length || 1);
+  if (best.sideways || average < 0.6 || best.lines.length < 3) for (const turn of [1, 3, 2]) await retry({ turn, negative });
+  else if (average < UPRIGHT) await retry({ turn: 2, negative });
+  return best;
+}
+/** 글자가 옆으로 누웠는지: 글줄 자리가 거의 세로로 김 */
+export const isSideways = (boxes) => boxes.length > 3 && boxes.filter((b) => b.h > b.w * 1.6).length > boxes.length / 2;
+
+/** 귀퉁이를 네모로 펴되, 표 밖의 제목·비고도 남게 사진 끝까지 폄('all' 이면 한 장 모두). inside = 편 그림에서 표 자리 */
 export function straighten(photo, corners, wholePhoto) {
   const size = flatSize(corners);
   const target = [{ x: 0, y: 0 }, { x: size.width, y: 0 }, { x: size.width, y: size.height }, { x: 0, y: size.height }];
@@ -51,7 +68,7 @@ export function straighten(photo, corners, wholePhoto) {
   let [left, top, right, bottom] = [0, 0, size.width, size.height];
   if (wholePhoto) {
     const edge = [{ x: 0, y: 0 }, { x: photo.width, y: 0 }, { x: photo.width, y: photo.height }, { x: 0, y: photo.height }].map((p) => movePoint(go, p));
-    const room = { x: size.width * 0.08, y: Math.min(size.height * 0.5, size.width * 0.35) }; // 위아래는 제목·합계가 있을 만큼
+    const room = wholePhoto === 'all' ? { x: size.width * 2, y: size.height * 6 } : { x: size.width * 0.08, y: Math.min(size.height * 0.5, size.width * 0.35) }; // 위아래는 제목·합계가 있을 만큼
     [left, right] = [Math.max(-room.x, Math.min(...edge.map((p) => p.x))), Math.min(size.width + room.x, Math.max(...edge.map((p) => p.x)))];
     [top, bottom] = [Math.max(-room.y, Math.min(...edge.map((p) => p.y))), Math.min(size.height + room.y, Math.max(...edge.map((p) => p.y)))];
   }
@@ -86,7 +103,7 @@ export async function scan(photo, corners, kind, progress = () => {}) {
   progress(0.3);
   const pieces = (await readText(canvas, boxes, (r) => progress(0.3 + r * 0.6))).filter((p) => p.text.trim() && p.sure > 0.35).map((p) => spaceOut(p, ink));
   const allLines = textLines(pieces);
-  const common = { canvas, lines: allLines, sure: pieces.map((p) => p.sure), sideways: boxes.length > 3 && boxes.filter((b) => b.h > b.w * 1.6).length > boxes.length / 2 };
+  const common = { canvas, lines: allLines, sure: pieces.map((p) => p.sure), sideways: isSideways(boxes) };
   if (!pieces.length) return { ...common, table: [], before: [], after: [] };
   const inGrid = (p) => grid.cells.some((c) => p.x + p.w / 2 > c.x && p.x + p.w / 2 < c.x + c.w && p.y + p.h / 2 > c.y && p.y + p.h / 2 < c.y + c.h);
   if (!grid || pieces.filter(inGrid).length < pieces.length * 0.4) return { ...common, ruled: false, ...looseTable(pieces) }; // 글자가 거의 밖에 있으면 표 선이 아니라 구겨진 자국·무늬

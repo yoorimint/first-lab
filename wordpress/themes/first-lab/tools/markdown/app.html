@@ -1,0 +1,55 @@
+<div class="pt md alignfull" data-task="{type}">
+  <section id="start" class="pt-start" aria-label="문서 넣기">
+    <div class="pt-hello">
+      <p class="pt-ask" id="askJob">AI에게 어떤 문서를 보여 줄까요?</p>
+      <p class="pt-cut" id="why" role="alert" hidden></p>
+      <div class="pt-quick" role="group" aria-labelledby="askJob">
+        <button type="button" id="pick"><b>파일 고르기</b><span>한글, PDF, 워드, 엑셀, 파워포인트, 사진. 여러 개도 돼요</span></button>
+        <button type="button" id="paste"><b>글 붙여 넣기</b><span>메일이나 카톡에서 개인정보만 가릴 때</span></button>
+        <button type="button" id="sample"><b>예시로 먼저 해 보기</b><span>이름과 전화번호가 든 계약서</span></button>
+      </div>
+      <p class="md-note">표가 안 깨진 글로 바꾸고, 주민번호와 전화번호는 [전화1]처럼 가려 줘요. 복사해서 챗GPT, 제미나이, 클로드에 붙여 넣으세요.</p>
+      <input type="file" id="file" multiple hidden>
+    </div>
+    <noscript><p class="pt-say">자바스크립트를 켜야 쓸 수 있어요.</p></noscript>
+  </section>
+
+  <section id="work" class="pt-work" aria-label="AI에 넣을 글" hidden>
+    <div class="md-desk">
+      <p class="md-name" id="name"></p>
+      <p class="pt-cut" id="note" role="status" hidden></p>
+      <label class="pt-field">AI에게 시킬 일<select id="order"></select></label>
+      <label class="pt-field" id="ownBox" hidden>시킬 말<textarea id="own" rows="3" placeholder="예) 이 공고에 내가 지원할 만한지 알려 주세요. 경력은 3년이에요"></textarea></label>
+      <label class="pt-choice"><input type="checkbox" id="hide" checked><span id="hideSay">개인정보 가리기</span></label>
+      <p class="pt-hint md-swap" id="swap" hidden></p>
+      <div class="md-row"><p class="md-count" id="count" role="status"></p><button type="button" id="fix">글 고치기</button></div>
+      <p class="pt-hint md-lead" id="lead" hidden></p>
+      <pre class="md-view" id="view" tabindex="0" aria-label="복사될 글"></pre>
+      <p class="pt-hint" id="hideHint"></p>
+      <p class="pt-hint" id="tableHint" hidden>세로줄(|)은 표라는 표시예요. AI는 이대로 잘 알아들어요</p>
+      <details class="md-more" id="hideBox"><summary>가린 것 보기·더 가리기</summary>
+        <label class="pt-field">더 가릴 이름이나 말 (쉼표로 나눠 적어요)<input type="text" id="words" autocomplete="off" placeholder="예) 김하늘, 한빛상사"></label>
+        <ul class="md-list" id="list"></ul>
+      </details>
+      <details class="md-more" id="sizeBox"><summary>글이 너무 길다고 나오면</summary>
+        <label class="pt-field">나눠서 복사하기<select id="size"><option value="0">나누지 않기</option><option value="30000">3만 자씩</option><option value="10000">1만 자씩</option><option value="4000">4천 자씩</option></select></label>
+      </details>
+    </div>
+  </section>
+
+  <section id="gone" class="md-return" aria-labelledby="goneTitle" hidden>
+    <h2 class="pt-title" id="goneTitle">복사했어요. 이제 AI에 붙여 넣으세요</h2>
+    <p class="pt-cut" id="goneSay" hidden></p>
+    <p class="pt-hint">AI를 열고 글 적는 칸을 길게 누르면 '붙여넣기'가 나와요. 컴퓨터에서는 Ctrl+V예요.</p>
+    <p class="md-go"><a href="https://chatgpt.com/" target="_blank" rel="noopener">챗GPT 열기</a><a href="https://gemini.google.com/" target="_blank" rel="noopener">제미나이 열기</a><a href="https://claude.ai/" target="_blank" rel="noopener">클로드 열기</a></p>
+  </section>
+
+  <section id="return" class="md-return" aria-labelledby="returnTitle" hidden>
+    <h2 class="pt-title" id="returnTitle">AI가 답했나요?</h2>
+    <p class="pt-hint" id="returnHint">답을 붙여 넣으면 [전화1] 같은 이름표를 원래 값으로 되돌려요.</p>
+    <label class="pt-field">AI의 답<textarea id="answer" rows="4"></textarea></label>
+    <button type="button" id="turnBack">원래 값으로 바꾸기</button>
+  </section>
+
+  <div id="bar" class="pt-bar" role="group" aria-label="복사와 저장" hidden><div><button type="button" id="other">처음으로</button><button type="button" id="more">파일 더 넣기</button><button type="button" id="save">파일로 저장</button><button type="button" id="copy" class="pt-main">복사하기</button></div></div>
+{ui}</div>
