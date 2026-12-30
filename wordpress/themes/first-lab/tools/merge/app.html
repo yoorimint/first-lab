@@ -1,0 +1,48 @@
+<div class="pt mg alignfull" data-task="{type}">
+  <section id="start" class="pt-start" aria-label="문서 고르기">
+    <div class="pt-hello">
+      <p class="pt-ask" id="askJob">어떤 문서를 여러 장 만들까요?</p>
+      <p class="pt-cut" id="why" role="alert" hidden></p>
+      <div class="mg-go">
+        <button type="button" id="open" class="pt-main">내 한글 파일로 만들기</button>
+        <input type="file" id="file" accept=".hwp,.hwpx,.xlsx,.xls,.xlsm,.csv" hidden>
+      </div>
+      <button type="button" id="back" class="mg-back" hidden>만들던 문서로 돌아가기</button>
+      <p class="mg-or">파일이 없으면 준비된 서식으로 시작하세요</p>
+      <div class="mg-forms" id="forms" role="group" aria-label="준비된 서식"></div>
+    </div>
+    <noscript><p class="pt-say">자바스크립트를 켜야 쓸 수 있어요.</p></noscript>
+  </section>
+
+  <section id="work" class="pt-work" aria-label="명단과 자리" hidden>
+    <div class="mg-desk">
+      <div class="mg-side">
+        <section class="mg-box" aria-labelledby="listName">
+          <div class="mg-head"><h2 id="listName">1. 명단</h2><span id="listCount" role="status"></span></div>
+          <div class="mg-buttons"><button type="button" id="pasteList">엑셀에서 복사한 표 넣기</button><button type="button" id="openList">엑셀 파일 고르기</button><input type="file" id="listFile" accept=".xlsx,.xls,.xlsm,.csv,.txt" hidden></div>
+          <div class="mg-table" id="tableBox"><table id="list"></table></div>
+          <div class="mg-buttons"><button type="button" id="addRow">한 줄 더하기</button><button type="button" id="addCol">열 더하기</button></div>
+        </section>
+        <section class="mg-box" aria-labelledby="placeName">
+          <div class="mg-head"><h2 id="placeName">2. 넣을 자리</h2></div>
+          <p class="mg-say" id="placeSay"></p>
+          <button type="button" id="pickPlace">종이에서 바꿀 글자 고르기</button>
+          <ul id="places" class="mg-places"></ul>
+          <p class="mg-say" id="unused" hidden><span id="unusedSay"></span> <button type="button" id="useMore">더 넣기</button></p>
+          <label class="pt-choice" id="setsRow" hidden><input type="checkbox" id="sets"><span id="setsSay"></span></label>
+          <label class="pt-choice" id="cutsRow" hidden><input type="checkbox" id="cuts"><span id="cutsSay"></span></label>
+        </section>
+      </div>
+      <div class="mg-view">
+        <div class="mg-nav" role="group" aria-label="미리 보기">
+          <button type="button" id="prev">이전</button><p id="who" role="status"></p><button type="button" id="next">다음</button>
+        </div>
+        <p class="mg-pick" id="picking" role="status" hidden>종이에서 바꿀 글자나 빈칸을 누르세요 <button type="button" id="pickDone">다 정했어요</button></p>
+        <p class="pt-cut" id="over" role="status" hidden></p>
+        <ol id="sheets" class="mg-sheets"></ol>
+      </div>
+    </div>
+  </section>
+
+  <div id="bar" class="pt-bar" role="group" aria-label="저장" hidden><div><button type="button" id="other">처음으로</button><button type="button" id="ways">따로 저장·인쇄</button><button type="button" id="savePdf">PDF로 저장</button><button type="button" id="save" class="pt-main">한글로 저장</button></div></div>
+{ui}</div>

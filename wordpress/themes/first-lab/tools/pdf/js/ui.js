@@ -71,9 +71,10 @@ export function askOptions(task, run) {
   form.onsubmit = (e) => {
     e.preventDefault();
     const v = values();
-    const missing = fields.find((f) => f.need && !String(v[f.name]).trim());
+    const seen = fields.filter((f) => !f.when || f.when(v)); // 가려진 칸은 따지지 않음
+    const missing = seen.find((f) => f.need && !String(v[f.name]).trim());
     if (missing) { toast(missing.need); form.elements[missing.name].focus(); return; }
-    const wrong = fields.find((f) => (!f.when || f.when(v)) && f.check?.(v[f.name])); // check: 틀렸으면 알릴 말을 돌려주는 함수
+    const wrong = seen.find((f) => f.check?.(v[f.name])); // check: 틀렸으면 알릴 말을 돌려주는 함수
     if (wrong) { toast(wrong.check(v[wrong.name])); form.elements[wrong.name].focus(); return; }
     $('ask').close();
     run(v);
