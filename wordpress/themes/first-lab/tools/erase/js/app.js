@@ -76,7 +76,7 @@ function begin(next) {
 /** 칠하는 동안 미리 받아 둠 */
 function prepare() {
   const said = (text) => { loading = text; show(); };
-  ready((r) => said(`지울 것을 덮어 칠하세요. 그동안 지우개를 받고 있어요 ${Math.min(99, Math.floor(r * 100))}%`))
+  ready((r) => said(`지울 것을 덮어 칠하세요. 그동안 준비하고 있어요 ${Math.min(99, Math.floor(r * 100))}%`))
     .then((kind) => { engine = kind; said(''); }, (e) => { console.warn(e); said('지우개를 받지 못했어요. 인터넷을 확인하세요. 지울 때 다시 받아요.'); });
 }
 
@@ -119,7 +119,7 @@ async function erase() {
       const area = squareOf(Object.fromEntries(Object.entries(job).map(([k, v]) => [k, v * zoomed])), photo.canvas.width, photo.canvas.height, QUICK);
       const n = engine === 'gpu' && area.side > QUICK * 1.2 ? FINE : QUICK;
       const [own, wait] = [i + 1, i + 2].map((from, later) => stencil(ids, width, height, (id) => (later ? id >= from : id === from)));
-      const waited = pretend(i / jobs.length, 1 / jobs.length, took[n], jobs.length > 1 ? `지우는 중 (${i + 1}/${jobs.length})` : '지우는 중');
+      const waited = pretend(i / jobs.length, 1 / jobs.length, took[n], jobs.length - i - 1);
       try { patches.push(await redraw(area, n, own, wait)); } finally { took[n] = waited(); }
     }
     return true;
@@ -134,11 +134,19 @@ async function erase() {
   show();
 }
 /** 얼마나 됐는지는 모델이 알려 주지 않아서, 지난번에 걸린 시간으로 짐작해 막대를 움직임 → 걸린 시간을 주는 함수 */
-function pretend(from, share, guess, label) {
+function pretend(from, share, guess, more) {
   const began = performance.now();
-  progress(from, label);
-  const timer = setInterval(() => progress(from + share * (1 - Math.exp((-1.6 * (performance.now() - began)) / guess))), 200);
+  const step = () => {
+    const spent = performance.now() - began;
+    const left = Math.max(0, guess - spent) + more * Math.max(guess, spent);
+    progress(from + share * (1 - Math.exp((-1.6 * spent) / guess)), left ? `지우는 중, ${leftSay(left / 1000)}` : '지우는 중, 거의 다 됐어요');
+  };
+  step();
+  const timer = setInterval(step, 200);
   return () => { clearInterval(timer); return performance.now() - began; };
+}
+function leftSay(seconds) {
+  return seconds < 90 ? `${Math.ceil(seconds / 5) * 5}초쯤 남았어요` : `${Math.round(seconds / 60)}분쯤 남았어요`;
 }
 /** 고른 묶음만 칠해진 판 */
 function stencil(ids, width, height, wanted) {

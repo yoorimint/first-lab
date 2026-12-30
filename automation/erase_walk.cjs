@@ -168,7 +168,10 @@ const PLACES = { mid: [[0.45, 0.42, 0.1, 0.16]], corner: [[0, 0, 0.12, 0.14]], t
   const seen = () => page.evaluate(() => [...document.querySelectorAll('#bar button, #tools button')].filter((b) => !b.hidden && !b.disabled && b.offsetWidth).map((b) => b.id || b.dataset.tool).join());
   await load(page, put('차례.png', plain), [900, 600]);
   check('처음에는 지우기·저장 단추가 없음', !/go|save|before/.test(await seen()), await seen());
+  const tall = () => page.evaluate(() => document.getElementById('say').offsetHeight);
+  const tall0 = await tall();
   await cover(page, 'brush', [PLACES.two[0]]);
+  check('첫 붓질에 사진이 안 밀림', tall0 === await tall(), `${tall0}→${await tall()}`);
   check('칠하면 지우기만 빨갛게', /go/.test(await seen()) && !/save/.test(await seen()), await seen());
   const places = () => page.evaluate(() => ['other', 'before', 'undo', 'redo'].map((id) => Math.round(document.getElementById(id).getBoundingClientRect().left)).join());
   const stood0 = await places();

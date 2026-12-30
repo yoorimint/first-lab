@@ -9,7 +9,7 @@
 .er-size{display:flex;align-items:center;gap:8px;min-height:44px;font-size:15px}
 .er-size.is-off{visibility:hidden}
 .pt .er-size input{width:150px;min-height:44px;padding:0;border:0;accent-color:var(--blue)}
-.pt .er-say{margin:0;padding:0 max(12px,4vw) 8px;font-size:15px;line-height:1.4;color:var(--soft)}
+.pt .er-say{margin:0;padding:0 max(12px,4vw) 8px;min-height:32px;font-size:15px;line-height:24px;color:var(--soft)}
 .pt .er-say.is-first{font-size:17px;font-weight:700;color:var(--ink,#111)}
 .er-stage{height:66vh;height:66dvh;background:var(--blue)}
 .er #view{display:block;width:100%;height:100%;touch-action:none;cursor:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
@@ -23,7 +23,7 @@
   .pt .er-row button{padding:6px 10px;font-size:15px}
   .er-size{flex:1 1 170px}
   .pt .er-size input{flex:1;width:auto;min-width:90px}
-  .pt .er-say{padding-inline:10px;min-height:calc(2lh + 8px)}
+  .pt .er-say{padding-inline:10px;min-height:56px}
   .er-stage{height:52vh;height:52dvh}
   .er .pt-bar button{padding-left:11px;padding-right:11px}
 }

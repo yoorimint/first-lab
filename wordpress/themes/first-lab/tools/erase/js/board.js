@@ -14,7 +14,7 @@ function checks(ctx, scale) {
   pen.fillStyle = '#fff'; pen.fillRect(0, 0, 20, 20);
   pen.fillStyle = '#d9dce3'; pen.fillRect(0, 0, 10, 10); pen.fillRect(10, 10, 10, 10);
   const pattern = ctx.createPattern(tile, 'repeat');
-  pattern.setTransform(new DOMMatrix().scale(1 / scale));
+  pattern.setTransform({ a: 1 / scale, d: 1 / scale });
   return pattern;
 }
 
