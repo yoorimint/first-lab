@@ -4,7 +4,7 @@ import { bundles } from '../../files/js/zip.js';
 import { fileSize } from '../../pdf/js/ranges.js';
 import { askPassword, busy, progress, setupUi, showResult, toast } from '../../pdf/js/ui.js';
 import { ask, stop } from './libs.js';
-import { folders, gather, isArchive, isJunk, kindOf, pack, packNames, riskOf, safePath, soleFolder, stemOf, titleOf, unique } from './plan.js';
+import { folders, gather, isArchive, isJunk, kindOf, pack, packNames, riskOf, safePath, soleFolder, splitOf, stemOf, titleOf, unique } from './plan.js';
 
 const $ = (id) => document.getElementById(id);
 const root = document.querySelector('.pt');
@@ -19,14 +19,14 @@ function go(next) {
   screen = next;
   for (const id of ['start', 'opened', 'packing']) $(id).hidden = id !== next;
   $('bar').hidden = next === 'start';
-  $('back').hidden = !(last && (last === 'packing' ? packed.length : stack.length));
+  $('again').hidden = !(last && (last === 'packing' ? packed.length : stack.length));
   root.scrollIntoView({ block: 'start' });
 }
 let picking = 'open';
 function choose(job, folder = false) { picking = job; const box = $(folder ? 'pickFolder' : 'pickAny'); box.value = ''; box.click(); }
 for (const b of root.querySelectorAll('[data-start]')) b.addEventListener('click', () => choose(b.dataset.start));
 $('home').addEventListener('click', () => go('start'));
-$('back').addEventListener('click', () => go(last));
+$('again').addEventListener('click', () => go(last));
 const named = (list) => list.filter((f) => !isJunk(f.webkitRelativePath || f.name)).map((file) => ({ path: file.webkitRelativePath || file.name, file, time: file.lastModified }));
 for (const id of ['pickAny', 'pickFolder']) $(id).addEventListener('change', () => { if ($(id).files.length) take(named([...$(id).files]), picking); });
 /** 고르거나 끌어다 놓은 파일. job: 'open' | 'pack' | 'lock' | 'split' | 'more' */
@@ -75,9 +75,15 @@ async function read(next) {
       if (!got) return null;
       next.kind = got.kind;
       next.cut = got.cut;
-      const real = got.entries.filter((e) => !e.folder && !isJunk(e.path));
+      const real = got.entries.filter((e) => !e.folder && !e.link && !isJunk(e.path));
       const paths = unique(real.map((e) => safePath(e.path)));
       next.entries = real.map((e, i) => ({ ...e, path: paths[i] }));
+      const [only] = next.entries;
+      if (got.entries.length === 1 && /\.tar$/i.test(only.path) && !/\.tar$/i.test(next.name)) { // .tar.gz 는 껍질 둘을 한 번에
+        const inner = await ask('extract', { ids: [only.id], password: next.password }, (r) => progress(r));
+        if (!inner) return null;
+        if (inner.files.length) { next.files = [new File([inner.files[0].blob], only.path)]; next.name = `${stemOf(next.name)}.tar`; continue; }
+      }
       if (!real.length && !got.entries.length) throw new Error('압축 안에 파일이 없어요');
       return next.entries;
     } catch (e) {
@@ -88,7 +94,8 @@ async function read(next) {
     }
   }
 }
-function whyNot({ code, message }, { name }) {
+function whyNot({ code, message }, { name, files }) {
+  if (code !== 'space' && code !== 'missing' && files.length && splitOf(files[0].name)) return '나뉜 압축이에요. 조각을 모두 함께 골라 주세요';
   if (code === 'unknown') return isArchive(name) || /\.(zip|egg|alz)$/i.test(name) ? '압축 파일이 깨졌거나, 이름만 압축 파일이에요. 다시 받아 보세요' : '압축 파일이 아니에요. 이 파일을 압축하려면 처음 화면에서 "압축하기"를 누르세요';
   if (code === 'missing') return `나뉜 압축이에요. ${message} 파일도 함께 골라 주세요`;
   return WHY[code] ?? WHY.broken;
@@ -153,9 +160,9 @@ function renderOpened() {
   $('up').hidden = stack.length < 2;
   if (stack.length > 1) $('up').textContent = `${stack.at(-2).name} 목록으로`;
   $('zipName').textContent = now.name;
-  $('zipInfo').textContent = many ? '모두 풀면 압축 파일마다 폴더를 만들어요. 이름을 누르면 안을 볼 수 있어요.' : `파일 ${entries.length.toLocaleString('ko-KR')}개, 풀면 ${fileSize(total)}. 이름을 누르면 미리 볼 수 있어요.`;
+  $('zipInfo').textContent = many ? '모두 풀면 압축 파일마다 폴더를 만들어요. 이름을 누르면 안을 볼 수 있어요.' : `파일 ${entries.length.toLocaleString('ko-KR')}개${total ? `, 풀면 ${fileSize(total)}` : ''}. 이름을 누르면 미리 볼 수 있어요.`;
   const posing = entries.filter((e) => riskOf(plain(e)) === 'posing');
-  const warn = [now.cut && '뒤쪽 조각이 없거나 파일이 덜 받아졌어요. 일부는 안 풀릴 수 있어요.', posing.length && `"${plain(posing[0]).replace(/\s{3,}/g, ' … ')}"은 문서처럼 보이지만 실행하면 프로그램이 깔리는 파일이에요. 모르는 사람이 보낸 것이면 열지 마세요.`].filter(Boolean);
+  const warn = [now.cut && (/\.alz$/i.test(now.files.at(-1).name) ? '나뉜 압축이에요. 이름이 같은 .a00, .a01 파일까지 한꺼번에 골라야 모두 풀려요.' : '뒤쪽 조각이 없거나 파일이 덜 받아졌어요. 일부는 안 풀릴 수 있어요.'), posing.length && `"${plain(posing[0]).replace(/\s{3,}/g, ' … ')}"은 문서처럼 보이지만 실행하면 프로그램이 깔리는 파일이에요. 모르는 사람이 보낸 것이면 열지 마세요.`].filter(Boolean);
   $('zipWarn').hidden = !warn.length;
   $('zipWarn').textContent = warn.join('\n');
   $('zipTools').hidden = entries.length < 2;
@@ -191,7 +198,7 @@ function fileList(files) {
   const list = make('ul', { className: 'uz-files' });
   const row = (e) => {
     const risk = riskOf(plain(e));
-    return make('li', { className: 'uz-row' }, tickOf([e.id], plain(e)), make('button', { type: 'button', textContent: plain(e), onclick: () => look(e) }), ...(risk ? [make('em', { className: risk === 'posing' ? 'is-posing' : '', textContent: RISK[risk] })] : []), make('small', { textContent: `${e.locked ? '잠김 · ' : ''}${e.size ? fileSize(e.size) : '빈 파일'}` }));
+    return make('li', { className: 'uz-row' }, tickOf([e.id], plain(e)), make('button', { type: 'button', textContent: plain(e), onclick: () => look(e) }), ...(risk ? [make('em', { className: risk === 'posing' ? 'is-posing' : '', textContent: RISK[risk] })] : []), make('small', { textContent: `${e.locked ? '잠김 · ' : ''}${e.size ? fileSize(e.size) : e.size === 0 ? '빈 파일' : ''}` }));
   };
   let shown = 0;
   const more = make('button', { type: 'button', onclick: () => { add(); renderPicked(); } });

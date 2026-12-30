@@ -31,3 +31,5 @@
 #see :is(img,video){display:block;max-width:100%;max-height:62vh;margin:0 auto}
 #see audio{width:100%}
 #see pre{max-height:62vh;margin:0;padding:12px;overflow:auto;background:#f5f7fa;color:var(--ink);font:15px/1.6 Pretendard,sans-serif;white-space:pre-wrap;overflow-wrap:anywhere}
+.uz-folder small::after{content:"";display:inline-block;width:8px;height:8px;margin:0 3px 3px 10px;border:solid var(--soft);border-width:0 2px 2px 0;transform:rotate(45deg)}
+.uz details[open]>.uz-folder small::after{margin-bottom:-2px;transform:rotate(-135deg)}

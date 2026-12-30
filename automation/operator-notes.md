@@ -388,3 +388,5 @@
 - (12/30) ⑰ 방문자 10명 뒤 고친 것: 되돌리면 고른 장면과 보이는 장면이 어긋나 엉뚱한 곳이 나뉘던 것, 음악이 되풀이될 때 끊기던 것(겹쳐 이음), 음악이 늘 작던 것(영상 소리가 나올 때만 저절로 작아짐), 영상 원래 소리 한 번에 끄기, 시간을 숫자로 적어 자르기, 장면 끌어 옮기기, 같은 글을 모든 장면에. film_walk.cjs 의 steps 에 모두 검사로 넣음.
 - (12/30) ⑱ MP3 자르기·합치기 `/mp3-cutter/` (tools/sound). audacity(1.9만★)·RNNoise(6천★) 계열. 파형을 보며 자르고 지우고 잇고 벨소리·잡음 줄이기. 차례표는 js/plan.js(화면 없이 검사), 소리는 js/render.js 하나를 듣기와 저장이 같이 써서 들은 대로 저장됨. 잡음 줄이개는 480점 늦게 내놓으므로 그만큼 더 읽어 맞춤.
   - 막은 것: tests/test_sound_tool.mjs, automation/sound_walk.cjs (1초마다 음 높이가 다른 소리를 넣어, 저장한 파일의 순간마다 원본 어디인지·크기가 맞는지 견줌. 넣는 파일×저장 형식, 크기×잇기×처음×끝 모든 조합, 드문 파일, 한 시간 반 녹음).
+- (12/30) ⑲ 압축 풀기·압축하기 `/unzip/` (tools/unzip). PeaZip(8천★)·7-Zip(5천★) 계열. ZIP 은 zip.js, 7Z·RAR·TAR 은 7-Zip(wasm), 알집(ALZ·EGG)은 unalz·unegg(Rust, MIT)를 직접 wasm 으로 만듦 (만드는 법: vendor/README.md). 모두 js/worker.js 뒤에서 돌고, 푼 것은 브라우저 파일 창고(Blob)에 둬서 큰 파일도 됨.
+  - 막은 것: tests/test_unzip_tool.mjs, automation/unzip_walk.cjs (다른 프로그램이 만든 형식 27가지, 비밀번호 12가지, 나뉜 압축, 도구가 만든 것을 7z·unzip·bsdtar 로 풀어 글자 하나까지 견줌. `SAMPLES=<폴더>` 로 알집·RAR 표본).

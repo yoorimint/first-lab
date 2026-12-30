@@ -28,13 +28,15 @@ function readerOf(blob) {
   };
 }
 const bytesOf = async (blob, from, to) => new Uint8Array(await blob.slice(from, to).arrayBuffer());
+// size: 적혀 있지 않으면 null. link: 다른 파일을 가리키기만 하는 것 (목록에서 뺌)
 const entry = (id, path, size, time, folder = false, locked = false) => ({ id, path, size, time, folder, locked });
 
 /* ---------- ZIP ---------- */
 async function openZip(files) {
   const { BlobReader, ZipReader } = await zipLib();
   const reader = new ZipReader(files.length > 1 ? files.map((f) => new BlobReader(f)) : new BlobReader(files[0]));
-  const list = await reader.getEntries({ decodeText: (bytes) => zipName(bytes, 0) });
+  // tolerant: 이름이 이상하거나 겹쳐도 엶. 바깥 폴더로 나가는 이름은 plan.js safePath 가 막음
+  const list = await reader.getEntries({ strictness: 'tolerant', decodeText: (bytes) => zipName(bytes, 0) });
   const known = new Set([0, 8, 9]); // 그대로, Deflate, Deflate64
   if (list.some((e) => !e.directory && !known.has(e.compressionMethod))) return null; // 드문 방식은 7-Zip 에게
   return {
@@ -155,7 +157,7 @@ async function seven(inputs, onBytes = () => {}) {
   const { write } = sample.stream_ops;
   sample.stream_ops.write = (stream, buffer, offset, length, position, own) => {
     const { node } = stream;
-    if (!node.pile && (node.usedBytes || position)) return write(stream, buffer, offset, length, position, own); // 앞으로 돌아가 고쳐 쓰는 파일은 원래대로
+    if (!stream.path?.startsWith('/out/') || (!node.pile && (node.usedBytes || position))) return write(stream, buffer, offset, length, position, own); // 앞으로 돌아가 고쳐 쓰는 파일은 원래대로
     node.pile ??= new Pile();
     if (position !== node.pile.size) { // 차례대로 쓰지 않음 → 기억 공간으로 되돌림
       const file = new FileReaderSync();
@@ -182,7 +184,10 @@ async function seven(inputs, onBytes = () => {}) {
     blobOf(path) { const { node } = fs.lookupPath(path); return node.pile ? node.pile.blob() : new Blob([node.contents?.subarray?.(0, node.usedBytes) ?? new Uint8Array(0)]); },
   };
 }
+/** 이름을 안 적어 두는 한 줄짜리 압축(bz2·xz)의 속 이름 */
+const stemOfStream = (name) => name.replace(/\.(tbz2?|txz|tzst|taz)$/i, '.tar').replace(/\.(bz2?|xz|gz|zst|lzma|z)$/i, '') || name;
 const whySeven = (text) => (/Wrong password|encrypted/i.test(text) ? fail('password') : /Unsupported Method|Unsupported feature/i.test(text) ? fail('unsupported') : /Missing volume|Unexpected end of/i.test(text) ? fail('missing', '나머지 조각') : /memory|allocate/i.test(text) ? fail('space') : fail('broken', text.slice(0, 300)));
+const HARD = 'Cannot create hard link';
 const NOPE = '\u0001없음'; // 비밀번호를 물어보며 멈추지 않게
 async function openSeven(files, name, password) {
   const inputs = files.map((f) => ({ name: (f.name ?? name).replace(NAMES, '_'), blob: f }));
@@ -194,7 +199,7 @@ async function openSeven(files, name, password) {
   const entries = [];
   let one = {};
   for (const line of [...lines.slice(start + 1), '']) {
-    if (!line) { if (one.Path !== undefined) entries.push(entry(entries.length, one.Path, Number(one.Size) || 0, one.Modified ? +new Date(one.Modified.slice(0, 19).replace(' ', 'T')) || 0 : 0, one.Folder === '+' || /^D/.test(one.Attributes ?? ''), one.Encrypted === '+')); one = {}; continue; }
+    if (!line) { if (one.Path !== undefined || 'Size' in one) entries.push(entry(entries.length, one.Path ?? stemOfStream(inputs[0].name), one.Size ? Number(one.Size) : null, one.Modified ? +new Date(one.Modified.slice(0, 19).replace(' ', 'T')) || 0 : 0, one.Folder === '+' || /^D/.test(one.Attributes ?? ''), one.Encrypted === '+')); if (one['Symbolic Link']) entries.at(-1).link = true; one = {}; continue; }
     const cut = line.indexOf(' = ');
     if (cut > 0) one[line.slice(0, cut)] = line.slice(cut + 3);
   }
@@ -205,20 +210,25 @@ async function openSeven(files, name, password) {
     async extract(ids, secret, each) {
       let tell = () => {};
       const box = await seven(inputs, (n) => tell(n));
-      const all = ids.length === entries.filter((e) => !e.folder).length;
+      const all = ids.length === entries.filter((e) => !e.folder && !e.link).length;
       if (!all) box.fs.writeFile('/list', ids.map((id) => entries[id].path).join('\n'));
       let result = null;
       let first = true;
       for (const id of ids) {
         await each(id, (count) => {
           if (first) { tell = count; first = false; result = box.run(['x', '-y', '-spd', '-snld', `-p${secret || password || NOPE}`, '-o/out', '--', target].toSpliced(-2, 0, ...(all ? [] : ['-scsUTF-8', '-i@/list']))); }
-          const { path } = entries[id];
-          const bad = result.lines.find((l) => /^ERROR|Wrong password/i.test(l) && l.endsWith(path)) ?? (result.code ? result.lines.find((l) => /^ERROR/i.test(l) && !entries.some((e) => l.endsWith(e.path))) : null);
-          if (bad) throw whySeven(bad);
-          let where = `/out/${path}`;
-          try { if (box.fs.isLink(box.fs.lookupPath(where).node.mode)) throw fail('link'); } catch (e) { if (e.code) throw e; where = null; }
-          if (!where) throw result.code ? whySeven(result.lines.join('\n')) : fail('broken');
+          const { path, size } = entries[id];
+          const errors = result.lines.filter((l) => /^ERROR|Wrong password/i.test(l));
+          const own = errors.find((l) => l.endsWith(path) && !/Cannot (create hard link|set)/.test(l));
+          if (own) throw whySeven(own);
+          const twin = errors.find((l) => l.includes(HARD) && l.includes(` : /out/${path} : /out/`))?.split(' : /out/').at(-1); // 같은 내용을 가리키기만 하는 파일
+          const where = `/out/${twin ?? path}`;
+          let node;
+          try { ({ node } = box.fs.lookupPath(where)); } catch { throw errors.length ? whySeven(errors.join('\n')) : fail('broken'); }
+          if (box.fs.isLink(node.mode)) throw fail('link');
           const blob = box.blobOf(where);
+          if (size !== null && !twin && blob.size !== size) throw errors.length ? whySeven(errors.join('\n')) : fail('broken');
+          if (errors.some((l) => l.includes(HARD))) return blob;
           box.fs.unlink(where);
           return blob;
         }, true);
