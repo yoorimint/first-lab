@@ -46,7 +46,7 @@ const SHORT = {
     item=품목|items=품목|description=내용|remarks=비고|remark=비고|note=참고|notes=참고|no.=번호|no=번호|date=날짜|due date=기한|invoice=송장|invoice no.=송장 번호|invoice number=송장 번호|invoice date=송장 날짜|
     po number=발주 번호|purchase order=발주서|quotation=견적서|packing list=포장 명세서|name=이름|address=주소|phone=전화|tel=전화|email=이메일|e-mail=이메일|fax=팩스|contact=연락처|signature=서명|title=직함|position=직책|department=부서|company=회사|
     customer=고객|supplier=공급업체|seller=판매자|buyer=구매자|bill to=청구처|ship to=배송지|status=상태|yes=예|no,=아니요|page=쪽|abstract=초록|references=참고 문헌|acknowledgements=감사의 글|acknowledgments=감사의 글|appendix=부록|
-    best regards=감사합니다|warm regards=감사합니다|kind regards=감사합니다|regards=감사합니다|sincerely=감사합니다|yours sincerely=감사합니다|sincerely yours=감사합니다|running time=사용 시간|run time=사용 시간|sales=매출|revenue=매출|growth=성장률|market share=시장 점유율|warning=경고|caution=주의|danger=위험|contents=차례|table of contents=차례|index=찾아보기|specifications=사양|features=특징|troubleshooting=문제 해결|warranty=보증|model=모델|weight=무게|size=크기|color=색상|q&a=질의응답|
+    love=사랑을 담아|with love=사랑을 담아|lots of love=사랑을 담아|best regards=감사합니다|warm regards=감사합니다|kind regards=감사합니다|regards=감사합니다|sincerely=감사합니다|yours sincerely=감사합니다|sincerely yours=감사합니다|running time=사용 시간|run time=사용 시간|sales=매출|revenue=매출|growth=성장률|market share=시장 점유율|warning=경고|caution=주의|danger=위험|contents=차례|table of contents=차례|index=찾아보기|specifications=사양|features=특징|troubleshooting=문제 해결|warranty=보증|model=모델|weight=무게|size=크기|color=색상|q&a=질의응답|
     january=1월|february=2월|march=3월|april=4월|may=5월|june=6월|july=7월|august=8월|september=9월|october=10월|november=11월|december=12월|
     jan=1월|feb=2월|mar=3월|apr=4월|jun=6월|jul=7월|aug=8월|sep=9월|oct=10월|nov=11월|dec=12월|mon=월|tue=화|wed=수|thu=목|fri=금|sat=토|sun=일`,
   ja: '数量=수량|単価=단가|金額=금액|合計=합계|小計=소계|消費税=소비세|納期=납기|備考=비고|品名=품명|品番=품번|型番=모델 번호|単位=단위|日付=날짜|氏名=이름|住所=주소|電話番号=전화번호|会社名=회사명|見積書=견적서|請求書=청구서|注文書=주문서|納品書=납품서|目次=차례|注意=주의|警告=경고|危険=위험|仕様=사양|保証書=보증서|定休日=정기 휴무|取扱説明書=사용 설명서|契約書=계약서|甲=갑|乙=을',
@@ -141,7 +141,17 @@ const TERMS = [
   [/\bshare of (?:visitors|users|customers|sales)\b/i, /의 몫/g, ' 비중'],
 ];
 const tail = (word, from) => word + ({ 을: '를', 은: '는', 이: '가', 과: '와', 으로: '로' }[from] ?? from); // 받침 없는 말로 바꿀 때 조사도
-const terms = (text, source) => TERMS.reduce((out, [when, from, to]) => (when.test(source) ? out.replace(from, to) : out), text);
+const PAPER = [ // 인공지능 논문의 말
+  [/\bself-attention\b/i, /자해|자기 ?주의력?|자체 ?주의력?|자기 ?관심|셀프 ?주의/g, '셀프 어텐션'],
+  [/\battention\b(?=.*\b(?:heads?|layers?|models?|mechanism|encoder|decoder|function|weights?|softmax|quer(?:y|ies))\b)|\b(?:heads?|layers?|multi-head|dot-product|encoder|decoder)\b.*\battention\b/is, /(^|[^가-힣])(?:주의력|주의|관심)(?! ?깊|하)/g, '$1어텐션'],
+  [/\battention\b/i, /([가-힣])(?:주의력|주의|관심)(?= (?:메커니즘|머리|헤드|함수|기능|레이어|계층|가중치))/g, '$1 어텐션'],
+  [/\battention\b/i, /어텐션(를|는|가|와|로)(?=[\s.,])/g, (_, end) => `어텐션${{ 를: '을', 는: '은', 가: '이', 와: '과', 로: '으로' }[end]}`],
+  [/\bconstituency pars/i, /선거구 ?(?:구문 ?)?(?:파싱|분석)|선거구/g, '구문 구조 분석'],
+  [/\bcheckpoints?\b/i, /검문소|체크 포인트/g, '체크포인트'], [/\bbeam (?:search|size)/i, /광속|광선/g, '빔'],
+  [/\blabel smoothing\b/i, /(?:상표|라벨) ?(?:smoothing|스무딩|평활화)?/g, '레이블 스무딩'], [/\bperplexit/i, /난독증|혼란|당혹감/g, '퍼플렉서티'],
+  [/\bdropout\b/i, /중퇴율|중퇴|탈락률|탈락/g, '드롭아웃'], [/\bdiscriminative\b/i, /차별적?/g, '판별'], [/\bconvolution/i, /컨볼루쿠탈|컨볼루션|컨볼루셔널/g, '합성곱'],
+];
+const terms = (text, source) => [...TERMS, ...PAPER].reduce((out, [when, from, to]) => (when.test(source) ? out.replace(from, to) : out), text);
 
 const AGAIN = /(\S{1,12})(?:\s+\1){3,}/g;
 /** 같은 말을 되풀이하는지: '당 당 당 당' */
@@ -160,6 +170,9 @@ export function halves(text) {
   return [text.slice(0, cut).trim(), text.slice(cut).trim()];
 }
 
+const ECHO = [/(^|[.!?] )([A-Z][^가-힣<]{24,}?[.!?]?) ?\((?=[가-힣])/g, /([가-힣]\.) ?([A-Z][^가-힣<]{24,})$/g];
+/** 옮긴 글 앞뒤에 원문을 한 번 더 적은 것을 뗌: 'Unlisted values are ….(적지 않은 값은 …' */
+export const unecho = (ko, source) => ECHO.reduce((out, kind) => out.replace(kind, (all, before, copy) => (source.includes(copy.trim()) && (copy.match(/[a-z]{2,}/g) ?? []).length > 4 ? before : all)), ko);
 /** 띄어쓰기·주소·이름·되풀이를 바로잡음 */
 const mend = (ko, source) => { const text = terms(spell(restore(tidy(ko), source), source), source); return isLooping(text, source) ? text.replace(AGAIN, '$1') : text; };
 const ends = (source) => /[.。!?！？]["')\]]?$/.test(source.trim()) && !/\bNo\.$/.test(source.trim());
@@ -193,16 +206,38 @@ const EASY = [
   [/\bgive (me|us) a call\b/gi, 'call $1'],
   [/(^|[.!?]\s+)sounds good(?=[.!,]|$)/gi, '$1That is a good idea'],
   [/(^|[.!?]\s+)take care(?=[.!,]|$)/gi, '$1Stay healthy'],
+  [/\b(?:reply|text) (?:with )?["“]?([A-Z]{1,6}|\d)["”]? to\b/gi, 'send a reply with $1 to'],
+  [/\bhow are you( doing)?\?/gi, 'How are you doing these days?'],
+  [/\b(not (?:eat|drink|have|take)[^.!?]{0,40}) after midnight/gi, '$1 from midnight'],
+  [/\bthis is a (?:friendly )?reminder (?:of|about|for|that)\b/gi, (all) => (/that$/i.test(all) ? 'please remember that' : 'this is a notice about')],
   [/\bget back to (you|me|us)\b/gi, 'reply to $1'],
 ];
-export const easy = (text) => EASY.reduce((out, [from, to]) => out.replace(from, to), text).replace(/ {2,}/g, ' ');
+/** 점을 찍은 줄임말. 그대로 두면 모델이 점을 문장 끝으로 알고 이름·날짜를 가름: 'Dr. Lee on Jan. 5' */
+const MONTHS = 'January February March April May June July August September October November December'.split(' ');
+const DAYS = 'Sunday Monday Tuesday Wednesday Thursday Friday Saturday'.split(' ');
+const fullOf = (names, short) => names.find((name) => name.toLowerCase().startsWith(short.toLowerCase().slice(0, 3)));
+const MONTH = '(Jan|Feb|Mar|Apr|Jun|Jul|Aug|Sept?|Oct|Nov|Dec)';
+const DOTTED = [
+  [new RegExp(`\\b${MONTH}\\b\\.?(?= \\d)`, 'g'), (_, m) => fullOf(MONTHS, m)],
+  [new RegExp(`(\\d(?:st|nd|rd|th)?) ${MONTH}\\b(?:\\.(?= \\d|,))?`, 'g'), (_, day, m) => `${day} ${fullOf(MONTHS, m)}`],
+  [new RegExp(`\\b(Sun|Mon|Tues?|Wed|Thur?s?|Fri|Sat)\\b\\.?(?=,? (?:\\d|${MONTHS.join('|')}))`, 'g'), (_, d) => fullOf(DAYS, d)],
+  [/\b(Dr|Mr|Mrs|Ms|Prof|Rev|Gen|Capt|Lt|Sgt|St|Mt)\.(?= ?\p{Lu})/gu, '$1'],
+  [/\b(Figs?|Eqs?|Secs?|Ch|Chap|Vol|No|Nos|pp?|Art|Para|Ext|Tel|Ref|Refs|Tab|Apt|Rm)\.(?= ?[\d(])/gi, '$1'],
+  [/\b(Co|Corp|Inc|Ltd|Dept|Univ|Assn|Bros)\.(?=,? (?:[a-z\d&(]|Ltd|Inc))/g, '$1'],
+  [/\bal\.(?= |,)/g, 'al'],
+  [/\be\. ?g\.,?/gi, 'for example'], [/\bi\. ?e\.,?/gi, 'that is,'], [/\bapprox\./gi, 'about'], [/\bvs\./gi, 'versus'],
+  [/\betc\.(?= [a-z(]|[,;)])/gi, 'and so on'], [/\bw\/o\b/gi, 'without'],
+  [/\b(a|p)\. ?m\.(?= \p{Lu}|$)/gu, (_, half) => `${half.toUpperCase()}M.`], [/\b(a|p)\. ?m\./g, (_, half) => `${half.toUpperCase()}M`],
+  [/\bU\. ?S\.(?: ?A\.)?(?= )/g, 'US'], [/\bU\. ?K\.(?= )/g, 'UK'],
+];
+export const easy = (text) => [...DOTTED, ...EASY].reduce((out, [from, to]) => out.replace(from, to), text).replace(/ {2,}/g, ' ');
 
 const NOUNS = /(?:바다|캐나다|소다|판다|수다|잔치마다|때마다|날마다|보다|마다)$/;
 const bottom = (c) => (c.charCodeAt(0) - 0xac00) % 28; // 받침 (0 이면 없음)
 const swapBottom = (c, to) => String.fromCharCode(c.charCodeAt(0) - bottom(c) + to);
 /** 한 글 안에서 '했다'와 '합니다'가 섞이지 않게 문장 끝을 합니다체로 */
 export function formally(ko) {
-  return ko.replace(/([가-힣]*)([가-힣])다(?=[.!]["”’]?(?:\s|<|$))/g, (all, head, c) => {
+  return ko.replace(/^친애하는 ([^,.]{1,20}),$/, '$1께,').replace(/^안녕(?=[ ,!])/, '안녕하세요').replace(/([가-힣]*)([가-힣])니\?/g, (all, head, c) => (/[습머주언아]/.test(c) || bottom(c) === 17 ? all : `${head}${c}나요?`)).replace(/([가-힣]*)([가-힣])다(?=[.!]["”’]?(?:\s|<|$))/g, (all, head, c) => {
     if (c === '니' && head && bottom(head.at(-1)) === 17) return all; // 이미 '합니다'
     if (NOUNS.test(all)) return all;
     if (c === '는' && head) return `${head}습니다`; // 먹는다

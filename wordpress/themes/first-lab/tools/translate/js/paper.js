@@ -3,7 +3,7 @@ import { readable } from '../../pdf/js/extract.js';
 import { pdfJs, pdfLib, zipLib } from '../../pdf/js/libs.js';
 import { docx } from '../../pdf/js/office.js';
 import { NeedPassword, openPdf, renderPage, tick } from '../../pdf/js/view.js';
-import { chain, glue, inOrder, isFormula, roomOf, seat, toBlocks, TOKEN, tokenChar, tokenIndex, TOKENS, toStrips } from './blocks.js';
+import { chain, glue, inOrder, isFormula, referencesIn, roomOf, seat, toBlocks, TOKEN, tokenChar, tokenIndex, TOKENS, toStrips } from './blocks.js';
 import { openFont, plantFont } from './font.js';
 import { apply, erase, findShows, findText, inverse, join, redrawToken, rgbOf } from './ink.js';
 import { plainOf } from './runs.js';
@@ -71,6 +71,7 @@ async function readPage(source, doc, i, OPS, lib) {
     const w = width * zoom;
     const near = shows.filter((s) => Math.abs(s.from[1] - y) < 1);
     const drawn = near.filter((s) => !s.blank && x >= s.from[0] - 1 && x <= Math.max(s.to[0], s.from[0]) + 0.5).sort((p, q) => Math.abs(p.from[0] - x) - Math.abs(q.from[0] - x))[0];
+    if (drawn?.unseen) continue; // 그림 상자에 잘려 안 보이는 글자
     const whole = near.filter((s) => s.op && !s.blank && !s.hidden && s.ends[0][0] >= x - 1 && s.ends[1][0] <= x + w + 1);
     runs.push({ x, y, w, size: Math.hypot(t[2], t[3]) * zoom || dx, text: str, font: drawn?.font, bold: BOLD.test(drawn?.font ?? ''), color: drawn?.hidden ? '#000000' : drawn?.color, shows: whole.includes(drawn) ? whole : null });
   }
@@ -137,7 +138,8 @@ export async function openPaper(bytes, { name, askPassword, progress }) {
   }
   if (pages.every((p) => !p.blocks.length)) throw new Error('이 PDF에서 읽을 수 있는 글자를 찾지 못했어요');
   const units = chain(pages.map((p) => p.blocks)).map(unitOf);
-  const usable = units.filter((u) => !u.formula);
+  const listed = referencesIn(units);
+  const usable = units.filter((u) => !u.formula && !listed.has(u));
   return {
     units: usable, count: source.count, scanned,
     async save(put, way = {}) {

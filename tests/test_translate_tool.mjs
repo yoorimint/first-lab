@@ -5,8 +5,8 @@ import { test } from 'node:test';
 
 const TOOL = new URL('../wordpress/themes/first-lab/tools/translate/', import.meta.url);
 const at = (name) => import(new URL(`js/${name}.js`, TOOL));
-const { calm, halves, isStray, languageOf, easy, formally, polish, polishTagged, rejoin, shortWord, worthSaying } = await at('words');
-const { toBlocks, toStrips, chain, inOrder, isFormula, seat, TOKENS } = await at('blocks');
+const { calm, halves, isStray, languageOf, easy, formally, polish, polishTagged, rejoin, shortWord, unecho, worthSaying } = await at('words');
+const { toBlocks, toStrips, chain, inOrder, isFormula, referencesIn, seat, TOKENS } = await at('blocks');
 const { cut, translate, putAll } = await at('talk');
 const { decode, openSubtitles, openText } = await at('plain');
 const read = (path) => fs.readFileSync(new URL(path, TOOL), 'utf8');
@@ -65,11 +65,27 @@ test('말투를 합니다체로 맞추고, 관용구는 풀어서 맡김', () =>
   for (const [from, to] of [['축구 팀에 뽑혔다!', '축구 팀에 뽑혔습니다!'], ['나는 간다. 그는 먹는다.', '나는 갑니다. 그는 먹습니다.'], ['길다.', '깁니다.'], ['이것은 책이다.', '이것은 책입니다.'], ['시간이 없어.', '시간이 없습니다.'], ['그렇습니다. 아니다.', '그렇습니다. 아닙니다.'], ['우리는 캐나다. 푸른 바다.', '우리는 캐나다. 푸른 바다.'], ['끝났다</b>', '끝났다</b>']]) assert.equal(formally(from), to);
   assert.equal(easy("School is out and I made the soccer team! I can't wait to see you."), 'School vacation has started and I was selected for the soccer team! I really want to see you.');
   assert.equal(easy("If we don't hear from you, we'll cancel it."), "if you do not reply, we'll cancel it.");
+  assert.equal(easy('Your appointment is with Dr. Lee on Tue, Jan 5 at 9:30 a.m. Please come early.'), 'Your appointment is with Dr Lee on Tuesday, January 5 at 9:30 AM. Please come early.');
+  assert.equal(easy('Pay by Jan. 15 and 3 Feb. 2027, e.g. by card. See Fig. 3, pp. 4 and Lee et al. (2016).'), 'Pay by January 15 and 3 February 2027, for example by card. See Fig 3, pp 4 and Lee et al (2016).');
+  assert.equal(easy('Mr. Kim of Acme Inc. and the U.S. team agreed. He works at Acme Inc. The deal is done.'), 'Mr Kim of Acme Inc and the US team agreed. He works at Acme Inc. The deal is done.');
+  assert.equal(easy('Reply C to confirm. Do not eat or drink after midnight.'), 'send a reply with C to confirm. Do not eat or drink from midnight.');
+  for (const [from, to] of [['내 생일에 올 수 있니?', '내 생일에 올 수 있나요?'], ['할머니?', '할머니?'], ['있습니까?', '있습니까?'], ['친애하는 할머니,', '할머니께,'], ['안녕 엠마,', '안녕하세요 엠마,']]) assert.equal(formally(from), to);
   assert.equal(easy('We made the team budget. The book is out. Take care of the dog.'), 'We made the team budget. The book is out. Take care of the dog.');
 });
 test('붙어 나온 조사 띄우기, 가을·있을 때는 그대로', () => {
   for (const [from, to] of [['사용 전에이 설명서를 읽고', '사용 전에 이 설명서를 읽고'], ['이 사양을주의 깊게', '이 사양을 주의 깊게'], ['전액 환불을받을 수', '전액 환불을 받을 수'], ['1월 8일까지이 메일', '1월 8일까지 이 메일'], ['가을에는 마을에서', '가을에는 마을에서'], ['있을때는 받을수록', '있을때는 받을수록']]) assert.equal(polish(from, 'x.'), to);
   assert.equal(polish('사양을 주의 깊게', '请仔细阅读说明书。'), '설명서를 주의 깊게');
+});
+
+test('논문: 원문을 되풀이한 것 떼기, 용어, 참고 문헌은 그대로', () => {
+  const source = 'Unlisted values are identical to those of the base model. All metrics are here.';
+  assert.equal(unecho('Unlisted values are identical to those of the base model.(적지 않은 값은 같습니다. 모두 여기 있습니다.', source), '적지 않은 값은 같습니다. 모두 여기 있습니다.');
+  assert.equal(unecho('같습니다. Unlisted values are identical to those of the base model.', source), '같습니다.');
+  assert.equal(unecho('Northwind Tools Inc (서울)와 계약합니다.', source), 'Northwind Tools Inc (서울)와 계약합니다.');
+  assert.equal(polish('자해 계층은 주의 깊게 봅니다.', 'Look at the self-attention layers with care.'), '셀프 어텐션 계층은 주의 깊게 봅니다.');
+  assert.equal(polish('주의하십시오.', 'Pay attention.'), '주의하십시오.');
+  const units = ['Intro text here.', 'References', '[1] Kim. Title. 2016.', 'and others, 2001.', 'Attention Visualizations', 'More text.'].map((text) => ({ text }));
+  assert.deepEqual([...referencesIn(units)].map((u) => units.indexOf(u)), [2, 3]);
 });
 
 test('영어 문장이 그대로 남으면 알아채고 반으로 나눔', () => {

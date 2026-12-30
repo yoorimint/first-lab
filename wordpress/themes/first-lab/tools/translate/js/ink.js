@@ -6,10 +6,19 @@ export const inverse = ([a, b, c, d, e, f]) => { const n = a * d - b * c; return
 const START = [1, 0, 0, 1, 0, 0];
 const flat = (args) => (args?.length === 1 && typeof args[0] === 'object' ? [...args[0]] : [...args ?? []]);
 
-/** pdf.js 의 명령 목록 → 글자를 그리는 명령마다 { from, to (화면 자리), size, color, hidden, inForm, ends: 빈칸을 뺀 글자의 양 끝, back: 지웠을 때 건너뛸 만큼, again: 다시 그릴 때 쓸 값 } */
+/** 그림 상자 [왼, 아래, 오른, 위] 가 화면에서 차지하는 자리 */
+function boxOn(m, box) {
+  const [a, b, c, d] = [box[0], box[1], box[2], box[3]];
+  const spots = [[a, b], [c, b], [a, d], [c, d]].map(([x, y]) => apply(m, x, y));
+  const [xs, ys] = [0, 1].map((k) => spots.map((p) => p[k]));
+  return [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)];
+}
+const within = ([x0, y0, x1, y1], x, y) => x >= x0 - 1 && x <= x1 + 1 && y >= y0 - 1 && y <= y1 + 1;
+
+/** pdf.js 의 명령 목록 → 글자를 그리는 명령마다 { from, to (화면 자리), size, color, hidden, inForm, ends: 빈칸을 뺀 글자의 양 끝, unseen: 그림 상자 밖이라 안 보임, back: 지웠을 때 건너뛸 만큼, again: 다시 그릴 때 쓸 값 } */
 export function findShows({ fnArray, argsArray }, OPS, view) {
   const shows = [];
-  let s = { m: view, size: 0, lead: 0, char: 0, word: 0, wide: 1, rise: 0, mode: 0, color: '#000000' };
+  let s = { m: view, size: 0, lead: 0, char: 0, word: 0, wide: 1, rise: 0, mode: 0, color: '#000000', frame: null };
   const stack = [];
   let forms = 0;
   let text = START;
@@ -33,13 +42,13 @@ export function findShows({ fnArray, argsArray }, OPS, view) {
     const ends = [first ?? 0, last].map((x) => apply(all, x * s.wide, s.rise));
     text = times(text, [1, 0, 0, 1, run * s.wide, 0]);
     const [x1, y1] = apply(times(s.m, text), 0, s.rise);
-    shows.push({ from: [x0, y0], to: [x1, y1], ends, size: Math.hypot(all[2], all[3]) * Math.abs(s.size), color: s.color, hidden: s.mode === 3 || s.mode === 7, inForm: forms > 0, back: s.size ? (-run * 1000) / s.size : 0, blank: !glyphs.some((g) => g?.unicode?.trim()), again: { m: all, size: s.size, char: s.char, word: s.word, wide: s.wide, rise: s.rise } });
+    shows.push({ from: [x0, y0], to: [x1, y1], ends, unseen: s.frame !== null && !within(s.frame, (x0 + x1) / 2, (y0 + y1) / 2), size: Math.hypot(all[2], all[3]) * Math.abs(s.size), color: s.color, hidden: s.mode === 3 || s.mode === 7, inForm: forms > 0, back: s.size ? (-run * 1000) / s.size : 0, blank: !glyphs.some((g) => g?.unicode?.trim()), again: { m: all, size: s.size, char: s.char, word: s.word, wide: s.wide, rise: s.rise } });
   };
   const acts = {
     save: () => { stack.push(s); s = { ...s }; },
     restore: () => { s = stack.pop() ?? s; },
     transform: (a) => { s.m = times(s.m, flat(a)); },
-    paintFormXObjectBegin: ([m]) => { stack.push(s); s = { ...s }; if (m) s.m = times(s.m, [...m]); forms += 1; },
+    paintFormXObjectBegin: ([m, box]) => { stack.push(s); s = { ...s }; if (m) s.m = times(s.m, [...m]); if (box) s.frame = boxOn(s.m, box); forms += 1; },
     paintFormXObjectEnd: () => { s = stack.pop() ?? s; forms -= 1; },
     beginText: () => { text = START; line = START; },
     setCharSpacing: ([v]) => { s.char = v; }, setWordSpacing: ([v]) => { s.word = v; }, setHScale: ([v]) => { s.wide = v / 100; },
