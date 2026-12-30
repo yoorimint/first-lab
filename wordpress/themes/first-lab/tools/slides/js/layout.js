@@ -1,7 +1,7 @@
 // 장 → 그릴 것들 (화면 없음). 같은 결과를 화면·PDF(flat.js)와 파워포인트(pptx.js)가 함께 씀
 // 그릴 것: { op: 'rect', x, y, w, h, fill, r } · { op: 'text', x, y, w, h, size, color, align, valign, gap, paras: [{ runs, dot, indent, before, size, color }] }
 //         · { op: 'table', x, y, w, h, rows, size, theme } · { op: 'chart', x, y, w, h, kind, labels, series, theme } · { op: 'photo', x, y, w, h, photo }
-import { BIG, numberOf, runsOf } from './read.js';
+import { bigOf, numberOf, runsOf, tableOf } from './read.js';
 import { SERIES, TALL, WIDE } from './theme.js';
 
 const M = 56; // 바깥 여백
@@ -34,11 +34,11 @@ export function tall(paras, w, size, gap, measure) {
   return paras.reduce((n, p, i) => { const s = size * (p.size ?? 1); return n + wrap(p.runs, roomOf(p, w, s) * SAFE, s, measure).length * s * gap + (i ? (p.before ?? 0) * size : 0); }, 0);
 }
 /** 상자에 들어가는 가장 큰 글자로 */
-function text(box, paras, { most, least = 11, measure, ...rest }) {
+function text(box, paras, { most, least = 11, measure, big = 1, ...rest }) {
   const list = paras.map((p) => (typeof p === 'string' ? { runs: runsOf(p) } : p)).filter((p) => p.runs.some((r) => r.text.trim()));
   if (!list.length) return [];
   const gap = rest.gap ?? GAP;
-  let size = most;
+  let size = Math.round(most * big);
   while (size > least && tall(list, box.w, size, gap, measure) > box.h) size -= size > 30 ? 2 : 1;
   return [{ op: 'text', align: 'left', valign: 'top', gap, ...rest, ...box, size, paras: list }];
 }
@@ -53,10 +53,10 @@ export function pair(t) {
 /** 위 글 하나와 그 아래 딸린 글들로 묶음 */
 const groups = (items) => items.reduce((all, x) => { if (x.level && all.length) all.at(-1).under.push(x); else all.push({ ...x, under: [] }); return all; }, []);
 
-function head(page, t, measure) {
+function head(page, t, o) {
   const ink = t.frame === 'band' ? t.on : t.ink;
   const deco = t.frame === 'band' ? [rect(0, 0, WIDE, 92, t.main)] : t.frame === 'side' ? [rect(0, 0, 18, TALL, t.main)] : [rect(M, 90, WIDE - M * 2, 2, t.main)];
-  return [...deco, ...text({ x: M, y: t.frame === 'band' ? 18 : 28, w: WIDE - M * 2, h: 56 }, [bold(page.title)], { most: 32, color: ink, valign: 'middle', role: 'title', gap: 1.15, measure })];
+  return [...deco, ...text({ x: M, y: t.frame === 'band' ? 18 : 28, w: WIDE - M * 2, h: 56 }, [bold(page.title)], { most: 32, color: ink, valign: 'middle', role: 'title', gap: 1.15, ...o })];
 }
 /** 본문 자리. 사진이 있으면 왼쪽만 */
 const bodyBox = (page) => ({ x: M, y: 118, w: page.photo ? 470 : WIDE - M * 2, h: TALL - 118 - 44 });
@@ -84,7 +84,7 @@ const DRAW = {
   },
   list(page, t, o) {
     const plain = page.items.length === 1; // 문장 하나는 점 없이 크게
-    return [...head(page, t, o.measure), ...text(bodyBox(page), plain ? [{ runs: runsOf(page.items[0].text) }] : bullets(page.items), { most: page.items.length < 5 ? 34 : 30, least: 11, color: t.ink, valign: plain ? 'middle' : 'top', ...o }), ...side(page)];
+    return [...head(page, t, o), ...text(bodyBox(page), plain ? [{ runs: runsOf(page.items[0].text) }] : bullets(page.items), { most: page.items.length < 4 && page.items.every((x) => x.text.length < 40) ? 40 : page.items.length < 5 ? 34 : 30, least: 11, color: t.ink, valign: plain ? 'middle' : 'top', ...o }), ...side(page)];
   },
   cards(page, t, o) {
     const list = groups(page.items);
@@ -100,7 +100,7 @@ const DRAW = {
     const size = Math.min(...heads.map(([name]) => text({ x: 0, y: 0, w: w - 36, h: Math.min(64, h * 0.4) }, [bold(name)], { most: 28, ...o })[0]?.size ?? 28));
     const named = Math.max(...heads.map(([name]) => tall([bold(name)], w - 36, size, GAP, o.measure))) + 12; // 이름 줄이 가장 높은 상자에 맞춰 설명이 나란하게
     const small = Math.min(...list.map((x, i) => text({ x: 0, y: 0, w: w - 36, h: h - 36 - named }, [heads[i][1], ...x.under.map((u) => u.text)].filter(Boolean), { most: 25, ...o })[0]?.size ?? 25));
-    return [...head(page, t, o.measure), ...list.flatMap((x, i) => {
+    return [...head(page, t, o), ...list.flatMap((x, i) => {
       const [name, more] = heads[i];
       const [cx, cy] = [box.x + (i % cols) * (w + 18), box.y + Math.floor(i / cols) * (h + 18)];
       const rest = [more, ...x.under.map((u) => u.text)].filter(Boolean);
@@ -115,7 +115,7 @@ const DRAW = {
     const w = (WIDE - M * 2 - (n - 1) * 20) / n;
     const y = 170;
     const top = Math.max(...list.map((x) => { const [one] = text({ x: 0, y: 0, w, h: 78 }, [bold(pair(x.text)[0])], { most: 27, ...o }); return one ? tall(one.paras, w, one.size, one.gap, o.measure) : 0; })) + 10; // 이름이 두 줄인 단계가 있어도 설명이 나란하게
-    return [...head(page, t, o.measure), rect(M + w / 2, y + 26, (w + 20) * (n - 1), 4, t.tint), ...list.flatMap((x, i) => {
+    return [...head(page, t, o), rect(M + w / 2, y + 26, (w + 20) * (n - 1), 4, t.tint), ...list.flatMap((x, i) => {
       const cx = M + i * (w + 20);
       const [name, more] = pair(x.text);
       const rest = [more, ...x.under.map((u) => u.text)].filter(Boolean);
@@ -127,7 +127,7 @@ const DRAW = {
   compare(page, t, o) {
     const list = groups(page.items).slice(0, 2);
     const w = (WIDE - M * 2 - 24) / 2;
-    return [...head(page, t, o.measure), ...list.flatMap((x, i) => {
+    return [...head(page, t, o), ...list.flatMap((x, i) => {
       const cx = M + i * (w + 24);
       const fill = [t.main, t.second][i];
       return [rect(cx, 118, w, TALL - 162, t.tint), rect(cx, 118, w, 54, fill),
@@ -136,10 +136,10 @@ const DRAW = {
     })];
   },
   number(page, t, o) {
-    const list = groups(page.items).map((x) => x.text.replace(/\*\*/g, '').match(BIG) ?? [null, x.text, '']);
+    const list = groups(page.items).map((x) => bigOf(x.text) ?? [x.text, '']);
     const w = (WIDE - M * 2 - (list.length - 1) * 24) / list.length;
-    const size = Math.min(...list.map(([, n]) => text({ x: 0, y: 0, w: w - 10, h: 110 }, [bold(n)], { most: 84, least: 24, gap: 1.1, ...o })[0].size));
-    return [...head(page, t, o.measure), ...list.flatMap(([, n, say], i) => {
+    const size = Math.min(...list.map(([n]) => text({ x: 0, y: 0, w: w - 10, h: 110 }, [bold(n)], { most: 84, least: 24, gap: 1.1, ...o })[0].size));
+    return [...head(page, t, o), ...list.flatMap(([n, say], i) => {
       const cx = M + i * (w + 24);
       return [...(i ? [rect(cx - 13, 190, 2, 220, t.tint)] : []),
         ...text({ x: cx + 5, y: 180, w: w - 10, h: 120 }, [bold(n)], { most: size, color: t.main, align: 'center', valign: 'bottom', gap: 1.1, ...o }),
@@ -163,12 +163,12 @@ const DRAW = {
   table(page, t, o) {
     const rows = page.table;
     const under = page.items.length ? 62 : 0;
-    const h = Math.min(rows.length * 58, TALL - 118 - 44 - under);
+    const h = Math.min(rows.length * 58 * o.big, TALL - 118 - 44 - under);
     const widths = columns(rows, WIDE - M * 2, o.measure);
-    let size = 23;
+    let size = Math.round(23 * o.big);
     const fits = () => rows.reduce((n, r) => n + Math.max(...r.map((c, i) => wrap(runsOf(c), (widths[i] - 16) * SAFE, size, o.measure).length)) * size * 1.25 + 10, 0) <= TALL - 118 - 40 - under;
     while (size > 9 && !fits()) size -= 1;
-    return [...head(page, t, o.measure), { op: 'table', x: M, y: 118, w: WIDE - M * 2, h, rows, widths, size, theme: t }, ...note(page, t, o, under)];
+    return [...head(page, t, o), { op: 'table', x: M, y: 118, w: WIDE - M * 2, h, rows, widths, size, theme: t }, ...note(page, t, o, under)];
   },
   chart: (page, t, o) => graph(page, t, o, 'bar'),
   line: (page, t, o) => graph(page, t, o, 'line'),
@@ -181,19 +181,20 @@ function columns(rows, width, measure) {
   return need.map((n) => (n / all) * width);
 }
 function graph(page, t, o, kind) {
-  const [top, ...rows] = page.table;
-  const under = page.items.length ? 62 : 0;
+  const own = page.table.length > 1; // 아니면 숫자 줄들로 그린 그래프
+  const [top, ...rows] = tableOf(page) ?? page.table;
+  const under = own && page.items.length ? 62 : 0;
   const unit = rows[0][1].match(/[^\d.,\s\-₩$€¥]+$/)?.[0] ?? '';
-  return [...head(page, t, o.measure), {
+  return [...head(page, t, o), {
     op: 'chart', kind, x: M, y: 112, w: WIDE - M * 2, h: TALL - 112 - 40 - under, unit, theme: t, colors: SERIES(t),
     corner: top[0], labels: rows.map((r) => r[0]), series: top.slice(1).map((name, i) => ({ name: name || `값 ${i + 1}`, values: rows.map((r) => numberOf(r[i + 1]) ?? 0) })),
   }, ...note(page, t, o, under)];
 }
 
-/** 한 장. no: 쪽 번호 (0 이면 안 씀) */
-export function layoutOf(page, theme, measure, no = 0) {
+/** 한 장. no: 쪽 번호 (0 이면 안 씀), big: 글씨 크기 (넘치면 저절로 줄어듦) */
+export function layoutOf(page, theme, measure, no = 0, big = 1) {
   const kind = DRAW[page.kind] && (page.kind !== 'photo' || page.photo) ? page.kind : 'list';
-  const ops = DRAW[kind](page, theme, { measure });
+  const ops = DRAW[kind](page, theme, { measure, big });
   const full = ['cover', 'section', 'end', 'quote', 'photo'].includes(kind);
   return [rect(0, 0, WIDE, TALL, theme.bg), ...ops, ...(no && !full ? text({ x: WIDE - M - 60, y: TALL - 34, w: 60, h: 20 }, [String(no)], { most: 12, color: theme.soft, align: 'right', measure }) : [])];
 }

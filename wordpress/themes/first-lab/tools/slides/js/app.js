@@ -9,6 +9,7 @@ import { layoutOf } from './layout.js';
 import { readFile } from './open.js';
 import { cutOut, openPhoto, wake } from './photo.js';
 import { makePptx } from './pptx.js';
+import { handout, SHEET } from './print.js';
 import { addPage, dropPage, kindsFor, movePage, readSlides } from './read.js';
 import { promptOf, SAMPLES } from './sample.js';
 import { openStage, setupStage } from './stage.js';
@@ -20,11 +21,12 @@ const KIND = { cover: '표지', section: '큰 제목만', list: '줄 목록', ca
 const WITH_PHOTO = ['cover', 'list', 'cards', 'quote', 'photo']; // 사진 자리가 있는 모양
 const SIZE = { page: { width: WIDE, height: TALL } };
 const MOST = 100; // 장
+const touch = matchMedia('(pointer:coarse)').matches;
 const store = shelf('fl-slides', 'work');
 const measure = measurer();
 
 /** 만드는 것. extras: 장마다 고른 것 { title, kind, photo } (글이 바뀌면 제목을 보고 따라감) */
-let [text, theme, extras] = ['', 'blue', []];
+let [text, theme, extras, big] = ['', 'blue', [], 1];
 let slides = [];
 let at = 0;
 let sample = ''; // 보기 글을 고치지 않고 두었는지
@@ -57,7 +59,7 @@ function dress(page, { kind, photo }) {
   return now;
 }
 function number() { let no = 0; slides = slides.map((s) => ({ ...s, no: s.kind === 'section' ? (no += 1) : 0 })); }
-const opsOf = (i, look = theme) => layoutOf(slides[i], THEMES[look], measure, i + 1);
+const opsOf = (i, look = theme) => layoutOf(slides[i], THEMES[look], measure, i + 1, big);
 /** width: 그림의 가로 픽셀 */
 const paint = (canvas, i, width, look) => drawPage(flatten(opsOf(i, look), measure), canvas, width / WIDE, SIZE);
 const small = (i, width, look) => { const canvas = make('canvas'); paint(canvas, i, width * 2, look); Object.assign(canvas.style, { width: `${width}px`, height: `${(width * 9) / 16}px` }); return canvas; };
@@ -102,7 +104,7 @@ function follow() {
 }
 function showLooks() {
   const { scrollLeft } = $('looks');
-  $('looks').replaceChildren(...Object.entries(THEMES).map(([key, t]) => make('button', { type: 'button', ariaPressed: String(key === theme), onclick: () => { theme = key; changed(); } }, small(at, 150, key), t.name)));
+  $('looks').replaceChildren(...Object.entries(THEMES).map(([key, t]) => make('button', { type: 'button', ariaPressed: String(key === theme), onclick: () => { theme = key; changed(); } }, small(at, 116, key), t.name)));
   $('looks').scrollLeft = scrollLeft;
 }
 /** 지금 장은 바로, 작은 그림들은 손을 멈추면 */
@@ -164,6 +166,13 @@ function rewrite(next, place, said) {
   toText();
   toast(said, true);
 }
+/** 새 장의 제목과 내용을 골라 두어 바로 덮어쓰게 */
+function pickNew() {
+  const [area, from] = [$('text'), text.split('\n').slice(0, slides[at].at).join('\n').length];
+  const start = text.indexOf('새 장', from);
+  area.focus({ preventScroll: true });
+  area.setSelectionRange(start, start + 3);
+}
 function shift(step) {
   const { title, at: line } = slides[at];
   rewrite(movePage(text, line, step), undefined, step < 0 ? '앞으로 옮겼어요' : '뒤로 옮겼어요');
@@ -213,15 +222,17 @@ async function savePptx() {
   });
   if (files) { made = true; showResult(files, { save: true }); }
 }
-async function savePdf(which) {
+/** notes: A4 인쇄물로 (할 말도 함께) */
+async function savePdf(which, notes) {
   const flag = stop();
   const list = which === 'this' ? [at] : slides.map((_, i) => i);
   const blob = await busy('PDF를 만드는 중', async () => {
-    const pages = list.map((i) => flatten(opsOf(i), measure));
+    let pages = list.map((i) => flatten(opsOf(i), measure));
+    if (notes) pages = handout(pages.map((ops, k) => ({ ops, note: slides[list[k]].note })), measure);
     for (const page of pages) for (const o of page) if (o.op === 'photo') o.jpeg = await cutOut(o);
-    return makePdf(pages, titleOf(), (i) => { progress(i / list.length, `PDF를 만드는 중 ${i + 1}/${list.length}장`); return !flag.on; }, SIZE);
+    return makePdf(pages, titleOf(), (i) => { progress(i / pages.length, `PDF를 만드는 중 ${i + 1}/${pages.length}쪽`); return !flag.on; }, notes ? { page: SHEET } : SIZE);
   }, flag);
-  if (blob) showResult([{ name: `${safeName(titleOf())}.pdf`, blob, note: `${list.length}장` }], { save: true });
+  if (blob) showResult([{ name: `${safeName(titleOf())}${notes ? '_인쇄물' : ''}.pdf`, blob, note: `${list.length}장` }], { save: true });
 }
 async function savePictures(which) {
   const flag = stop();
@@ -240,10 +251,10 @@ async function savePictures(which) {
   if (files) showResult(files, { save: true });
 }
 const OTHER = { name: '다른 파일로 저장', button: '저장하기', fields: [
-  { name: 'type', type: 'radio', label: '파일', start: 'pdf', options: [['pdf', 'PDF (인쇄·제출용)'], ['png', '그림 (PNG)']] },
+  { name: 'type', type: 'radio', label: '파일', start: 'pdf', options: [['pdf', 'PDF (한 쪽에 한 장)'], ['paper', '인쇄물 PDF (A4에 두 장씩, 할 말도 함께)'], ['png', '그림 (카톡·문자로 보내기)']] },
   { name: 'which', type: 'radio', label: '장', start: 'all', options: [['all', '모든 장'], ['this', '지금 보는 장만']] },
 ] };
-const SHOW = { name: '발표하기', hint: '화살표 키나 화면을 누르면 다음 장으로 가요', button: '시작하기', fields: [
+const SHOW = { name: '발표하기', hint: '화면을 누르면 다음 장으로 가요. 컴퓨터는 화살표 키도 돼요', button: '시작하기', fields: [
   { name: 'how', type: 'radio', label: '무엇을 볼까요', start: 'show', options: [['show', '화면 가득 보여 주기'], ['practice', '연습하기 (할 말과 시간이 보여요)']] },
   { name: 'from', type: 'radio', label: '어디부터', start: 'first', options: [['first', '첫 장부터'], ['this', '지금 보는 장부터']] },
 ] };
@@ -260,12 +271,22 @@ const AI = { name: 'AI에게 시킬 말 만들기', hint: '만든 말을 챗GPT�
   { name: 'who', type: 'text', label: '누가 듣나요 (안 적어도 돼요)', start: '', placeholder: '예: 5학년 친구들' },
   { name: 'pages', type: 'select', label: '몇 장', start: '8', options: [['5', '5장'], ['8', '8장'], ['12', '12장'], ['16', '16장']] },
 ] };
-async function giveAi(values) {
-  const say = promptOf(values);
-  const ok = await navigator.clipboard?.writeText(say).then(() => true, () => false);
-  begin('');
-  if (ok) toast('복사했어요. AI에 붙여 넣고, 받은 답을 글 칸에 붙여 넣으세요', false, 9000);
-  else { $('text').value = say; $('text').select(); toast('아래 말을 복사해 AI에 붙여 넣으세요. 그다음 지우고 답을 붙여 넣으면 돼요', false, 9000); }
+function giveAi(values) {
+  $('aiText').value = promptOf(values);
+  markAi(false);
+  $('aiBox').showModal();
+  copyAi();
+}
+/** 지금 할 일 하나만 빨갛게: 복사 → 답 붙여 넣기 */
+function markAi(copied) {
+  $('aiCopy').textContent = copied ? '복사했어요. 다시 복사하기' : '시킬 말 복사하기';
+  $('aiCopy').classList.toggle('pt-main', !copied);
+  $('aiGo').classList.toggle('pt-main', copied);
+}
+async function copyAi() {
+  const ok = await navigator.clipboard?.writeText($('aiText').value).then(() => true, () => false);
+  if (!ok) $('aiText').select();
+  markAi(ok || document.execCommand('copy'));
 }
 
 /* ---------- 이어서 하기 ---------- */
@@ -274,7 +295,7 @@ function remember() {
   clearTimeout(saving);
   saving = setTimeout(() => {
     if (sample || !text.trim()) return;
-    store.put({ work: { text, theme, at, when: Date.now(), extras: extras.map(({ title, kind, photo }) => ({ title, kind, photo: photo && { ...photo, image: undefined } })) } });
+    store.put({ work: { text, theme, big, at, when: Date.now(), extras: extras.map(({ title, kind, photo }) => ({ title, kind, photo: photo && { ...photo, image: undefined } })) } });
   }, 500);
 }
 async function showLast() {
@@ -286,13 +307,15 @@ async function openLast() {
   const kept = await store.get('work');
   if (!kept) return;
   const photos = await busy('여는 중', () => Promise.all(kept.extras.map((x) => (x.photo ? wake(x.photo).catch(() => undefined) : undefined))));
-  begin(kept.text, { theme: kept.theme, extras: kept.extras.map((x, i) => ({ ...x, photo: photos?.[i] })), at: kept.at });
+  begin(kept.text, { theme: kept.theme, big: kept.big, extras: kept.extras.map((x, i) => ({ ...x, photo: photos?.[i] })), at: kept.at });
 }
 
 /* ---------- 시작 ---------- */
 function begin(next, more = {}) {
   [text, theme, extras, at, before] = [next, more.theme ?? theme, more.extras ?? [], more.at ?? 0, null];
   sample = more.sample ?? '';
+  big = more.big ?? 1;
+  $('big').value = big;
   $('start').hidden = true;
   $('work').hidden = $('bar').hidden = false;
   $('text').value = text;
@@ -316,6 +339,9 @@ function goHome() { $('start').hidden = false; $('work').hidden = $('bar').hidde
 $('paste').addEventListener('click', () => begin(''));
 $('openFile').addEventListener('click', pickText);
 $('askAi').addEventListener('click', () => askOptions(AI, giveAi));
+$('aiCopy').addEventListener('click', copyAi);
+$('aiClose').addEventListener('click', () => $('aiBox').close());
+$('aiGo').addEventListener('click', () => { $('aiBox').close(); begin(''); });
 $('last').addEventListener('click', openLast);
 $('forget').addEventListener('click', async () => { await store.clear(); showLast(); toast('지난번 것을 지웠어요'); });
 for (const b of document.querySelectorAll('[data-sample]')) b.addEventListener('click', () => { const s = SAMPLES[b.dataset.sample]; begin(s.text, { theme: s.theme, sample: b.dataset.sample }); toast('보기 글이에요. 글을 지우고 내 글을 붙여 넣으세요', false, 6000); });
@@ -326,19 +352,20 @@ $('text').addEventListener('input', () => { setText($('text').value); followCurs
 $('text').addEventListener('focus', () => { if (sample) $('text').select(); }, { passive: true }); // 보기 글은 바로 덮어쓰게
 for (const type of ['click', 'keyup']) $('text').addEventListener(type, followCursor);
 $('text').addEventListener('paste', (e) => { const photo = [...(e.clipboardData?.files ?? [])].find((f) => f.type.startsWith('image/')); if (photo && !e.clipboardData.getData('text')) { e.preventDefault(); putPhoto(photo); } });
+$('big').addEventListener('change', () => { big = Number($('big').value); changed(); });
 $('prev').addEventListener('click', () => go(at - 1, true));
 $('next').addEventListener('click', () => go(at + 1, true));
 $('kind').addEventListener('change', () => { keep(); more({ kind: $('kind').value === slides[at].own ? undefined : $('kind').value }); });
 $('pickPhoto').addEventListener('click', () => $('photoFile').click());
 $('dropPhoto').addEventListener('click', () => { keep(); more({ photo: undefined, kind: undefined }); toast('사진을 뺐어요', true); });
-$('add').addEventListener('click', () => { const line = slides[at].at; rewrite(addPage(text, line), line + 1, '뒤에 새 장을 넣었어요. 글 칸에서 고치세요'); });
+$('add').addEventListener('click', () => { const line = slides[at].at; rewrite(addPage(text, line), line + 1, '뒤에 새 장을 넣었어요. 글 칸에서 고치세요'); if (!touch) pickNew(); });
 $('up').addEventListener('click', () => shift(-1));
 $('down').addEventListener('click', () => shift(1));
 $('remove').addEventListener('click', () => { const line = slides[at].at; rewrite(dropPage(text, line), line, '이 장을 지웠어요'); });
 $('view').addEventListener('pointerdown', dragPhoto);
 $('home').addEventListener('click', goHome);
 $('save').addEventListener('click', savePptx);
-$('other').addEventListener('click', () => askOptions(OTHER, ({ type, which }) => (type === 'pdf' ? savePdf(which) : savePictures(which))));
+$('other').addEventListener('click', () => askOptions(OTHER, ({ type, which }) => (type === 'png' ? savePictures(which) : savePdf(which, type === 'paper'))));
 $('show').addEventListener('click', () => askOptions(SHOW, present));
 const root = document.querySelector('.sl');
 root.addEventListener('dragover', (e) => { if (e.dataTransfer?.types.includes('Files')) e.preventDefault(); });

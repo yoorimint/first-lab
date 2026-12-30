@@ -56,6 +56,8 @@ const plain = (t) => t.normalize('NFC').replace(/\*\*|\s|[\u0000-\u001f]/g, '');
     const take = async (press) => {
       const wait = page.waitForEvent('download', { timeout: 60000 });
       await press();
+      await page.waitForSelector('#done[open]');
+      if (/묶어서/.test(await page.innerText('#doneSave')) && (await page.innerText('#doneTitle')) !== '저장했어요') await page.click('#doneSave'); // 휴대폰은 사진 묶음을 저절로 안 받음
       const file = await wait;
       const to = path.join(dir, `${screen}-${Date.now()}-${file.suggestedFilename()}`);
       await file.saveAs(to);
@@ -118,6 +120,11 @@ const plain = (t) => t.normalize('NFC').replace(/\*\*|\s|[\u0000-\u001f]/g, '');
     check(`${screen} 그림 ${pages}장`, execFileSync('unzip', ['-Z1', pics], { encoding: 'utf8' }).trim().split('\n').length === pages);
     const pic = fs.readFileSync(await saveOther('png', 'this'));
     check(`${screen} 그림 크기 1920×1080`, pic.readUInt32BE(16) === 1920 && pic.readUInt32BE(20) === 1080);
+
+    const paper = await saveOther('paper', 'all');
+    const printed = plain(execFileSync('pdftotext', [paper, '-'], { encoding: 'utf8' }));
+    check(`${screen} 인쇄물: 두 장씩, 할 말도`, Number(execFileSync('pdfinfo', [paper], { encoding: 'utf8' }).match(/Pages:\s+(\d+)/)[1]) === Math.ceil(pages / 2) && ['천천히', '감사합니다', '150명'].every((w) => printed.includes(w)), printed.slice(0, 200));
+    for (const size of ['1.3', '1.6', '1']) { await page.selectOption('#big', size); await settle(); const deck = openDeck(await take(() => page.click('#save'))); check(`${screen} 글씨 ${size}`, !deck.lost.length && deck.text.length === pages); }
 
     /* 3. 장 다루기: 넣기·옮기기·지우기·되돌리기, 고른 모양이 따라감 */
     await put(TEXTS.제목으로);
@@ -182,6 +189,8 @@ const plain = (t) => t.normalize('NFC').replace(/\*\*|\s|[\u0000-\u001f]/g, '');
     for (const key of ['school', 'report', 'lesson', 'shop']) { await page.click(`[data-sample=${key}]`); await settle(); check(`${screen} 보기 ${key}`, (await count()) > 5, await count()); await page.click('#home'); }
     await page.click('#askAi'); await page.click('#askGo'); check(`${screen} 주제를 안 적으면 알림`, /무엇을 발표/.test(await said()));
     await page.fill('#askFields input[name=topic]', '바다'); await page.click('#askGo'); await settle();
+    check(`${screen} AI 창의 다음 단추`, await page.evaluate(() => document.querySelector('#aiGo').classList.contains('pt-main') && document.querySelectorAll('#aiBox .pt-main').length === 1));
+    await page.click('#aiGo'); check(`${screen} 답 넣을 빈 칸`, (await page.isVisible('#text')) && (await page.inputValue('#text')) === '');
     check(`${screen} AI 에게 시킬 말`, /주제: 바다/.test(await page.evaluate(() => navigator.clipboard.readText())));
     check(`${screen} 오류 없음`, !errors.length, errors.join(' | '));
     await context.close();

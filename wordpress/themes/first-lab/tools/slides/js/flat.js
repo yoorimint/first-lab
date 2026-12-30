@@ -56,6 +56,13 @@ export function scaleOf(values) {
   const step = [1, 2, 2.5, 5, 10].map((n) => n * power).find((n) => n >= raw);
   return { low: Math.floor(low / step) * step, high: Math.ceil(high / step) * step || step, step };
 }
+/** 꺾은선의 숫자 자리: 그 칸에서 가장 큰 값은 위, 가장 작은 값은 아래. 사이에 낀 값은 null (겹쳐서 안 적음) */
+export function sideOf(series, k, i) {
+  const all = series.map((s) => s.values[i]);
+  if (all.indexOf(Math.max(...all)) === k) return 'top';
+  return all.lastIndexOf(Math.min(...all)) === k ? 'bottom' : null;
+}
+export const FEW = 24; // 숫자를 적을 수 있는 만큼
 const show = (n) => Number(n.toFixed(2)).toLocaleString('en-US');
 function chart(o, measure) {
   const t = o.theme;
@@ -70,7 +77,7 @@ function chart(o, measure) {
   const slot = (o.x + o.w - left) / o.labels.length;
   const bar = Math.min(64, (slot * 0.68) / o.series.length);
   const size = Math.min(15, ...o.labels.map((l) => (15 * slot * 0.94) / Math.max(1, measure(l, 15, false))));
-  const values = o.series.length * o.labels.length <= 16;
+  const values = o.series.length * o.labels.length <= FEW;
   o.labels.forEach((name, i) => {
     const mid = left + slot * (i + 0.5);
     out.push(...label(name, mid, bottom + 20, Math.max(8, size), t.ink, measure));
@@ -84,7 +91,7 @@ function chart(o, measure) {
   if (o.kind === 'line') o.series.forEach((s, k) => {
     const points = s.values.map((v, i) => [left + slot * (i + 0.5), at(v)]);
     out.push({ op: 'line', points, color: o.colors[k], thick: 3.2 });
-    points.forEach(([x, y], i) => { out.push(rect(x - 4.5, y - 4.5, 9, 9, o.colors[k], 4.5)); if (values && !k) out.push(...label(show(s.values[i]), x, y - 11, 14, t.ink, measure, { bold: true })); });
+    points.forEach(([x, y], i) => { out.push(rect(x - 4.5, y - 4.5, 9, 9, o.colors[k], 4.5)); const side = sideOf(o.series, k, i); if (values && side) out.push(...label(show(s.values[i]), x, side === 'top' ? y - 11 : y + 22, 14, t.ink, measure, { bold: true })); });
   });
   return out;
 }

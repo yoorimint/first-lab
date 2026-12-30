@@ -7,6 +7,7 @@ const at = (f) => new URL(`../wordpress/themes/first-lab/tools/${f}`, import.met
 const { addPage, dropPage, kindsFor, movePage, readSlides, runsOf } = await import(at('slides/js/read.js'));
 const { layoutOf, tall, wrap } = await import(at('slides/js/layout.js'));
 const { flatten, scaleOf } = await import(at('slides/js/flat.js'));
+const { handout, SHEET } = await import(at('slides/js/print.js'));
 const { cropOf } = await import(at('slides/js/photo.js'));
 const { SAMPLES, promptOf } = await import(at('slides/js/sample.js'));
 const { TALL, THEMES, WIDE } = await import(at('slides/js/theme.js'));
@@ -28,6 +29,17 @@ test('내용을 보고 모양을 고름', () => {
     ['cover', 'number', 'steps', 'cards', 'compare', 'quote', 'table', 'chart', 'section', 'end']);
   assert.equal(kinds('# 표지\n\n## 연락\n이름\t전화\n가\t010-1234-5678\n나\t02-123-4567')[1], 'table'); // 전화번호는 그래프가 아님
   assert.equal(kinds('# 표지\n\n## 할 일\n- 3시에 모이기\n- 5월 안에 끝내기')[1], 'list');
+});
+test('숫자가 뒤에 와도 큰 숫자·그래프로', () => {
+  const page = readSlides('우리 동네\n\n설문 결과\n밥을 줘도 된다 34명\n주면 안 된다 15명\n모르겠다 11명')[1];
+  assert.equal(page.kind, 'number');
+  assert.ok(kindsFor(page).includes('chart'));
+  assert.equal(kinds('가\n\n날짜\n- 꽃 준비 5월 6일\n- 모이기 9시 30분')[1], 'list');
+  assert.equal(kinds('가\n\n시도별\n- 서울 9명\n- 부산 8명\n- 대구 7명\n- 광주 6명\n- 울산 5명')[1], 'chart');
+  assert.ok(!kindsFor(readSlides('가\n\n값\n- 무게 9kg\n- 사람 8명')[1]).includes('chart')); // 단위가 다르면 한 그래프에 못 그림
+});
+test('인쇄물: 할 말이 종이를 벗어나지 않음', () => {
+  for (const note of ['', '짧은 말', '긴 할 말입니다 '.repeat(120)]) { const slides = readSlides(SAMPLES.school.text).map((s, i) => ({ ops: flatten(layoutOf(s, THEMES.green, measure, i + 1), measure), note })); const pages = handout(slides, measure); assert.equal(pages.length, note.length > 100 ? 7 : 4); for (const o of pages.flat()) assert.ok((o.y ?? 0) <= SHEET.height && (o.x ?? 0) >= 0 && !(o.x + (o.w ?? o.width ?? 0) > SHEET.width + 1), JSON.stringify(o)); }
 });
 test('긴 글과 긴 표는 다음 장으로. 빠지는 줄이 없음', () => {
   const many = Array.from({ length: 23 }, (_, i) => `- 줄 ${i} 이만큼 적은 글입니다`).join('\n');
@@ -59,9 +71,9 @@ const RARE = { 보통: SAMPLES.school.text, 보고: SAMPLES.report.text, 수업:
   음수: '# 가\n\n## 이익\n달\t이익\n1월\t-300\n2월\t150\n3월\t0', 큰표: `# 가\n\n## 표\n${Array.from({ length: 11 }, (_, r) => Array.from({ length: 8 }, (_, c) => (r ? `칸 ${r}-${c} 내용` : `이름${c}`)).join('\t')).join('\n')}` };
 const PHOTO = { width: 800, height: 1200, image: {}, bytes: new Uint8Array(2), spot: { x: 0.1, y: 0.9 } };
 test('모든 글 × 모든 모양 × 모든 디자인: 넘치지 않음', () => {
-  for (const [name, text] of Object.entries(RARE)) for (const photo of [undefined, PHOTO]) for (const page of readSlides(text)) for (const kind of new Set([page.kind, ...kindsFor({ ...page, photo })])) for (const theme of Object.values(THEMES)) {
+  for (const [name, text] of Object.entries(RARE)) for (const photo of [undefined, PHOTO]) for (const page of readSlides(text)) for (const kind of new Set([page.kind, ...kindsFor({ ...page, photo })])) for (const theme of Object.values(THEMES)) for (const big of [1, 1.6]) {
     const where = `${name} ${page.title.slice(0, 10)} ${kind} ${theme.name}`;
-    const ops = layoutOf({ ...page, photo, kind, no: 1 }, theme, measure, 3);
+    const ops = layoutOf({ ...page, photo, kind, no: 1 }, theme, measure, 3, big);
     for (const o of ops) {
       assert.ok(o.x >= 0 && o.y >= 0 && o.w > 0 && o.h > 0 && o.x + o.w <= WIDE + 0.1 && o.y + o.h <= TALL + 0.1, `${where} ${o.op} 밖으로 ${[o.x, o.y, o.w, o.h]}`);
       if (o.op === 'text' && o.size > 11) assert.ok(tall(o.paras, o.w, o.size, o.gap, measure) <= o.h + 0.5, `${where} 상자를 넘침`);

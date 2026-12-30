@@ -15,6 +15,7 @@ function draw() {
   $('stagePrev').disabled = at === 0;
   $('stageNext').textContent = at === count - 1 ? '마지막 장이에요' : '다음';
   $('stageNext').disabled = at === count - 1;
+  $('stageTurn').hidden = innerWidth >= innerHeight;
   $('stageNote').hidden = !practice;
   $('stageText').textContent = now.noteOf(at) || "이 장에는 메모가 없어요. 글에 '메모: 말할 내용'을 적으면 여기에 나와요";
 }
@@ -39,7 +40,7 @@ export function openStage(set) {
   stage().focus();
   $('stageTime').textContent = now.practice ? '0:00' : '';
   if (now.practice) clock = setInterval(() => { $('stageTime').textContent = time(Date.now() - now.began); }, 500);
-  stage().requestFullscreen?.().catch(() => {}); // 아이폰 사파리는 창 그대로 보여 줌
+  Promise.resolve(stage().requestFullscreen?.()).then(() => screen.orientation?.lock?.('landscape')).catch(() => {}); // 아이폰 사파리는 창 그대로 보여 줌
   navigator.wakeLock?.request('screen').then((lock) => { if (now) now.lock = lock; else lock.release(); }).catch(() => {});
 }
 /** 뒤의 화면은 눌리지도 굴러가지도 않게 */

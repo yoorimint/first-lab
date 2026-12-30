@@ -24,21 +24,21 @@
       <div class="sl-this">
         <label class="sl-name">이 장의 모양 <select id="kind"></select></label>
         <button type="button" id="pickPhoto">사진 넣기</button><button type="button" id="dropPhoto" hidden>사진 빼기</button>
-        <button type="button" id="add">새 장 넣기</button><button type="button" id="up">앞으로</button><button type="button" id="down">뒤로</button><button type="button" id="remove">이 장 지우기</button>
+        <button type="button" id="add">새 장 넣기</button><button type="button" id="up">앞으로 옮기기</button><button type="button" id="down">뒤로 옮기기</button><button type="button" id="remove">이 장 지우기</button>
       </div>
       <p class="pt-hint" id="photoTip" hidden>사진을 끌면 보이는 자리가 바뀌어요.</p>
       <p class="sl-memo" id="memo" hidden></p>
     </div>
     <div class="sl-text">
+      <div class="sl-looks">
+        <div class="sl-top"><p class="sl-name" id="lookName">디자인</p><label class="sl-name">글씨 크기 <select id="big"><option value="1">보통</option><option value="1.3">크게</option><option value="1.6">아주 크게</option></select></label></div>
+        <div id="looks" role="group" aria-labelledby="lookName"></div>
+      </div>
       <label class="sl-name" for="text">글 (고치면 바로 바뀌어요)</label>
       <textarea id="text" spellcheck="false" placeholder="# 발표 제목&#10;이름, 날짜&#10;&#10;## 첫 번째 장 제목&#10;- 내용&#10;- 내용"></textarea>
       <details><summary>글 적는 법</summary>
-        <ul class="sl-how"><li><b>## 제목</b> 새 장. 표시가 하나도 없으면 빈 줄마다 새 장</li><li><b>- 내용</b> 점 찍힌 줄. 두 칸 띄우고 적으면 작은 줄</li><li><b>- 35% 줄어든 시간</b> 숫자를 크게</li><li><b>1. 이름: 설명</b> 차례 그림</li><li><b>&gt; 한마디</b> 크게 보여 줄 말</li><li><b>메모: 말할 내용</b> 화면에는 안 나오고 발표자만 봄</li><li>엑셀 표를 복사해 붙이면 표나 그래프</li></ul>
+        <ul class="sl-how"><li><b>## 제목</b> 여기부터 새 장. 이 표시가 없는 글은 빈 줄마다 새 장</li><li><b>- 내용</b> 점 찍힌 줄. 두 칸 띄우고 적으면 작은 줄</li><li><b>- 34명 찬성</b> 숫자를 크게 (- 찬성 34명 도 돼요)</li><li><b>1. 이름: 설명</b> 차례 그림</li><li><b>&gt; 한마디</b> 크게 보여 줄 말</li><li><b>메모: 말할 내용</b> 화면에는 안 나오고 발표자만 봄</li><li>엑셀 표를 복사해 붙이면 표나 그래프</li></ul>
       </details>
-    </div>
-    <div class="sl-looks">
-      <p class="sl-name" id="lookName">디자인</p>
-      <div id="looks" role="group" aria-labelledby="lookName"></div>
     </div>
   </section>
 
@@ -46,7 +46,15 @@
     <button type="button" id="home">처음으로</button><button type="button" id="other">PDF·그림</button><button type="button" id="show">발표하기</button><button type="button" id="save" class="pt-main">PPT로 저장</button>
   </div>
 
+  <dialog id="aiBox" aria-labelledby="aiTitle">
+    <h2 class="pt-title" id="aiTitle">AI에게 시킬 말</h2>
+    <p class="pt-hint">1. 이 말을 복사해 챗GPT나 제미나이에 붙여 넣으세요.</p>
+    <textarea id="aiText" rows="7" readonly aria-label="AI에게 시킬 말"></textarea>
+    <p class="pt-hint">2. AI가 써 준 답을 통째로 복사해 이 페이지로 돌아오세요.</p>
+    <div class="pt-actions"><button type="button" id="aiClose">닫기</button><button type="button" id="aiGo">답 붙여 넣기</button><button type="button" id="aiCopy" class="pt-main">시킬 말 복사하기</button></div>
+  </dialog>
   <div id="stage" class="sl-stage" role="dialog" aria-modal="true" aria-label="발표 화면" tabindex="-1" hidden>
+    <p id="stageTurn" class="sl-turnme" hidden>휴대폰을 옆으로 눕히면 크게 보여요</p>
     <canvas id="stageView" role="img" aria-label="발표 화면"></canvas>
     <div id="stageNote" class="sl-note" hidden><p id="stageText"></p></div>
     <div class="sl-keys" id="stageKeys"><span id="stageTime"></span><button type="button" id="stagePrev">이전</button><b id="stageWhere"></b><button type="button" id="stageNext">다음</button><button type="button" id="stageEnd">끝내기</button></div>

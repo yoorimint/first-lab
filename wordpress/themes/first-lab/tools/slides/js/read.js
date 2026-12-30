@@ -5,7 +5,8 @@
 const MARK = /^[[(【<]?\s*(?:(?:슬라이드|페이지|장표|slide|page)\s*\d+|\d+\s*(?:장|페이지|번째 ?슬라이드))\s*[\])】>]?\s*(?:[:：.\-–|]\s*|$)/i;
 const RULE = /^(?:([-*_=])\1{2,}|```\w*)$/; // 가로줄, 인공지능 답을 감싼 표시
 const CHAT = /(?:니다|어요|아요|게요|까요|세요|sure|here)[.!?:~]*$/i; // 인공지능이 답 앞뒤에 붙인 인사
-const OFFER = /^(?:필요하시면|원하시면|원하신다면|추가로|더 |혹시 )/;
+const OFFER = /필요하시면|원하시면|원하신다면|추가로|더 .*드릴|혹시|도움이/;
+const isChat = (line) => !line.trim() || RULE.test(line.trim()) || CHAT.test(bare(line).replace(/[^가-힣A-Za-z.!?]+$/, ''));
 const LABEL = /^(?:제목|부제목?|소제목|내용|본문|핵심 ?내용|title|subtitle|content|body)\s*[:：]\s*/i;
 const NOTE = /^(?:[[(]?\s*(?:발표자?\s*(?:메모|노트|대본|멘트)|발표 ?내용|대본|노트|메모|speaker ?notes?|notes?)\s*[\])]?)\s*[:：]\s*/i;
 const BULLET = /^(\s*)(?:[-*•·▪◦○●■□▶※]|–)\s+/;
@@ -23,14 +24,27 @@ function cellsOf(line) {
   return null;
 }
 
+/** 인공지능이 앞뒤에 붙인 인사말 줄을 비움 (줄 번호는 그대로) */
+function hush(lines, isHead) {
+  const first = lines.findIndex(isHead);
+  const out = [...lines];
+  if (first > 0 && lines.slice(0, first).every(isChat)) out.fill('', 0, first);
+  let last = lines.length;
+  while (last > first + 1 && isChat(lines[last - 1]) && !isHead(lines[last - 1]) && !BULLET.test(lines[last - 1]) && !NOTE.test(bare(lines[last - 1]))) last -= 1;
+  if (OFFER.test(lines.slice(last).join(' '))) out.fill('', last);
+  return out;
+}
 /** 글을 장 덩어리로 나눔: 제목 표시(#)가 있으면 그것, 없으면 '슬라이드 1', 그것도 없으면 빈 줄 → [{ at: 시작 줄, lines }] */
 /** 장을 무엇으로 나눈 글인가 */
 function styleOf(lines) {
   if (lines.filter((l) => MARK.test(bare(l.replace(/^#+\s*/, '')))).length > 1) return 'mark';
   return lines.some((l) => /^#{1,2}\s/.test(l)) ? 'head' : 'blank';
 }
-function split(lines) {
-  const style = styleOf(lines);
+const isMark = (line) => MARK.test(bare(line.replace(/^#+\s*/, '')));
+const isHead = (line) => /^#{1,2}\s/.test(line);
+function split(raw) {
+  const style = styleOf(raw);
+  const lines = style === 'blank' ? raw : hush(raw, style === 'mark' ? isMark : isHead);
   const parts = [{ at: 0, lines: [] }];
   const cut = (at) => { if (parts.at(-1).lines.length) parts.push({ at, lines: [] }); else parts.at(-1).at = at; };
   const add = (line) => parts.at(-1).lines.push(line);
@@ -44,12 +58,7 @@ function split(lines) {
   } else {
     for (const [i, line] of lines.entries()) { if (!line.trim() || RULE.test(line.trim())) cut(i + 1); else add(line); }
   }
-  const full = parts.filter((part) => part.lines.some((l) => l.trim()));
-  if (style === 'blank' || full.length < 2) return full;
-  if (full[0].lines.every((l) => !l.trim() || CHAT.test(bare(l)))) full.shift();
-  const tail = full.at(-1);
-  while (tail.lines.length > 1 && (!tail.lines.at(-1).trim() || (OFFER.test(tail.lines.at(-1)) && CHAT.test(tail.lines.at(-1))))) tail.lines.pop();
-  return full;
+  return parts.filter((part) => part.lines.some((l) => l.trim()));
 }
 
 function pageOf({ at, lines }) {
@@ -90,8 +99,26 @@ export const numberOf = (text) => { const m = text.replace(/[,\s]/g, '').match(/
 export function isNumbers(table) {
   return table.length > 2 && table.length < 14 && table[0].length > 1 && table[0].length < 6 && table[0].slice(1).every((c) => numberOf(c) === null || /^(?:19|20)\d\d년?$/.test(c)) && table.slice(1).every((r) => r.slice(1).every((c) => numberOf(c) !== null));
 }
-/** '35% 주문 시간이 줄었습니다', '하루 150명' 처럼 숫자가 주인공인 짧은 줄 */
-export const BIG = /^(?:약\s*)?([+\-−]?\d[\d,.]*\s?(?:%p?|퍼센트|배|명|건|개|원|만 ?원|억 ?원|억|조 ?원|시간|분|초|일|개월|주|년|회|번|위|점|곳|대|가지|종류?|마리|그루|잔|장|쪽|권|톤|km|kg)?)\s*[:：\-–|]?\s+(.{2,40})$/;
+const UNIT = '%p?|퍼센트|배|명|건|개|원|만 ?원|억 ?원|억|조 ?원|시간|분|초|일|개월|주|년|회|번|위|점|곳|대|가지|종류?|마리|그루|잔|장|쪽|권|톤|km|kg';
+const HEAD_NUMBER = new RegExp(`^(?:약\\s*)?([+\\-−]?\\d[\\d,.]*\\s?(?:${UNIT})?)\\s*[:：\\-–|]?\\s+(.{2,40})$`);
+const TAIL_NUMBER = new RegExp(`^(.{1,40}?)\\s*[:：]?\\s+(?:약\\s*)?([+\\-−]?\\d[\\d,.]*\\s?(?:${UNIT}))$`);
+/** 숫자가 주인공인 짧은 줄 → [숫자, 말]. '35% 줄어든 시간', '밥을 줘도 된다 34명', '하루 손님: 150명'. 아니면 null */
+export function bigOf(text) {
+  const t = bare(text);
+  const head = t.match(HEAD_NUMBER);
+  if (head) return [head[1], head[2]];
+  const tail = t.match(TAIL_NUMBER);
+  return tail && !/\d\s*(?:년|월|시|:)$/.test(tail[1]) ? [tail[2], tail[1]] : null; // '5월 6일', '9시 30분' 은 날짜와 시각
+}
+/** 숫자 줄들이 단위가 같으면 그래프로 그릴 표로. 아니면 null */
+export function tableOf(page) {
+  if (page.table.length > 1) return page.table;
+  const list = page.items.map((x) => bigOf(x.text));
+  if (list.length < 2 || list.includes(null)) return null;
+  const units = new Set(list.map(([n]) => n.replace(/^[^가-힣A-Za-z%]+/, '')));
+  const table = [['', page.title], ...list.map(([n, say]) => [say, n])];
+  return units.size === 1 && table.slice(1).every((r) => numberOf(r[1]) !== null) ? table : null;
+}
 
 /** 이 장을 무엇으로 그릴까 */
 function kindOf(page, i, count) {
@@ -101,7 +128,8 @@ function kindOf(page, i, count) {
   if (i === 0 && page.items.length < 4 && page.items.every((x) => x.text.length < 60)) return 'cover';
   if (i && i === count - 1 && page.items.length < 4 && /감사|끝|질문|Q ?& ?A|thank/i.test(page.title)) return 'end';
   if (!page.items.length) return 'section';
-  if (tops.length > 0 && tops.length < 5 && tops.length === page.items.length && page.items.every((x) => BIG.test(bare(x.text)))) return 'number';
+  if (tops.length > 0 && tops.length < 5 && tops.length === page.items.length && page.items.every((x) => bigOf(x.text))) return 'number';
+  if (tops.length > 4 && tops.length < 14 && tableOf(page)) return 'chart';
   if (page.numbered && tops.length > 2 && tops.length < 6 && tops.every((x) => x.text.length < 60)) return 'steps';
   const named = tops.filter((x) => /^(?:\*\*)?[^:：]{1,20}(?:\*\*)?\s*[:：]\s*\S/.test(x.text)).length;
   if (tops.length > 1 && tops.length < 7 && named === tops.length && page.items.length === tops.length) return 'cards';
@@ -152,7 +180,8 @@ export const dropPage = (text, at) => join(pieces(text).filter((p) => p.at !== a
 export function addPage(text, at) {
   const list = pieces(text);
   const i = list.findIndex((p) => p.at === at);
-  const head = { mark: `슬라이드 ${list.length + 1}: 새 장`, head: '## 새 장', blank: '새 장' }[styleOf(linesOf(text))];
+  const sign = text.match(/^(#+\s*)?.*$/m)?.[1] ?? text.match(/^#+\s*(?=(?:\*\*)?(?:슬라이드|페이지|\d+장))/m)?.[0] ?? '';
+  const head = { mark: `${sign}슬라이드 ${i + 2}: 새 장`, head: '## 새 장', blank: '새 장' }[styleOf(linesOf(text))];
   list.splice(i + 1, 0, { text: `${head}\n- 여기에 내용` });
   return join(list);
 }
@@ -162,7 +191,7 @@ export const runsOf = (text) => text.split(/(\*\*[^*]+\*\*)/).filter(Boolean).ma
 export function kindsFor(page) {
   const list = [];
   if (page.table.length > 1) list.push('table', ...(isNumbers(page.table) ? ['chart', 'line'] : []));
-  if (page.items.length) list.push('list', ...(page.items.length < 7 ? ['cards'] : []), ...(page.items.length > 1 && page.items.length < 7 ? ['steps'] : []), ...(page.items.filter((x) => !x.level).length === 2 ? ['compare'] : []), ...(page.items.length < 5 && page.items.every((x) => BIG.test(bare(x.text))) ? ['number'] : []));
+  if (page.items.length) list.push('list', ...(page.items.length < 7 ? ['cards'] : []), ...(page.items.length > 1 && page.items.length < 7 ? ['steps'] : []), ...(page.items.filter((x) => !x.level).length === 2 ? ['compare'] : []), ...(page.items.length < 5 && page.items.every((x) => bigOf(x.text)) ? ['number'] : []), ...(!page.table.length && tableOf(page) ? ['chart', 'line'] : []));
   if (page.quote || page.items.length < 3) list.push('quote');
   if (page.photo) list.push('photo');
   return [...list, 'cover', 'section', 'end'];
