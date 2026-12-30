@@ -8,7 +8,8 @@ const { canFollow, check, countDay, countRow, isNight, KINDS, lengthOf, needOf, 
 const { solve, solveWell, supply } = await import(`${T}/solve.js`);
 const { readNames, readRoster, readShift, readShifts, valueOf } = await import(`${T}/read.js`);
 const { toIcs, toXlsx } = await import(`${T}/write.js`);
-const { cardOf, tablePages, WIDE } = await import(`${T}/paper.js`);
+const { badTurn, CYCLES, cyclesFor, readCycle, rowsBy, rulesBy } = await import(`${T}/cycle.js`);
+const { cardOf, tablePages, trim, WIDE } = await import(`${T}/paper.js`);
 
 const planOf = (kind, n, more = {}) => ({ ...structuredClone(KINDS[kind]), people: Array.from({ length: n }, (_, i) => ({ name: `사람${i + 1}` })), ...more });
 const blank = (plan, days) => plan.people.map(() => days.map(() => ''));
@@ -52,7 +53,7 @@ test('어긴 곳 찾기', () => {
   assert.equal(short.text, '2일 데이 1명 모자람');
 });
 test('짜기: 규칙을 지키고 고르게, 정해 둔 칸은 그대로', () => {
-  for (const [kind, k] of Object.entries(KINDS)) {
+  for (const [kind, k] of Object.entries(KINDS).filter(([, { shifts }]) => shifts)) {
     const days = monthDays(2027, 2);
     const plan = planOf(kind, k.sample);
     const fixed = blank(plan, days);
@@ -86,6 +87,54 @@ test('빠듯해서 한 번에 안 되면 다시 짜 봄', () => { // 2026-12-31:
   days.forEach(({ week }, d) => { if (week === 3) fixed[3][d] = OFF; });
   fixed[0][4] = OFF; fixed[1][6] = '연차'; fixed[2][0] = 'N';
   assert.equal(solveWell(plan, days, fixed).bads, 0);
+});
+test('빠듯한 2교대도 빈자리 없이, 고르게', () => { // 2026-12-31 방문자: 답이 있는데 야간이 여섯 날 비었음 (고르기 점수가 덜 세울수록 좋아졌음)
+  for (const month of [1, 2, 3]) {
+    const days = monthDays(2027, month);
+    const plan = planOf('two', 12, { need: { 주: [4, 4], 야: [4, 4] } });
+    Object.assign(plan.rules, { run: 4, nights: 2, rest: 2, offs: Math.floor(days.length / 3) });
+    const { rows, bads } = solveWell(plan, days, blank(plan, days));
+    assert.equal(bads, 0, `${month}월`);
+    const offs = rows.map((row) => countRow(row, plan, days).off);
+    assert.ok(Math.max(...offs) - Math.min(...offs) <= 1, `${month}월 ${offs}`);
+  }
+});
+test('쉬는 날 수를 사람마다 같게', () => { // 2026-12-31 방문자: 열두 명은 12일, 두 명만 11일
+  const days = monthDays(2027, 1);
+  const plan = planOf('three', 14, { need: { D: [4, 3], E: [3, 3], N: [2, 2] } });
+  const offs = solveWell(plan, days, blank(plan, days)).rows.map((row) => countRow(row, plan, days).off);
+  assert.ok(Math.max(...offs) - Math.min(...offs) <= 1, String(offs));
+});
+test('조별로 돌아가는 차례: 날마다 조 수가 같고 달이 바뀌어도 이어짐', () => {
+  for (const { text, crews, name } of CYCLES) {
+    const [, k] = Object.entries(KINDS).find(([, { shifts }]) => shifts && readCycle(text, shifts));
+    const plan = { ...structuredClone(k), people: Array.from({ length: crews * 2 }, (_, i) => ({ name: `사람${i}` })), cycle: { text, crews, first: { key: '2027-01-01', step: 0 } } };
+    const steps = readCycle(text, k.shifts);
+    plan.rules = { ...plan.rules, ...rulesBy(steps, k.shifts) };
+    plan.need = Object.fromEntries(k.shifts.map(({ code }) => [code, [2, 2]]));
+    const [jan, feb] = [monthDays(2027, 1), monthDays(2027, 2)];
+    const rows = rowsBy(plan, jan, blank(plan, jan));
+    assert.deepEqual(rows[0].slice(0, Math.min(31, steps.length)), steps.slice(0, 31), name);
+    assert.deepEqual(rows[0], rows[1], '같은 조는 같은 근무');
+    assert.deepEqual(check(plan, rows, jan), [], name);
+    plan.people.forEach((one, p) => { one.tail = rows[p].slice(-7); });
+    const next = rowsBy(plan, feb, blank(plan, feb));
+    assert.deepEqual(check(plan, next, feb), [], `${name} 다음 달`);
+    assert.equal(next[0][0], steps[31 % steps.length], name);
+    assert.equal(badTurn(steps, k.shifts), null, name);
+  }
+  assert.equal(readCycle('주주야야비비', KINDS.two.shifts).join(''), '주주야야휴휴');
+  assert.deepEqual([readCycle('주주X', KINDS.two.shifts), readCycle('휴휴', KINDS.two.shifts), readCycle('', KINDS.two.shifts)], [null, null, null]);
+  assert.deepEqual(badTurn(readCycle('DNEE휴', KINDS.three.shifts), KINDS.three.shifts).map(({ code }) => code), ['N', 'E']);
+  assert.equal(cyclesFor(KINDS.shop.shifts).length, 0);
+});
+test('조별 차례에서도 정해 둔 칸은 그대로', () => {
+  const days = monthDays(2027, 1);
+  const plan = planOf('two', 6, { cycle: { text: '주주야야휴휴', crews: 3, first: { key: '2027-01-01', step: 2 } } });
+  const fixed = blank(plan, days);
+  fixed[0][0] = '연차';
+  const rows = rowsBy(plan, days, fixed);
+  assert.deepEqual([rows[0].slice(0, 5).join(''), rows[1].slice(0, 5).join('')], ['연차야휴휴주', '야야휴휴주']);
 });
 test('사람이 모자라면 짜기 전에 앎, 그래도 표는 나옴', () => {
   const days = monthDays(2027, 3);
@@ -130,9 +179,12 @@ test('종이: 사람이 많으면 쪽을 나누고 밖으로 안 나감', () => 
   for (const n of [1, 13, 45, 80]) {
     const plan = planOf('three', n);
     const rows = plan.people.map((_, p) => days.map((__, d) => ['D', 'E', 'N', OFF, '연차'][(p + d) % 5]));
-    const pages = tablePages({ title: '근무표', plan, rows, days }, measure);
-    assert.equal(pages.flat().filter(({ op, text }) => op === 'text' && /^사람\d+$/.test(text)).length, n);
-    for (const o of pages.flat()) assert.ok(o.x >= 0 && o.x + (o.w ?? o.width) <= WIDE.width + 1 && o.y <= WIDE.height, JSON.stringify(o));
+    for (const isWall of [false, true]) {
+      const pages = tablePages({ title: '근무표', plan, rows, days }, measure, { isWall });
+      assert.equal(pages.flat().filter(({ op, text }) => op === 'text' && /^사람\d+$/.test(text)).length, n);
+      for (const o of pages.flat()) assert.ok(o.x >= 0 && o.x + (o.w ?? o.width) <= WIDE.width + 1 && o.y <= WIDE.height, JSON.stringify(o));
+      for (const ops of pages) assert.ok(trim(ops).height <= WIDE.height + 1 && trim(ops).height > 100);
+    }
     assert.ok(cardOf({ month: 3, name: '김민지', plan, row: rows[0], days }, measure).length > 60);
   }
 });

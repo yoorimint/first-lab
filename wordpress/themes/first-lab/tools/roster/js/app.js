@@ -4,12 +4,13 @@ import { openFile } from '../../excel/js/libs.js';
 import { zip } from '../../pdf/js/office.js';
 import { safeName } from '../../pdf/js/output.js';
 import { askOptions, askPassword, busy, progress, setupUi, showResult, toast } from '../../pdf/js/ui.js';
+import { badTurn, crewOf, cyclesFor, CYCLES, readCycle, rowsBy, rulesBy, turnOf } from './cycle.js';
 import { monthDays, moveMonth, WEEK } from './days.js';
 import * as shelf from './keep.js';
 import { hueOf, HUES } from './look.js';
-import { CARD, cardOf, tablePages, WIDE } from './paper.js';
+import { CARD, cardOf, tablePages, trim, WIDE } from './paper.js';
 import { readNames, readRoster, readShift, readShifts } from './read.js';
-import { canOf, check, countDay, countRow, isNight, isWork, KINDS, LEAVE, needOf, OFF, offGoal, TAIL } from './rules.js';
+import { canFollow, canOf, check, countDay, countRow, isNight, isWork, KINDS, LEAVE, needOf, OFF, offGoal, sumIn, sumsOf, TAIL } from './rules.js';
 import { supply } from './solve.js';
 import { toIcs, toXlsx } from './write.js';
 
@@ -25,7 +26,9 @@ let days = [];
 let brush = OFF;
 let picked = null; // 맞바꾸기에서 먼저 고른 칸 { p, d }
 let past = [];
-let seed = 1;
+let takes = []; // 다시 짠 표들. 서로 견주어 고르게
+let take = 0;
+let drag = null; // 마우스로 끌어 칠하는 중 { p, d, on }
 
 /* ---------- 지금 달 ---------- */
 const keyOf = ({ year, month }) => `${year}-${String(month).padStart(2, '0')}`;
@@ -35,7 +38,8 @@ function planNow() {
   const { plan, months } = team;
   const before = months[keyOf(moveMonth(plan, -1))];
   const tailOf = (person, p) => (before?.names[p] === person.name ? before.rows[p] : before?.rows[before.names.indexOf(person.name)])?.slice(-TAIL).filter(Boolean) ?? person.tail ?? [];
-  return { ...plan, special: month().special, people: plan.people.map((person, p) => ({ ...person, tail: tailOf(person, p) })) };
+  const steps = plan.cycle && readCycle(plan.cycle.text, plan.shifts);
+  return { ...plan, rules: steps ? { ...plan.rules, ...rulesBy(steps, plan.shifts) } : plan.rules, special: month().special, people: plan.people.map((person, p) => ({ ...person, tail: tailOf(person, p) })) };
 }
 /** 달을 펼침. 사람이 바뀌었으면 이름으로 줄을 맞춤 */
 function openMonth() {
@@ -44,17 +48,26 @@ function openMonth() {
   days = monthDays(plan.year, plan.month, old?.flips);
   const names = plan.people.map(({ name }) => name);
   const rowOf = (list, name, blank) => list?.[old.names.indexOf(name)]?.slice(0, days.length) ?? days.map(() => blank);
-  months[keyOf(plan)] = { rows: names.map((name) => rowOf(old?.rows, name, '')), locks: names.map((name) => rowOf(old?.locks, name, false)), flips: old?.flips ?? {}, special: old?.special ?? {}, names };
+  months[keyOf(plan)] = { rows: names.map((name) => rowOf(old?.rows, name, '')), locks: names.map((name) => rowOf(old?.locks, name, false)), flips: old?.flips ?? {}, special: old?.special ?? {}, names, note: old?.note };
   picked = null;
 }
 const isMade = () => month().rows.every((row) => row.every(Boolean));
 
 /* ---------- 되돌리기와 넣어 두기 ---------- */
 function remember() { past.push(JSON.stringify(team)); if (past.length > 40) past.shift(); $('undo').disabled = false; }
-function undo() { if (!past.length) return; team = JSON.parse(past.pop()); $('undo').disabled = !past.length; openMonth(); draw(); }
+function undo() {
+  if (!past.length) return;
+  team = JSON.parse(past.pop());
+  $('undo').disabled = !past.length;
+  openMonth();
+  const now = JSON.stringify(month().rows);
+  take = takes.findIndex((rows) => JSON.stringify(rows) === now);
+  if (take < 0) takes = [];
+  draw();
+}
 function store() { if (!team.isExample) shelf.save(team); }
 /** 바꾸고 다시 그림. 열어 둔 달의 표도 새 사람·새 근무에 맞춤 */
-function change(act) { remember(); act(); openMonth(); draw(); }
+function change(act) { remember(); takes = []; act(); openMonth(); draw(); }
 
 /* ---------- 그리기 ---------- */
 const title = () => `${team.plan.title ? `${team.plan.title} ` : ''}${team.plan.year}년 ${team.plan.month}월 근무표`;
@@ -67,22 +80,33 @@ function draw() {
   const bads = check(now, rows, days);
   $('monthName').textContent = `${plan.year}년 ${plan.month}월`;
   const cant = plan.people.filter(({ not }) => not?.length).length;
-  $('sayPeople').textContent = list([`${plan.people.length}명`, cant && `근무를 가리는 사람 ${cant}명`, team.isExample && '예시']);
+  $('sayPeople').textContent = list([`${plan.people.length}명`, plan.cycle && `${plan.cycle.crews}조`, cant && `근무를 가리는 사람 ${cant}명`, team.isExample && '예시']);
   $('sayNeed').textContent = ['평일', '빨간 날'].map((text, red) => `${text} ${plan.shifts.map(({ code }) => `${code}${plan.need[code][red]}`).join(' ')}`).join(' · ') + (hasOwnNeed() ? ' · 따로 정한 날 있음' : '');
   const goal = offGoal({ ...now }, {}, days);
-  $('sayRules').textContent = list([!plan.rules.isDuty && `이어서 ${plan.rules.run}일까지`, plan.rules.nights > 1 && `밤 ${plan.rules.nights}번까지`, plan.rules.rest > 0 && `${plan.rules.isDuty ? '당직' : '밤'} 뒤 ${plan.rules.rest}일 쉼`, goal !== null && `한 달 ${goal}일 쉼`, plan.rules.chief && '책임자 한 명씩']);
+  $('sayRules').textContent = plan.cycle ? `차례대로: ${plan.cycle.text.replace(/\s/g, '')}` : list([!plan.rules.isDuty && `이어서 ${plan.rules.run}일까지`, plan.rules.nights > 1 && `밤 ${plan.rules.nights}번까지`, plan.rules.rest > 0 && `${plan.rules.isDuty ? '당직' : '밤'} 뒤 ${plan.rules.rest}일 쉼`, goal !== null && `한 달 ${goal}일 쉼`, plan.rules.chief && '책임자 한 명씩']);
   $('sayShifts').textContent = plan.shifts.map(({ code, start, end }) => `${code} ${start}~${end}`).join(', ');
-  const { need, have } = supply(now, days);
-  const lacks = need > have;
-  $('lack').hidden = !lacks;
-  if (lacks) $('lack').textContent = `한 달에 필요한 근무는 ${need}번인데 지금 사람으로는 ${have}번까지예요. ${Math.ceil((need - have) / Math.max(1, have / plan.people.length))}명쯤 모자라니, 필요한 사람 수나 쉬는 날을 줄여야 빈 곳이 없어요.`;
-  $('tip').textContent = isMade() ? '바꾸고 싶은 칸은 직접 고치거나, 맞바꾸기로 같은 날의 두 사람을 차례로 누르세요. 손댄 칸은 다시 짜도 그대로예요.' : '쉬는 날 신청처럼 미리 정해진 것이 있으면 아래에서 골라 표에 칠하세요. 없으면 바로 짜도 돼요.';
+  drawLack(now);
+  $('tip').textContent = isMade() ? '맞바꾸기는 같은 날의 두 사람을 차례로 눌러요. 다른 것을 넣으려면 아래에서 먼저 고르고 칸을 누르세요. 손댄 칸은 다시 짜도 그대로예요.' : month().note ?? '쉬는 날 신청처럼 미리 정해진 것이 있으면 아래에서 골라 표에 칠하세요. 없으면 바로 짜도 돼요.';
   drawBrushes();
   drawGrid(now, rows, locks, bads);
   drawBads(bads);
   $('go').textContent = isMade() ? '저장하기' : '자동으로 짜기';
   $('again').hidden = !isMade();
+  $('again').textContent = plan.cycle ? '다시 채우기' : '다시 짜기';
   store();
+}
+/** 사람이 모자라면 짜기 전에 알리고, 쉬는 날을 줄여서 되는 것이면 단추 하나로 */
+function drawLack(now) {
+  const el = $('lack');
+  const { need, have } = now.cycle ? { need: 0, have: 0 } : supply(now, days);
+  el.hidden = need <= have;
+  if (el.hidden) return;
+  const n = now.people.length;
+  const goal = offGoal(now, {}, days);
+  const less = Math.floor((days.length * n - need) / n);
+  if (goal !== null && less >= days.length / 7) {
+    el.replaceChildren(`한 달에 ${goal}일씩 쉬면 근무 ${need - have}번을 설 사람이 없어요. ${less}일씩 쉬면 빈자리 없이 짤 수 있어요. `, make('button', { type: 'button', textContent: `쉬는 날 ${less}일로 바꾸기`, onclick: () => change(() => { team.plan.rules.offs = less; }) }));
+  } else el.textContent = `한 달에 필요한 근무는 ${need}번인데 지금 사람으로는 ${have}번까지예요. ${Math.ceil((need - have) / Math.max(1, have / n))}명쯤 모자라요.`;
 }
 function drawBrushes() {
   const { shifts } = team.plan;
@@ -98,7 +122,8 @@ function drawBrushes() {
 function drawGrid(now, rows, locks, bads) {
   const { shifts, people } = now;
   const marks = new Set(bads.filter(({ p, d }) => p >= 0 && d >= 0).map(({ p, d }) => `${p}/${d}`));
-  const sums = [...shifts.map(({ code }) => code), OFF];
+  const sums = sumsOf(shifts);
+  const hasPast = people.some(({ tail }) => tail.length);
   const dayHead = (day, d) => {
     const el = make('th', { scope: 'col', className: day.holiday || day.week === 0 ? 'is-red' : day.isRed ? 'is-red is-sat' : '' }, make('button', { type: 'button', ariaLabel: `${day.day}일 ${WEEK[day.week]}요일${day.holiday ? ` ${day.holiday}` : ''} 바꾸기`, title: day.holiday, onclick: () => setDay(d) }, String(day.day), make('small', { textContent: WEEK[day.week] })));
     return el;
@@ -114,27 +139,59 @@ function drawGrid(now, rows, locks, bads) {
     Object.assign(el.dataset, { p, d });
     return el;
   };
+  const pastCell = (value = '') => { const { back, text } = hueOf(value, shifts, OFF); const el = make('td', { className: 'rs-past', textContent: value }); Object.assign(el.style, { background: back, color: text }); return el; };
+  const pastOf = ({ tail }) => (hasPast ? Array.from({ length: PAST }, (_, i) => pastCell(tail.at(i - PAST))) : []);
+  const pastHead = hasPast ? [make('th', { scope: 'col', colSpan: PAST, className: 'rs-past', textContent: '지난달 끝' })] : [];
+  const nameOf = (person, p) => [person.name, ...(person.chief && now.rules.chief ? [' ★'] : []), ...(now.cycle ? [make('small', { textContent: ` ${crewOf(now, p) + 1}조` })] : [])];
   const { scrollLeft, scrollTop } = $('sheet');
   $('grid').replaceChildren(
-    make('thead', {}, make('tr', {}, make('th', { scope: 'col', textContent: '이름' }), ...days.map(dayHead), ...sums.map((code) => make('th', { scope: 'col', className: 'rs-sum', textContent: code })))),
+    make('thead', {}, make('tr', {}, make('th', { scope: 'col', textContent: '이름' }), ...pastHead, ...days.map(dayHead), ...sums.map((code) => make('th', { scope: 'col', className: 'rs-sum', textContent: code })))),
     make('tbody', {}, ...people.map((person, p) => {
       const count = countRow(rows[p], now, days);
-      return make('tr', {}, make('th', { scope: 'row' }, make('button', { type: 'button', textContent: person.chief && now.rules.chief ? `${person.name} ★` : person.name, ariaLabel: `${person.name} 고치기`, onclick: () => setPerson(p) })), ...rows[p].map((value, d) => cell(value, p, d)), ...sums.map((code) => make('td', { className: 'rs-sum', textContent: code === OFF ? count.off : count.by[code] })));
+      return make('tr', {}, make('th', { scope: 'row' }, make('button', { type: 'button', ariaLabel: `${person.name} 고치기`, onclick: () => setPerson(p) }, ...nameOf(person, p))), ...pastOf(person), ...rows[p].map((value, d) => cell(value, p, d)), ...sums.map((code) => make('td', { className: 'rs-sum', textContent: sumIn(count, code) })));
     })),
-    make('tfoot', {}, ...shifts.map(({ code, name }) => make('tr', {}, make('th', { scope: 'row', textContent: name }), ...days.map((day, d) => { const n = countDay(rows, d, code); const need = needOf(now, day, code); return make('td', { textContent: `${n}`, title: `필요한 사람 ${need}명`, className: rows.every((row) => row[d]) && n < need ? 'is-short' : '' }); }), ...sums.map(() => make('td', { className: 'rs-sum' }))))),
+    make('tfoot', {}, ...shifts.map(({ code, name }) => make('tr', {}, make('th', { scope: 'row', textContent: name }), ...(hasPast ? [make('td', { colSpan: PAST })] : []), ...days.map((day, d) => { const n = countDay(rows, d, code); const need = needOf(now, day, code); return make('td', { textContent: `${n}`, title: `필요한 사람 ${need}명`, className: rows.every((row) => row[d]) && n < need ? 'is-short' : '' }); }), ...sums.map(() => make('td', { className: 'rs-sum' }))))),
   );
   Object.assign($('sheet'), { scrollLeft, scrollTop });
 }
+const PAST = 3; // 표 앞에 보여 주는 지난달 날 수
 const MOST_BADS = 12;
 function drawBads(bads) {
-  $('bads').hidden = !isMade() && !bads.length;
-  if (!bads.length) { $('bads').replaceChildren(make('h2', { textContent: '규칙을 모두 지켰어요' })); return; }
+  const made = isMade();
+  $('bads').hidden = !made && !bads.length;
   const show = ({ text, p, d }) => make('li', {}, make('button', { type: 'button', textContent: text, onclick: () => seek(p, d) }));
-  $('bads').replaceChildren(make('h2', { textContent: `살펴볼 곳 ${bads.length}가지` }), make('ul', {}, ...bads.slice(0, MOST_BADS).map(show)), ...(bads.length > MOST_BADS ? [make('p', { className: 'rs-say', textContent: `이 밖에 ${bads.length - MOST_BADS}가지가 더 있어요. 위의 것부터 고치면 같이 줄어요.` })] : []));
+  const short = bads.filter(({ kind }) => kind === 'short').length;
+  const title = !bads.length ? '규칙을 모두 지켰어요' : short ? `사람이 모자란 곳 ${short}군데${bads.length > short ? `, 규칙이 깨진 곳 ${bads.length - short}군데` : ''}` : `규칙이 깨진 곳 ${bads.length}군데`;
+  const say = (text) => make('p', { className: 'rs-say', textContent: text });
+  $('bads').replaceChildren(
+    make('h2', { textContent: title }),
+    ...(made ? [say(evenness())] : []),
+    ...(takes.length > 1 ? [make('div', { className: 'rs-takes', role: 'group', ariaLabel: '짠 표 고르기' }, ...takes.map((_, i) => { const el = make('button', { type: 'button', textContent: `${i + 1}번째 표`, onclick: () => pick(i) }); el.setAttribute('aria-pressed', String(i === take)); return el; }))] : []),
+    ...(bads.length ? [say(short && made ? (team.plan.cycle ? '빈자리에는 그날 쉬는 사람을 골라 근무를 넣어 주세요. 아래를 누르면 그 칸으로 가요.' : '사람을 더하거나, 필요한 사람 수나 쉬는 날을 줄이면 채워져요. 아래를 누르면 그 칸으로 가요.') : '표에 빨간 테두리로 보이는 칸이에요. 아래를 누르면 그 칸으로 가요.'), make('ul', {}, ...bads.slice(0, MOST_BADS).map(show))] : []),
+    ...(bads.length > MOST_BADS ? [say(`이 밖에 ${bads.length - MOST_BADS}군데가 더 있어요. 위의 것부터 고치면 같이 줄어요.`)] : []),
+  );
+}
+/** 얼마나 고른지 한 줄로: '한 사람에 밤 근무 4~5번 · 빨간 날 근무 5~6번 · 쉬는 날 11일' */
+function evenness() {
+  const { plan } = team;
+  const all = month().rows.map((row) => countRow(row, plan, days));
+  const range = (list) => { const [a, b] = [Math.min(...list), Math.max(...list)]; return a === b ? String(a) : `${a}~${b}`; };
+  const dark = plan.shifts.filter(isNight);
+  const nights = all.filter((_, p) => dark.some(({ code }) => canOf(plan.people[p], plan.shifts).includes(code))).map(({ by }) => dark.reduce((n, { code }) => n + by[code], 0));
+  return `한 사람에 ${list([nights.length && !plan.rules.isDuty && `밤 근무 ${range(nights)}번`, plan.rules.isDuty && `근무 ${range(all.map((one) => sumIn(one, plan.shifts[0].code)))}번`, `빨간 날 근무 ${range(all.map(({ red }) => red))}번`, `쉬는 날 ${range(all.map(({ off }) => off))}일`])}`;
+}
+/** 다시 짠 표들 가운데 하나로. 보던 표에서 고친 것도 남김 */
+function pick(i) {
+  if (i === take) return;
+  takes[take] = month().rows;
+  remember();
+  take = i;
+  month().rows = takes[i].map((row) => [...row]);
+  draw();
 }
 /** 살펴볼 칸으로 옮겨 가기 */
 function seek(p, d) {
-  const el = d < 0 ? $('grid').tBodies[0].rows[p].cells[0] : ($('grid').tBodies[0].rows[Math.max(0, p)].cells[d + 1]);
+  const el = d < 0 ? $('grid').tBodies[0].rows[p].cells[0] : $('grid').querySelector(`td[data-p="${Math.max(0, p)}"][data-d="${d}"]`);
   $('sheet').scrollIntoView({ block: 'start' });
   const box = $('sheet');
   box.scrollTo({ left: Math.max(0, el.offsetLeft - box.clientWidth / 2), top: Math.max(0, el.offsetTop - box.clientHeight / 2) });
@@ -150,6 +207,17 @@ function paint(p, d) {
   remember();
   rows[p][d] = value;
   locks[p][d] = Boolean(value);
+  draw();
+}
+/** 마우스로 끌면 지나간 칸을 모두 칠함 (손가락은 표를 미는 데 씀) */
+function dragTo(p, d) {
+  if (!drag || (drag.p === p && drag.d === d)) return;
+  if (!drag.on) { drag.on = true; remember(); }
+  const { rows, locks } = month();
+  const value = brush === WIPE ? '' : brush;
+  const [from, to] = drag.p === p ? [Math.min(drag.d, d), Math.max(drag.d, d)] : [d, d]; // 빨리 끌어 건너뛴 칸도
+  for (const [row, day] of [[drag.p, drag.d], ...Array.from({ length: to - from + 1 }, (_, i) => [p, from + i])]) { rows[row][day] = value; locks[row][day] = Boolean(value); }
+  Object.assign(drag, { p, d });
   draw();
 }
 /** 같은 날의 두 사람을 맞바꿈 */
@@ -191,8 +259,9 @@ function setPerson(p) {
     fields: [
       { name: 'name', label: '이름', type: 'text', start: person.name, need: '이름을 적어 주세요', check: (name) => (plan.people.some((one, i) => i !== p && one.name === name.trim()) ? '같은 이름이 있어요. 뒤에 A, B를 붙여 주세요' : '') },
       ...(shifts.length > 1 ? shifts.map(({ code, name }, i) => ({ name: `can${i}`, label: `${name} 할 수 있음`, type: 'check', start: can.includes(code) })) : []),
+      ...(plan.cycle ? [{ name: 'crew', label: '몇 조', type: 'select', start: String(crewOf(plan, p)), options: Array.from({ length: plan.cycle.crews }, (_, i) => [String(i), `${i + 1}조`]) }] : []),
       { name: 'week', label: '늘 쉬는 요일', type: 'text', start: weekText, placeholder: '예: 수, 일' },
-      ...(plan.rules.isDuty ? [] : [{ name: 'offs', label: '한 달에 쉬는 날 (비우면 모두 같게)', type: 'text', start: person.offs ?? '', placeholder: String(offGoal(plan, {}, days)), check: (text) => (text.trim() && whole(text) === null ? '숫자만 적어 주세요' : '') }]),
+      ...(plan.rules.isDuty || plan.cycle ? [] : [{ name: 'offs', label: '한 달에 쉬는 날 (비우면 모두 같게)', type: 'text', start: person.offs ?? '', placeholder: String(offGoal(plan, {}, days)), check: (text) => (text.trim() && whole(text) === null ? '숫자만 적어 주세요' : '') }]),
       { name: 'tail', label: '지난달 마지막 며칠', type: 'text', start: (person.tail ?? []).join(' '), placeholder: `예: ${shifts.at(-1).code} ${shifts.at(-1).code} ${OFF}` },
       { name: 'chief', label: '책임자 (경력자)', type: 'check', start: Boolean(person.chief) },
       { name: 'out', label: '이 사람 빼기', type: 'check', start: false },
@@ -204,7 +273,7 @@ function setPerson(p) {
     now.names[p] = name; // 이름을 바꿔도 표가 이어지게
     const weekOff = WEEK.flatMap((w, i) => (v.week.replace(/요일/g, '').includes(w) ? [i] : []));
     plan.people[p] = {
-      name, chief: v.chief, weekOff, offs: whole(v.offs ?? '') ?? undefined, tail: v.tail.trim() ? v.tail.trim().split(/[\s,]+/).slice(-TAIL) : undefined,
+      name, chief: v.chief, weekOff, crew: v.crew === undefined || Number(v.crew) === crewOf(plan, p) ? person.crew : Number(v.crew), offs: whole(v.offs ?? '') ?? undefined, tail: v.tail.trim() ? v.tail.trim().split(/[\s,]+/).slice(-TAIL) : undefined,
       not: shifts.length > 1 ? shifts.filter((_, i) => !v[`can${i}`]).map(({ code }) => code) : [],
     };
     if (v.chief) plan.rules.chief ??= false;
@@ -239,22 +308,57 @@ function setDay(d) {
 function setRules() {
   const { rules, shifts } = team.plan;
   const hasNight = shifts.some(isNight);
+  const tight = shifts.flatMap((a) => shifts.map((b) => [a, b])).find(([a, b]) => a !== b && !canFollow(a, b));
+  const free = (v) => !v.cycle; // 차례대로 도는 근무에서는 안 쓰는 칸
   askOptions({
-    name: '지킬 규칙', button: '이대로 하기', hint: '쉬고 다시 나올 때까지 11시간이 안 되는 순서(이브닝 다음 날 데이 같은 것)는 늘 피해요.',
+    name: '지킬 규칙', button: '이대로 하기', hint: `${tight ? `쉬고 다시 나올 때까지 11시간이 안 되는 순서(${tight.map(({ name }) => name).join(' 다음 날 ')} 같은 것)는 늘 피해요. ` : ''}`,
     fields: [
-      ...(rules.isDuty ? [] : [{ name: 'run', label: '이어서 일하는 날 (최대)', type: 'number', start: rules.run, check: (n) => (n >= 1 && n <= 31 ? '' : '1부터 31까지 적어 주세요') }]),
-      ...(hasNight && !rules.isDuty ? [{ name: 'nights', label: '밤 근무 이어서 (최대)', type: 'number', start: rules.nights, check: (n) => (n >= 1 && n <= 31 ? '' : '1부터 31까지 적어 주세요') }] : []),
-      ...(hasNight ? [{ name: 'rest', label: `${rules.isDuty ? '당직' : '밤 근무'} 뒤 쉬는 날 (최소)`, type: 'number', start: rules.rest, check: (n) => (n >= 0 && n <= 7 ? '' : '0부터 7까지 적어 주세요') }] : []),
+      ...(cyclesFor(shifts).length ? cycleFields(shifts) : []),
+      ...(rules.isDuty ? [] : [{ name: 'run', label: '이어서 일하는 날 (최대)', type: 'number', when: free, start: rules.run, check: (n) => (n >= 1 && n <= 31 ? '' : '1부터 31까지 적어 주세요') }]),
+      ...(hasNight && !rules.isDuty ? [{ name: 'nights', label: '밤 근무 이어서 (최대)', type: 'number', when: free, start: rules.nights, check: (n) => (n >= 1 && n <= 31 ? '' : '1부터 31까지 적어 주세요') }] : []),
+      ...(hasNight ? [{ name: 'rest', label: `${rules.isDuty ? '당직' : '밤 근무'} 뒤 쉬는 날 (최소)`, type: 'number', when: free, start: rules.rest, check: (n) => (n >= 0 && n <= 7 ? '' : '0부터 7까지 적어 주세요') }] : []),
       ...(rules.isDuty ? [] : [
-        { name: 'offs', label: '한 달에 쉬는 날 (비우면 빨간 날 수대로)', type: 'text', start: rules.offs ?? '', placeholder: String(days.filter(({ isRed }) => isRed).length), check: (text) => (text.trim() && (whole(text) === null || whole(text) > days.length) ? '숫자만 적어 주세요' : '') },
-        { name: 'fill', label: '사람이 남으면', type: 'select', start: rules.fill, options: [['', '더 쉬게 하기'], ...shifts.map(({ code, name }) => [code, `평일 ${name}에 더 넣기`])] },
+        { name: 'offs', label: '한 달에 쉬는 날 (비우면 빨간 날 수대로)', type: 'text', when: free, start: rules.offs ?? '', placeholder: String(days.filter(({ isRed }) => isRed).length), check: (text) => (text.trim() && (whole(text) === null || whole(text) > days.length) ? '숫자만 적어 주세요' : '') },
+        { name: 'fill', label: '사람이 남으면', type: 'select', when: free, start: rules.fill, options: [['', '더 쉬게 하기'], ...shifts.map(({ code, name }) => [code, `평일 ${name}에 더 넣기`])] },
       ]),
-      { name: 'chief', label: '근무마다 책임자가 한 명은 있게', type: 'check', start: Boolean(rules.chief) },
+      { name: 'chief', label: '근무마다 책임자(경력자)가 한 명은 있게', type: 'check', start: Boolean(rules.chief) },
+      { name: 'chiefs', label: '책임자 이름 (한 줄에 한 명)', type: 'area', start: team.plan.people.filter(({ chief }) => chief).map(({ name }) => name).join('\n'), when: (v) => v.chief, need: '책임자 이름을 적어 주세요', check: (text) => { const none = readNames(text).find((name) => !team.plan.people.some((one) => one.name === name)); return none ? `${none}: 사람 목록에 없는 이름이에요` : ''; } },
     ],
-  }, (v) => {
-    change(() => { for (const key of ['run', 'nights', 'rest', 'fill']) if (v[key] !== undefined) rules[key] = v[key]; if (v.offs !== undefined) rules.offs = whole(v.offs) ?? undefined; rules.chief = v.chief; });
-    if (v.chief && !team.plan.people.some(({ chief }) => chief)) toast('누가 책임자인지 표에서 이름을 눌러 정해 주세요', false, 7000);
-  });
+  }, (v) => change(() => {
+    if (v.cycle !== undefined) turnOn(v);
+    if (!team.plan.cycle) { for (const key of ['run', 'nights', 'rest', 'fill']) if (v[key] !== undefined) rules[key] = v[key]; if (v.offs !== undefined) rules.offs = whole(v.offs) ?? undefined; }
+    rules.chief = v.chief;
+    if (v.chief) { const names = readNames(v.chiefs); for (const one of team.plan.people) one.chief = names.includes(one.name); }
+  }));
+}
+/** 돌아가는 차례를 고르는 칸들. shifts 가 없으면(시작 창) 조별 교대에 쓰는 것 모두 */
+const OWN = 'own';
+function cycleFields(shifts, list = cyclesFor(shifts), start = team?.plan.cycle) {
+  const known = list.some(({ text }) => text === start?.text);
+  return [
+    { name: 'cycle', label: '돌아가는 차례', type: 'select', start: start ? (known ? start.text : OWN) : shifts ? '' : list[0].text, options: [...(shifts ? [['', '없음 (날마다 고르게 나눔)']] : []), ...list.map(({ text, name }) => [text, `${name}: ${text.replace(/\s/g, '')}`]), [OWN, '직접 적기']] },
+    { name: 'own', label: '차례 (예: 주주야야휴휴)', type: 'text', start: start && !known ? start.text : '', when: (v) => v.cycle === OWN, need: '차례를 적어 주세요', check: (text) => { const own = shifts ?? shiftsFor(text); const steps = readCycle(text, own); const bad = steps && badTurn(steps, own); return !steps ? `${own.map(({ code }) => code).join(', ')}, 휴 로만 적어 주세요` : bad ? `${bad[0].name} 다음 날 ${bad[1].name}은 쉬는 시간이 11시간이 안 돼요` : ''; } },
+    { name: 'crews', label: '몇 조로 도나요', type: 'number', start: start?.crews ?? 4, when: (v) => v.cycle === OWN, check: (n) => (n >= 2 && n <= 12 ? '' : '2부터 12까지 적어 주세요') },
+    { name: 'step', label: '1일에 1조는 차례의 몇 번째 날인가요', type: 'number', start: start ? stepNow() + 1 : 1, when: (v) => Boolean(v.cycle), check: (n) => (n >= 1 && n <= 60 ? '' : '1부터 60까지 적어 주세요') },
+  ];
+}
+/** 이 달 1일에 1조가 차례의 몇 번째인지 (0부터) */
+function stepNow() { const { cycle, shifts } = team.plan; const { length } = readCycle(cycle.text, shifts); const gap = Math.round((Date.parse(days[0].key) - Date.parse(cycle.first.key)) / 86400000); return (((gap + cycle.first.step) % length) + length) % length; }
+/** 고른 차례를 켜고, 조마다 사람 수로 하루에 몇 명이 되는지 맞춤 */
+function turnOn(v) {
+  const { plan } = team;
+  if (!v.cycle) { delete plan.cycle; return; }
+  const text = v.cycle === OWN ? v.own.trim() : v.cycle;
+  const crews = v.cycle === OWN ? v.crews : CYCLES.find((one) => one.text === text).crews;
+  const key = `${keyOf(plan)}-01`;
+  const isSame = plan.cycle?.text === text && plan.cycle.crews === crews;
+  plan.cycle = { text, crews, first: { key, step: v.step - 1 } };
+  if (isSame) return;
+  const steps = readCycle(text, plan.shifts);
+  const round = Array.from({ length: steps.length }, (_, d) => new Date(Date.parse(key) + d * 86400000).toISOString().slice(0, 10));
+  const least = (code) => Math.min(...round.map((day) => plan.people.filter((_, p) => turnOf(plan, p, day) === code).length));
+  plan.need = Object.fromEntries(plan.shifts.map(({ code }) => { const n = least(code); return [code, [n, n]]; }));
+  Object.assign(plan, { weekly: {} });
 }
 /** 색이 없는 근무에 안 쓴 색을 줌 */
 function colour(shifts) {
@@ -265,16 +369,22 @@ function setShifts() {
   const { plan } = team;
   const lineOf = ({ code, name, start, end }) => `${code} ${name} ${start}~${end}`;
   const read = (text) => text.split('\n').map((line) => line.trim()).filter(Boolean).map(readShift);
+  const times = (own) => [...new Set([...Array.from({ length: 48 }, (_, i) => `${String(Math.floor(i / 2)).padStart(2, '0')}:${i % 2 ? '30' : '00'}`), own])].sort().map((time) => [time, time]);
+  const simple = plan.shifts.length <= 3;
   askOptions({
-    name: '근무 시간', button: '이대로 하기', hint: '한 줄에 하나씩, 표에 적을 글자·이름·시간 차례로 적어요. 줄을 더하면 근무가 늘어나요.',
-    fields: [{ name: 'text', label: '근무', type: 'area', start: plan.shifts.map(lineOf).join('\n'), need: '근무를 한 줄은 적어 주세요', check: (text) => {
+    name: '근무 시간', button: '이대로 하기',
+    fields: [
+      ...(simple ? plan.shifts.flatMap(({ name, start, end }, i) => [['a', start, '시작'], ['b', end, '끝']].map(([key, time, word]) => ({ name: `${key}${i}`, label: `${name} ${word}`, type: 'select', start: time, options: times(time), when: (v) => !v.more }))) : []),
+      ...(simple ? [{ name: 'more', label: '근무를 더하거나 이름 바꾸기', type: 'check', start: false }] : []),
+      { name: 'text', label: '한 줄에 하나씩: 표에 적을 글자, 이름, 시간', type: 'area', when: (v) => !simple || v.more, start: plan.shifts.map(lineOf).join('\n'), need: '근무를 한 줄은 적어 주세요', check: (text) => {
       const all = read(text);
       if (all.some((one) => !one)) return "'D 데이 07:00~15:00' 모양으로 적어 주세요";
       if (all.length > 6) return '근무는 여섯 가지까지 돼요';
       const codes = all.map(({ code }) => code);
       return new Set(codes).size < codes.length || codes.some((code) => [OFF, LEAVE].includes(code)) ? '표에 적을 글자는 서로 달라야 해요' : '';
     } }],
-  }, ({ text }) => change(() => {
+  }, (v) => change(() => {
+    const text = simple && !v.more ? plan.shifts.map((one, i) => lineOf({ ...one, start: v[`a${i}`], end: v[`b${i}`] })).join('\n') : v.text;
     const old = plan.shifts;
     plan.shifts = read(text).map((one, i) => { const was = old.find(({ code }) => code === one.code) ?? (old[i] && !old.some(({ code }) => code === one.code) ? old[i] : null); return { ...one, was, hue: was?.hue }; });
     colour(plan.shifts);
@@ -288,6 +398,7 @@ function setShifts() {
     for (const one of Object.values(team.months)) one.special = Object.fromEntries(Object.entries(one.special).map(([key, need]) => [key, keys(need)]));
     for (const person of plan.people) person.not = person.not?.map(turn).filter(Boolean);
     plan.rules.fill = turn(plan.rules.fill ?? '');
+    if (plan.cycle && !readCycle(plan.cycle.text, plan.shifts)) delete plan.cycle;
     if (plan.shifts.some(isNight)) plan.rules.nights ||= 3;
     plan.shifts.forEach((one) => { delete one.was; });
   }));
@@ -311,17 +422,22 @@ async function makeOne(isAgain) {
   const isKept = (p, d) => locks[p][d] && rows[p][d];
   const fixed = rows.map((row, p) => row.map((value, d) => (isKept(p, d) ? value : plan.people[p].weekOff?.includes(days[d].week) ? OFF : '')));
   if (fixed.every((row) => row.every(Boolean))) { toast('모든 칸이 정해져 있어요. 다시 짤 칸을 지우기로 비워 주세요'); return; }
-  seed = isAgain ? seed + 1 : 1;
-  const done = await busy(`${plan.people.length}명의 한 달을 짜는 중`, () => run({ plan, days, fixed, seed }), { stop: () => worker?.stop() });
+  const next = isAgain && !plan.cycle;
+  const now = month().rows.map((row) => [...row]);
+  const done = plan.cycle ? { rows: rowsBy(plan, days, fixed) } : await busy(`${plan.people.length}명의 한 달을 짜는 중`, () => run({ plan, days, fixed, seed: next ? (takes.length || 1) + 1 : 1 }), { stop: () => worker?.stop() });
   if (!done) return;
+  if (next) { if (takes.length) takes[take] = now; else takes = [now]; }
   remember();
+  takes = next ? [...takes, done.rows.map((row) => [...row])].slice(-MOST_TAKES) : [];
+  take = Math.max(0, takes.length - 1);
   month().rows = done.rows;
   brush = SWAP;
   draw();
   const bads = check(planNow(), done.rows, days);
-  toast(bads.length ? `다 짰어요. 살펴볼 곳이 ${bads.length}가지 있어요` : '규칙을 모두 지켜서 짰어요');
-  $('sheet').scrollIntoView({ block: 'start' });
+  toast(bads.length ? `다 짰어요. 표 아래에 살펴볼 곳이 ${bads.length}군데 있어요` : '규칙을 모두 지켜서 짰어요');
+  $('brushes').scrollIntoView({ block: 'start' });
 }
+const MOST_TAKES = 5;
 
 /* ---------- 저장 ---------- */
 const SAVES = [['xlsx', '엑셀 파일'], ['png', '그림 한 장 (카톡방에 올리기)'], ['pdf', 'PDF (인쇄하기)'], ['cards', '사람마다 달력 그림'], ['ics', '사람마다 휴대폰 달력에 넣는 파일']];
@@ -338,10 +454,10 @@ async function fileOf(kind) {
   const all = { title: title(), plan, rows, days };
   if (kind === 'xlsx') return { name: `${name}.xlsx`, blob: new Blob([await toXlsx(all)], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }) };
   const measure = measurer();
-  if (kind === 'pdf') { const pages = tablePages(all, measure); return { name: `${name}.pdf`, blob: await makePdf(pages, title(), () => true, { page: WIDE }), look: await firstLook(pages, WIDE) }; }
+  if (kind === 'pdf') { const pages = tablePages(all, measure, { isWall: true }); return { name: `${name}.pdf`, note: `A4 가로 ${pages.length}장. 파일을 열어 인쇄를 누르면 종이로 나와요`, blob: await makePdf(pages, title(), () => true, { page: WIDE }), look: await firstLook(pages, WIDE) }; }
   if (kind === 'png') {
     const pages = tablePages(all, measure);
-    const pieces = await Promise.all(pages.map(async (ops, i) => ({ name: `${name}${pages.length > 1 ? `_${i + 1}` : ''}.png`, blob: await firstLook([ops], WIDE, 2.4) })));
+    const pieces = await Promise.all(pages.map(async (ops, i) => ({ name: `${name}${pages.length > 1 ? `_${i + 1}` : ''}.png`, blob: await firstLook([ops], trim(ops), 2.4) })));
     return pieces.length > 1 ? bundle(name, pieces) : pieces[0];
   }
   const pieces = [];
@@ -366,13 +482,14 @@ const nextMonth = () => { const now = new Date(); return moveMonth({ year: now.g
 const nearYear = (m) => { const { year, month: now } = nextMonth(); return year + (m - now > 6 ? -1 : now - m > 6 ? 1 : 0); };
 function begin(kind, people, more = {}) {
   const { shifts, need, rules } = structuredClone(KINDS[kind]);
-  past = [];
+  [past, takes] = [[], []];
   $('undo').disabled = true;
   team = { plan: { kind, title: '', ...nextMonth(), shifts, need, weekly: {}, rules, people, ...more.plan }, months: more.months ?? {}, isExample: Boolean(more.isExample) };
   brush = OFF;
   enter();
 }
 function enter() {
+  takes = [];
   openMonth();
   if (isMade()) brush = SWAP;
   showStart(false);
@@ -387,12 +504,31 @@ function showStart(isHome) {
   if (kept) $('goOn').textContent = `${kept.plan.title || kept.plan.people[0].name} ${kept.plan.month}월 근무표 이어서 하기`;
   root.scrollIntoView();
 }
-function askNew(kind) {
-  const { name, shifts, need } = KINDS[kind];
+/** 직접 적은 차례에 맞는 근무: 주·야가 있으면 2교대 */
+const shiftsFor = (text) => KINDS[/[주야]/.test(text) ? 'two' : /당/.test(text) ? 'guard' : 'three'].shifts;
+/** 조별 교대와 경비: 이름과 차례만 물음 */
+function askCrew(kind) {
+  const list = CYCLES.filter(({ text }) => /당/.test(text) === (kind === 'guard'));
   askOptions({
-    name: `${name} 근무표`, button: '표 만들기', hint: '나머지 규칙은 다음 화면에서 바꿀 수 있어요.',
-    fields: [nameField(''), ...shifts.map((one, i) => ({ name: `n${i}`, label: `하루에 ${one.name} 몇 명`, type: 'number', start: need[one.code][0], check: count })), { name: 'same', label: '토·일·공휴일에도 같은 수로', type: 'check', start: shifts.every(({ code }) => need[code][0] === need[code][1]) }],
-  }, (v) => begin(kind, peopleOf(v.names), { plan: { need: Object.fromEntries(shifts.map(({ code }, i) => [code, [v[`n${i}`], v.same ? v[`n${i}`] : Math.min(v[`n${i}`], need[code][1])]])) } }));
+    name: `${KINDS[kind].name} 근무표`, button: '표 만들기', hint: '이름을 1조부터 차례로 적으면 조를 똑같이 나눠요. 다음 화면에서 이름을 누르면 조를 바꿀 수 있어요.',
+    fields: [nameField(''), ...cycleFields(null, list, null)],
+  }, (v) => {
+    const text = v.cycle === OWN ? v.own : v.cycle;
+    begin(kind === 'guard' && !/[주야DEN]/i.test(text) ? 'guard' : /[주야]/.test(text) ? 'two' : 'three', peopleOf(v.names));
+    change(() => turnOn(v));
+    past = [];
+    $('undo').disabled = true;
+  });
+}
+function askNew(kind) {
+  const { name, shifts, need, hasCycle } = KINDS[kind];
+  if (hasCycle) { askCrew(kind); return; }
+  const isUneven = shifts.some(({ code }) => need[code][0] !== need[code][1]);
+  const field = (red) => shifts.map((one, i) => ({ name: `n${i}${red}`, label: `${isUneven && !red ? '평일' : red ? '토·일·공휴일' : '하루'} ${one.name} 몇 명`, type: 'number', start: need[one.code][red], when: red ? (v) => v.uneven : undefined, check: count }));
+  askOptions({
+    name: `${name} 근무표`, button: '표 만들기',
+    fields: [nameField(''), ...field(0), { name: 'uneven', label: '토·일·공휴일은 사람 수가 달라요', type: 'check', start: isUneven }, ...field(1)],
+  }, (v) => begin(kind, peopleOf(v.names), { plan: { need: Object.fromEntries(shifts.map(({ code }, i) => [code, [v[`n${i}0`], v.uneven ? v[`n${i}1`] : v[`n${i}0`]]])) } }));
 }
 function showExample() { begin('three', NAMES.map((name, i) => ({ name, chief: i % 3 === 0 })), { isExample: true }); const { rows, locks } = month(); [[1, 5], [1, 6], [4, 12], [4, 13], [8, 20]].forEach(([p, d]) => { rows[p][d] = OFF; locks[p][d] = true; }); draw(); }
 async function openOld(file) {
@@ -418,6 +554,7 @@ async function openOld(file) {
     const { length } = monthDays(y, mon);
     const rows = people.map(({ row }) => Array.from({ length }, (_, d) => row[d] ?? ''));
     begin(kind, names.map((name) => ({ name })), { plan: { ...(how === 'next' ? moveMonth(old, 1) : old), shifts, need: needIn(rows, old, shifts) }, months: { [keyOf(old)]: { rows, locks: rows.map((row) => row.map(() => false)), flips: {}, special: {}, names } } });
+    if (how === 'next') { month().note = `하루에 필요한 사람은 ${mon}월 표에 나온 사람 수를 세어 넣었어요. 다르면 위의 '하루에 필요한 사람'을 눌러 고치세요.`; draw(); }
   });
 }
 /** 쓰던 표에서 하루에 몇 명씩 나왔는지 (가운데 값) */
@@ -426,7 +563,7 @@ function needIn(rows, { year, month: m }, shifts) {
   const middle = (list) => (list.length ? list.sort((a, b) => a - b)[Math.floor((list.length - 1) / 2)] : 0);
   return Object.fromEntries(shifts.map(({ code }) => [code, [false, true].map((red) => middle(all.flatMap((day, d) => (day.isRed === red ? [countDay(rows, d, code)] : []))))]));
 }
-function turnMonth(by) { remember(); Object.assign(team.plan, moveMonth(team.plan, by)); openMonth(); brush = isMade() ? SWAP : OFF; draw(); }
+function turnMonth(by) { remember(); takes = []; Object.assign(team.plan, moveMonth(team.plan, by)); openMonth(); brush = isMade() ? SWAP : OFF; draw(); }
 
 /* ---------- 켜기 ---------- */
 setupUi({});
@@ -436,7 +573,12 @@ $('example').addEventListener('click', showExample);
 $('openOld').addEventListener('click', () => $('file').click());
 $('file').addEventListener('change', (e) => { const [file] = e.target.files; e.target.value = ''; openOld(file); });
 for (const [id, act] of Object.entries({ before: () => turnMonth(-1), after: () => turnMonth(1), setPeople, setNeed, setRules, setShifts, undo, home: () => showStart(true), again: () => makeOne(true), go: () => (isMade() ? saveAs() : makeOne(false)) })) $(id).addEventListener('click', act);
-$('grid').addEventListener('click', (e) => { const td = e.target.closest('td[data-p]'); if (td) paint(Number(td.dataset.p), Number(td.dataset.d)); });
+const cellAt = (e) => { const td = e.target.closest?.('td[data-p]'); return td ? [Number(td.dataset.p), Number(td.dataset.d)] : null; };
+$('grid').addEventListener('pointerdown', (e) => { const at = cellAt(e); drag = at && e.pointerType === 'mouse' && e.button === 0 && brush !== SWAP ? { p: at[0], d: at[1], on: false } : null; });
+$('grid').addEventListener('pointerover', (e) => { const at = cellAt(e); if (at && e.buttons === 1) dragTo(...at); });
+$('grid').addEventListener('dragstart', (e) => e.preventDefault());
+addEventListener('pointerup', () => { if (drag && !drag.on) drag = null; else setTimeout(() => { drag = null; }); });
+$('grid').addEventListener('click', (e) => { if (drag?.on) return; const td = e.target.closest('td[data-p]'); if (td) paint(Number(td.dataset.p), Number(td.dataset.d)); });
 addEventListener('dragover', (e) => { if (e.dataTransfer?.types.includes('Files')) e.preventDefault(); });
 addEventListener('drop', (e) => { const [file] = e.dataTransfer?.files ?? []; if (file) { e.preventDefault(); openOld(file); } });
 showStart(true);

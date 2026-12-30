@@ -4,7 +4,7 @@ import { letter } from '../../excel/js/table.js';
 import { esc, zip } from '../../pdf/js/office.js';
 import { WEEK } from './days.js';
 import { AWAY, BLUE, HUES, RED, REST } from './look.js';
-import { lengthOf, OFF } from './rules.js';
+import { countRow, lengthOf, OFF, sumIn, sumsOf, TOTAL } from './rules.js';
 
 const argb = (hex) => `FF${hex.slice(1).toUpperCase()}`;
 /** 칸 모양: 이름마다 { back, text, bold, size, line } → styles.xml */
@@ -34,12 +34,12 @@ export function toXlsx({ title, plan, rows, days }) {
   const headKey = ({ week, holiday, isRed }) => (holiday || week === 0 ? 'red' : week === 6 && isRed ? 'sat' : 'head');
   const keyOf = (value) => { const one = shifts.find(({ code }) => code === value); return one ? `hue${one.hue % HUES.length}` : !value || value === OFF ? 'off' : 'away'; };
   const quote = (code) => `"${code.replace(/"/g, '""')}"`;
-  const counts = [...shifts.map(({ code }) => code), OFF];
+  const counts = sumsOf(shifts);
   const lines = [
     line(1, [text(0, 1, title, 'title')], 30),
     line(2, [text(0, 2, '이름', 'head'), ...days.map((day, d) => number(d + 1, 2, day.day, headKey(day))), ...counts.map((code, i) => text(days.length + 1 + i, 2, code, 'head'))], 20),
     line(3, [text(0, 3, '', 'head'), ...days.map((day, d) => text(d + 1, 3, WEEK[day.week], headKey(day))), ...counts.map((_, i) => text(days.length + 1 + i, 3, '', 'head'))], 18),
-    ...people.map(({ name }, p) => line(top + p, [text(0, top + p, name, 'name'), ...rows[p].map((value, d) => text(d + 1, top + p, value, keyOf(value))), ...counts.map((code, i) => formula(days.length + 1 + i, top + p, `COUNTIF(${first}${top + p}:${last}${top + p},${quote(code)})`, rows[p].filter((value) => value === code).length))], 22)),
+    ...people.map(({ name }, p) => line(top + p, [text(0, top + p, name, 'name'), ...rows[p].map((value, d) => text(d + 1, top + p, value, keyOf(value))), ...counts.map((code, i) => formula(days.length + 1 + i, top + p, code === TOTAL ? `SUM(${letter(days.length + 1)}${top + p}:${letter(days.length + i)}${top + p})` : `COUNTIF(${first}${top + p}:${last}${top + p},${quote(code)})`, sumIn(countRow(rows[p], plan, days), code)))], 22)),
     ...shifts.map(({ code, name }, i) => { const r = bottom + 2 + i; return line(r, [text(0, r, `${name} 인원`, 'head'), ...days.map((_, d) => formula(d + 1, r, `COUNTIF(${letter(d + 1)}${top}:${letter(d + 1)}${bottom},${quote(code)})`, rows.filter((row) => row[d] === code).length))], 18); }),
     ...shifts.map((one, i) => { const r = bottom + 3 + shifts.length + i; return line(r, [text(0, r, one.code, 'head'), text(1, r, `${one.name} ${one.start}~${one.end}`, 'note')], 18); }),
   ];

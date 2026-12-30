@@ -1,8 +1,9 @@
 // 근무표 자동 짜기: 조금씩 바꿔 보며 나은 쪽으로 가는 방법(담금질). 화면 없음 (검사: tests/test_roster_tool.mjs)
+import { cyclesFor, rowsBy } from './cycle.js';
 import { canFollow, canOf, check, isNight, needOf, OFF, offGoal } from './rules.js';
 
 /** 어긴 것의 무게. 큰 것부터 지킴 */
-const COST = { short: 900, order: 1200, run: 700, nights: 700, rest: 500, chief: 350, over: 260, extra: 10, offLess: 90, offMore: 30, nightEven: 28, kindEven: 5, redEven: 14, oneNight: 60, oneWork: 26, oneOff: 14, change: 5, soon: 240 };
+const COST = { short: 900, order: 1200, run: 700, nights: 700, rest: 500, chief: 800, over: 450, extra: 10, offLess: 90, offMore: 30, offOver: 110, nightEven: 45, kindEven: 5, redEven: 14, oneNight: 60, oneWork: 26, oneOff: 14, change: 5, soon: 240 };
 
 /** plan·days·fixed(사람마다 정해진 칸, 빈 칸은 '') → 풀 준비 */
 function prepare(plan, days, fixed) {
@@ -12,6 +13,8 @@ function prepare(plan, days, fixed) {
   const dark = [false, ...shifts.map(isNight)];
   const follows = [Array(S + 1).fill(true), ...shifts.map((a) => [true, ...shifts.map((b) => canFollow(a, b))])];
   const toNo = (value) => codes.indexOf(value) + 1; // 0 은 쉼, 근무는 1부터
+  const total = (list, code) => list.reduce((n, day) => n + needOf(plan, day, code), 0);
+  const spare = rules.fill ? 0 : Math.floor(days.length - codes.reduce((n, code) => n + total(days, code), 0) / P); // 사람이 남아 더 쉬는 만큼도 똑같이 나눔
   const free = people.map((_, p) => days.map((__, d) => !fixed[p][d]));
   const leave = people.map((_, p) => days.reduce((n, __, d) => n + (fixed[p][d] && fixed[p][d] !== OFF && !toNo(fixed[p][d]) ? 1 : 0), 0));
   return {
@@ -21,8 +24,11 @@ function prepare(plan, days, fixed) {
     need: days.map((day) => [0, ...codes.map((code) => needOf(plan, day, code))]),
     chief: people.map((person) => (person.chief ? 1 : 0)),
     tail: people.map(({ tail = [] }) => tail.map(toNo)),
-    goal: people.map((person, p) => { const goal = offGoal(plan, person, days); return goal === null ? null : Math.min(goal, D) + leave[p]; }),
+    goal: people.map((person, p) => { const goal = offGoal(plan, person, days); return goal === null ? null : Math.max(Math.min(goal, D) + leave[p], person.offs === undefined ? spare : 0); }),
     fill: toNo(rules.fill),
+    // 한 사람이 맡을 평균. 고르기는 평균에서 벗어난 만큼만 셈 (그냥 제곱하면 덜 세울수록 점수가 좋아져 빈자리가 남음)
+    share: codes.map((code) => total(days, code) / Math.max(1, people.filter((person) => canOf(person, shifts).includes(code)).length)),
+    redShare: codes.reduce((n, code) => n + total(days.filter(({ isRed }) => isRed), code), 0) / P,
   };
 }
 
@@ -60,10 +66,10 @@ function rowCost(q, p, row) {
       [run, nights] = [0, 0];
     }
   }
-  if (goal[p] !== null) { const gap = off - goal[p]; cost += gap < 0 ? COST.offLess * gap * gap : COST.offMore * gap * gap; }
+  if (goal[p] !== null) { const gap = off - goal[p]; cost += gap < 0 ? COST.offLess * gap * gap : (q.fill ? COST.offOver : COST.offMore) * Math.min(gap * gap, gap * 3 - 2); } // 많이 남는 사람(한 가지만 하는 사람)을 억지로 끼워 넣지 않게
   const kinds = allowed[p].length - 1;
-  for (let s = 1; s <= S; s += 1) cost += by[s] * by[s] * (dark[s] ? COST.nightEven : COST.kindEven) * (kinds > 1 || rules.isDuty ? 1 : 0.2);
-  return cost + reds * reds * COST.redEven;
+  for (let s = 1; s <= S; s += 1) cost += (by[s] - q.share[s - 1]) ** 2 * (dark[s] ? COST.nightEven : COST.kindEven) * (kinds > 1 || rules.isDuty ? 1 : 0.2);
+  return cost + (reds - q.redShare) ** 2 * COST.redEven;
 }
 
 function dayCost(q, table, d) {
@@ -112,12 +118,12 @@ export const roundsFor = ({ people }) => Math.min(4000000, 400000 + people.lengt
 /**
  * → { rows, cost }. fixed: 사람마다 정해진 칸 (빈 칸은 ''), 그대로 둠. tell(0~1) 이 false 를 돌려주면 거기서 멈추고 가장 나은 표를 줌
  */
-export function solve(plan, days, fixed, { rounds = roundsFor(plan), seed = 1, tell = () => true } = {}) {
+export function solve(plan, days, fixed, { rounds = roundsFor(plan), seed = 1, tell = () => true, start = null } = {}) {
   const q = prepare(plan, days, fixed);
   const { P, D } = q;
   const random = dice(seed);
-  const table = fixed.map((row, p) => row.map((value, d) => (q.free[p][d] ? 0 : q.toNo(value))));
-  for (let d = 0; d < D; d += 1) for (let s = 1; s <= q.S; s += 1) { // 처음에는 필요한 만큼 아무나
+  const table = fixed.map((row, p) => row.map((value, d) => (q.free[p][d] ? (start && q.allowed[p].includes(q.toNo(start[p][d])) ? q.toNo(start[p][d]) : 0) : q.toNo(value))));
+  for (let d = 0; d < D && !start; d += 1) for (let s = 1; s <= q.S; s += 1) { // 처음에는 필요한 만큼 아무나
     let left = q.need[d][s] - table.filter((row) => row[d] === s).length;
     for (let n = 0; n < P && left > 0; n += 1) { const p = (n + d * 3) % P; if (q.free[p][d] && !table[p][d] && q.allowed[p].includes(s)) { table[p][d] = s; left -= 1; } }
   }
@@ -126,7 +132,7 @@ export function solve(plan, days, fixed, { rounds = roundsFor(plan), seed = 1, t
   const sum = (list) => list.reduce((a, b) => a + b, 0);
   let cost = sum(rowCosts) + sum(dayCosts);
   let best = { cost, table: table.map((row) => [...row]) };
-  const [hot, cold] = [500, 3];
+  const [hot, cold] = [start ? 40 : 500, 3]; // 이미 맞는 표에서 시작하면 조금만 흔듦
   for (let n = 0; n < rounds; n += 1) {
     if (n % 20000 === 0 && tell(n / rounds) === false) break;
     const heat = hot * (cold / hot) ** (n / rounds);
@@ -150,14 +156,14 @@ export function solve(plan, days, fixed, { rounds = roundsFor(plan), seed = 1, t
   return { cost: best.cost, rows: best.table.map((row, p) => row.map((s, d) => (q.free[p][d] ? (s ? q.codes[s - 1] : OFF) : fixed[p][d]))) };
 }
 
-const TRIES = 3;
-/** 어긴 곳이 남으면 다른 데서 다시 시작해 봄. 사람이 모자라면 어차피 남으니 한 번만 */
-export function solveWell(plan, days, fixed, { seed = 1, tell = () => true, ...more } = {}) {
+/** 어긴 곳이 남으면 조별로 돌아가는 차례에서, 그래도 남으면 다른 데서 다시 시작해 봄. 사람이 모자라면 어차피 남으니 한 번만 */
+export function solveWell(plan, days, fixed, { seed = 1, tell = () => true, rounds = roundsFor(plan) } = {}) {
   const { need, have } = supply(plan, days);
-  const tries = need > have ? 1 : TRIES;
+  const turns = cyclesFor(plan.shifts).map(({ text, crews }) => ({ rounds: rounds / 3, start: rowsBy({ ...plan, cycle: { text, crews, first: { key: days[0].key, step: 0 } } }, days, fixed) }));
+  const ways = [{ rounds }, ...(need > have ? [] : [...turns, { rounds, seed: seed + 1000 }, { rounds, seed: seed + 2000 }])];
   let best = null;
-  for (let n = 0; n < tries; n += 1) {
-    const one = solve(plan, days, fixed, { ...more, seed: seed + n * 1000, tell: (ratio) => tell(n ? 0.9 + ratio / 10 : ratio * 0.9) });
+  for (const [n, way] of ways.entries()) {
+    const one = solve(plan, days, fixed, { seed, ...way, tell: (ratio) => tell(n ? 0.9 + ((n - 1 + ratio) / ways.length) * 0.1 : ratio * 0.9) });
     const bads = check(plan, one.rows, days).filter(({ bad }) => bad).length;
     if (!best || bads < best.bads || (bads === best.bads && one.cost < best.cost)) best = { ...one, bads };
     if (!bads) break;

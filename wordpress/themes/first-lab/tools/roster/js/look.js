@@ -7,7 +7,7 @@ export const HUES = [
   { back: '#d9c9f5', text: '#2d1260' },
   { back: '#b9e3f2', text: '#06384a' },
 ];
-export const REST = { back: '#ffffff', text: '#8a8f9c' };
+export const REST = { back: '#ffffff', text: '#626877' };
 export const AWAY = { back: '#e7e9ef', text: '#3a3f4b' }; // 연차·교육
 export const RED = '#c4261d';
 export const BLUE = '#1747b8';

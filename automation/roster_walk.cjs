@@ -1,5 +1,5 @@
-// 근무표 도구를 실제 브라우저로 모두 눌러 봄: LC_ALL=C.UTF-8 node automation/roster_walk.cjs <주소> <쓰던 근무표 폴더> <결과 폴더> [kinds|open|edit|save 가운데 하나만]
-// kinds: 방식 4 × 사람 수 × 달, open: 쓰던 근무표 읽어 다음 달 짜기, edit: 칸·날짜·사람·규칙·근무를 모두 바꿔 봄, save: 방식 4 × 저장 5 × 휴대폰·컴퓨터
+// 근무표 도구를 실제 브라우저로 모두 눌러 봄: LC_ALL=C.UTF-8 node automation/roster_walk.cjs <주소> <쓰던 근무표 폴더> <결과 폴더> [kinds|open|edit|cycle|save 가운데 하나만]
+// kinds: 방식 4 × 사람 수 × 달, open: 쓰던 근무표 읽어 다음 달 짜기, cycle: 조별로 돌아가는 차례 모두 × 두 달, edit: 칸·날짜·사람·규칙·근무를 모두 바꿔 봄, save: 방식 4 × 저장 5 × 휴대폰·컴퓨터
 const { chromium, devices } = require('playwright');
 const { mkdirSync, readdirSync, statSync } = require('node:fs');
 const path = require('node:path');
@@ -21,7 +21,7 @@ async function open(browser, look = { viewport: { width: 1280, height: 900 } }) 
 }
 const read = (page) => page.evaluate(() => ({
   month: document.querySelector('#monthName').textContent, bads: [...document.querySelectorAll('#bads li')].map((li) => li.textContent), lack: document.querySelector('#lack').hidden ? '' : document.querySelector('#lack').textContent, go: document.querySelector('#go').textContent,
-  names: [...document.querySelectorAll('#grid tbody th')].map((th) => th.textContent), rows: [...document.querySelectorAll('#grid tbody tr')].map((tr) => [...tr.querySelectorAll('td[data-p]')].map((td) => td.textContent)),
+  names: [...document.querySelectorAll('#grid tbody th')].map((th) => th.textContent), sum: document.querySelector('#bads')?.textContent, rows: [...document.querySelectorAll('#grid tbody tr')].map((tr) => [...tr.querySelectorAll('td[data-p]')].map((td) => td.textContent)),
   fixed: document.querySelectorAll('#grid td.is-fixed').length, need: document.querySelector('#sayNeed').textContent, wide: document.documentElement.scrollWidth - innerWidth,
 }));
 const ask = async (page, values) => { // 창을 채우고 단추를 누름. 값: 글, 참·거짓, 고르기
@@ -34,7 +34,7 @@ const ask = async (page, values) => { // 창을 채우고 단추를 누름. 값:
   await page.waitForTimeout(150);
 };
 const make = async (page, id = '#go') => { await page.click(id); await page.waitForTimeout(120); await page.waitForFunction(() => !document.querySelector('#busy').open, null, { timeout: 120000 }); await page.waitForTimeout(100); };
-const start = async (page, kind, n) => { await page.locator('#kinds button').nth(kind).click(); await ask(page, { 이름: Array.from({ length: n }, (_, i) => `직원${i + 1}`).join('\n') }); };
+const start = async (page, kind, n) => { await page.locator('#kinds button', { hasText: new RegExp(`^${KINDS[kind]}`) }).click(); await ask(page, { 이름: Array.from({ length: n }, (_, i) => `직원${i + 1}`).join('\n') }); };
 const cell = (page, p, d) => page.locator(`#grid td[data-p="${p}"][data-d="${d}"] button`);
 const brush = (page, name) => page.locator('#brushes button', { hasText: new RegExp(`^${name}$`) }).click();
 const KINDS = ['3교대', '2교대', '매장', '당직'];
@@ -42,7 +42,7 @@ const isFull = ({ rows }) => rows.every((row) => row.every(Boolean));
 
 const PARTS = {
   async kinds(browser) {
-    for (const [k, enough] of [[0, [13, 25, 60]], [1, [8, 20]], [2, [5, 12]], [3, [4, 9, 31]]]) for (const n of [1, 2, ...enough]) {
+    for (const [k, enough] of [[0, [13, 25, 60]], [1, [8, 20]], [2, [5, 12]], [3, [2, 9, 31]]]) for (const n of [1, ...(enough[0] > 2 ? [2] : []), ...enough]) {
       const { page, close } = await open(browser, n % 2 ? undefined : PHONE);
       await start(page, k, n);
       for (const step of [0, 1]) {
@@ -85,8 +85,8 @@ const PARTS = {
       say('칠하고 지움', now.rows[0][4] === '휴' && !now.rows[0][5] && now.rows[1][6] === '연차' && now.rows[2][0] === 'N' && now.fixed === 3, now);
       await page.locator('#grid tbody th button').nth(3).click();
       await ask(page, { '나이트 할 수 있음': false, '늘 쉬는 요일': '수', '책임자 (경력자)': true, 이름: '가나다' });
-      for (const i of [4, 5, 6, 7, 8]) { await page.locator('#grid tbody th button').nth(i).click(); await ask(page, { '책임자 (경력자)': true }); }
-      await page.click('#setRules'); await ask(page, { '이어서 일하는 날': 4, '밤 근무 이어서': 2, '책임자가 한 명은': true });
+      await page.click('#setRules'); await ask(page, { '근무마다 책임자': true, '책임자 이름': '가나다\n직원5\n직원6\n직원7\n직원8\n직원9' });
+      await page.click('#setRules'); await ask(page, { '이어서 일하는 날': 4, '밤 근무 이어서': 2 });
       await page.locator('#grid thead button').nth(9).click(); await ask(page, { '데이에 필요한': 1, '나이트에 필요한': 1 });
       await page.locator('#grid thead button').nth(12).click(); await ask(page, { '쉬는 날로 셈': true });
       await make(page);
@@ -103,7 +103,18 @@ const PARTS = {
       say('되돌리기', JSON.stringify(next.rows) === JSON.stringify(now.rows), next);
       await make(page, '#again'); const other = await read(page);
       say('다시 짜면 다른 표, 정한 칸은 그대로', JSON.stringify(other.rows) !== JSON.stringify(now.rows) && other.rows[0][4] === '휴' && other.rows[1][6] === '연차' && !other.bads.length, other);
-      await page.click('#setShifts'); await ask(page, { 근무: 'D 데이 07:00~15:00\nE 이브닝 15:00~23:00\n나 밤번 23:00~07:00\nM 미드 10:00~18:00' });
+      await page.locator('.rs-takes button').first().click();
+      say('앞의 표로 돌아가 견줌', JSON.stringify((await read(page)).rows) === JSON.stringify(now.rows));
+      await page.locator('.rs-takes button').nth(1).click();
+      say('뒤의 표로', JSON.stringify((await read(page)).rows) === JSON.stringify(other.rows));
+      if (!look) {
+        await brush(page, '쉬는 날');
+        await cell(page, 5, 10).scrollIntoViewIfNeeded(); await cell(page, 5, 10).hover(); await page.mouse.down(); await cell(page, 5, 12).hover(); await cell(page, 5, 13).hover(); await page.mouse.up();
+        const dragged = await read(page);
+        say('끌어서 칠하기', dragged.rows[5].slice(10, 14).join('') === '휴휴휴휴' && dragged.fixed === other.fixed + 4, dragged);
+        await page.click('#undo'); say('끈 것은 한 번에 되돌림', JSON.stringify((await read(page)).rows) === JSON.stringify(other.rows));
+      }
+      await page.click('#setShifts'); await ask(page, { '근무를 더하거나': true, '한 줄에 하나씩': 'D 데이 07:00~15:00\nE 이브닝 15:00~23:00\n나 밤번 23:00~07:00\nM 미드 10:00~18:00' });
       next = await read(page);
       say('근무 글자 바꾸기·더하기', next.rows.flat().includes('나') && !next.rows.flat().includes('N') && /M1/.test(next.need), next);
       await page.click('#setNeed'); await ask(page, { '미드 · 평일': 1, '미드 · 토': 0 });
@@ -120,10 +131,39 @@ const PARTS = {
       say('다음 달도 짬, 지난달 끝에서 이어짐', isFull(feb) && feb.month !== again.month && !feb.bads.some((text) => /지난달/.test(text)), feb);
       await page.locator('#grid tbody th button').first().click(); await ask(page, { '이 사람 빼기': true });
       say('사람 빼기', (await read(page)).names.length === 14);
-      await page.click('#setShifts'); await page.locator('#ask textarea').fill('엉터리'); await page.click('#askGo');
+      await page.click('#setShifts'); if (await page.locator('#ask').getByLabel('근무를 더하거나').count()) await page.locator('#ask').getByLabel('근무를 더하거나').check(); await page.locator('#ask textarea').fill('엉터리'); await page.click('#askGo');
       say('잘못 적으면 알려 줌', await page.evaluate(() => document.querySelector('#ask').open && /모양으로/.test(document.querySelector('#ask').textContent)));
       await close();
     }
+  },
+  async cycle(browser) {
+    for (const [kind, n, list] of [['조별 교대', 12, 6], ['경비', 6, 3]]) for (let i = 0; i < list; i += 1) for (const look of [undefined, PHONE]) {
+      const { page, close } = await open(browser, look);
+      await page.locator('#kinds button', { hasText: kind }).click();
+      await page.selectOption('#ask select', { index: i });
+      const isOwn = i === list - 1;
+      const text = kind === '경비' ? '당비비' : '주주야야비비';
+      await ask(page, { 이름: Array.from({ length: n }, (_, p) => `직원${p + 1}`).join('\n'), ...(isOwn ? { '차례 (예': text, '몇 조로': 3 } : {}) });
+      for (const step of [0, 1]) {
+        if (step) await page.click('#after');
+        await make(page);
+        const now = await read(page);
+        check(`${kind} ${i + 1}번째 차례 ${look ? '휴대폰' : '컴퓨터'} ${now.month}: ${now.rows[0].slice(0, 8).join('')} ${now.need}`, isFull(now) && !now.bads.length && !now.lack && now.names.every((name) => /조$/.test(name)) && now.wide <= 0, now);
+      }
+      await close();
+    }
+    const { page, close } = await open(browser);
+    await start(page, 1, 12);
+    await page.click('#setRules'); await page.selectOption('#ask select', { index: 1 }); await ask(page, { '1일에 1조는': 3 });
+    await make(page); let now = await read(page);
+    check('짜던 2교대에서 차례를 켬', now.rows[0].slice(0, 4).join('') === '야야휴휴' && !now.bads.length, now);
+    await page.locator('#grid tbody th button').first().click(); await page.locator('#ask select').selectOption('2'); await ask(page, {});
+    await make(page, '#again'); now = await read(page);
+    check('조를 옮기면 모자란 날을 알려 줌', /3조/.test(now.names[0]) && now.bads.some((text) => /모자람/.test(text)), now);
+    await page.click('#setRules'); await page.selectOption('#ask select', { index: 0 }); await ask(page, {});
+    await make(page, '#again'); now = await read(page);
+    check('차례를 끄면 다시 고르게 짬', isFull(now) && !now.names.some((name) => /조$/.test(name)), now);
+    await close();
   },
   async save(browser) {
     for (const [name, look] of [['컴퓨터', undefined], ['휴대폰', PHONE]]) for (const [k, n] of [[0, 45], [1, 8], [2, 1], [3, 6]]) {

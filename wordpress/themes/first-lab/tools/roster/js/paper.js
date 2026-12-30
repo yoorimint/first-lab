@@ -1,7 +1,7 @@
 // 근무표 → 가로 A4 (PDF·그림), 사람마다 한 달 달력. 그릴 것 목록만 만들고 그리기는 chat/js/paper.js
 import { WEEK } from './days.js';
 import { BLUE, hueOf, RED } from './look.js';
-import { countDay, countRow, needOf, OFF } from './rules.js';
+import { countDay, countRow, needOf, OFF, sumIn, sumsOf } from './rules.js';
 
 export const WIDE = { width: 842, height: 595 };
 export const CARD = { width: 360, height: 420 };
@@ -18,16 +18,19 @@ function words(measure, text, x, y, w, h, { size, bold = false, color = INK, lef
 }
 const dayColor = ({ week, holiday, isRed }) => (holiday || week === 0 ? RED : week === 6 && isRed ? BLUE : INK);
 
-/** 한 달 표 → 쪽들. 사람이 많으면 쪽을 나눔 */
-export function tablePages({ title, plan, rows, days }, measure) {
+/** 그림으로 저장할 때: 그린 데까지만 남긴 크기 */
+export const trim = (ops) => ({ width: WIDE.width, height: Math.ceil(Math.max(...ops.map(({ y, h = 0 }) => y + h))) + SIDE - 6 });
+/** 한 달 표 → 쪽들. 사람이 많으면 쪽을 나눔. isWall: 벽에 붙이는 종이라 줄과 글씨를 키워 한 장을 채움 */
+export function tablePages({ title, plan, rows, days }, measure, { isWall = false } = {}) {
   const { shifts, people } = plan;
-  const counts = [...shifts.map(({ code }) => code), OFF];
-  const [name, sum] = [62, 20];
+  const counts = sumsOf(shifts);
+  const [name, sum] = [62, 19];
   const cell = (WIDE.width - SIDE * 2 - name - sum * counts.length) / days.length;
   const [top, head] = [58, 30];
   const room = WIDE.height - top - head - SIDE - shifts.length * 14 - 8;
-  const tall = Math.max(14, Math.min(26, room / Math.max(1, Math.min(people.length, Math.floor(room / 14)))));
+  const tall = Math.max(14, Math.min(isWall ? 62 : 26, room / Math.max(1, Math.min(people.length, Math.floor(room / 14)))));
   const per = Math.max(1, Math.floor(room / tall));
+  const size = Math.min(17, Math.max(9.5, tall * 0.42));
   const pages = [];
   for (let from = 0; from < people.length; from += per) {
     const ops = [];
@@ -38,22 +41,22 @@ export function tablePages({ title, plan, rows, days }, measure) {
     days.forEach((day, d) => {
       const x = SIDE + name + d * cell;
       ops.push(rect(x, top, cell, head, LINE), rect(x + 0.4, top + 0.4, cell - 0.4, head - 0.4, day.isRed ? '#fdeceb' : '#eef1f7'));
-      ops.push(words(measure, String(day.day), x, top + 2, cell, 14, { size: 9.5, bold: true, color: dayColor(day) }), words(measure, WEEK[day.week], x, top + 15, cell, 12, { size: 8, color: dayColor(day) }));
+      ops.push(words(measure, String(day.day), x, top + 2, cell, 14, { size: 12, bold: true, color: dayColor(day) }), words(measure, WEEK[day.week], x, top + 15, cell, 12, { size: 9.5, color: dayColor(day) }));
     });
     counts.forEach((code, i) => box(SIDE + name + days.length * cell + i * sum, top, sum, head, '#eef1f7', code, { size: 9, bold: true }));
     people.slice(from, from + per).forEach((person, i) => {
       const y = top + head + i * tall;
       const row = rows[from + i];
-      const { by, off } = countRow(row, plan, days);
-      box(SIDE, y, name, tall, '#fff', person.name, { size: 10, bold: true });
-      row.forEach((value, d) => { const { back, text } = hueOf(value, shifts, OFF); box(SIDE + name + d * cell, y, cell, tall, value === OFF && days[d].isRed ? '#fdf6f5' : back, value, { size: 9.5, bold: value !== OFF, color: text }); });
-      counts.forEach((code, c) => box(SIDE + name + days.length * cell + c * sum, y, sum, tall, '#fff', String(code === OFF ? off : by[code]), { size: 9 }));
+      const count = countRow(row, plan, days);
+      box(SIDE, y, name, tall, '#fff', person.name, { size: Math.min(15, size), bold: true });
+      row.forEach((value, d) => { const { back, text } = hueOf(value, shifts, OFF); box(SIDE + name + d * cell, y, cell, tall, value === OFF && days[d].isRed ? '#fdf6f5' : back, value, { size, bold: value !== OFF, color: text }); });
+      counts.forEach((code, c) => box(SIDE + name + days.length * cell + c * sum, y, sum, tall, '#fff', String(sumIn(count, code)), { size: Math.min(13, size) }));
     });
     const under = top + head + Math.min(per, people.length - from) * tall + 6;
     shifts.forEach((one, i) => {
       const y = under + i * 14;
       ops.push(words(measure, `${one.name} ${one.start}~${one.end}`, SIDE, y, name, 13, { size: 8, left: true }));
-      days.forEach((day, d) => { const n = countDay(rows, d, one.code); ops.push(words(measure, String(n), SIDE + name + d * cell, y, cell, 13, { size: 8, bold: n < needOf(plan, day, one.code), color: n < needOf(plan, day, one.code) ? RED : '#5b6170' })); });
+      days.forEach((day, d) => { const n = countDay(rows, d, one.code); ops.push(words(measure, String(n), SIDE + name + d * cell, y, cell, 13, { size: 9.5, bold: n < needOf(plan, day, one.code), color: n < needOf(plan, day, one.code) ? RED : '#5b6170' })); });
     });
     pages.push(ops);
   }
