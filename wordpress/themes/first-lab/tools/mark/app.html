@@ -25,7 +25,7 @@
         <button type="button" data-tool="hide">가리기</button>
         <button type="button" data-tool="arrow">화살표</button>
         <button type="button" data-tool="box">네모</button>
-        <button type="button" data-tool="number">번호</button>
+        <button type="button" data-tool="number">순서 번호</button>
         <button type="button" data-tool="text">글씨</button>
         <button type="button" data-tool="pen">펜</button>
         <button type="button" data-tool="crop">자르기</button>
@@ -35,7 +35,7 @@
         <button type="button" data-look="solid">까맣게</button>
         <button type="button" data-look="smile">웃는 얼굴</button>
         <button type="button" id="faces">얼굴 찾기</button>
-        <button type="button" id="secrets">번호 찾기</button>
+        <button type="button" id="secrets">이름·번호 찾기</button>
       </div>
       <div class="mk-row mk-set" id="marks">
         <div class="pt-colors" role="group" aria-label="색">
@@ -45,21 +45,25 @@
           <button type="button" data-color="black" aria-label="검정" style="--c:#111318"></button>
           <button type="button" data-color="white" aria-label="하양" style="--c:#fff"></button>
         </div>
-        <button type="button" id="size">보통 굵기</button>
+        <button type="button" id="size">굵기: 보통</button>
         <button type="button" id="back" aria-pressed="true">글씨 바탕</button>
       </div>
       <div class="mk-row mk-set" id="crops">
         <button type="button" id="cropGo" class="pt-main">이대로 자르기</button>
-        <button type="button" id="cropNo">그만두기</button>
+        <button type="button" id="cropNo">안 자르기</button>
+        <button type="button" id="square">정사각형</button>
         <button type="button" id="turn">오른쪽으로 돌리기</button>
       </div>
       <p class="mk-say" id="say" role="status"></p>
     </div>
+    <div class="mk-around">
     <div class="mk-stage" id="stage">
       <div class="mk-paper" id="paper">
         <canvas id="view" role="img" aria-label="고치는 사진"></canvas>
         <div id="frame" class="mk-frame" tabindex="0" role="group" aria-label="고른 것. 화살표 자판으로 옮기고 Delete로 지워요" hidden></div>
       </div>
+    </div>
+    <div class="mk-flip" id="flip" role="group" aria-label="긴 사진 넘기기" hidden><button type="button" data-to="-1">▲ 위로</button><button type="button" data-to="1">▼ 아래로</button></div>
     </div>
   </section>
 
@@ -68,6 +72,7 @@
       <button type="button" id="edit" hidden>글씨 고치기</button>
       <button type="button" id="erase" hidden>고른 것 지우기</button>
       <button type="button" id="undo">되돌리기</button>
+      <button type="button" id="redo" hidden>다시 하기</button>
       <button type="button" id="zoom">크게 보기</button>
       <button type="button" id="more">사진 추가</button>
       <button type="button" id="copy">복사</button>

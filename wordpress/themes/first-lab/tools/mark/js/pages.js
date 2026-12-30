@@ -9,16 +9,39 @@ export const shape = () => page()?.shapes.find((s) => s.id === book.picked) ?? n
 let count = 0;
 export const newId = () => { count += 1; return count; };
 
-/* 고친 것은 늘 새 사본으로 바꿔 넣으므로, 지난 모습은 목록만 갖고 있으면 됨 */
-const past = [];
-const copyOf = () => ({ pages: book.pages.map((p) => ({ ...p })), now: book.now });
-export const keep = () => { past.push(copyOf()); if (past.length > STEPS) past.shift(); };
-export const canUndo = () => past.length > 0;
-export function undo() {
-  const last = past.pop();
-  if (last) Object.assign(book, last, { picked: null });
-  return !!last;
+/* 고친 것은 늘 새 사본으로 바꿔 넣으므로, 지난 모습은 목록만 갖고 있으면 됨. extra: 안내 문구처럼 같이 되돌릴 것 */
+let past = [];
+let future = [];
+let extra = { take: () => ({}), give() {} };
+export const alsoKeep = (take, give) => { extra = { take, give }; };
+const copyOf = () => ({ pages: book.pages.map((p) => ({ ...p })), now: book.now, more: extra.take() });
+export const keep = () => { past = [...past, copyOf()].slice(-STEPS); future = []; };
+/** 되돌렸을 때 보여 줄 사진: 보던 사진이 바뀌었으면 그대로, 아니면 바뀐 사진 */
+export function changedAt(before, after, now) {
+  const differs = (p, i) => p && after[i] && (p.shapes !== after[i].shapes || p.base !== after[i].base);
+  if (differs(before[now], now)) return now;
+  const at = before.findIndex(differs);
+  return at < 0 ? now : at;
 }
+/** 사진을 더 넣는 일은 되돌리기에 안 걸림: 지난 모습에도 새 사진을 넣어 둠 */
+export function addPages(list) {
+  const more = (p) => ({ ...p, pages: [...p.pages, ...list.map((one) => ({ ...one }))] });
+  past = past.map(more);
+  future = []; // 다시 하기를 남겨 두면 새 사진을 넣은 뒤 엉뚱한 옛일이 나옴
+  book.pages = [...book.pages, ...list];
+}
+export const canUndo = () => past.length > 0;
+export const canRedo = () => future.length > 0;
+function go(from, to) {
+  const next = from.at(-1);
+  if (!next) return [from, to, false];
+  const here = copyOf();
+  Object.assign(book, { pages: next.pages, now: changedAt(here.pages, next.pages, here.now), picked: null });
+  extra.give(next.more);
+  return [from.slice(0, -1), [...to, here], true];
+}
+export function undo() { let done; [past, future, done] = go(past, future); return done; }
+export function redo() { let done; [future, past, done] = go(future, past); return done; }
 
 export function put(next) { page().shapes = page().shapes.some((s) => s.id === next.id) ? page().shapes.map((s) => (s.id === next.id ? next : s)) : [...page().shapes, next]; }
 export function drop(id) { page().shapes = page().shapes.filter((s) => s.id !== id); if (book.picked === id) book.picked = null; }
@@ -37,7 +60,7 @@ export async function openPhoto(file) {
   ctx.imageSmoothingQuality = 'high';
   ctx.drawImage(bitmap, 0, 0, base.width, base.height);
   bitmap.close();
-  return { id: newId(), name: file.name || '사진', type: file.type === 'image/jpeg' ? 'image/jpeg' : 'image/png', base, shapes: [], words: null };
+  return { id: newId(), name: file.name || '사진', type: file.type === 'image/jpeg' ? 'image/jpeg' : 'image/png', base, shapes: [], words: null, shrunk: scale < 1 };
 }
 
 export function cut(base, { x, y, w, h }) {

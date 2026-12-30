@@ -5,9 +5,11 @@
 //        twice x y (두 번 누르기)   ·   paste 글파일 (여러 줄 붙여 넣기)   ·   swipe x1 y1 x2 y2 (길게 누르지 않고 바로 긋기)
 //        share tab|window|screen|cancel (화면 고르는 창이 떴을 때. 지어낸 화면이 나옴)
 //        scan 이름 (이 휴대폰 카메라로 그 사람 화면의 QR 을 비춤. 한 사람이 기기 둘을 쓰면 이름을 둘로: kim, kim-pc)
+//        write 200 글 (1분 200타로 한 글쇠씩. '/' 는 엔터)
 //        scroll 600   ·   drag x1 y1 x2 y2   ·   files 파일1 파일2 (파일 고르는 창이 떴을 때)   ·   look
 // 명령마다 화면 사진 경로와 일어난 일(파일 창·내려받기·알림)을 알려 준다. 사람 역할과 부탁할 일: automation/visitors.md
 const http = require('node:http');
+const { typeKorean } = require('./korean_keys.cjs');
 
 const PORT = 8977;
 const [who, command, ...args] = process.argv.slice(2);
@@ -84,6 +86,7 @@ if (who !== 'serve') {
     tap: (me, x, y) => (me.touch ? me.page.touchscreen.tap(+x, +y) : me.page.mouse.click(+x, +y)),
     twice: async (me, x, y) => { if (!me.touch) { await me.page.mouse.dblclick(+x, +y); return; } await me.page.touchscreen.tap(+x, +y); await me.page.waitForTimeout(90); await me.page.touchscreen.tap(+x, +y); },
     paste: (me, file) => me.page.keyboard.insertText(require('node:fs').readFileSync(file, 'utf8')),
+    write: async (me, pace, ...words) => { const cdp = await me.context.newCDPSession(me.page); for (const [i, line] of words.join(' ').split('/').entries()) { if (i) await me.page.keyboard.press('Enter'); await typeKorean(cdp, line, () => me.page.waitForTimeout(Math.max(20, 60000 / pace))); } },
     type: (me, ...words) => me.page.keyboard.type(words.join(' ')),
     key: (me, key) => (key === 'F5' ? me.page.reload() : me.page.keyboard.press(key)), // 화면 없는 브라우저는 F5 로 새로고침이 안 됨
     scroll: (me, by) => me.page.mouse.wheel(0, +by),

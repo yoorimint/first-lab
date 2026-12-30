@@ -5,15 +5,22 @@ const BANKS = '은행|농협|국민|신한|우리|하나|기업|새마을금고|
 const NOT_NAME = /^(고객|회원|선생|사장|기사|손님|부모|어머|아버|담당자|여러분|주인|원장|팀장|부장|과장|대리|교수)$/;
 const digits = (text) => text.replace(/\D/g, '');
 
+/** 앞에 적힌 말로 아는 번호. 사진에서는 1111 이 111 로 읽히기도 해서 자릿수를 따지지 않음 */
+const after = (words, least = 5) => new RegExp(`(?:${words})[^\\d\\n]{0,8}(\\d[\\d\\s*●•-]{${least - 1},}[\\d*●•])`, 'gi');
+
 /** [이름, 찾는 꼴, 맞는지 더 보기, 가릴 묶음 번호]. 위에 있는 것이 먼저 */
 const KINDS = [
   ['주민번호', /\d{6}\s?[-–—~]\s?[1-8*●•][\d*●•]{6}|\d{6}\s?[-–—]\s?[1-8](?!\d)/g],
   ['카드번호', /[\d*●•]{4}[-\s.][\d*●•]{4}[-\s.][\d*●•]{4}[-\s.][\d*●•]{3,4}/g, (t) => digits(t).length >= 6],
   ['휴대폰 번호', /01[016789][-.\s)]{0,2}[\d*●•]{3,4}[-.\s]{0,2}[\d*●•]{4}(?!\d)/g],
   ['전화번호', /(?:\(?0(?:2|[3-6]\d|70|50\d?|80)\)?)[-.\s)]{1,2}\d{3,4}[-.\s]\d{4}(?!\d)/g],
+  ['휴대폰 번호', /01[016789]\s?[-.]\s?[\d*●•]{2,4}\s?[-.]\s?[\d*●•]{2,4}(?!\d)/g],
+  ['전화번호', after('전화|휴대폰|핸드폰|연락처|H\\.?P|TEL|팩스|FAX'), null, 1],
+  ['주민번호', after('주민(?:등록)?\\s?번호|생년월일', 6), null, 1],
+  ['카드번호', after('카드\\s?번호', 8), null, 1],
   ['이메일', /[\w.+-]+\s?@\s?[\w-]+(?:\.[\w-]+)+/g],
   ['계좌번호', new RegExp(`(?:${BANKS})[^\\d\\n]{0,8}(\\d[\\d\\s-]{8,18}\\d)`, 'g'), (t) => digits(t).length >= 10 && digits(t).length <= 14, 1],
-  ['송장번호', /송장[^\d\n]{0,8}(\d[\d\s-]{8,16}\d)/g, null, 1],
+  ['송장번호', after('송장', 8), null, 1],
   ['면허번호', /\d{2}-\d{2}-\d{6}-\d{2}(?!\d)/g],
   ['계좌번호', /\d{2,6}-\d{2,6}-\d{2,8}(?:-\d{1,3})?/g, (t) => { const n = digits(t).length; return n >= 10 && n <= 14 && !/^\d{3}-\d{2}-\d{5}$/.test(t) && !/^(19|20)\d\d-\d\d-/.test(t); }],
   ['차량번호', new RegExp(`(?:^|\\D)(\\d{2,3}\\s?[${PLATE}]\\s?\\d{4})(?!\\d)`, 'g'), null, 1],
@@ -33,7 +40,12 @@ export function secretsIn(text) {
       const said = m[group];
       if (!said || (fits && !fits(said))) continue;
       const from = m.index + (group ? m[0].lastIndexOf(said) : 0);
-      const to = from + said.length;
+      let to = from + said.length;
+      if (kind === '주소') { // 같은 줄의 다른 칸(전화·이름)까지 삼키지 않게
+        const next = said.search(/\s*(?:전화|휴대폰|연락처|성명|성함|이름|주민|TEL)/i);
+        if (next > 0) to = from + next;
+        to = Math.min(to, ...found.filter((f) => f.from > from).map((f) => f.from));
+      }
       if (!found.some((f) => from < f.to && to > f.from)) found.push({ kind, from, to });
     }
   }

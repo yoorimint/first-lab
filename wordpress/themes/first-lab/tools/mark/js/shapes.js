@@ -72,6 +72,7 @@ function hide(ctx, s, base) {
   const h = Math.min(base.height, Math.ceil(b.y + b.h)) - y;
   if (w < 1 || h < 1) return;
   if (s.look === 'solid') { ctx.fillStyle = COLORS[s.color]; ctx.fillRect(x, y, w, h); return; }
+  if (s.look === 'smile') { smile(ctx, x + w / 2, y + h / 2, w * 0.56, h * 0.56); return; }
   const cell = cellOf({ w, h }, base);
   small ??= document.createElement('canvas');
   small.width = Math.max(1, Math.round(w / cell));
@@ -84,15 +85,17 @@ function hide(ctx, s, base) {
   ctx.imageSmoothingEnabled = false;
   ctx.drawImage(small, 0, 0, small.width, small.height, x, y, w, h);
   ctx.restore();
-  if (s.look !== 'smile') return;
-  const r = Math.max(w, h) / 2; // 모자이크 위에 웃는 얼굴: 얼굴이 네모 밖으로 조금 나와도 가려짐
-  const [cx, cy] = [x + w / 2, y + h / 2];
+}
+
+/** 웃는 얼굴. 네모보다 조금 크게 그려 얼굴 가장자리까지 덮음 */
+function smile(ctx, cx, cy, wide, high) {
+  const r = Math.min(wide, high);
   ctx.fillStyle = '#ffd43b';
-  ctx.beginPath(); ctx.ellipse(cx, cy, Math.max(w / 2, r * 0.92), Math.max(h / 2, r * 0.92), 0, 0, 7); ctx.fill();
+  ctx.beginPath(); ctx.ellipse(cx, cy, wide, high, 0, 0, 7); ctx.fill();
   ctx.strokeStyle = ctx.fillStyle = '#111318';
-  for (const side of [-1, 1]) { ctx.beginPath(); ctx.ellipse(cx + side * r * 0.32, cy - r * 0.2, r * 0.09, r * 0.14, 0, 0, 7); ctx.fill(); }
+  for (const side of [-1, 1]) { ctx.beginPath(); ctx.ellipse(cx + side * r * 0.34, cy - r * 0.2, r * 0.09, r * 0.14, 0, 0, 7); ctx.fill(); }
   ctx.lineWidth = r * 0.09; ctx.lineCap = 'round';
-  ctx.beginPath(); ctx.arc(cx, cy + r * 0.08, r * 0.45, 0.35, Math.PI - 0.35); ctx.stroke();
+  ctx.beginPath(); ctx.arc(cx, cy + r * 0.08, r * 0.48, 0.35, Math.PI - 0.35); ctx.stroke();
 }
 
 /** 밝은 사진에서도 어두운 사진에서도 보이게 테두리를 한 겹 두름 */
@@ -148,6 +151,8 @@ export function drawShape(ctx, s, base) {
 }
 
 /** 가리는 것 먼저, 표시는 그 위에 */
+/** off: 찾아서 가렸다가 눌러서 푼 곳. 다시 누르면 가려지게 자리는 남겨 둠 */
+export const shown = (shapes) => shapes.filter((s) => !s.off);
 export const inOrder = (shapes) => [...shapes.filter((s) => s.kind === 'hide'), ...shapes.filter((s) => s.kind !== 'hide')];
 
 /** 사진과 얹은 것을 합친 그림 */
@@ -155,7 +160,7 @@ export function flatten({ base, shapes }) {
   const out = Object.assign(document.createElement('canvas'), { width: base.width, height: base.height });
   const ctx = out.getContext('2d');
   ctx.drawImage(base, 0, 0);
-  for (const s of inOrder(shapes)) drawShape(ctx, s, base);
+  for (const s of inOrder(shown(shapes))) drawShape(ctx, s, base);
   return out;
 }
 

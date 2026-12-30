@@ -107,7 +107,7 @@ function sideways(jpeg) {
       const plain = await save();
       const same = await compare(plain.file, plain.file, null);
       check(`${screen} ${kind}: 크기 그대로`, Math.abs(same.size[0] - w) <= 6 && Math.abs(same.size[1] - h) <= 6, JSON.stringify(same));
-      check(`${screen} ${kind}: 형식`, /\.jpg$/.test(plain.name) === /\.jpg$/.test(file) && /_가림\./.test(plain.name.normalize('NFC')), plain.name);
+      check(`${screen} ${kind}: 형식`, /\.jpg$/.test(plain.name) === /\.jpg$/.test(file) && /_편집\./.test(plain.name.normalize('NFC')), plain.name);
       if (kind === '점하나') continue;
       if (kind !== '큰것') { const first = await compare(file, plain.file, null); check(`${screen} ${kind}: 손대지 않은 사진은 그대로`, first.outside < 0.002, JSON.stringify(first)); }
       for (const look of ['mosaic', 'solid', 'smile']) {
@@ -158,8 +158,8 @@ function sideways(jpeg) {
         await page.click('#size');
       }
       const mean = Object.entries(amounts).map(([k, v]) => [k, v.reduce((a, b) => a + b) / v.length]);
-      const of = (word) => mean.find(([k]) => k.startsWith(word))?.[1] ?? 0;
-      check(`${screen} ${name}: 색 5 × 굵기 3, 굵을수록 큼`, mean.length === 3 && Math.min(...Object.values(amounts).flat()) > 0.0004 && Math.max(of('가는'), of('작은')) < of('보통') && of('보통') < Math.max(of('굵은'), of('큰')), JSON.stringify(mean));
+      const of = (word) => mean.find(([k]) => k.endsWith(word))?.[1] ?? 0;
+      check(`${screen} ${name}: 색 5 × 굵기 3, 굵을수록 큼`, mean.length === 3 && Math.min(...Object.values(amounts).flat()) > 0.0004 && Math.max(of('가늘게'), of('작게')) < of('보통') && of('보통') < Math.max(of('굵게'), of('크게')), JSON.stringify(mean));
     }
 
     /* 3. 옮기기·크기 바꾸기·자르기·돌리기 */
@@ -185,9 +185,72 @@ function sideways(jpeg) {
     await page.click('#undo');
     check(`${screen} 자르기 되돌리기`, String((await compare(plain.file, (await save()).file, null)).size) === '1600,1000');
     await tool('crop');
-    for (let i = 1; i <= 4; i += 1) { await page.click('#turn'); const { size } = await compare(plain.file, (await save()).file, null); check(`${screen} ${i}번 돌리기`, String(size) === (i % 2 ? '1000,1600' : '1600,1000'), String(size)); }
+    for (let i = 1; i <= 4; i += 1) { await tool('crop'); await page.click('#turn'); await page.click('#cropNo'); const { size } = await compare(plain.file, (await save()).file, null); check(`${screen} ${i}번 돌리기`, String(size) === (i % 2 ? '1000,1600' : '1600,1000'), String(size)); }
     const round = await compare(plain.file, (await save()).file, { x0: 0.1, y0: 0.1, x1: 0.3, y1: 0.3 });
     check(`${screen} 한 바퀴 돌리면 가린 곳도 제자리`, round.colors === 1 && round.outside < 0.01, JSON.stringify(round));
+
+    /* 방문자 10명이 막혔던 곳 (12/30) */
+    await load(PHOTOS.가로[0]);
+    const same = async (name, was) => check(`${screen} ${name}`, (await compare(was.file, (await save()).file, null)).outside < 0.002);
+    await page.click('[data-look=smile]'); await drag(0.1, 0.1, 0.3, 0.4);
+    const smiling = await save();
+    await tool('hide'); await page.click('[data-look=mosaic]');
+    await same('다음에 그릴 모양을 바꿔도 이미 가린 곳은 그대로', smiling);
+    await page.click('#undo'); await page.keyboard.press('Control+Shift+z');
+    await same('Ctrl+Shift+Z 는 다시 하기', smiling);
+    await page.click('#undo'); await page.click('#redo');
+    await same('다시 하기 단추', smiling);
+    await tool('number'); await tap(0.5, 0.5);
+    await tool('pick'); await drag(0.5, 0.5, 0.8, 0.8);
+    const dragged = await compare(smiling.file, (await save()).file, { x0: 0.7, y0: 0.7, x1: 0.9, y1: 0.9 });
+    check(`${screen} 번호를 고르지 않고 바로 끌어 옮김`, dragged.inside > 0.01 && dragged.outside < 0.001, JSON.stringify(dragged));
+    await tool('text'); await tap(0.9, 0.5);
+    check(`${screen} 글씨 창에 바로 칠 수 있음`, await page.evaluate(() => document.activeElement.id === 'words'));
+    await page.keyboard.type('아주 긴 글씨를 적어도 사진 밖으로 나가지 않아야 합니다 그래야 잘리지 않고 다 읽힙니다');
+    await page.click('#write .pt-main');
+    const inFrame = () => page.evaluate(() => { const [a, b] = ['#frame', '#view'].map((s) => document.querySelector(s).getBoundingClientRect()); return a.left >= b.left - 1 && a.right <= b.right + 1 && a.top >= b.top - 1 && a.bottom <= b.bottom + 1; });
+    check(`${screen} 긴 글씨가 사진 안에`, await inFrame());
+    await tool('crop'); await page.click('#square'); await page.click('#cropGo');
+    const [sw, sh] = (await compare((await save()).file, (await save()).file, null)).size;
+    check(`${screen} 정사각형으로 자르기`, Math.abs(sw - sh) < 3, `${sw}×${sh}`);
+    const [more] = await Promise.all([page.waitForEvent('filechooser'), page.click('#more')]);
+    await more.setFiles(PHOTOS.작은것[0]); await idle();
+    await page.click('#undo');
+    check(`${screen} 사진을 더 넣은 뒤 되돌려도 사진은 남음`, /\/ 2$/.test(await page.innerText('#count')));
+    // 여러 장: 되돌리면 바뀐 사진을 보여 주고, 새 사진을 넣으면 옛 '다시 하기'는 사라짐
+    await load([PHOTOS.가로[0], PHOTOS.작은것[0]]);
+    const where = () => page.innerText('#count');
+    await tool('hide'); await drag(0.2, 0.2, 0.5, 0.5);
+    await page.click('#next'); await tool('hide'); await drag(0.2, 0.2, 0.5, 0.5);
+    await page.click('#prev'); await page.click('#undo');
+    check(`${screen} 되돌리면 바뀐 사진이 보임`, /2 \/ 2$/.test(await where()), await where());
+    await page.click('#prev'); await page.click('#redo');
+    check(`${screen} 다시 해도 바뀐 사진이 보임`, /2 \/ 2$/.test(await where()), await where());
+    await page.click('#undo');
+    const [again] = await Promise.all([page.waitForEvent('filechooser'), page.click('#more')]);
+    await again.setFiles(PHOTOS.작은것[0]); await idle();
+    check(`${screen} 새 사진을 넣으면 다시 하기가 사라짐`, await page.isHidden('#redo'));
+    // 화살표를 잇달아 눌러도 되돌리기 한 번
+    await load(PHOTOS.가로[0]);
+    await tool('hide'); await drag(0.2, 0.2, 0.5, 0.5);
+    const still = await save();
+    await tool('pick'); await tap(0.3, 0.3);
+    for (let i = 0; i < 4; i += 1) await page.keyboard.press('ArrowRight');
+    check(`${screen} 화살표로 옮겨짐`, (await compare(still.file, (await save()).file, null)).outside > 0.001);
+    await page.click('#undo');
+    await same('화살표 여러 번은 한 번에 되돌아감', still);
+    await tool('crop');
+    check(`${screen} 자를 때 빨간 단추는 하나`, await page.locator('.mk .pt-main:visible').count() === 1);
+    await page.click('#square');
+    check(`${screen} 자를 때 사진이 다 보임`, await page.evaluate(() => { const v = document.querySelector('#view').getBoundingClientRect(); const s = document.querySelector('#stage').getBoundingClientRect(); return v.bottom <= s.bottom + 1 && s.bottom <= innerHeight; }));
+
+    await load(PHOTOS.긴캡처[0]);
+    const topOf = () => page.evaluate(() => document.querySelector('#stage').scrollTop);
+    await page.click('#flip [data-to="1"]'); await page.waitForTimeout(600);
+    check(`${screen} 긴 사진 아래로`, await topOf() > 50);
+    check(`${screen} '아래로'가 저장 막대에 안 가림`, await page.evaluate(() => document.querySelector('#flip').getBoundingClientRect().bottom <= document.querySelector('#bar').getBoundingClientRect().top));
+    for (let i = 0; i < 60 && await page.isEnabled('#flip [data-to="1"]'); i += 1) { await page.click('#flip [data-to="1"]'); await page.waitForTimeout(350); }
+    check(`${screen} 단추로 맨 아래까지`, await page.isDisabled('#flip [data-to="1"]') && await topOf() > 1000, String(await topOf()));
 
     /* 4. 여러 장·못 여는 파일·붙여넣기·복사 */
     await load([PHOTOS.가로[0], broken, PHOTOS.세로[0], PHOTOS.작은것[0], PHOTOS.가로[0]]);
@@ -219,6 +282,15 @@ function sideways(jpeg) {
     const count = () => page.evaluate(() => document.querySelector('#undo').disabled);
     await page.click('#undo');
     check(`${screen} 찾은 것 되돌리기`, await count());
+    check(`${screen} 되돌리면 안내도 되돌아감`, !/가렸어요/.test(await page.innerText('#say')), await page.innerText('#say'));
+    await page.click('#redo');
+    const covered = await save();
+    const spot = await page.evaluate(async (base) => { const { book } = await import(`${base}mark/js/pages.js`); const [p] = book.pages; const s = p.shapes[0]; return [(s.x + s.w / 2) / p.base.width, (s.y + s.h / 2) / p.base.height]; }, `${new URL(url).origin}/wp-content/themes/first-lab/tools/`);
+    const press = async () => { const [x, y] = await at(...spot); await page.mouse.click(x, y); await page.waitForTimeout(100); };
+    await press();
+    check(`${screen} 가린 번호를 누르면 풀림`, (await compare(covered.file, (await save()).file, null)).outside > 0.0005);
+    await press();
+    check(`${screen} 다시 누르면 가려짐`, (await compare(covered.file, (await save()).file, null)).outside < 0.0005);
 
     /* 6. 얼굴 */
     if (face) {
