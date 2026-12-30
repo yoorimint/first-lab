@@ -410,3 +410,5 @@
   - 막은 것: tests/test_diff_tool.mjs 26개, automation/diff_walk.cjs (형식 7×7 × 글 5가지 × 저장 7종 × 모양 2, 드문 파일, 표, 휴대폰). 시험 파일은 automation/diff_files.py 가 만듦.
   - 시험을 함께 돌릴 때: soffice 는 시험마다 따로 띄우고(-env:UserInstallation), pdftotext 가 가끔 빈 답을 주므로 다시 읽음.
 - (12/30) 다음 ㉔ 사진 지우개 (tools/erase). 별점 2만 3천 IOPaint 가 하는 일. MI-GAN 은 가중치가 비상업용이라 못 씀. LaMa(Apache-2.0)를 45MB 로 줄여 씀(채널마다 8비트, 처음과 끝 층은 그대로).
+  - 모델은 256·512칸으로만 그려 주므로 큰 사진은 지운 자리가 뿌옇다 → 바탕은 모델 것, 잔결은 같은 사진의 닮은 데서 옮겨 심음(js/fill.js). 색만 견주면 거친 자리에 늘 매끈한 조각이 뽑히므로 거칠기·무늬·거리를 따로 봄. 칠한 곳 밖의 점은 하나도 안 바뀜.
+  - 막은 것: tests/test_erase_tool.mjs, automation/erase_walk.cjs (사진 10종 × 자리 5곳 × 칠하는 방법 2가지, 비치는 PNG, 눕힌 사진, HEIC, 깨진 파일, 되돌리기 차례, 그만두기, 두 손가락, 가짜 그래픽 칩).

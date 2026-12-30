@@ -2,8 +2,11 @@
 import { grow } from './area.js';
 
 const [BLOCK, STEP] = [14, 10]; // 옮겨 심는 조각의 크기와 간격 (작은 그림의 칸). 겹친 만큼 섞음
-const TRIES = 260;
-const FAR = 26; // 색이 이만큼 다르면 결을 거의 안 옮김
+const TRIES = 600;
+const NEAR = 0.4; // 가까운 데 (네모 한 변의 몫)
+const FAR = 45; // 색이 이만큼 다르면 결을 거의 안 옮김
+const BROAD = 3; // 바탕색으로 칠 둘레 (칸). 이보다 잔 것은 사진의 닮은 데서 가져옴
+const EDGE = 10; // 바탕의 밝기가 이만큼 갈리면 무늬를 덜 옮김
 
 /**
  * big: 네모 자리의 원래 사진(RGBA, side×side), small: 그것을 n×n 으로 줄인 것(RGBA), out: 모델이 그린 것(RGB 0~255, 세 판이 차례로), hole: 지울 칸(n×n)
@@ -54,20 +57,35 @@ function grainOf({ big, side, plain, base, soft, hole, n, scale, x0, y0, w, h })
   for (let y = 0; y + BLOCK <= n; y += 4) for (let x = 0; x + BLOCK <= n; x += 4) if (free(x, y)) spots.push([x, y]);
   if (!spots.length) return null;
   const random = dice();
+  const [flat, ground] = [broad(plain, n), broad(base, n)];
+  const [bend, bent] = [moments(ground, n), moments(flat, n)];
+  const [whole, all] = [moments(base, n), moments(plain, n)];
+  const fine = (sigma, slope) => Math.sqrt(Math.max(0, sigma * sigma - slope * slope)); // 완만한 바탕을 뺀 잔무늬
+  const of = (x, y) => { const [mean, sigma] = whole(x, y); const slope = bend(x, y)[1]; return [mean, sigma, fine(sigma, slope), slope]; };
+  const there = (x, y) => { const [mean, sigma] = all(x, y); return [mean, sigma, fine(sigma, bent(x, y)[1])]; };
+  const [was, low, mine, soil] = [new Float32Array(3), new Float32Array(3), new Float32Array(3), new Float32Array(3)];
   const found = new Map(); // 조각 자리 → 고른 데와의 거리
-  const was = new Float32Array(3);
   const last = n - BLOCK;
   const places = Array.from({ length: Math.ceil(last / STEP) + 1 }, (_, i) => Math.min(last, i * STEP));
   for (const by of places) {
     for (const bx of places) {
       if (!need(bx, by, BLOCK)) continue;
       let best = { cost: Infinity };
-      const attempt = (x, y, favor) => { if (!free(x, y)) return; const cost = gap(base, plain, n, bx, by, x, y, best.cost / favor) * favor; if (cost < best.cost) best = { cost, dx: x - bx, dy: y - by }; };
+      const own = of(bx, by);
+      const attempt = (x, y, favor) => {
+        if (!free(x, y)) return;
+        const { cost, trust } = gap(base, plain, n, own, there(x, y), bx, by, x, y);
+        if (cost * favor < best.cost) best = { cost: cost * favor, trust, dx: x - bx, dy: y - by };
+      };
       for (const near of [[bx - STEP, by], [bx, by - STEP], [bx - STEP, by - STEP], [bx + STEP, by - STEP]]) { const it = found.get(near.join()); if (it) attempt(bx + it.dx, by + it.dy, 0.8); } // 옆 조각과 이어지면 결이 안 끊김
-      for (let i = 0; i < TRIES; i += 1) { const [x, y] = spots[Math.floor(random() * spots.length)]; attempt(x, y, 1); }
+      for (let i = 0; i < TRIES; i += 1) { // 반은 가까운 데서, 반은 아무 데서
+        const [x, y] = i % 2 ? spots[Math.floor(random() * spots.length)] : [bx, by].map((v) => Math.round(v + (random() - 0.5) * NEAR * n));
+        attempt(x, y, 1);
+      }
       if (best.cost === Infinity) continue;
       found.set([bx, by].join(), best);
-      const keep = Math.exp(-best.cost / (FAR * FAR));
+      const keep = best.trust;
+      const loose = clip(2 - own[3] / EDGE) * clip((own[2] - 3) / 5); // 1 이면 무늬까지 옮김. 하늘과 땅이 갈리는 데나 매끈한 데서는 모델이 그린 모양을 따름
       const [ox, oy] = [Math.round(best.dx * scale), Math.round(best.dy * scale)];
       const [left, top] = [Math.max(x0, Math.floor(bx * scale)), Math.max(y0, Math.floor(by * scale))];
       const [right, bottom] = [Math.min(x0 + w, Math.ceil((bx + BLOCK) * scale)), Math.min(y0 + h, Math.ceil((by + BLOCK) * scale))];
@@ -79,29 +97,62 @@ function grainOf({ big, side, plain, base, soft, hole, n, scale, x0, y0, w, h })
           const much = wy * ramp((x + 0.5) / scale - bx);
           if (!much) continue;
           look(plain, n, 3, (fx + 0.5) / scale - 0.5, (fy + 0.5) / scale - 0.5, was);
+          look(flat, n, 3, (fx + 0.5) / scale - 0.5, (fy + 0.5) / scale - 0.5, low);
+          look(base, n, 3, (x + 0.5) / scale - 0.5, (y + 0.5) / scale - 0.5, mine);
+          look(ground, n, 3, (x + 0.5) / scale - 0.5, (y + 0.5) / scale - 0.5, soil);
           const to = (y - y0) * w + x - x0;
-          for (let c = 0; c < 3; c += 1) sum[to * 3 + c] += (big[(fy * side + fx) * 4 + c] - was[c]) * much * keep;
+          for (let c = 0; c < 3; c += 1) sum[to * 3 + c] += (big[(fy * side + fx) * 4 + c] - was[c] + loose * (was[c] - low[c] + soil[c] - mine[c])) * much * keep;
           weight[to] += much;
         }
       }
     }
   }
-  for (let i = 0; i < weight.length; i += 1) if (weight[i]) for (let c = 0; c < 3; c += 1) sum[i * 3 + c] /= weight[i];
+  for (let i = 0; i < weight.length; i += 1) if (weight[i] > 1) for (let c = 0; c < 3; c += 1) sum[i * 3 + c] /= weight[i];
   return sum;
 }
-const ramp = (at) => Math.max(0, Math.min(1, at / (BLOCK - STEP), (BLOCK - at) / (BLOCK - STEP)));
-/** 두 조각의 색 차이 (제곱의 평균). most 를 넘으면 그만 셈 */
-function gap(base, plain, n, bx, by, x, y, most) {
-  const count = (BLOCK / 2) ** 2 * 3;
+/** 둘레 BROAD 칸의 평균 */
+function broad(from, n) {
+  const pass = (source, stride, jump) => {
+    const to = new Float32Array(source.length);
+    for (let line = 0; line < n; line += 1) for (let c = 0; c < 3; c += 1) {
+      const at = (i) => (line * jump + Math.min(n - 1, Math.max(0, i)) * stride) * 3 + c;
+      let sum = 0;
+      for (let i = -BROAD; i <= BROAD; i += 1) sum += source[at(i)];
+      for (let i = 0; i < n; i += 1) { to[at(i)] = sum / (2 * BROAD + 1); sum += source[at(i + BROAD + 1)] - source[at(i - BROAD)]; }
+    }
+    return to;
+  };
+  return pass(pass(from, 1, n), n, 1);
+}
+const clip = (v) => Math.max(0, Math.min(1, v));
+const ramp = (at) => clip(Math.min(at, BLOCK - at) / (BLOCK - STEP));
+/** 두 조각이 얼마나 다른지. 색의 평균, 거칠기, 무늬, 떨어진 거리를 따로 봄 (색만 견주면 거친 곳에 늘 매끈한 조각이 뽑힘) */
+function gap(base, plain, n, [ma, sa, fa], [mb, sb, fb], bx, by, x, y) {
   let sum = 0;
   for (let j = 0; j < BLOCK; j += 2) {
     for (let i = 0; i < BLOCK; i += 2) {
       const [p, q] = [((by + j) * n + bx + i) * 3, ((y + j) * n + x + i) * 3];
       for (let c = 0; c < 3; c += 1) sum += (base[p + c] - plain[q + c]) ** 2;
     }
-    if (sum / count > most) return Infinity;
   }
-  return sum / count;
+  const whole = sum / ((BLOCK / 2) ** 2 * 3);
+  const [tone, rough] = [(ma - mb) ** 2, (sa - sb) ** 2];
+  const shape = Math.max(0, whole - tone - rough);
+  const away = (Math.abs(by - y) * 3 + Math.abs(bx - x)) / n;
+  const extra = Math.max(0, fb - fa * 1.3 - 2) ** 2; // 매끈해야 할 자리에 없던 무늬가 생기는 만큼
+  return { cost: tone + 3 * rough + shape / 2 + 6 * extra + 700 * away, trust: Math.exp(-(tone + 3 * rough + shape / 4) / (FAR * FAR) - extra / 20) };
+}
+/** 조각의 밝기 평균과 거칠기를 바로 아는 표 */
+function moments(from, n) {
+  const [one, two] = [new Float64Array((n + 1) * (n + 1)), new Float64Array((n + 1) * (n + 1))];
+  for (let y = 0; y < n; y += 1) for (let x = 0; x < n; x += 1) {
+    const at = (y * n + x) * 3;
+    const v = (from[at] + from[at + 1] + from[at + 2]) / 3;
+    const to = (y + 1) * (n + 1) + x + 1;
+    for (const [sum, add] of [[one, v], [two, v * v]]) sum[to] = add + sum[to - n - 1] + sum[to - 1] - sum[to - n - 2];
+  }
+  const inside = (sum, x, y) => (sum[(y + BLOCK) * (n + 1) + x + BLOCK] - sum[y * (n + 1) + x + BLOCK] - sum[(y + BLOCK) * (n + 1) + x] + sum[y * (n + 1) + x]) / (BLOCK * BLOCK);
+  return (x, y) => { const mean = inside(one, x, y); return [mean, Math.sqrt(Math.max(0, inside(two, x, y) - mean * mean))]; };
 }
 
 /** 칸 사이를 부드럽게 이어 읽음 */

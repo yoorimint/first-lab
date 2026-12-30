@@ -3,6 +3,7 @@ const MASK = 1600; // 칠한 곳을 담는 그림판의 긴 쪽
 const SEEN = 1800; // 화면에 보일 때 쓰는 줄인 사진의 긴 쪽 (큰 사진을 늘 다 그리면 휴대폰이 버벅임)
 const PAINT = '#ff2d2d';
 const MOST = 8; // 가장 크게
+const EDGE = 14; // 사진 둘레에 비워 두는 자리. 여기서부터 그어도 되게 그림판 안에 둠
 
 const canvasOf = (width, height) => Object.assign(document.createElement('canvas'), { width: Math.max(1, Math.round(width)), height: Math.max(1, Math.round(height)) });
 
@@ -24,13 +25,14 @@ export function boardOn(view, { changed, moved, missed }) {
   let pinch = null;
 
   const room = () => ({ w: view.clientWidth || 1, h: view.clientHeight || 1 });
-  const fitted = () => { const { w, h } = room(); return Math.min(w / photo.width, h / photo.height, Math.max(1, 320 / Math.max(photo.width, photo.height))); };
+  const fitted = () => { const { w, h } = room(); return Math.min((w - EDGE * 2) / photo.width, (h - EDGE * 2) / photo.height, Math.max(1, 320 / Math.max(photo.width, photo.height))); };
   const scale = () => fitted() * zoom;
   const toPhoto = (e) => { const box = view.getBoundingClientRect(); const s = scale(); return [(e.clientX - box.left) / s + left, (e.clientY - box.top) / s + top]; };
   function clamp() {
     const { w, h } = room();
     const s = scale();
-    const hold = (at, all, seenPart) => (all <= seenPart ? (all - seenPart) / 2 : Math.min(Math.max(at, 0), all - seenPart));
+    const rim = EDGE / s;
+    const hold = (at, all, seenPart) => (all + rim * 2 <= seenPart + 1e-6 ? (all - seenPart) / 2 : Math.min(Math.max(at, -rim), all - seenPart + rim));
     left = hold(left, photo.width, w / s);
     top = hold(top, photo.height, h / s);
   }
