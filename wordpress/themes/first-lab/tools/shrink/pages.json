@@ -1,0 +1,22 @@
+{
+  "photo-resize": {
+    "type": "shrink",
+    "uses": ["pdf"],
+    "group": "사진·글자",
+    "title": "사진 용량 줄이기·크기 바꾸기",
+    "menu": "사진 용량 줄이기·HEIC 변환",
+    "short": "몇 KB 이하로, 증명사진 규격, HEIC를 JPG로",
+    "seo_title": "사진 용량 줄이기 (KB 맞추기·HEIC JPG 변환)",
+    "description": "사진을 200KB, 500KB처럼 정한 용량 이하로 줄이고, 증명사진을 3.5×4.5cm 규격에 맞춥니다. 아이폰 HEIC 사진을 JPG로 바꾸고, 크기와 형식도 여러 장 한꺼번에 바꿉니다.",
+    "app_name": "사진 용량 줄이기 도구",
+    "category": "MultimediaApplication",
+    "features": [
+      "정한 KB 이하로 용량 맞추기",
+      "여권·원서·이력서 증명사진 규격 맞추기",
+      "얼굴을 찾아 증명사진 가운데로 맞추기",
+      "아이폰 HEIC 사진을 JPG로 바꾸기",
+      "가로·세로 픽셀로 크기 바꾸기",
+      "원래 사진과 화질을 나란히 견주기"
+    ]
+  }
+}

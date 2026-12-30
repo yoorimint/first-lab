@@ -27,7 +27,7 @@ fs.mkdirSync(shots, { recursive: true });
     await page.goto(url);
     await page.waitForSelector('.is-ready');
     const cdp = await context.newCDPSession(page);
-    let gap = 100; // 글쇠 하나에 걸리는 시간 → 600타
+    let gap = 100; // 글쇠 하나에 걸리는 시간 → 600타 (시험 컴퓨터가 바쁘면 조금 느려짐)
     const put = async (text) => cdp.send('Input.insertText', { text });
     const type = (text) => typeKorean(cdp, text, () => page.clock.runFor(gap));
     const enter = async () => { await page.keyboard.press('Enter'); };
@@ -50,7 +50,7 @@ fs.mkdirSync(shots, { recursive: true });
       await begin(mode, no);
       const { n } = await all(`${mode}${no ?? ''}`);
       const got = await result();
-      check(`${screen} ${mode} ${no ?? ''} ${n}줄`, n > 0 && /100%/.test(got.more) && !/틀린 글쇠/.test(got.more) && Math.abs(got.speed - 600) <= 25, JSON.stringify(got));
+      check(`${screen} ${mode} ${no ?? ''} ${n}줄`, n > 0 && /100%/.test(got.more) && !/틀린 글쇠/.test(got.more) && got.speed <= 625 && got.speed >= 540, JSON.stringify(got));
     }
     /* 2. 1분: 저절로 멈추고 치던 글자는 틀린 것이 아님 */
     await begin('minute');

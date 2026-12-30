@@ -1,0 +1,49 @@
+<div class="pt up alignfull" data-task="{type}">
+  <section id="start" class="pt-start" aria-label="할 일 고르기">
+    <div class="pt-hello">
+      <p class="pt-ask" id="askJob">어떤 사진인가요?</p>
+      <div class="pt-quick" role="group" aria-labelledby="askJob">
+        <button type="button" data-job="photo"><b>흐리고 작은 사진</b><span>또렷하게 키우기</span></button>
+        <button type="button" data-job="letters"><b>글자 사진</b><span>안내문·화면 캡처 읽기 쉽게</span></button>
+        <button type="button" data-job="part"><b>사진 속 한 부분만</b><span>골라서 크게 보기</span></button>
+        <button type="button" data-job="drawing"><b>그림·캐릭터·로고</b><span>선을 살려 키우기</span></button>
+      </div>
+      <p class="up-paste">끌어다 놓거나 붙여 넣기(Ctrl+V)도 돼요.</p>
+      <input type="file" id="file" accept="image/*,.heic,.heif" hidden>
+    </div>
+    <noscript><p class="pt-say">자바스크립트를 켜야 쓸 수 있어요.</p></noscript>
+  </section>
+
+  <section id="work" class="pt-work up-work" aria-label="사진 다듬기" hidden>
+    <div class="up-look">
+      <p id="sum" class="up-sum" role="status"></p>
+      <progress id="share" max="1" value="0" aria-label="다듬은 만큼"></progress>
+      <div id="pair" class="up-pair"><canvas id="pairView" role="img" aria-label="왼쪽은 원래 사진, 오른쪽은 다듬은 사진"></canvas></div>
+      <label class="pt-field up-slide"><span><b>왼쪽은 원래 사진</b><b id="right">오른쪽은 다듬은 사진</b></span><input type="range" id="slide" min="0" max="100" value="50" aria-label="견줄 자리"></label>
+      <p id="paper" class="up-paper"></p>
+      <div class="up-row"><p id="pairTip" class="up-tip"></p><button type="button" id="part">한 부분만</button><button type="button" id="closer">크게 보기</button></div>
+    </div>
+    <div class="up-set" id="set">
+      <label class="pt-field">크기<select id="times"></select></label>
+      <label class="pt-field">사진 종류<select id="kind"><option value="photo">사진</option><option value="drawing">그림·캐릭터·로고</option><option value="letters">글자 (안내문·캡처)</option></select></label>
+      <label class="pt-field"><span>다듬는 세기 <output id="strongSay"></output></span><input type="range" id="strong" min="0" max="100" step="5" value="100"></label>
+      <div><p id="note" class="up-tip" role="status"></p><button type="button" id="care" hidden>더 꼼꼼히 다듬기</button></div>
+      <details id="extra"><summary>파일 형식 (JPG·PNG)</summary><label class="pt-field">저장 형식<select id="type"><option value="jpg">JPG (어디서나 열림)</option><option value="png">PNG (용량이 큼, 투명도 됨)</option></select></label></details>
+    </div>
+  </section>
+
+  <div id="bar" class="pt-bar" role="group" aria-label="마무리" hidden>
+    <div>
+      <button type="button" id="other">다른 사진</button>
+      <button type="button" id="save" class="pt-main">저장하기</button>
+    </div>
+  </div>
+
+  <dialog id="cut" aria-labelledby="cutTitle">
+    <h2 class="pt-title" id="cutTitle">크게 할 곳을 끌어서 고르세요</h2>
+    <div class="up-cut"><canvas id="cutView" tabindex="0" aria-label="사진. 끌어서 네모를 그리고, 화살표 자판으로 옮겨요"></canvas></div>
+    <p id="cutSay" class="up-tip" role="status"></p>
+    <div class="pt-actions"><button type="button" id="cutGo" class="pt-main">이 부분 크게 하기</button><button type="button" id="cutSquare">가운데 정사각형</button><button type="button" id="cutAll">사진 전체로</button></div>
+  </dialog>
+  {ui}
+</div>
