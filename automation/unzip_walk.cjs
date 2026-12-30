@@ -265,6 +265,11 @@ open(sys.argv[1],'wb').write(loc+cen+b'PK\\x05\\x06'+struct.pack('<HHHHIIH',0,0,
         await choose(page, 'open', list);
         const told = await page.isVisible('#toast') ? await says(page) : await page.innerText('#zipWarn').catch(() => '');
         check(`${name} ${how}: 조각이 모자란 것을 알림`, told.includes('조각') || told.includes('함께 골라'), told);
+        const more = page.locator('#toast button:visible, #morePieces:visible').first();
+        const [rest] = await Promise.all([page.waitForEvent('filechooser', { timeout: 5000 }), more.click()]).catch(() => [null]);
+        if (rest) { await rest.setFiles(files.filter((f) => !list.includes(f))); await page.waitForTimeout(150); await quiet(page); }
+        const whole = rest ? await get(page).catch((e) => ({ files: {}, e })) : { files: {} };
+        check(`${name} ${how}: 나머지를 마저 고르면 풀림`, same(whole.files, WANT), rest ? await says(page) : '단추 없음');
       }
     }
     await page.context().close();
@@ -335,6 +340,7 @@ open(sys.argv[1],'wb').write(loc+cen+b'PK\\x05\\x06'+struct.pack('<HHHHIIH',0,0,
     check('다음 사진', await page.evaluate(() => document.querySelector('#seeBody img').naturalWidth) === 300);
     await page.click('#seePrev'); await page.waitForTimeout(300); await page.keyboard.press('ArrowRight'); await page.waitForTimeout(300);
     check('화살표로 다음', (await page.innerText('#seeName')) === '2.png');
+    await page.check('#seePick'); await page.click('#seeClose'); check('보면서 고르기', (await page.innerText('#go')).startsWith('고른 1개')); await tap('2.png'); check('고른 표시가 남아 있음', await page.isChecked('#seePick')); await page.uncheck('#seePick');
     await page.screenshot({ path: at('보기.png') });
     const kept = await Promise.all([page.waitForEvent('download'), page.click('#seeSave')]);
     check('이 파일만 저장', kept[0].suggestedFilename() === '2.png'); await page.click('#doneClose');
@@ -344,7 +350,8 @@ open(sys.argv[1],'wb').write(loc+cen+b'PK\\x05\\x06'+struct.pack('<HHHHIIH',0,0,
     await tap('6.html'); check('HTML 은 글로만', (await page.innerText('#seeBody')).includes('<script>') && await page.isHidden('#seeTab') && !(await page.evaluate(() => window.hacked))); await page.click('#seeClose');
     await tap('8.svg'); check('SVG 속 프로그램은 안 돎', !(await page.evaluate(() => window.hacked)) && await page.isHidden('#seeTab')); await page.click('#seeClose');
     await tap('9.pdf'); check('PDF 는 새 창 단추', await page.isVisible('#seeTab')); await page.click('#seeClose');
-    for (const name of ['7.hwp', '깨진.png']) { await tap(name); check(`${name}: 못 보여 주는 까닭`, (await page.innerText('#seeBody')).includes('못 보여 줘요')); await page.click('#seeClose'); }
+    await tap('견적서.pdf.exe'); check('위험한 파일을 누르면 말림', (await page.innerText('#seeBody')).includes('열지 마세요') && !(await page.locator('#seeSave.pt-main').count())); await page.click('#seeClose');
+    for (const name of ['7.hwp', '깨진.png']) { await tap(name); check(`${name}: 못 보여 주는 까닭`, (await page.innerText('#seeBody')).includes('저장해서')); await page.click('#seeClose'); }
     await tap('속의 속.7z'); check('압축 속의 압축', (await page.innerText('#zipName')) === '속의 속.7z');
     await tap('속.zip'); check('속의 속', await page.locator('.uz-row').count() === Object.keys(WANT).length);
     const got = await get(page); check('속의 속을 받으면 원본 그대로', same(got.files, WANT), differ(got.files, WANT));

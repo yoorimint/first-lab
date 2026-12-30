@@ -72,6 +72,12 @@ export function unique(paths) {
     return next;
   });
 }
+/** 폴더 없이 하나씩 받을 때의 이름. 어느 폴더 것인지 모르게 되는 것만 '폴더_이름' 으로 (all: 모두 그렇게) */
+export function flatNames(paths, all = false) {
+  const count = new Map();
+  for (const path of paths) { const name = titleOf(path).toLowerCase(); count.set(name, (count.get(name) ?? 0) + 1); }
+  return unique(paths.map((path) => (all || count.get(titleOf(path).toLowerCase()) > 1 ? path.replaceAll('/', '_') : titleOf(path))));
+}
 const RUNS = /\.(exe|scr|com|bat|cmd|pif|vbs|vbe|js|jse|wsf|hta|msi|lnk|ps1|jar|apk|reg|chm)$/i;
 const POSING = /\.(pdf|docx?|xlsx?|pptx?|hwpx?|jpe?g|png|txt|mp4|zip)\s*\.[a-z0-9]+$/i;
 /** 열면 프로그램이 도는 파일: 'posing'(문서인 척) | 'run' | null */

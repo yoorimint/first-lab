@@ -176,6 +176,8 @@ const TESTS = {
     check('크게 보기', await page.isVisible('#scroll') && await page.isVisible('#farther'));
     await page.evaluate(() => { const s = document.querySelector('#scroll'); s.value = 0; s.dispatchEvent(new Event('input')); });
     await page.screenshot({ path: at('크게.png') });
+    await page.focus('#wave [data-edge=from]'); await page.keyboard.press('Tab'); // 화면 밖 손잡이는 초점이 가면 보임
+    check('화면 밖 손잡이에 초점이 가면 보임', await page.locator('#wave [data-edge=to]:not(.is-out)').count() === 1);
     const seenTo = () => page.evaluate(() => Number(document.querySelector('#scroll').value));
     const before = await seenTo();
     const grip = await page.locator('#wave [data-edge=to]').boundingBox(); const area = await page.locator('#wave').boundingBox();

@@ -1,4 +1,5 @@
 // 도구 코드에서 부르는 함수가 모두 어딘가에 있는지 (코드를 옮기다 import 한 줄을 빠뜨리면 단추를 눌러야만 드러나므로 미리 잡음)
+import { spawnSync } from 'node:child_process';
 import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
 import test from 'node:test';
@@ -52,6 +53,18 @@ test('빠뜨린 import 를 잡아냄', () => {
 for (const tool of readdirSync(TOOLS)) {
   let names = [];
   try { names = readdirSync(new URL(`${tool}/js/`, TOOLS)).filter((n) => n.endsWith('.js')); } catch { continue; }
+  test(`${tool}: 문법이 맞음`, () => {
+    for (const name of names) {
+      const { status, stderr } = spawnSync(process.execPath, ['--input-type=module', '--check'], { input: readFileSync(new URL(`${tool}/js/${name}`, TOOLS)), encoding: 'utf8' });
+      assert.equal(status, 0, `${tool}/js/${name}\n${stderr}`);
+    }
+  });
+  test(`${tool}: 몇 해 된 휴대폰에 없는 기능을 안 씀`, () => {
+    for (const name of names) {
+      const found = readFileSync(new URL(`${tool}/js/${name}`, TOOLS), 'utf8').match(/\b(?:Map|Object)\.groupBy|\bPromise\.(?:withResolvers|try)|\bArray\.fromAsync/);
+      assert.equal(found, null, `${tool}/js/${name}: ${found?.[0]}`);
+    }
+  });
   test(`${tool}: 부르는 함수가 모두 있음`, () => {
     for (const name of names) assert.deepEqual(missing(readFileSync(new URL(`${tool}/js/${name}`, TOOLS), 'utf8')), [], `${tool}/js/${name}`);
   });

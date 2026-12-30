@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-const { folders, gather, isArchive, kindOf, pack, packNames, riskOf, safePath, soleFolder, splitOf, stemOf, unique } = await import(new URL('../wordpress/themes/first-lab/tools/unzip/js/plan.js', import.meta.url));
+const { flatNames, folders, gather, isArchive, kindOf, pack, packNames, riskOf, safePath, soleFolder, splitOf, stemOf, unique } = await import(new URL('../wordpress/themes/first-lab/tools/unzip/js/plan.js', import.meta.url));
 const file = (name, size = 1) => ({ name, size });
 const names = (set) => set.files.map((f) => f.name);
 
@@ -63,4 +63,10 @@ test('폴더별로 묶고 사람 눈의 차례로', () => {
   assert.deepEqual(list[0].files.map((f) => f.path), ['2.jpg', '10.jpg']);
   assert.equal(soleFolder(['가/1', '가/나/2']), '가');
   assert.equal(soleFolder(['가/1', '2']), null);
+});
+
+test('폴더 없이 받는 이름: 겹치는 것만 폴더 이름을 붙임', () => {
+  assert.deepEqual(flatNames(['가/a.jpg', '나/A.jpg', '나/b.jpg']), ['가_a.jpg', '나_A.jpg', 'b.jpg']);
+  assert.deepEqual(flatNames(['가/a.jpg', '나/b.jpg'], true), ['가_a.jpg', '나_b.jpg']);
+  assert.equal(new Set(flatNames(['가/a.jpg', '나/a.jpg', '가_a.jpg'])).size, 3);
 });

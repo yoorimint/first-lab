@@ -114,8 +114,9 @@ const COPY_ALL = '글자 복사하기';
 /** 저장 창의 글에서 손으로 고른 부분 (없으면 빈 글) */
 const picked = () => $('doneText').value.slice($('doneText').selectionStart, $('doneText').selectionEnd);
 
-/** save: 이미 '저장하기'를 눌러 만든 것이면 또 누르게 하지 않고 바로 저장 */
-const saveWord = (file) => (file.pieces ? '묶어서 저장하기' : '저장하기');
+/** files[0].words: 이 일에 맞는 말 { title, save, each, main: 빨간 단추의 id } (없으면 '다 만들었어요' 따위)
+    save: 이미 '저장하기'를 눌러 만든 것이면 또 누르게 하지 않고 바로 저장 */
+const saveWord = (file) => file.words?.save ?? (file.pieces ? '묶어서 저장하기' : '저장하기');
 const MOST_EACH = 30; // 이보다 많으면 하나씩 받기가 더 번거로움
 export function showResult(files, { save = false } = {}) {
   results = files;
@@ -124,7 +125,7 @@ export function showResult(files, { save = false } = {}) {
   const shareable = canShare(share);
   const photos = shareable && isPhotos(share);
   const asText = file.text !== undefined;
-  $('doneTitle').textContent = asText ? '글자를 꺼냈어요' : '다 만들었어요';
+  $('doneTitle').textContent = asText ? '글자를 꺼냈어요' : file.words?.title ?? '다 만들었어요';
   $('donePlace').textContent = '';
   $('doneName').textContent = asText ? '' : file.pieces ? someNames(file.pieces) : files.map((f) => f.name).join('\n');
   $('doneInfo').textContent = file.pieces ? `모두 ${file.pieces.length}개, ${fileSize(file.pieces.reduce((n, f) => n + f.blob.size, 0))}` : file.note ?? fileSize(files.reduce((n, f) => n + f.blob.size, 0));
@@ -132,11 +133,13 @@ export function showResult(files, { save = false } = {}) {
   $('doneText').hidden = $('doneCopy').hidden = !asText;
   $('doneText').value = file.text ?? '';
   $('doneCopy').textContent = COPY_ALL;
+  $('doneSave').hidden = false;
   $('doneSave').textContent = asText ? '파일로 저장하기' : saveWord(file);
   $('doneEach').hidden = !(file.pieces?.length <= MOST_EACH); // 게시판에 한 장씩 올리는 사람은 묶음을 못 씀
+  $('doneEach').textContent = file.words?.each ?? '하나씩 저장하기';
   $('doneShare').hidden = asText || !shareable;
   $('doneShare').textContent = photos ? '사진첩·카톡으로 보내기' : '카톡·메일로 보내기';
-  mainButton(asText ? 'doneCopy' : photos && touch ? 'doneShare' : touch && !$('doneEach').hidden ? 'doneEach' : 'doneSave');
+  mainButton(file.words?.main && !$(file.words.main).hidden ? file.words.main : asText ? 'doneCopy' : photos && touch ? 'doneShare' : touch && !$('doneEach').hidden ? 'doneEach' : 'doneSave');
   $('doneMore').hidden = !on.more || file.blob.type !== 'application/pdf' || file.closed;
   $('doneInApp').hidden = !isInApp();
   $('done').classList.remove('is-saved');
@@ -172,6 +175,7 @@ function saved(files) {
   $('doneName').textContent = someNames(files);
   if (files[0].pieces) $('doneInfo').textContent = files[0].note;
   else if (files.length > 1) $('doneInfo').textContent = `${files.length}개를 하나씩 저장했어요`;
+  if (results[0].words) $(files === results ? 'doneEach' : 'doneSave').hidden = true; // 저장한 뒤에 다른 저장 단추가 남아 있으면 덜 된 줄 앎
   $('doneTitle').textContent = '저장했어요';
   $('donePlace').textContent = savedPlace();
   $('doneSave').textContent = results[0].pieces ? (files === results ? '묶음 다시 저장하기' : saveWord(results[0])) : '다시 저장하기';

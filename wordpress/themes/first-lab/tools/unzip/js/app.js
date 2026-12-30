@@ -4,7 +4,7 @@ import { bundles } from '../../files/js/zip.js';
 import { fileSize } from '../../pdf/js/ranges.js';
 import { askPassword, busy, progress, setupUi, showResult, toast } from '../../pdf/js/ui.js';
 import { ask, stop } from './libs.js';
-import { folders, gather, isArchive, isJunk, kindOf, pack, packNames, riskOf, safePath, soleFolder, splitOf, stemOf, titleOf, unique } from './plan.js';
+import { folders, gather, isArchive, isJunk, kindOf, pack, packNames, riskOf, safePath, soleFolder, splitOf, stemOf, titleOf, flatNames, unique } from './plan.js';
 
 const $ = (id) => document.getElementById(id);
 const root = document.querySelector('.pt');
@@ -29,10 +29,11 @@ $('home').addEventListener('click', () => go('start'));
 $('again').addEventListener('click', () => go(last));
 const named = (list) => list.filter((f) => !isJunk(f.webkitRelativePath || f.name)).map((file) => ({ path: file.webkitRelativePath || file.name, file, time: file.lastModified }));
 for (const id of ['pickAny', 'pickFolder']) $(id).addEventListener('change', () => { if ($(id).files.length) take(named([...$(id).files]), picking); });
-/** 고르거나 끌어다 놓은 파일. job: 'open' | 'pack' | 'lock' | 'split' | 'more' */
+/** 고르거나 끌어다 놓은 파일. job: 'open' | 'pieces'(나뉜 압축의 나머지) | 'pack' | 'lock' | 'split' | 'more' */
 async function take(files, job) {
   if (!files.length) return;
   if (job === 'open') { openAll(files.map((f) => f.file)); return; }
+  if (job === 'pieces') { const names = new Set(files.map((f) => f.file.name)); openAll([...halves.filter((f) => !names.has(f.name)), ...files.map((f) => f.file)]); return; }
   if (job !== 'more') { packed = []; $('packPassword').value = ''; $('packKind').value = 'zip'; $('packLimit').value = job === 'split' ? '20' : '0'; $('packName').value = ''; }
   addToPack(files);
   if (job === 'lock') $('packPassword').focus();
@@ -56,9 +57,13 @@ async function openAll(files) {
   await load(prepare(fresh), []);
 }
 const prepare = (set) => ({ entries: [], blobs: new Map(), picked: new Set(), password: '', ...set });
+let halves = []; // 조각이 모자라 못 연 것. 나머지를 고르면 합쳐서 다시 엶
+const short = (message) => Object.assign(new Error(message), { short: true });
 /** 압축을 열어 목록을 보여 줌. under: 그 바깥에 열려 있던 것들 */
 async function load(next, under) {
-  const list = await busy(`${next.name} 여는 중`, () => read(next), { stop: () => { stop(); } });
+  let lost = null;
+  const list = await busy(`${next.name} 여는 중`, () => read(next).catch((e) => { if (!e.short) throw e; lost = e.message; }), { stop: () => { stop(); } });
+  if (lost) { halves = next.files; toast(lost, '나머지 조각 고르기', 15000); }
   if (!list) return false;
   stack = [...under, next];
   go('opened');
@@ -68,7 +73,7 @@ async function load(next, under) {
 }
 /** 일꾼에게 열게 하고 목록을 받음. 목록까지 잠긴 것은 비밀번호를 물음. 그만두면 null */
 async function read(next) {
-  if (next.missing) throw new Error(`나뉜 압축이에요. ${next.missing} 파일도 함께 골라 주세요`);
+  if (next.missing) throw short(`나뉜 압축이에요. ${next.missing} 파일도 함께 골라 주세요`);
   for (let wrong = ''; ;) {
     try {
       const got = await ask('open', { files: next.files, name: next.name, password: next.password });
@@ -87,7 +92,7 @@ async function read(next) {
       if (!real.length && !got.entries.length) throw new Error('압축 안에 파일이 없어요');
       return next.entries;
     } catch (e) {
-      if (e.code !== 'password') throw e.code ? new Error(whyNot(e, next)) : e;
+      if (e.code !== 'password') throw e.code ? (/^나뉜/.test(whyNot(e, next)) ? short : Error)(whyNot(e, next)) : e;
       next.password = await secret(next.name, wrong);
       if (next.password === null) return null;
       wrong = '비밀번호가 맞지 않아요. 다시 적어 주세요';
@@ -164,7 +169,9 @@ function renderOpened() {
   const posing = entries.filter((e) => riskOf(plain(e)) === 'posing');
   const warn = [now.cut && (/\.alz$/i.test(now.files.at(-1).name) ? '나뉜 압축이에요. 이름이 같은 .a00, .a01 파일까지 한꺼번에 골라야 모두 풀려요.' : '뒤쪽 조각이 없거나 파일이 덜 받아졌어요. 일부는 안 풀릴 수 있어요.'), posing.length && `"${plain(posing[0]).replace(/\s{3,}/g, ' … ')}"은 문서처럼 보이지만 실행하면 프로그램이 깔리는 파일이에요. 모르는 사람이 보낸 것이면 열지 마세요.`].filter(Boolean);
   $('zipWarn').hidden = !warn.length;
-  $('zipWarn').textContent = warn.join('\n');
+  $('zipSays').textContent = warn.join('\n');
+  $('morePieces').hidden = !now.cut;
+  $('go').classList.toggle('pt-main', !now.cut); // 지금 할 일은 조각을 마저 고르는 것
   $('zipTools').hidden = entries.length < 2;
   $('find').hidden = entries.length <= 20;
   $('find').value = '';
@@ -198,7 +205,7 @@ function fileList(files) {
   const list = make('ul', { className: 'uz-files' });
   const row = (e) => {
     const risk = riskOf(plain(e));
-    return make('li', { className: 'uz-row' }, tickOf([e.id], plain(e)), make('button', { type: 'button', textContent: plain(e), onclick: () => look(e) }), ...(risk ? [make('em', { className: risk === 'posing' ? 'is-posing' : '', textContent: RISK[risk] })] : []), make('small', { textContent: `${e.locked ? '잠김 · ' : ''}${e.size ? fileSize(e.size) : e.size === 0 ? '빈 파일' : ''}` }));
+    return make('li', { className: 'uz-row' }, tickOf([e.id], plain(e)), make('button', { type: 'button', textContent: plain(e), onclick: () => look(e) }), ...(risk ? [make('em', { className: risk === 'posing' ? 'is-posing' : '', textContent: RISK[risk] })] : []), make('small', {}, ...(e.locked ? [make('span', { className: 'uz-locked', textContent: '잠김 · ' })] : []), e.size ? fileSize(e.size) : e.size === 0 ? '빈 파일' : ''));
   };
   let shown = 0;
   const more = make('button', { type: 'button', onclick: () => { add(); renderPicked(); } });
@@ -219,6 +226,7 @@ function renderPicked() {
     box.indeterminate = n > 0 && n < box.ids.length;
   }
   const seen = seenIds();
+  root.classList.toggle('is-unlocked', Boolean(view().password));
   $('allBox').checked = seen.length > 0 && seen.every((id) => picked.has(id));
   const some = picked.size > 0 && picked.size < entries.length;
   const size = entries.reduce((n, e) => n + (!some || picked.has(e.id) ? e.size : 0), 0);
@@ -229,6 +237,7 @@ function renderPicked() {
   $('second').textContent = '다운로드로 받기';
   $('go').title = many ? '' : $('go').textContent;
 }
+$('morePieces').addEventListener('click', () => { halves = view().files; choose('pieces'); });
 $('find').addEventListener('input', renderTree);
 $('allBox').addEventListener('change', () => { for (const id of seenIds()) { if ($('allBox').checked) view().picked.add(id); else view().picked.delete(id); } renderPicked(); });
 $('up').addEventListener('click', async () => { const under = stack.slice(0, -1); const next = under.at(-1); if (next.many) { stack = under; renderOpened(); } else await load(next, under.slice(0, -1)); });
@@ -258,16 +267,17 @@ async function download() {
     if (!failed) return null;
     const files = loose(now, list);
     if (!files.length) throw new Error(sayFailed(now, failed));
-    if (files.length === 1) return { failed, results: [{ name: titleOf(files[0].path), blob: typed(files[0]) }] };
+    if (files.length === 1) return { failed, results: [{ name: titleOf(files[0].path), blob: typed(files[0]), words: { title: '압축에서 꺼냈어요' } }] };
     const name = stemOf(now.name);
     const zips = await bundles(files.map(({ path, blob, time }) => ({ path, file: blob, time: time || undefined })), (r) => progress(r, `묶는 중 ${Math.round(r * 100)}%`));
-    const pieces = unique(files.map((f) => titleOf(f.path))).map((n, i) => ({ name: n, blob: typed(files[i]) }));
+    const pieces = flatNames(files.map((f) => f.path), now.many).map((n, i) => ({ name: n, blob: typed(files[i]) }));
     const names = packNames(`${name}_푼 것`, zips.length, 'zip');
-    return { failed, results: zips.map((blob, i) => ({ name: names[i], blob, ...(zips.length === 1 && { pieces }) })) };
+    return { failed, results: zips.map((blob, i) => ({ name: names[i], blob, words: { title: `${files.length.toLocaleString('ko-KR')}개를 풀었어요`, each: `${files.length}개 모두 저장하기`, save: zips.length === 1 ? 'ZIP 하나로 저장하기' : '저장하기', main: soleFolder(files.map((f) => f.path)) || files.every((f) => !f.path.includes('/')) ? 'doneEach' : '' }, ...(zips.length === 1 && { pieces }) })) };
   }, { stop });
   if (!done) return;
   showResult(done.results);
   if (done.failed.length) toast(sayFailed(now, done.failed), false, 12000);
+  renderPicked();
 }
 async function intoFolder() {
   const now = view();
@@ -283,6 +293,7 @@ async function intoFolder() {
     return { failed, count: files.length, where: await writeAll(place, now.many ? files : inFolder(stemOf(now.name), files)) };
   }, { stop });
   if (!done) return;
+  renderPicked();
   const says = `${done.where} 안에 파일 ${done.count.toLocaleString('ko-KR')}개를 풀었어요`;
   toast(done.failed.length ? `${says}. ${sayFailed(now, done.failed)}` : says, false, 12000);
 }
@@ -311,6 +322,7 @@ const TEXTS = /\.(txt|csv|tsv|md|log|json|xml|html?|css|js|ts|py|java|c|cpp|h|in
 const typeOf = (name) => TYPES[name.slice(name.lastIndexOf('.') + 1).toLowerCase()] ?? '';
 const typed = ({ path, blob }) => new Blob([blob], { type: typeOf(path) });
 const canSee = (e) => /^(image|video|audio)|pdf$/.test(typeOf(e.path)) || TEXTS.test(e.path);
+const PROGRAM = [[/\.(xlsx?|csv)$/i, '엑셀로'], [/\.(hwpx?)$/i, '한글로'], [/\.docx?$/i, '워드로'], [/\.pptx?$/i, '파워포인트로']];
 let seeing = null;
 async function look(entry) {
   const now = view();
@@ -328,17 +340,29 @@ async function show(name, blob) {
   freeUrls();
   const kind = blob.type.split('/')[0];
   const src = () => URL.createObjectURL(blob);
-  const sorry = () => $('seeBody').replaceChildren(make('p', { className: 'pt-hint', textContent: `이 파일은 여기서 못 보여 줘요 (${fileSize(blob.size)}). 저장한 뒤 맞는 프로그램으로 열어 주세요.` }));
+  const danger = riskOf(name);
+  const warn = () => $('seeBody').replaceChildren(make('p', { className: 'uz-warn', textContent: `${danger === 'posing' ? '열지 마세요. 문서처럼 보이게 이름을 꾸민 프로그램이에요.' : '누르면 프로그램이 도는 파일이에요.'} 모르는 사람이 보냈거나 받을 일이 없던 파일이면 지우세요.` }));
+  const sorry = () => $('seeBody').replaceChildren(make('p', { className: 'pt-hint', textContent: `저장해서 ${PROGRAM.find(([shape]) => shape.test(name))?.[1] ?? '맞는 프로그램으로'} 열어 주세요 (${fileSize(blob.size)}). 여기서는 사진·영상·소리·글만 볼 수 있어요.` }));
   $('seeName').textContent = name;
-  if (kind === 'image') $('seeBody').replaceChildren(make('img', { src: src(), alt: name, onerror: sorry }));
+  if (danger) warn();
+  else if (kind === 'image') $('seeBody').replaceChildren(make('img', { src: src(), alt: name, onerror: sorry }));
   else if (kind === 'video' || kind === 'audio') $('seeBody').replaceChildren(make(kind, { src: src(), controls: true, playsInline: true, onerror: sorry }));
-  else if (TEXTS.test(name)) $('seeBody').replaceChildren(make('pre', { textContent: await readText(blob), tabIndex: 0 }));
+  else if (TEXTS.test(name) || await looksText(name, blob)) $('seeBody').replaceChildren(make('pre', { textContent: await readText(blob), tabIndex: 0 }));
   else if (blob.type === 'application/pdf') $('seeBody').replaceChildren(make('p', { className: 'pt-hint', textContent: 'PDF 문서예요. 새 창에서 볼 수 있어요.' }));
   else sorry();
+  $('seeSave').classList.toggle('pt-main', !danger && !$('seeBody').querySelector('img,video,audio,pre') && blob.type !== 'application/pdf');
   $('seeTab').hidden = blob.type !== 'application/pdf'; // HTML·SVG 는 새 창에서 열면 이 사이트의 글인 척할 수 있어 안 엶
+  $('seePick').checked = view().picked.has(seeing.id);
   const near = neighbours();
   $('seePrev').hidden = $('seeNext').hidden = near.length < 2;
   if (!$('see').open) $('see').showModal();
+}
+/** 모르는 꼬리라도 글이면 보여 줌 (코드·설정 파일) */
+async function looksText(name, blob) {
+  if (!blob.size || blob.type || PROGRAM.some(([shape]) => shape.test(name))) return false;
+  const bytes = new Uint8Array(await blob.slice(0, 4000).arrayBuffer());
+  if (bytes.includes(0)) return false;
+  try { new TextDecoder('utf-8', { fatal: true }).decode(bytes.subarray(0, blob.size > 4000 ? bytes.findLastIndex((b) => b < 128) + 1 : bytes.length)); return true; } catch { return false; }
 }
 const MOST_TEXT = 200000;
 async function readText(blob) {
@@ -352,8 +376,12 @@ async function step(way) { const list = neighbours(); const at = list.indexOf(se
 $('seePrev').addEventListener('click', () => step(-1));
 $('seeNext').addEventListener('click', () => step(1));
 $('see').addEventListener('keydown', (e) => { if ($('seePrev').hidden || e.target.closest('video,audio,pre')) return; if (e.key === 'ArrowLeft') step(-1); if (e.key === 'ArrowRight') step(1); });
+let touched = 0;
+$('seeBody').addEventListener('touchstart', (e) => { touched = e.touches.length === 1 ? e.touches[0].clientX : NaN; }, { passive: true });
+$('seeBody').addEventListener('touchend', (e) => { const far = e.changedTouches[0].clientX - touched; if (Math.abs(far) > 60 && !$('seePrev').hidden && e.target.closest('img')) step(far > 0 ? -1 : 1); });
 $('seeTab').addEventListener('click', () => { const url = URL.createObjectURL(typed({ path: seeing.path, blob: view().blobs.get(seeing.id) })); window.open(url, '_blank', 'noopener'); setTimeout(() => URL.revokeObjectURL(url), 60000); });
 $('seeSave').addEventListener('click', () => { $('see').close(); showResult([{ name: plain(seeing), blob: typed({ path: seeing.path, blob: view().blobs.get(seeing.id) }) }], { save: true }); });
+$('seePick').addEventListener('change', () => { if ($('seePick').checked) view().picked.add(seeing.id); else view().picked.delete(seeing.id); renderPicked(); });
 $('seeClose').addEventListener('click', () => $('see').close());
 $('see').addEventListener('close', () => { freeUrls(); $('seeBody').replaceChildren(); });
 
@@ -362,7 +390,7 @@ let packed = []; // [{ path, file, time }]
 function addToPack(files) {
   const paths = unique([...packed, ...files].map((f) => f.path));
   packed = [...packed, ...files].map((f, i) => ({ ...f, path: paths[i] }));
-  if (!$('packName').value) { const top = soleFolder(packed.map((f) => f.path)); $('packName').value = top ?? (packed.length === 1 ? stemOf(packed[0].path) : `${stemOf(titleOf(packed[0].path))} 외 ${packed.length - 1}개`); }
+  if (!$('packName').value) { const top = soleFolder(packed.map((f) => f.path)); $('packName').value = top ?? (packed.length === 1 ? stemOf(packed[0].path) : `파일 ${packed.length}개`); }
   go('packing');
   renderPack();
 }
@@ -384,15 +412,17 @@ function renderPack() {
     password && (zip ? '비밀번호를 걸어도 파일 이름은 보여요. 이름까지 숨기려면 7Z를 고르세요.' : '받는 사람에게 알집이나 반디집이 있어야 열려요. 파일 이름도 숨겨져요.'),
     password && '비밀번호를 잊으면 되찾을 방법이 없어요.',
     password && zip && $('packStrong').value && '윈도우 탐색기로는 안 열려요.',
-    limit && `저마다 따로 열리는 ZIP으로 나눠요. ${big.length ? `"${titleOf(big[0].path)}"은 하나가 ${fileSize(limit)}보다 커서 혼자 들어가요.` : ''}`,
+    limit && `저마다 따로 열리는 ZIP으로 나눠요. 메일 한 통에 하나씩 붙이세요. ${big.length ? `"${titleOf(big[0].path)}"은 하나가 ${fileSize(limit)}보다 커서 혼자 들어가요.` : ''}`,
   ].filter(Boolean).join(' ');
   $('total').textContent = packed.length ? `${packed.length.toLocaleString('ko-KR')}개, ${fileSize(total)}` : '';
   $('go').textContent = '압축하기';
+  $('go').classList.add('pt-main');
   $('go').disabled = !packed.length;
   $('second').hidden = true;
 }
 for (const id of ['packKind', 'packLimit', 'packStrong']) $(id).addEventListener('change', renderPack);
 $('packPassword').addEventListener('input', renderPack);
+for (const id of ['packName', 'packPassword']) $(id).addEventListener('focus', () => $(id).select()); // 미리 채운 이름은 바로 덮어쓰게
 $('moreFiles').addEventListener('click', () => choose('more'));
 $('moreFolder').addEventListener('click', () => choose('more', true));
 async function packAll() {
@@ -413,7 +443,7 @@ async function packAll() {
   }, { stop });
   if (!results) return;
   const after = results.reduce((n, r) => n + r.blob.size, 0);
-  results[0].note = `${results.length > 1 ? `${results.length}개, 모두 ` : ''}${fileSize(after)}${after < before * 0.97 ? ` (원래 ${fileSize(before)})` : ''}`;
+  results[0].note = `${results.length > 1 ? `${results.length}개, 모두 ` : ''}${fileSize(after)}${after < before * 0.97 ? ` (원래 ${fileSize(before)})` : ''}${results.length > 1 ? `, 가장 큰 것 ${fileSize(Math.max(...results.map((r) => r.blob.size)))}` : ''}${password ? '. 비밀번호가 걸렸어요. 비밀번호는 문자나 전화로 따로 알려 주세요' : ''}`;
   showResult(results);
 }
 
@@ -447,5 +477,5 @@ async function walk(entry) {
   const out = [];
   for (;;) { const part = await new Promise((ok, no) => { reader.readEntries(ok, no); }); if (!part.length) return out; for (const one of part) out.push(...await walk(one)); }
 }
-setupUi({});
+setupUi({ undo: () => choose('pieces') });
 root.classList.add('is-ready');
