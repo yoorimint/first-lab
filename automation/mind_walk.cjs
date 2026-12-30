@@ -52,6 +52,7 @@ async function saved(page, kind, more = async () => {}) {
   const to = path.join(dir, file.suggestedFilename());
   await file.saveAs(to);
   await page.waitForSelector('#done[open]');
+  check('저장 창의 닫기가 보임', await page.evaluate(() => { const r = document.querySelector('#doneClose').getBoundingClientRect(); return r.bottom <= innerHeight; }) || page.viewportSize().height < 700, page.viewportSize());
   const info = await page.textContent('#doneInfo');
   await page.click('#doneClose');
   return { to, info, size: statSync(to).size };
@@ -86,7 +87,9 @@ const PARTS = {
     same('두 번 되돌리기', await outline(page), '여행\n  숙소\n  먹을 것\n    칼국수');
     await page.keyboard.press('Control+y');
     same('다시 하기', await outline(page), '여행\n  숙소\n  먹을 것');
-    await page.keyboard.press('Control+Home');
+    await node(page, '숙소').click(); await page.keyboard.press('Delete'); await page.keyboard.press('Control+z');
+    check('되돌리면 되살아난 가지가 골라짐', await page.evaluate(() => document.querySelector('#view [data-id]:has(> rect[stroke="#1746b8"][fill="none"])').textContent) === '숙소');
+    await page.waitForTimeout(450); // 두 번 누름으로 여기지 않게
     await node(page, '숙소').click(); await paste(page, '## 첫날\n- 바다\n- 산\n## 둘째 날\n1. 시장');
     same('글을 붙이면 아래로 펼쳐짐', await outline(page), '여행\n  숙소\n    첫날\n      바다\n      산\n    둘째 날\n      시장\n  먹을 것');
     await page.keyboard.press('Control+c'); await node(page, '먹을 것').click(); await page.keyboard.press('Control+v');
@@ -119,6 +122,12 @@ const PARTS = {
     same('겹치거나 넘치지 않음', JSON.stringify(await overlaps(page)), '[]');
     await close();
   },
+  async typed(browser) { // 글 칸에 손으로 치기: 친 빈칸 그대로 단계가 됨
+    const { page, close } = await open(browser);
+    await page.click('#paste'); await page.click('#text'); await page.keyboard.type('민법\n  물권\n    점유\n    소유\n  채권\n    계약'); await page.click('#writeGo');
+    same('손으로 친 글', await outline(page), '민법\n  물권\n    점유\n    소유\n  채권\n    계약');
+    await close();
+  },
   async phone(browser) {
     const { page, close } = await open(browser, PHONE);
     await page.locator('#blank').tap(); await page.keyboard.type('장보기'); await page.keyboard.press('Enter');
@@ -130,7 +139,7 @@ const PARTS = {
     check('넘침 없음', await page.evaluate(() => document.querySelector('#desk').scrollWidth <= innerWidth && [...document.querySelectorAll('#desk button')].every((b) => b.scrollWidth <= b.clientWidth + 1 && (b.offsetHeight >= 44 || !b.offsetHeight))));
     // '한눈에'는 크기 단추에 안 가리고, 처음 열 때는 옆으로 안 잘림
     { const other = await open(browser, PHONE); const q = other.page;
-      const spots = () => q.evaluate(() => { const top = document.querySelector('#stage').getBoundingClientRect(); const low = document.querySelector('.mm-zoom').getBoundingClientRect().top; const all = [...document.querySelectorAll('#view [data-id]')].map((g) => g.getBoundingClientRect()); return { side: all.every((r) => r.left >= -1 && r.right <= innerWidth + 1), whole: all.every((r) => r.top >= top.top - 1 && r.bottom <= low + 1) }; });
+      const spots = () => q.evaluate(() => { const top = document.querySelector('#stage').getBoundingClientRect(); const low = top.bottom; const all = [...document.querySelectorAll('#view [data-id]')].map((g) => g.getBoundingClientRect()); return { side: all.every((r) => r.left >= -1 && r.right <= innerWidth + 1), whole: all.every((r) => r.top >= top.top - 1 && r.bottom <= low + 1) }; });
       for (const name of ['study', 'meeting', 'trip', 'essay']) { await q.click(`[data-sample=${name}]`); check(`${name}: 옆이 안 잘림`, (await spots()).side); await q.click('#fit'); const now = await spots(); check(`${name}: 한눈에`, now.side && now.whole, now); await q.click('#home'); }
       await other.close(); }
     // 길게 눌러 끌기

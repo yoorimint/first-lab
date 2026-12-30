@@ -28,21 +28,32 @@ export function move(root, id, toId, at) {
 }
 
 const leaves = (node) => (node.kids.length ? node.kids.reduce((n, kid) => n + leaves(kid), 0) : 1);
-/** 첫 가지마다 색과 쪽(오른쪽 1, 왼쪽 -1)을 정해 둠. 한 번 정하면 다른 가지를 더하거나 접어도 그대로 */
+/** 첫 가지마다 색(hue)과 쪽(side: 오른쪽 1, 왼쪽 -1)을 정해 둠. 다른 가지를 더하거나 접어도 되도록 그대로.
+    쪽은 늘 앞의 것들이 오른쪽, 나머지가 왼쪽 (적은 차례대로 읽히게) */
 export function settle(root, hues = 8) {
   const kids = root.kids;
   const used = Array(hues).fill(0);
   for (const { hue } of kids) if (hue !== undefined) used[hue] += 1;
   for (const kid of kids) if (kid.hue === undefined) { kid.hue = used.indexOf(Math.min(...used)); used[kid.hue] += 1; }
-  if (kids.every(({ side }) => !side)) { // 처음: 앞의 절반은 오른쪽, 나머지는 왼쪽
-    const all = kids.reduce((n, kid) => n + leaves(kid), 0);
-    let [sum, best, cut] = [0, Infinity, kids.length];
-    kids.forEach((kid, i) => { sum += leaves(kid); const gap = Math.abs(all - 2 * sum); if (gap < best && i < kids.length - 1) { best = gap; cut = i + 1; } });
-    kids.forEach((kid, i) => { kid.side = i < cut ? 1 : -1; });
-  } else for (const kid of kids) if (!kid.side) {
-    const on = (side) => kids.filter((one) => one.side === side).reduce((n, one) => n + leaves(one), 0);
-    kid.side = on(1) <= on(-1) ? 1 : -1;
+  const weights = kids.map(leaves);
+  const all = weights.reduce((a, b) => a + b, 0);
+  const gapAt = (cut) => { const right = weights.slice(0, cut).reduce((a, b) => a + b, 0); return { right, left: all - right, gap: Math.abs(all - 2 * right) }; };
+  let cut;
+  if (kids.every(({ side }) => !side)) { // 처음: 양쪽이 가장 비슷한 곳
+    cut = kids.length;
+    for (let at = kids.length - 1; at > 0; at -= 1) if (gapAt(at).gap <= gapAt(cut).gap) cut = at;
+  } else {
+    kids.forEach((kid, i) => { kid.side ??= kids[i - 1]?.side ?? kids.find(({ side }) => side)?.side; });
+    cut = kids.filter(({ side }) => side === 1).length;
+    if (!cut && kids.length > 1) cut = 1;
+    for (;;) { // 한쪽이 많이 무거울 때만 하나씩 옮김
+      const now = gapAt(cut);
+      const next = now.left > now.right * 1.6 + 1 ? cut + 1 : now.right > now.left * 1.6 + 1 ? cut - 1 : cut;
+      if (next === cut || next < 1 || next > kids.length || gapAt(next).gap >= now.gap) break;
+      cut = next;
+    }
   }
+  kids.forEach((kid, i) => { kid.side = i < cut ? 1 : -1; });
   return root;
 }
 

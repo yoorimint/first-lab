@@ -17,8 +17,12 @@ html.mm-lock,html.mm-lock body{overflow:hidden}
 .pt .mm-stage #pen{position:absolute;z-index:2;min-height:0;margin:0;padding:3px 10px;border:2px solid var(--blue);border-radius:6px;background:#fff;line-height:1.36;box-sizing:border-box;resize:none;overflow:hidden;white-space:pre-wrap;user-select:text;-webkit-user-select:text}
 .pt:not(.is-writing) .mm-stage #pen{opacity:0;pointer-events:none}
 .pt .mm-stage #pen:focus-visible{outline:none}
-.pt .mm-tip{margin:0;padding:5px 12px;background:#fbfbfc;color:var(--soft);font-size:15px;line-height:1.4;text-align:center}
-.mm-zoom{position:absolute;right:8px;bottom:8px;display:flex;gap:4px}
+.mm-bar{display:flex;align-items:center;gap:8px;padding:4px 8px;background:#fbfbfc}
+.pt .mm-tip{flex:1 1 0;min-width:0;margin:0;color:var(--soft);font-size:15px;line-height:1.4;text-align:center}
+.mm-zoom{flex:none;display:flex;gap:4px}
+@media (pointer:coarse){.pt .mm-zoom #smaller{display:none}} /* 자리가 좁아 둘만 */
+.pt.mm #donePic{max-height:26vh}
+.pt.mm #done.is-big #donePic{max-height:none}
 .pt .mm-zoom button{min-height:44px;padding:4px 10px;font-size:14px}
 .mm-tools{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;align-items:center;padding:8px 8px calc(8px + env(safe-area-inset-bottom,0px));border-top:1px solid var(--line)}
 .pt .mm-tools button{min-height:46px;padding:6px 14px}

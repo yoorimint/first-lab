@@ -35,7 +35,7 @@ function sized(node, depth, measure, { isHidden, isSlim, isSheet }) {
   const mark = markText(node.mark);
   const lines = wrap(`${mark ? `${mark} ` : ''}${node.text || EMPTY}`, most, (text) => measure(text, size, bold));
   const pic = node.pic && !isHidden ? picSize(node.pic) : null;
-  const notes = node.note ? wrap(node.note, most, (text) => measure(text, NOTE)) : [];
+  const notes = node.note ? wrap(node.note, Math.max(most, 190), (text) => measure(text, NOTE)) : [];
   const w = Math.max(depth ? 24 : 56, ...lines.map((text) => measure(text, size, bold)), ...notes.map((text) => measure(text, NOTE)), pic?.w ?? 0) + padX * 2;
   return { lines, notes, pic, w: Math.ceil(w), h: Math.ceil((pic ? pic.h + 6 : 0) + lines.length * size * LINE + notes.length * NOTE * LINE + (notes.length ? 3 : 0) + padY * 2), isHidden };
 }
@@ -138,6 +138,20 @@ export function onPaper(plan, ops, frame = FRAME) {
 }
 const MARGIN = 20;
 const LARGEST = { 1: 1.6, 4: 2.4, 9: 3.2 }; // 몇 장까지 쓸지 → 가장 크게 늘리는 배
+const HEAD = 46;
+/** 나눠 줄 학습지: 맨 위에 이름 쓰는 줄을 더함 */
+export function withNameLine({ page, ops }, measure) {
+  const words = '학년      반      이름';
+  const [size, line] = [14, 90];
+  const width = measure(words, size);
+  const wide = Math.max(page.width, width + line + 60);
+  const x = wide - 24 - line - 8 - width;
+  const push = (wide - page.width) / 2;
+  return { page: { width: wide, height: page.height + HEAD }, ops: [
+    { op: 'text', text: words, x, y: 34, size, bold: false, color: '#17191e', width }, { op: 'line', color: '#17191e', thick: 1, points: [[x + width + 8, 38], [wide - 24, 38]] },
+    ...ops.map((op) => (op.points ? { ...op, points: op.points.map(([px, py]) => [px + push, py + HEAD]) } : { ...op, x: op.x + push, y: op.y + HEAD })),
+  ] };
+}
 /** 종이를 most 장까지 써서 가장 크게 나오는 놓기 → { paper, cols, rows, k }. sides: 종이의 [짧은 쪽, 긴 쪽] */
 export function bestSheets({ width, height }, [short, long], most) {
   const ways = [];
@@ -177,11 +191,12 @@ export function toSheets({ page, ops }, { paper, cols, rows, k }) {
       const [ax, ay] = op.points ? [op.points.map(([x]) => x), op.points.map(([, y]) => y)] : [[op.x, op.x + (op.w ?? op.width)], [op.y - (op.size ?? 0), op.y + (op.h ?? 4)]];
       return Math.max(...ax) > MARGIN && Math.min(...ax) < right && Math.max(...ay) > MARGIN && Math.min(...ay) < bottom;
     });
+    if (!inside.length) continue; // 빈 종이는 안 냄
     const cover = [[0, 0, paper.width, MARGIN], [0, bottom, paper.width, paper.height - bottom], [0, 0, MARGIN, paper.height], [right, 0, paper.width - right, paper.height]].map(([x, y, bw, bh]) => ({ op: 'rect', fill: '#ffffff', x, y, w: bw, h: bh }));
-    const cutLine = (points) => ({ op: 'line', color: '#a9aeb9', thick: 0.7, points });
+    const cutLine = (points) => ({ op: 'line', color: '#7d838f', thick: 0.8, points });
     const marks = [
       ...(c < xs.length - 2 ? [cutLine([[right, 6], [right, paper.height - 6]])] : []), ...(r < ys.length - 2 ? [cutLine([[6, bottom], [paper.width - 6, bottom]])] : []),
-      { op: 'text', text: `${r + 1}번째 줄 ${c + 1}번째 장`, x: MARGIN, y: 14, size: 8, bold: false, color: '#4a5160', width: 90 },
+      { op: 'text', text: `${r + 1}번째 줄 ${c + 1}번째 장`, x: MARGIN, y: 14, size: 10, bold: false, color: '#4a5160', width: 110 },
     ];
     pages.push({ ops: [...inside, ...cover, ...marks], frame });
   }

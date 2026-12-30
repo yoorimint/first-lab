@@ -34,11 +34,13 @@
       <button type="button" id="save" class="pt-main">저장하기</button>
     </div>
     <p class="pt-cut" id="cut" role="alert" hidden></p>
-    <p id="tip" class="mm-tip" role="status"></p>
+    <div class="mm-bar">
+      <p id="tip" class="mm-tip" role="status"></p>
+      <div class="mm-zoom" role="group" aria-label="보는 크기"><button type="button" id="smaller">작게</button><button type="button" id="fit">한눈에</button><button type="button" id="bigger">크게</button></div>
+    </div>
     <div class="mm-stage" id="stage">
       <svg id="map" role="img" aria-label="마인드맵 그림"><g id="view"></g></svg>
       <textarea id="pen" class="mm-pen" rows="1" aria-label="가지에 적을 글" spellcheck="false" autocomplete="off"></textarea>
-      <div class="mm-zoom" role="group" aria-label="보는 크기"><button type="button" id="smaller">작게</button><button type="button" id="fit">한눈에</button><button type="button" id="bigger">크게</button></div>
     </div>
     <div id="tools" class="mm-tools" role="toolbar" aria-label="고른 가지"></div>
     <div id="cards" class="mm-tools" role="toolbar" aria-label="외우기" hidden></div>

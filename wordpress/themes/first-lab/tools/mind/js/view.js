@@ -42,8 +42,8 @@ export function makeView({ stage, group, measure, urlOf, on }) {
     const { w, h } = size();
     const { x, y, width, height } = plan.box;
     const least = Math.max(floor, Math.min(good, (w - 24) / width));
-    const k = Math.min(1.25, (w - 40) / width, (h - 90) / height);
-    if (k >= least) { at.k = Math.max(LEAST, k); at.x = w / 2 - (x + width / 2) * at.k; at.y = (h - 50) / 2 - (y + height / 2) * at.k; } else {
+    const k = Math.min(1.25, (w - 40) / width, (h - 36) / height);
+    if (k >= least) { at.k = Math.max(LEAST, k); at.x = w / 2 - (x + width / 2) * at.k; at.y = h / 2 - (y + height / 2) * at.k; } else {
       at.k = least;
       const [top] = plan.boxes;
       const isWide = width * least > w;
@@ -59,7 +59,7 @@ export function makeView({ stage, group, measure, urlOf, on }) {
     const { w, h } = size();
     const [x, y] = [box.x * at.k + at.x, box.y * at.k + at.y];
     const [right, bottom] = [x + box.w * at.k, y + box.h * at.k];
-    const [side, top, low] = [16, 14, 62]; // 아래에는 크기 단추가 있음
+    const [side, top, low] = [16, 14, 14];
     if (right > w - side) at.x -= right - w + side;
     if (x < side) at.x += side - x;
     if (bottom > h - low) at.y -= bottom - h + low;

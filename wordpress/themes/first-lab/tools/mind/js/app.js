@@ -6,7 +6,7 @@ import { safeName } from '../../pdf/js/output.js';
 import { dayOf, shelf } from '../../pdf/js/shelf.js';
 import { askOptions, busy, setupUi, showResult, toast } from '../../pdf/js/ui.js';
 import { ACCEPT, named, picInfo, readMap, xmindFiles } from './files.js';
-import { bestSheets, layout, onPaper, opsOf, SHAPES, svgOf, toSheets } from './layout.js';
+import { bestSheets, layout, onPaper, opsOf, SHAPES, svgOf, toSheets, withNameLine } from './layout.js';
 import { HUE_NAMES, HUES, MARKS, THEMES } from './look.js';
 import { SAMPLES } from './samples.js';
 import { count, find, fromOutline, fromText, has, leaf, MOST, move, newId, settle, toList, toText, walk } from './tree.js';
@@ -22,7 +22,7 @@ const measure = measurer();
 
 let map = null; // { id, root, shape, theme, isSlim 줄을 짧게, quiz 외우던 것 { from, hidden, missed } }
 let chosen = null; // 고른 가지 id
-let [past, next] = [[], []]; // 되돌리기: 그때의 지도 글
+let [past, next] = [[], []]; // 되돌리기: [{ text: 그때의 지도, chosen: 고른 가지 }]
 let pics = new Map(); // 사진 id → { blob, url }
 let recall = null; // 외우는 중이면 { hidden: 가린 것, missed: 몰랐던 것, folded, from: 몇 째 단계부터, deep: 가장 깊은 단계 }
 let isStyling = false; // 모양을 고르는 중
@@ -66,22 +66,25 @@ function choose(id) { chosen = id; draw(); view.show(id); rest(); }
 /* ---------- 바꾸기와 되돌리기 ---------- */
 const PAST = 200;
 const shot = () => JSON.stringify({ root: map.root, shape: map.shape, theme: map.theme, isSlim: Boolean(map.isSlim) });
-function change(act) {
+/** still: 화면에서 제자리에 둘 가지 (없으면 고른 가지) */
+function change(act, still) {
   const was = shot();
+  const before = { text: was, chosen };
   act();
   settle(map.root, HUES.length);
   if (shot() === was) { draw(); return; }
-  past = [...past, was].slice(-PAST);
+  past = [...past, before].slice(-PAST);
   next = [];
-  draw();
+  draw(still);
   keep();
 }
 function step(from, to) {
   endPen();
   if (!from.length) return;
-  to.push(shot());
-  Object.assign(map, JSON.parse(from.pop()));
-  if (!here()) chosen = map.root.id;
+  to.push({ text: shot(), chosen });
+  const { text, chosen: id } = from.pop();
+  Object.assign(map, JSON.parse(text));
+  chosen = nodeAt(id) ? id : nodeAt(chosen) ? chosen : map.root.id; // 되살아난 가지가 골라져 있게
   draw();
   view.show(chosen);
   rest();
@@ -192,7 +195,7 @@ function endPen(isDropped = false) {
     const { node, up } = nodeAt(id);
     if (!text || isDropped) { up.kids.splice(up.kids.indexOf(node), 1); chosen = nodeAt(back.chosen) ? back.chosen : up.id; draw(); return false; }
     node.text = text;
-    past = [...past, back.was].slice(-PAST);
+    past = [...past, { text: back.was, chosen: back.chosen }].slice(-PAST);
     next = [];
     draw();
     keep();
@@ -254,7 +257,7 @@ function nudge(by) {
   const row = up === map.root && map.shape === 'both' ? up.kids.filter(({ side }) => side === node.side) : up.kids; // 양쪽으로 뻗었으면 같은 쪽끼리
   const other = row[row.indexOf(node) + by] ?? up.kids[up.kids.indexOf(node) + by];
   if (!other) return;
-  change(() => { up.kids.splice(up.kids.indexOf(node), 1); up.kids.splice(up.kids.indexOf(other) + (by > 0 ? 1 : 0), 0, node); [node.side, other.side] = [other.side, node.side]; });
+  change(() => { up.kids.splice(up.kids.indexOf(node), 1); up.kids.splice(up.kids.indexOf(other) + (by > 0 ? 1 : 0), 0, node); [node.side, other.side] = [other.side, node.side]; }, up.id);
   view.show(chosen);
 }
 penEl.addEventListener('copy', (e) => { if (!pen) { e.preventDefault(); e.clipboardData.setData('text/plain', toText(here().node)); toast('가지를 복사했어요. 붙일 가지를 고르고 Ctrl+V'); } });
@@ -292,7 +295,7 @@ function drawTools() {
 
 /* ---------- 모양 고르기: 누르는 대로 바로 바뀜 ---------- */
 function drawLooks() {
-  const pick = (words, now, more) => button(words, () => { change(() => Object.assign(map, more)); view.fit(isTouch ? 0.4 : 0.3); }, { ariaPressed: String(now) });
+  const pick = (words, now, more) => button(words, () => { change(() => Object.assign(map, more)); view.fit(); }, { ariaPressed: String(now) });
   $('looks').replaceChildren(
     ...Object.entries(SHAPES).map(([id, name]) => pick(name, map.shape === id, { shape: id })),
     ...Object.entries(THEMES).map(([id, { name }]) => pick(name, map.theme === id, { theme: id })),
@@ -324,7 +327,7 @@ function startRecall() {
   penEl.blur();
   walk(map.root, (node) => { if (node.folded) { recall.folded.add(node.id); node.folded = false; } }); // 접은 것도 펴서. 나갈 때 되돌림
   draw();
-  view.fit(isTouch ? 0.6 : 0.5, isTouch ? 0.85 : 0.5);
+  view.fit(isTouch ? 0.42 : 0.5, isTouch ? 0.85 : 0.5);
   if (isGoing) toast('지난번에 외우던 데서 이어 가요');
 }
 function endRecall() {
@@ -353,13 +356,13 @@ function drawCards() {
     button('빈칸 종이로 저장', () => saveAs()),
     button('그만 외우기', endRecall, { className: missed.size && !hidden.size ? '' : 'mm-key' }),
   );
-  $('tip').textContent = '속으로 떠올린 다음 회색 칸을 누르세요. 몰랐으면 한 번 더 눌러 표시해요';
+  $('tip').textContent = '떠올린 뒤 회색 칸을 누르세요. 몰랐으면 한 번 더 눌러 표시해요';
 }
 
 /* ---------- 글로 고치기, 붙여넣기 ---------- */
-let writing = null;
-function openWrite({ title, hint, text, go, run }) {
-  writing = run;
+let writing = null; // { run, isOutline }
+function openWrite({ title, hint, text, go, run, isOutline = false }) {
+  writing = { run, isOutline };
   $('writeTitle').textContent = title;
   $('writeHint').textContent = hint;
   $('writeGo').textContent = go;
@@ -384,7 +387,7 @@ const openPaste = (text = '') => openWrite({
 const openOutline = () => {
   endPen();
   openWrite({
-    title: '글로 보고 한꺼번에 고치기', go: '이대로 바꾸기', text: toText(map.root), hint: '한 줄이 가지 하나예요. 앞에 빈칸 두 개를 넣으면 한 단계 아래로 가요. 메모와 색, 사진은 그대로 남아요.',
+    isOutline: true, title: '글로 보고 한꺼번에 고치기', go: '이대로 바꾸기', text: toText(map.root), hint: '한 줄이 가지 하나예요. 앞에 빈칸 두 개를 넣으면 한 단계 아래로 가요. 메모와 색, 사진은 그대로 남아요.',
     run: (words) => { const top = fromOutline(words, map.root); if (count(top) > MOST) { toast(`가지는 ${MOST}개까지 넣을 수 있어요`); return; } change(() => { map.root = top; if (!here()) chosen = top.id; }); view.fit(0.5); rest(); },
   });
 };
@@ -398,8 +401,8 @@ $('text').addEventListener('keydown', (e) => { // Tab: 고른 줄들을 한 단�
   const lines = el.value.slice(from, to).split('\n').map((line) => (e.shiftKey ? line.replace(/^ {1,2}/, '') : `  ${line}`)).join('\n');
   el.setRangeText(lines, from, to, lines.includes('\n') ? 'select' : 'end');
 });
-$('text').addEventListener('beforeinput', (e) => { // 엔터: 윗줄의 들여쓰기를 이어감 (휴대폰 자판까지)
-  if (!/^insert(?:LineBreak|Paragraph)$/.test(e.inputType)) return;
+$('text').addEventListener('beforeinput', (e) => { // 엔터: 윗줄의 들여쓰기를 이어감 (휴대폰 자판까지). 처음 적는 창에서는 빈칸을 손으로 치는 사람과 부딪쳐 안 함
+  if (!writing.isOutline || !/^insert(?:LineBreak|Paragraph)$/.test(e.inputType)) return;
   const el = $('text');
   const [space] = /^[ \t]*/.exec(el.value.slice(el.value.lastIndexOf('\n', el.selectionStart - 1) + 1, el.selectionStart));
   if (!space) return;
@@ -409,7 +412,7 @@ $('text').addEventListener('beforeinput', (e) => { // 엔터: 윗줄의 들여�
 $('writeGo').addEventListener('click', () => {
   if (!$('text').value.trim()) { toast('글을 적거나 붙여넣어 주세요'); $('text').focus(); return; }
   $('write').close();
-  writing($('text').value);
+  writing.run($('text').value);
 });
 
 /* ---------- 열기, 간직하기 ---------- */
@@ -493,7 +496,7 @@ async function openFile(file) {
 
 /* ---------- 저장 ---------- */
 const PAPERS = { a4: [595, 842], a3: [842, 1191] };
-const KINDS = [['png', '그림 (카톡·과제·PPT에 넣기)'], ['pdf', 'PDF (인쇄하기)'], ['sheet', '빈칸 학습지 (PDF)'], ['text', '글 (복사해서 붙여넣기)'], ['xmind', 'XMind 파일 (이어서 고치기)'], ['svg', 'SVG (키워도 깨끗한 그림)']];
+const KINDS = [['png', '그림 (카톡·과제·PPT에 넣기)'], ['pdf', 'PDF (인쇄하기)'], ['sheet', '빈칸 학습지 (PDF)'], ['text', '글 (복사해서 붙여넣기)'], ['xmind', 'XMind 파일 (XMind에서 고치기)'], ['svg', 'SVG (키워도 깨끗한 그림)']];
 const isPdf = ({ kind }) => kind === 'pdf' || kind === 'sheet';
 let lastSave = {}; // 다시 저장할 때 앞서 고른 것부터
 function saveAs() {
@@ -542,15 +545,15 @@ async function fileOf({ kind, paper, tiles, isMono }) {
     const blob = await new Promise((ok) => { canvas.toBlob(ok, 'image/png'); });
     return { name: `${name}.png`, note: notes[0], blob };
   }
-  const drawn = { page, ops: ready };
-  const way = bestSheets(page, PAPERS[paper], Number(tiles));
+  const drawn = isSheet ? withNameLine({ page, ops: ready }, measure) : { page, ops: ready };
+  const way = bestSheets(drawn.page, PAPERS[paper], Number(tiles));
   const sheets = toSheets(drawn, way);
   const isMany = sheets.length > 1;
   const pages = sheets.map((one) => (isMany ? one.ops.map((op) => (op.op === 'photo' ? trimPhoto(op, one.frame) : op)) : one.ops));
   if (isMany) notes.unshift('회색 선을 따라 자르고, 옆 장의 흰 여백 위에 붙이면 이어져요');
   else if (SIZES[2] * way.k < 7) notes.unshift('글씨가 작아요. 여러 장에 나눠 크게 저장하면 잘 보여요');
-  const onePage = isMany ? toSheets(drawn, bestSheets(page, PAPERS[paper], 1)).map(({ ops: all }) => all) : pages;
-  const lookPaper = isMany ? bestSheets(page, PAPERS[paper], 1).paper : way.paper;
+  const onePage = isMany ? toSheets(drawn, bestSheets(drawn.page, PAPERS[paper], 1)).map(({ ops: all }) => all) : pages;
+  const lookPaper = isMany ? bestSheets(drawn.page, PAPERS[paper], 1).paper : way.paper;
   return { name: `${name}.pdf`, note: [`${paper.toUpperCase()} ${pages.length}장`, ...notes].join('. '), blob: await makePdf(pages, nameOf(map), () => true, { page: way.paper }), look: await firstLook(onePage, lookPaper, 1.4) };
 }
 /** 이어 붙이는 종이에서 그림 자리(frame)를 넘은 사진은 잘라 냄 (넘은 곳은 옆 종이에 나옴) */

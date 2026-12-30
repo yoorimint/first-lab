@@ -70,8 +70,9 @@ test('가지가 서로 겹치지 않음: 모든 모양 × 색 × 예시와 긴 �
         const way = bestSheets(page, [595, 842], most);
         const sheets = toSheets({ page, ops }, way);
         assert.ok(sheets.length >= 1 && sheets.length <= most, `${kind} ${sheets.length}장`);
+        const isGapless = sheets.length === way.cols * way.rows; // 빈 종이를 뺐으면 넓이로는 못 잼
         const area = sheets.reduce((n, { frame }) => n + frame.w * frame.h, 0);
-        if (sheets.length > 1) assert.ok(Math.abs(area / (page.width * page.height * way.k ** 2) - 1) < 0.001, '나눈 조각을 붙이면 빠진 곳이 없음');
+        if (sheets.length > 1 && isGapless) assert.ok(Math.abs(area / (page.width * page.height * way.k ** 2) - 1) < 0.001, '나눈 조각을 붙이면 빠진 곳이 없음');
         for (const { frame } of sheets) assert.ok(frame.w <= way.paper.width && frame.h <= way.paper.height && (sheets.length === 1 || (frame.w <= way.paper.width - 40 + 0.01 && frame.h <= way.paper.height - 40 + 0.01)));
       }
       assert.ok(!/NaN|undefined/.test(ops.map((op) => svgOf(op, () => 'x')).join('')));
@@ -89,12 +90,16 @@ test('첫 가지의 색과 쪽은 더하거나 접거나 옮겨도 그대로', (
   const root = settle(fromOutline('가\n  나\n  다\n  라\n  마', leaf()));
   const now = () => Object.fromEntries(root.kids.map(({ text, hue, side }) => [text, [hue, side]]));
   const was = now();
+  assert.deepEqual(root.kids.map(({ side }) => side), [1, 1, -1, -1]);
   root.kids.splice(1, 0, leaf('새것'));
   root.kids[0].folded = true;
-  root.kids.push(root.kids.splice(2, 1)[0]);
   settle(root);
   const { 새것, ...rest } = now();
   assert.deepEqual(rest, was);
+  const long = settle(leaf('가'));
+  for (let i = 0; i < 12; i += 1) { long.kids.push(leaf(`${i}`)); settle(long); const sides = long.kids.map(({ side }) => side); assert.deepEqual(sides, [...sides].sort((a, b) => b - a), '앞의 것이 오른쪽'); }
+  const right = long.kids.filter(({ side }) => side === 1).length;
+  assert.ok(right >= 4 && right <= 8, `한쪽에 몰리지 않음 ${right}`);
   assert.ok(!Object.values(was).some(([hue]) => hue === 새것[0]), '새 가지는 안 쓴 색');
 });
 test('저장하는 그림에는 빈 가지의 안내 글이 없고, 손으로 적을 칸은 크기가 모두 같음', () => {
