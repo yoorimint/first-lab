@@ -27,19 +27,59 @@ function wrap(ctx, text, width) {
   return line ? [...out, line] : out;
 }
 
-export async function drawCover({ title, author, publisher = '', look = 0, photo = null }, width = W) {
+const fontsFor = (text) => Promise.race([document.fonts?.load(`bold 100px ${SERIF}`, text).catch(() => {}), new Promise((ok) => { setTimeout(ok, 3000); })]);
+/** 자리에 들어가는 가장 큰 글씨 */
+function fit(ctx, text, room, { most, tall, rows }) {
+  let size = most + 10;
+  let lines;
+  do { size -= 10; ctx.font = `bold ${size}px ${SERIF}`; lines = wrap(ctx, text, room); } while (size > 60 && (lines.length * size * 1.3 > tall || lines.length > rows || (lines.length > 1 && lines.at(-1).length === 1)));
+  return { size, lines };
+}
+/** 한 줄. 길면 글씨를 줄여 다 넣음 */
+function oneLine(ctx, text, most, x, y, room) {
+  let size = most;
+  do { ctx.font = `${size}px ${SERIF}`; size -= 4; } while (size > 24 && ctx.measureText(text).width > room);
+  ctx.fillText(text, x, y, room);
+}
+/** 사진 표지. 사진은 자르지 않고, 남는 자리는 같은 사진을 크게 흐려 채움. words 가 있으면 아래에 제목·이름 자리를 둠 */
+function onPhoto(ctx, photo, words) {
+  const floor = words ? H * 0.72 : H; // 사진이 놓이는 높이
+  const put = (part, top) => ctx.drawImage(photo, (W - photo.width * part) / 2, (top - photo.height * part) / 2, photo.width * part, photo.height * part);
+  const ratio = photo.width / photo.height;
+  ctx.fillStyle = '#f6f3ec';
+  ctx.fillRect(0, 0, W, H);
+  ctx.imageSmoothingQuality = 'high';
+  const whole = Math.min(W / photo.width, floor / photo.height);
+  if (Math.abs(ratio - W / floor) > 0.02) {
+    ctx.save();
+    ctx.beginPath(); ctx.rect(0, 0, W, floor); ctx.clip();
+    if ('filter' in ctx) ctx.filter = `blur(${60 * ctx.getTransform().a}px) brightness(0.8)`; else ctx.globalAlpha = 0.35;
+    put(Math.max(W / photo.width, floor / photo.height) * 1.15, floor);
+    ctx.restore();
+  }
+  put(whole, floor);
+  if (!words) return;
+  ctx.fillStyle = '#1d1d1b';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'top';
+  const { size, lines } = fit(ctx, words.title || '제목 없음', W - 240, { most: 150, tall: 380, rows: 3 });
+  lines.forEach((line, i) => ctx.fillText(line, W / 2, floor + 70 + i * size * 1.3));
+  if (words.author) oneLine(ctx, words.author, 72, W / 2, H - (words.publisher ? 210 : 160), W - 240);
+  if (words.publisher) oneLine(ctx, words.publisher, 50, W / 2, H - 100, W - 240);
+}
+
+export async function drawCover({ title, author, publisher = '', look = 0, photo = null, words: written = true }, width = W) {
   const { paper, ink, mark, kind } = LOOKS[look] ?? LOOKS[0];
   const canvas = Object.assign(document.createElement('canvas'), { width, height: Math.round((width * H) / W) });
   const ctx = canvas.getContext('2d');
   ctx.scale(width / W, width / W);
   if (photo) {
-    const part = Math.max(W / photo.width, H / photo.height);
-    ctx.imageSmoothingQuality = 'high';
-    ctx.drawImage(photo, (W - photo.width * part) / 2, (H - photo.height * part) / 2, photo.width * part, photo.height * part);
+    await fontsFor(title + author + publisher);
+    onPhoto(ctx, photo, written ? { title, author, publisher } : null);
     return canvas;
   }
   const words = title || '제목 없음';
-  await Promise.race([document.fonts?.load(`bold 100px ${SERIF}`, words + author).catch(() => {}), new Promise((ok) => { setTimeout(ok, 3000); })]);
+  await fontsFor(words + author);
   ctx.fillStyle = paper;
   ctx.fillRect(0, 0, W, H);
   ctx.fillStyle = ctx.strokeStyle = mark;
@@ -51,13 +91,10 @@ export async function drawCover({ title, author, publisher = '', look = 0, photo
   const room = kind === 'frame' ? W - 420 : W - left - 180;
   ctx.textAlign = kind === 'frame' ? 'center' : 'left';
   ctx.textBaseline = 'top';
-  let size = 210;
-  let lines;
-  do { size -= 10; ctx.font = `bold ${size}px ${SERIF}`; lines = wrap(ctx, words, room); } while (size > 70 && (lines.length * size * 1.3 > 1000 || lines.length > 5 || (lines.length > 1 && lines.at(-1).length === 1)));
+  const { size, lines } = fit(ctx, words, room, { most: 200, tall: 1000, rows: 5 });
   ctx.fillStyle = ink;
   lines.forEach((line, i) => ctx.fillText(line, left, 460 + i * size * 1.3));
-  const oneLine = (text, most, y) => { let px = most; do { ctx.font = `${px}px ${SERIF}`; px -= 4; } while (px > 24 && ctx.measureText(text).width > room); ctx.fillText(text, left, y, room); };
-  if (author) oneLine(author, NAME, nameY(kind));
-  if (publisher) oneLine(publisher, HOUSE.size, HOUSE.y);
+  if (author) oneLine(ctx, author, NAME, left, nameY(kind), room);
+  if (publisher) oneLine(ctx, publisher, HOUSE.size, left, HOUSE.y, room);
   return canvas;
 }

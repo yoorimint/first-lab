@@ -73,6 +73,8 @@ export function askOptions(task, run) {
     const v = values();
     const missing = fields.find((f) => f.need && !String(v[f.name]).trim());
     if (missing) { toast(missing.need); form.elements[missing.name].focus(); return; }
+    const wrong = fields.find((f) => (!f.when || f.when(v)) && f.check?.(v[f.name])); // check: 틀렸으면 알릴 말을 돌려주는 함수
+    if (wrong) { toast(wrong.check(v[wrong.name])); form.elements[wrong.name].focus(); return; }
     $('ask').close();
     run(v);
   };
@@ -175,8 +177,8 @@ function mainButton(id) {
   for (const b of $('done').querySelectorAll('.pt-actions button')) { b.classList.toggle('pt-main', b.id === id); }
 }
 
-/** 파일이 여럿이면 앞의 셋만 */
-const someNames = (files) => files.slice(0, 3).map((f) => f.name).join('\n') + (files.length > 3 ? `\n외 ${files.length - 3}개` : '');
+/** 파일이 여럿이면 앞의 넷만. 하나 남은 것은 접지 않음 */
+const someNames = (files) => { const n = files.length > 5 ? 4 : 5; return files.slice(0, n).map((f) => f.name).join('\n') + (files.length > n ? `\n외 ${files.length - n}개` : ''); };
 /** files: 방금 내려받은 것. 받은 파일 이름을 보여 주고, 다음에 누를 단추는 닫기 */
 function saved(files) {
   on.saved();

@@ -123,8 +123,8 @@ function unitOf(boxes) {
   };
 }
 
-/** → { units, count, scanned, save(put, { as }) }. 사진으로 된 PDF 는 글자 인식부터 (영어만) */
-export async function openPaper(bytes, { name, askPassword, progress }) {
+/** PDF 의 쪽마다 문단 상자 → { source, pages, scanned, load }. 사진으로 된 PDF 는 글자 인식부터 (영어만) */
+export async function readPaper(bytes, { name, askPassword, progress }) {
   let source = await open(bytes, name, askPassword);
   const [{ OPS }, lib] = await Promise.all([pdfJs(), pdfLib()]);
   const pages = [];
@@ -145,6 +145,12 @@ export async function openPaper(bytes, { name, askPassword, progress }) {
     }
   }
   if (pages.every((p) => !p.blocks.length)) throw new Error('이 PDF에서 읽을 수 있는 글자를 찾지 못했어요');
+  return { source, pages, scanned, lib, load };
+}
+
+/** → { units, count, scanned, save(put, { as }) } */
+export async function openPaper(bytes, more) {
+  const { source, pages, scanned, lib, load } = await readPaper(bytes, more);
   const units = chain(pages.map((p) => p.blocks)).map(unitOf);
   const listed = referencesIn(units);
   const usable = units.filter((u) => !u.formula && !listed.has(u));

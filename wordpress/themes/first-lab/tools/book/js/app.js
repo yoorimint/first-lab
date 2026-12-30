@@ -5,8 +5,8 @@ import { safeName } from '../../pdf/js/output.js';
 import { askOptions, askPassword, busy, progress, reason, setupUi, showResult, toast } from '../../pdf/js/ui.js';
 import { drawCover, LOOKS } from './cover.js';
 import { bookFiles, cssOf, LOOK } from './epub.js';
-import { authorIn, chaptersOf, cutsOf, dropChapter, dropTitle, toText } from './plan.js';
-import { ACCEPT, fromText, lighten, readBook } from './read.js';
+import { authorIn, chaptersOf, cutsOf, dropChapter, dropTitle, isVerse, toText, withVolumes } from './plan.js';
+import { ACCEPT, extOf, fromText, lighten, readBook } from './read.js';
 import { SAMPLE } from './sample.js';
 import { WAYS } from './text.js';
 
@@ -15,8 +15,9 @@ const root = document.querySelector('.pt');
 const make = (tag, props = {}, ...kids) => { const el = Object.assign(document.createElement(tag), props); el.append(...kids); return el; };
 const canvasOf = (width, height) => Object.assign(document.createElement('canvas'), { width, height });
 const NO_COVER = -1;
-const PHOTO = -2;
-const AT_ONCE = 400; // 미리보기에 한 번에 그리는 문단 수
+const PHOTO = -2; // 사진만
+const PHOTO_TITLE = -3; // 사진 아래에 제목·이름
+const AT_ONCE = 24000; // 미리보기에 한 번에 그리는 글자 수
 
 let book = null; // { blocks, cuts, images, look: 표지 모양, photo: 표지 사진, shape, info }
 let chapters = [];
@@ -56,23 +57,22 @@ async function open(list, more) {
 /** 여러 파일: 파일마다 장이 하나도 없으면 파일 이름을 장 제목으로 */
 function joined(parts, alone) {
   const blocks = [];
-  const cuts = [];
+  const each = [];
   for (const part of parts) {
     part.author ||= authorIn(part.blocks);
     dropTitle(part.blocks, part);
     const own = cutsOf(part.blocks.map((block) => (block.off ? { ...block, text: '', level: 0, big: 0 } : block)), { way: 'auto' });
     const from = blocks.length;
-    if (!alone && !own.length) cuts.push({ at: from, title: part.title, level: 1, own: false });
-    cuts.push(...own.map((cut) => ({ ...cut, at: cut.at + from })));
+    each.push({ from, title: part.title, cuts: !alone && !own.length ? [{ at: from, title: part.title, level: 1, own: false }] : own.map((cut) => ({ ...cut, at: cut.at + from })) });
     for (const block of part.blocks) blocks.push(block);
   }
-  return { blocks, cuts };
+  return { blocks, cuts: withVolumes(each, sharedName(parts.map(({ title }) => title))) };
 }
 function begun(parts) {
   const [first] = parts;
   const images = new Map(parts.flatMap((part) => [...part.images]));
   const body = joined(parts, parts.length === 1); // 지은이를 여기서 찾아 채움
-  return { ...body, images, title: parts.length > 1 ? sharedName(parts.map(({ title }) => title)) : first.title, author: first.author, look: first.cover ? PHOTO : 0, photo: null, photoBytes: first.cover, shape: { ...LOOK }, info: { colophon: false, publisher: '', price: '', day: today(), isbn: '' }, id: crypto.randomUUID(), raw: parts.length === 1 ? first.raw : undefined };
+  return { ...body, images, title: parts.length > 1 ? sharedName(parts.map(({ title }) => title)) : first.title, author: first.author, look: first.cover ? PHOTO : 0, photo: null, photoBytes: first.cover, shape: isVerse(body.blocks) ? { ...LOOK, indent: false, both: false } : { ...LOOK }, info: { colophon: false, publisher: '', price: '', day: today(), isbn: '', ...(parts.length === 1 ? first.info : {}) }, id: crypto.randomUUID(), raw: parts.length === 1 ? first.raw : undefined };
 }
 const sharedName = (names) => { let n = 0; while (names.every((name) => name[n] && name[n] === names[0][n])) n += 1; const text = names[0].slice(0, n).replace(/[\s\-_(\[제]+$/, '').trim(); return text.length > 1 ? text : names[0]; };
 async function begin(parts) {
@@ -80,7 +80,7 @@ async function begin(parts) {
   if (book.photoBytes) try { book.photo = await createImageBitmap(new Blob([book.photoBytes])); } catch { book.look = 0; }
   $('title').value = book.title;
   $('author').value = book.author;
-  $('way').value = 'auto';
+  $('way').value = book.way = 'auto';
   $('word').value = '';
   $('wordBox').hidden = $('covers').hidden = true;
   $('cover').setAttribute('aria-expanded', 'false');
@@ -113,7 +113,7 @@ function refresh() {
   here = Math.max(0, Math.min(here, chapters.length - 1));
   const named = chapters.filter(({ title }) => title).length;
   $('count').textContent = named ? `목차 ${named}개` : '나누지 않은 한 편';
-  $('toc').replaceChildren(...chapters.map((chapter, i) => make('li', { className: ['is-top', 'is-top', 'is-deep', 'is-deeper'][deepest() > 1 ? chapter.level : 0] ?? '' }, make('button', { type: 'button', onclick: () => go(i) }, chapter.title || (chapters.length > 1 ? '(첫 제목 앞의 글)' : '(책 전체)'), ' ', make('small', { textContent: sizeOf(chapter) })))));
+  $('toc').replaceChildren(...chapters.map((chapter, i) => make('li', { className: ['is-top', 'is-top', 'is-deep', 'is-deeper'][deepest() > 1 ? chapter.level : 0] ?? '' }, make('button', { type: 'button', onclick: () => go(i) }, chapter.title || (chapters.length > 1 ? '(맨 앞 글)' : '(책 전체)'), ' ', make('small', { textContent: sizeOf(chapter) })))));
   showPage();
 }
 const deepest = () => Math.max(1, ...chapters.map(({ level }) => level));
@@ -137,15 +137,27 @@ function showPage(limit = AT_ONCE) {
   $('rename').textContent = chapter?.title ? '제목 고치기' : '제목 붙이기';
   shadow ??= $('page').attachShadow({ mode: 'open' }); // 사이트의 글 모양이 섞이지 않게
   const css = cssOf(book.shape).replace(/^body\{/, '.book{');
-  const shown = chapter ? chapter.blocks.slice(0, limit) : [];
-  const html = shown.map((i) => `<div data-i="${i}">${book.blocks[i].html}</div>`).join('');
-  shadow.innerHTML = `<style>${css}.book{padding:22px 0 170px;font:17px/1.75 "Nanum Myeongjo",Batang,serif;color:#222;max-width:36em;margin:0 auto;width:88%}[data-i]{cursor:pointer}[data-i]:hover{background:#fff3b0}[data-i].is-on{background:#ffe14d}h1,h2,h3{margin-top:.6em!important}button{font:600 16px sans-serif;padding:12px 18px;margin:20px 0;border:1px solid #999;background:#fff;border-radius:4px}</style><div class="book"></div>`;
+  const count = shownIn(chapter, limit);
+  const html = (chapter?.blocks.slice(0, count) ?? []).map((i) => `<div data-i="${i}">${previewOf(book.blocks[i])}</div>`).join('');
+  shadow.innerHTML = `<style>${css}.book{padding:22px 0 170px;font:17px/1.75 "Nanum Myeongjo",Batang,serif;color:#222;max-width:36em;margin:0 auto;width:88%}[data-i]{cursor:pointer}@media(hover:hover){[data-i]:hover{background:#f3efe0}}[data-i].is-on{background:#ffe14d}h1,h2,h3{margin-top:.6em!important}button{font:600 16px sans-serif;padding:12px 18px;margin:20px 0;border:1px solid #999;background:#fff;border-radius:4px}</style><div class="book"></div>`;
   const page = shadow.querySelector('.book');
   if (chapter?.title) page.append(make(`h${Math.min(3, chapter.level)}`, { textContent: chapter.title }));
   page.insertAdjacentHTML('beforeend', html);
   for (const img of page.querySelectorAll('img')) { const name = img.getAttribute('src').replace('images/', ''); if (!urls.has(name) && book.images.has(name)) urls.set(name, URL.createObjectURL(new Blob([book.images.get(name)]))); img.src = urls.get(name) ?? ''; }
-  if (chapter && chapter.blocks.length > limit) page.append(make('button', { type: 'button', textContent: '이어서 보기', onclick: () => { const top = $('page').scrollTop; showPage(limit + AT_ONCE * 3); $('page').scrollTop = top; } }));
+  if (chapter && chapter.blocks.length > count) page.append(make('button', { type: 'button', textContent: '이어서 보기', onclick: () => { const top = $('page').scrollTop; showPage(limit + AT_ONCE * 3); $('page').scrollTop = top; } }));
   $('page').scrollTop = 0;
+}
+/** 미리보기에 그릴 토막 수. 그림·빈 줄도 조금씩은 셈 */
+function shownIn(chapter, limit) {
+  let left = limit;
+  let count = 0;
+  for (const i of chapter?.blocks ?? []) { if (left <= 0) break; left -= 40 + book.blocks[i].text.length; count += 1; }
+  return count;
+}
+/** 한 문단이 책 한 권만큼 길면 앞부분만 (저장은 다 됨) */
+function previewOf({ html, text }) {
+  if (text.length <= AT_ONCE) return html;
+  return make('p', { textContent: `${text.slice(0, AT_ONCE)}… (문단이 길어서 여기까지만 보여요. 저장은 다 돼요)` }).outerHTML;
 }
 function pick(e) {
   if (e.composedPath().some((x) => /^H[1-3]$/.test(x.tagName) && !x.closest('[data-i]'))) { rename(); return; } // 장 제목을 누르면 바로 고치기
@@ -161,13 +173,13 @@ function pick(e) {
 
 /** 고치고, 되돌릴 수 있게 알림 */
 function change(message, act) {
-  const before = { cuts: book.cuts.map((cut) => ({ ...cut })), off: book.blocks.map(({ off }) => off), here };
+  const before = { way: book.way, cuts: book.cuts.map((cut) => ({ ...cut })), off: book.blocks.map(({ off }) => off), here };
   act();
   refresh();
-  undo = () => { book.cuts = before.cuts; before.off.forEach((off, i) => { if (book.blocks[i]) book.blocks[i].off = off; }); here = before.here; refresh(); };
+  undo = () => { book.cuts = before.cuts; $('way').value = book.way = before.way; $('wordBox').hidden = book.way !== 'word'; before.off.forEach((off, i) => { if (book.blocks[i]) book.blocks[i].off = off; }); here = before.here; refresh(); };
   toast(message, true);
 }
-const cutAt = (chapter) => book.cuts.findIndex(({ at }) => at === chapter.at);
+const cutAt = (chapter) => book.cuts.indexOf(chapter.cut);
 function cutHere() {
   const at = spot;
   const { text } = book.blocks[at];
@@ -185,7 +197,7 @@ function rename() {
   if (!chapter) return;
   askOptions({ name: chapter.title ? '장 제목 고치기' : '제목 붙이기', button: '바꾸기', fields: [
     { name: 'title', type: 'text', label: '장 제목', start: chapter.title, need: '장 제목을 적어 주세요' },
-    { name: 'level', type: 'select', label: '목차에서 어디에 둘까요?', start: String(chapter.level), options: [['1', '맨 앞에 맞춰서'], ['2', '한 칸 안쪽 (앞 제목에 딸린 장)'], ['3', '두 칸 안쪽']] },
+    { name: 'level', type: 'select', label: '목차에서 어디에 둘까요?', start: String(chapter.level), options: [['1', '큰 제목으로'], ['2', '한 칸 안쪽 (앞 제목에 딸린 장)'], ['3', '두 칸 안쪽']] },
   ] }, ({ title, level }) => change('바꿨어요', () => {
     if (chapter.title) Object.assign(book.cuts[cutAt(chapter)], { title: title.trim(), level: Number(level) });
     else book.cuts.unshift({ at: chapter.from, title: title.trim(), level: Number(level), own: false });
@@ -205,13 +217,18 @@ function redo() {
   if (how.way === 'word' && !how.word.trim()) { $('word').focus(); return; }
   const cuts = cutsOf(book.blocks.map((block) => (block.off ? { ...block, text: '', level: 0, big: 0 } : block)), how);
   cuts.forEach((cut, i) => { if (!cut.title) cut.title = `${i + 1}장`; });
-  if (!cuts.length && how.way !== 'none') { toast(ACTS[how.way]); return; }
+  if (!cuts.length && how.way !== 'none') {
+    toast(`${ACTS[how.way]}. 목차는 그대로 뒀어요`);
+    if (how.way !== 'word') $('way').value = book.way; // 고른 방법과 목차가 어긋나지 않게
+    return;
+  }
   here = 0;
-  change(cuts.length ? `${cuts.length}개로 나눴어요` : '한 덩어리로 이었어요', () => { book.cuts = cuts; });
+  change(cuts.length ? `${cuts.length}개로 나눴어요` : '한 덩어리로 이었어요', () => { book.cuts = cuts; book.way = how.way; });
 }
 
 /* ---------- 표지 ---------- */
-const coverOf = (look, width) => drawCover({ title: $('title').value.trim(), author: $('author').value.trim(), publisher: book.info.colophon ? book.info.publisher : '', look: Math.max(0, look), photo: look === PHOTO ? book.photo : null }, width);
+const photoOf = ({ photo }, look) => ({ photo: look <= PHOTO ? photo : null, words: look === PHOTO_TITLE });
+const coverOf = (look, width) => drawCover({ title: $('title').value.trim(), author: $('author').value.trim(), publisher: book.info.colophon ? book.info.publisher : '', look: Math.max(0, look), ...photoOf(book, look) }, width);
 let drawing = 0;
 async function showCover() {
   drawing += 1;
@@ -224,7 +241,7 @@ async function showCover() {
   if (!$('covers').hidden) await showLooks(mine);
 }
 async function showLooks(mine) {
-  const kinds = [...LOOKS.map(({ name }, i) => [i, name]), ...(book.photo ? [[PHOTO, '내 사진']] : [])];
+  const kinds = [...LOOKS.map(({ name }, i) => [i, name]), ...(book.photo ? [[PHOTO_TITLE, '내 사진 + 제목'], [PHOTO, '내 사진만']] : [])];
   const buttons = [];
   for (const [look, name] of kinds) buttons.push(make('button', { type: 'button', onclick: () => { book.look = look; closeCovers(); } }, await coverOf(look, 160), name));
   if (mine !== drawing) return;
@@ -239,8 +256,9 @@ async function takeCover(file) {
   if (!file) return;
   try {
     const bytes = new Uint8Array(await file.arrayBuffer());
+    book.photoBytes = null; // 받은 표지 대신
     book.photo = await createImageBitmap(new Blob([bytes]));
-    book.look = PHOTO;
+    book.look = book.photo.width / book.photo.height < 0.7 ? PHOTO : PHOTO_TITLE; // 표지처럼 길쭉하면 이미 다 만든 표지로 봄
     closeCovers();
   } catch { toast('사진을 열지 못했어요. JPG나 PNG 사진을 골라 주세요'); }
 }
@@ -256,10 +274,9 @@ function shape() {
     { name: 'publisher', type: 'text', label: '펴낸곳', start: info.publisher, when: (v) => v.colophon },
     { name: 'day', type: 'text', label: '펴낸날', start: info.day, when: (v) => v.colophon },
     { name: 'price', type: 'text', label: '정가', start: info.price, placeholder: '9,000원', when: (v) => v.colophon },
-    { name: 'isbn', type: 'text', label: 'ISBN (있으면)', start: info.isbn, placeholder: '979-11-', when: (v) => v.colophon },
+    { name: 'isbn', type: 'text', label: 'ISBN (있으면)', start: info.isbn, placeholder: '979-11-', check: (text) => (text.trim() && !goodIsbn(text) ? 'ISBN 숫자가 맞지 않아요. 13자리를 다시 확인하거나 비워 주세요' : ''), when: (v) => v.colophon },
   ] }, ({ indent, gap, both, colophon, publisher, day, price, isbn }) => {
-    if (colophon && isbn.trim() && !goodIsbn(isbn)) { toast('ISBN 숫자가 맞지 않아요. 13자리를 다시 확인하세요'); }
-    Object.assign(book, { shape: { indent, gap, both }, info: { colophon, publisher: publisher.trim(), day: day.trim(), price: price.trim().replace(/^[\d,]+$/, '$&원'), isbn: goodIsbn(isbn) ? isbn.trim() : '' } });
+    Object.assign(book, { shape: { indent, gap, both }, info: { colophon, publisher: publisher.trim(), day: day.trim(), price: price.trim().replace(/^[\d,]+$/, '$&원'), isbn: isbn.trim() } });
     showPage();
     showCover();
   });
@@ -270,12 +287,14 @@ function goodIsbn(text) {
   return /^97[89]\d{10}$/.test(n) && [...n].reduce((sum, d, i) => sum + d * (i % 2 ? 3 : 1), 0) % 10 === 0;
 }
 const EPUB = 'application/epub+zip';
+const COVERS = { jpg: 'jpg', png: 'png' };
 async function epubOf(one, { title, author }) {
   const { zipSync, strToU8 } = await zipLib();
   const list = chaptersOf(one.blocks, one.cuts);
-  const info = one.info.colophon ? one.info : { colophon: false, publisher: '', price: '', isbn: '' };
+  const { info } = one;
   const used = new Set(list.flatMap(({ blocks }) => blocks.flatMap((i) => [...one.blocks[i].html.matchAll(/src="images\/([^"]+)"/g)].map((m) => m[1]))));
-  const cover = one.look === NO_COVER ? null : { ext: 'jpg', bytes: new Uint8Array(await (await canvasBlob(await drawCover({ title, author, publisher: info.publisher, look: Math.max(0, one.look), photo: one.look === PHOTO ? one.photo : null }), 'image/jpeg', 0.9)).arrayBuffer()) };
+  const kept = one.look === PHOTO && one.photoBytes && COVERS[extOf(one.photoBytes)]; // 받은 표지를 그대로 쓰면 다시 줄이지 않음
+  const cover = one.look === NO_COVER ? null : kept ? { ext: kept, bytes: one.photoBytes } : { ext: 'jpg', bytes: new Uint8Array(await (await canvasBlob(await drawCover({ title, author, publisher: info.colophon ? info.publisher : '', look: Math.max(0, one.look), ...photoOf(one, one.look) }), 'image/jpeg', 0.9)).arrayBuffer()) };
   const files = bookFiles({ title, author, ...info, id: one.id, date: new Date(), look: one.shape, cover, chapters: list.map((chapter) => ({ ...chapter, html: chapter.blocks.map((i) => one.blocks[i].html).filter(Boolean) })), images: new Map([...one.images].filter(([name]) => used.has(name))) });
   await tick();
   const bytes = zipSync(Object.fromEntries(files.map(([path, body], i) => [path, [typeof body === 'string' ? strToU8(body) : body, { level: i && !/\.(jpg|png|gif)$/.test(path) ? 6 : 0 }]])));
@@ -300,7 +319,7 @@ function save() {
 function whereToRead() {
   if (/iPhone|iPad/.test(navigator.userAgent) || (/Mac/.test(navigator.userAgent) && navigator.maxTouchPoints > 1)) return "'파일' 앱에서 이 책을 누르면 '도서' 앱으로 열려요";
   if (/Android/.test(navigator.userAgent)) return "'Google Play 북' 앱에 올리면 읽을 수 있어요";
-  return "휴대폰으로 보내서 아이폰은 '도서', 안드로이드는 'Google Play 북' 앱으로 읽어요";
+  return "휴대폰으로 보내서 아이폰은 '도서', 안드로이드는 'Google Play 북' 앱으로 읽어요. 전자책 단말기는 컴퓨터에 선으로 이어 책 폴더에 넣어요";
 }
 const sizeText = (n) => (n < 1e6 ? `${Math.max(1, Math.round(n / 1000))}KB` : `${(n / 1e6).toFixed(1)}MB`);
 /** 파일마다 한 권씩 */
@@ -347,8 +366,8 @@ $('more').addEventListener('click', () => choose(true));
 $('file').addEventListener('change', () => { const files = [...$('file').files]; $('file').value = ''; take(files); }); // 같은 파일을 또 고를 수 있게 비움
 $('sample').addEventListener('click', async () => { await pasted(SAMPLE.text, SAMPLE.name.replace(/\.txt$/, '')); book.sample = true; });
 $('paste').addEventListener('click', () => askOptions({ name: '글 붙여 넣기', button: '책으로 만들기', fields: [{ name: 'title', type: 'text', label: '책 제목', start: '', need: '책 제목을 적어 주세요' }, { name: 'text', type: 'area', label: '글', start: '', need: '글을 붙여 넣어 주세요' }] }, ({ title, text }) => pasted(text, title.trim())));
-$('other').addEventListener('click', () => (book.sample ? leave() : askOptions({ name: '처음으로 돌아갈까요?', hint: '지금 고치던 책은 없어져요.', button: '처음으로' }, leave)));
-$('cover').addEventListener('click', () => { $('covers').hidden = !$('covers').hidden; $('cover').setAttribute('aria-expanded', String(!$('covers').hidden)); showCover(); });
+$('other').addEventListener('click', () => (book.sample ? leave() : askOptions({ name: '처음으로 돌아갈까요?', hint: '저장한 파일은 그대로 있고, 저장하지 않은 것만 사라져요.', button: '처음으로' }, leave)));
+$('cover').addEventListener('click', async () => { $('covers').hidden = !$('covers').hidden; $('cover').setAttribute('aria-expanded', String(!$('covers').hidden)); await showCover(); if (!$('covers').hidden) $('covers').scrollIntoView({ block: 'nearest' }); });
 $('coverFile').addEventListener('change', () => { takeCover($('coverFile').files[0]); $('coverFile').value = ''; });
 let typing;
 for (const id of ['title', 'author']) $(id).addEventListener('input', () => { clearTimeout(typing); typing = setTimeout(showCover, 250); });

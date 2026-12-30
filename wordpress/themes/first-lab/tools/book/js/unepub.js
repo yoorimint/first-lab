@@ -39,6 +39,9 @@ export async function fromEpub(bytes, shelf, mark) {
   const coverItem = [...items.values()].find(({ props }) => /cover-image/.test(props)) ?? items.get(coverId);
   const cover = coverItem && /^image\/(jpeg|png|gif|webp)/.test(coverItem.type) ? files[coverItem.path] ?? null : null;
 
+  const isbn = all(opf, 'identifier').map((one) => one.textContent.replace(/[^\d]/g, '')).find((n) => /^97[89]\d{10}$/.test(n)) ?? '';
+  const info = { publisher: meta('publisher'), isbn };
+  let colophon = false;
   const names = new Map(); // 그림 자리 → 이름
   const blocks = [];
   for (const { path, props } of spine) {
@@ -47,6 +50,8 @@ export async function fromEpub(bytes, shelf, mark) {
     if (page.querySelector('parsererror')) page = parse(text(path), 'text/html');
     const body = page.body ?? page.querySelector('body');
     if (!body) continue;
+    const own = body.querySelector('section.colophon'); // 여기서 만든 판권 쪽: 칸으로 되돌려, 제목을 바꾸면 판권도 바뀌게
+    if (own) { colophon = true; for (const [key, start] of [['publisher', '펴낸곳 '], ['day', '펴낸날 '], ['price', '정가 '], ['isbn', 'ISBN ']]) { const row = [...own.querySelectorAll('p')].find((p) => p.textContent.startsWith(start)); if (row) info[key] = row.textContent.slice(start.length).trim(); } continue; }
     const from = path.split('/').slice(0, -1).join('/');
     const imageAt = (src) => find(joinPath(from, src.split(/[?#]/)[0]));
     const pics = [...body.querySelectorAll('img,image')];
@@ -63,5 +68,5 @@ export async function fromEpub(bytes, shelf, mark) {
     blocks.push(...part);
   }
   if (toc.size) for (const block of blocks) { if (!block.head) { if (block.level) block.html = `<h4>${block.html.replace(/^<p[^>]*>|<\/p>$/g, '')}</h4>`; delete block.level; } } // 차례에 없는 작은 제목은 본문의 소제목으로
-  return { blocks, cover, ...(meta('title') ? { title: meta('title') } : {}), ...(meta('creator') ? { author: meta('creator') } : {}) };
+  return { blocks, cover, info: { ...info, colophon }, ...(meta('title') ? { title: meta('title') } : {}), ...(meta('creator') ? { author: meta('creator') } : {}) };
 }

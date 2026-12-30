@@ -28,7 +28,7 @@
 .bk-turn #next{margin-left:auto}
 .pt .bk-tap{margin:0;padding:0 14px 10px;font-size:15px;color:#fff}
 .bk-page{height:62vh;margin:0 14px 14px;overflow:auto;background:#fffdf7;border-radius:3px;box-shadow:4px 5px 0 rgb(0 0 0/.22);overscroll-behavior:contain}
-.bk-spot{position:absolute;left:14px;right:14px;bottom:14px;display:flex;flex-wrap:wrap;gap:6px;padding:12px;background:#ffe14d;border-radius:0 0 3px 3px}
+.bk-spot{position:sticky;bottom:74px;margin:-14px 14px 14px;display:flex;flex-wrap:wrap;gap:6px;padding:12px;background:#ffe14d;border-radius:0 0 3px 3px}
 .bk #doneInfo{white-space:pre-line}
 @media(max-width:820px){
   .bk-desk{grid-template-columns:1fr}
@@ -44,7 +44,7 @@
   .pt .bk-turn button{grid-column:span 2;padding:6px 4px}
   .pt .bk-turn #prev,.pt .bk-turn #next{grid-column:span 3;order:-1;margin:0}
   .bk-page{height:46vh;margin:0 10px 10px}
-  .bk-spot{position:sticky;left:auto;right:auto;bottom:126px;margin:-6px 10px 10px;padding:8px}
+  .bk-spot{bottom:126px;margin:-6px 10px 10px;padding:8px}
   .pt .bk-spot button{flex:1 1 40%;padding:6px 4px}
   .pt .bk-spot #cutHere{flex-basis:100%}
   .bk .pt-bar div{display:grid;grid-template-columns:repeat(3,1fr);width:100%}

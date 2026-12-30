@@ -112,3 +112,43 @@ test('책 머리의 제목·지은이 줄만 뺌', () => {
   assert.deepEqual(blocks.map(({ off = false }) => off), [true, true, false, false]);
 });
 test('부품의 저작권 글이 함께 있음', () => assert.ok(fs.existsSync(new URL('vendor/mammoth-1.13.1/LICENSE', TOOL))));
+
+/* 방문자 시험에서 나온 것 */
+test('짧은 줄뿐인 글은 시로 봄', () => {
+  const lines = (list) => list.map((text) => ({ text }));
+  assert.equal(P.isVerse(lines(['달팽이', '비가 온 뒤', '느릿느릿 길을 가네', '', '집을 지고', '어디로 가니', '나도 따라갈까'])), true);
+  assert.equal(P.isVerse(lines(Array.from({ length: 9 }, (_, i) => `그는 ${i}번째로 창밖을 보았다. 바람이 불고 있었다.`))), false);
+  assert.equal(P.isVerse(lines(['짧은 글'])), false);
+});
+test('여러 권을 이으면 권마다 큰 제목이 생기고, 장이 없는 글이 섞이면 그대로', () => {
+  const cuts = [{ at: 0, title: '1화', level: 1 }, { at: 5, title: '2화', level: 2 }];
+  const names = (parts, shared) => P.withVolumes(parts, shared).map(({ title, level }) => `${level} ${title}`);
+  assert.deepEqual(names([{ from: 0, title: '붉은 매화 1권', cuts }, { from: 9, title: '붉은 매화 10권', cuts }], '붉은 매화'), ['1 1권', '2 1화', '3 2화', '1 10권', '2 1화', '3 2화']);
+  assert.deepEqual(names([{ from: 0, title: '가', cuts }, { from: 9, title: '나', cuts: cuts.slice(1) }], '가'), ['1 1화', '2 2화', '2 2화']);
+});
+
+const F = await import(new URL('js/paper.js', TOOL));
+const box = (text, y, { x = 70, w = 400, size = 10, lines = 1, beside = 1, bold = false } = {}) => ({ text, x, y, w, h: lines * 12, size, bold, tokens: [], lines: Array.from({ length: lines }, () => ({ beside })) });
+const prose = (y, more) => box('We found that small errors in the first step grow quickly when the sample is large. '.repeat(4), y, { lines: 4, ...more });
+const sheet = (blocks) => ({ width: 612, height: 792, blocks });
+test('외국어 논문: 본문·각주·쪽 번호를 가르고 표는 그림 자리로', () => {
+  const cells = ['Group', 'Mean', 'SD'].map((t, i) => box(t, 300, { x: 80 + i * 90, w: 30, beside: 3 }));
+  const page = sheet([box('1 Introduction', 100, { bold: true, size: 12, w: 90 }), prose(120), prose(200), box('Table 1: Mean response by group.', 270), ...cells, prose(400), box('4To illustrate why the dot products get large, assume that', 700, { size: 8 }), box('4', 760, { w: 5 })]);
+  const { usual, pages: [got] } = F.sortOut([page]);
+  assert.equal(usual, 10);
+  assert.equal(got.body.length, 5);
+  assert.equal(F.headOf(got.body[0], usual), 1);
+  assert.deepEqual([got.notes.length, got.running.length], [1, 1]);
+  const hole = F.holesIn(got).find(({ y, h }) => y < 300 && y + h > 312);
+  assert.ok(hole && hole.x <= 80 && hole.x + hole.w >= 290 && hole.before === got.body[4]);
+});
+test('각주 번호는 제목이 아니고, 참고 문헌은 나뉘지 않음', () => {
+  assert.equal(F.headOf(box('4', 600, { w: 5, bold: true }), 10), 0);
+  assert.equal(F.headOf(box('3.2.1 Scaled Dot-Product Attention', 100, { bold: true }), 10), 3);
+  const { pages: [got] } = F.sortOut([sheet([prose(80), box('[10] Alex Graves.', 300), box('arXiv:1308.0850, 2013.', 313, { x: 90 }), box('[11] Kaiming He. Deep residual learning.', 330)])]);
+  assert.deepEqual(got.body.slice(1).map(({ text }) => text), ['[10] Alex Graves. arXiv:1308.0850, 2013.', '[11] Kaiming He. Deep residual learning.']);
+});
+test('한글 글은 논문 읽기로 보내지 않음', () => {
+  assert.equal(F.isForeign(['We found that small errors grow. '.repeat(30)]), true);
+  assert.equal(F.isForeign(['우리는 작은 차이가 커지는 것을 보았다. '.repeat(30), 'abstract '.repeat(20)]), false);
+});

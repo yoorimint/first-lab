@@ -8,6 +8,7 @@ import { para, toBlocks } from './blocks.js';
 import { fromEpub } from './unepub.js';
 import { fromHwpx } from './hwpx.js';
 import { mammoth } from './libs.js';
+import { fromPaper, isForeign } from './paper.js';
 import { nameToBook, toParas } from './text.js';
 
 export const ACCEPT = '.txt,.md,.epub,.hwp,.hwpx,.docx,.docm,.pdf,text/plain,application/epub+zip,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document';
@@ -37,7 +38,7 @@ export function pictures() {
     async settle() { await Promise.all(jobs); },
   };
 }
-function extOf(b) {
+export function extOf(b) {
   const head = String.fromCharCode(...b.subarray(0, 12));
   if (b[0] === 0xff && b[1] === 0xd8) return 'jpg';
   if (head.startsWith('\x89PNG')) return 'png';
@@ -108,7 +109,8 @@ export async function readBook(file, more) {
   const mark = `f${made}-`; // 파일마다 다른 자리 이름
   await tick();
   const type = /^(image|audio|video)\//.test(file.type) ? 'media' : typeOf(bytes);
-  if (type === 'media') throw new Error('글이 든 파일이 아니에요. 글, 한글, 워드, EPUB 파일을 골라 주세요');
+  if (type === 'media') throw new Error('글이 든 파일이 아니에요. TXT, 한글, 워드, PDF, EPUB 파일을 골라 주세요');
+  if (type === 'zip' && /\.(epub|docx|hwpx)$/i.test(file.name)) throw new Error('파일이 깨졌어요. 다시 받아서 넣어 주세요');
   if (type === 'zip') throw new Error('압축 파일이에요. 풀어서 글 파일만 넣어 주세요');
   let got;
   if (type === 'epub') got = await fromEpub(bytes, shelf, mark);
@@ -116,12 +118,21 @@ export async function readBook(file, more) {
   else if (type === 'hwp') { const { unzipSync } = await zipLib(); got = fromHwpx(unzipSync((await readHwp(bytes, more.progress)).hwpx()), shelf); }
   else if (type === 'txt') {
     const text = decode(bytes);
-    if (text === null) throw new Error('글이 든 파일이 아니에요. 글, 한글, 워드, EPUB 파일을 골라 주세요');
+    if (text === null) throw new Error('글이 든 파일이 아니에요. TXT, 한글, 워드, PDF, EPUB 파일을 골라 주세요');
     got = { raw: text, blocks: fromText(text) };
-  } else { const { paras } = await readDoc(file, more); got = { blocks: paras.map((text) => para(text.replace(/[\n\u0001-\u001f]/g, ' '))) }; }
+  } else {
+    let word; // 두 번 열어도 암호는 한 번만 묻게
+    const { paras } = await readDoc(file, { ...more, askPassword: async (...asked) => { word = await more.askPassword(...asked); return word; } });
+    if (type === 'pdf' && isForeign(paras)) {
+      const askPassword = async (...asked) => { const said = word ?? await more.askPassword(...asked); word = undefined; return said; };
+      try { got = await fromPaper(bytes, shelf, { ...more, name: file.name, askPassword }); } catch (e) { console.warn(e); }
+    }
+    got ??= { blocks: paras.map((text) => para(text.replace(/[\n\u0001-\u001f]/g, ' '))) };
+    if (type === 'pdf') got.note ??= 'PDF 에서는 글만 가져왔어요. 그림과 표가 있던 자리는 미리보기에서 확인해 주세요.';
+  }
   if (!got.blocks.some(({ text, pic }) => text || pic)) throw new Error('글을 찾지 못했어요. 사진으로만 된 파일일 수 있어요');
   await shelf.settle();
-  return { title: named.title, author: named.author, cover: null, ...got, type, images: shelf.images, note: shelf.lost ? `옮길 수 없는 그림 ${shelf.lost}개는 뺐어요.` : '' };
+  return { title: named.title, author: named.author, cover: null, ...got, type, images: shelf.images, note: [got.note, shelf.lost && `옮길 수 없는 그림 ${shelf.lost}개는 뺐어요.`].filter(Boolean).join(' ') };
 }
 
 const STAR = /^(?:[*＊·・•◆◇■□★☆○●※~\-–—=_#+]\s*){1,30}$/; // 장면이 바뀌는 표시

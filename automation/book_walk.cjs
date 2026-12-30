@@ -95,6 +95,22 @@ const squash = (text) => text.replace(/\s/g, '');
     queue.push([`나누기 ${way}`, await save()]);
   }
 
+  await load(put('빈줄없음.txt', story((n) => `${n}. 바다`).replace(/\n{2,}/g, '\n')));
+  await page.selectOption('#way', 'gap');
+  check('못 나누면 고른 방법도 되돌아감', (await page.inputValue('#way')) === 'auto' && (await toc()).length === 4, await page.inputValue('#way'));
+
+  /* ---------- 누른 줄의 단추가 아래 띠에 안 가림 (화면 높이마다) ---------- */
+  for (const [width, height] of [[1280, 640], [1280, 720], [1280, 800], [1920, 1080], [820, 1100], [768, 900]]) {
+    await page.setViewportSize({ width, height });
+    for (const n of [0, 3]) {
+      await page.locator('#page [data-i]').nth(n).click();
+      const seen = await page.evaluate(() => ['cutHere', 'dropHere', 'spotClose'].every((id) => { const r = document.getElementById(id).getBoundingClientRect(); return [r.top + 3, r.bottom - 3].every((y) => document.getElementById(id).contains(document.elementFromPoint(r.x + r.width / 2, y))); }));
+      check(`${width}×${height} ${n}번째 줄: 단추가 다 보임`, seen);
+      await page.click('#spotClose');
+    }
+  }
+  await page.setViewportSize({ width: 1280, height: 860 });
+
   /* ---------- 책 모양 × 표지 ---------- */
   await page.click('#cover');
   const looks = await page.locator('#covers button').count();
@@ -110,13 +126,19 @@ const squash = (text) => text.replace(/\s/g, '');
     const bytes = Buffer.from(await page.evaluate((t) => new Promise((ok) => { const c = document.createElement('canvas'); c.width = 900; c.height = 700; const x = c.getContext('2d'); x.fillStyle = '#357'; x.fillRect(0, 0, 900, 700); c.toBlob((b) => { const r = new FileReader(); r.onload = () => ok(r.result.split(',')[1]); r.readAsDataURL(b); }, t); }), type), 'base64');
     await page.setInputFiles('#coverFile', put(`표지.${end}`, bytes));
     await page.waitForTimeout(500);
-    queue.push([`표지 사진 ${end}`, await save()]);
+    for (const [i, kind] of [[0, '제목과'], [1, '사진만']]) {
+      if (!(await page.isVisible('#covers'))) { await page.click('#cover'); await page.waitForTimeout(250); }
+      await page.locator('#covers button', { hasText: /내 사진/ }).nth(i).click();
+      await page.waitForTimeout(250);
+      queue.push([`표지 사진 ${end} ${kind}`, await save()]);
+    }
   }
   for (const [name, keys, extra] of [['모두 켬', ['indent', 'gap', 'both', 'colophon'], { publisher: '봄 & 여름', isbn: '9791100000007' }], ['모두 끔', [], {}], ['판권만', ['colophon'], {}], ['틀린 ISBN', ['colophon'], { isbn: '12345' }]]) {
     await page.click('#shape');
     for (const key of ['indent', 'gap', 'both', 'colophon']) await page.setChecked(`#ask input[name="${key}"]`, keys.includes(key));
     for (const [key, value] of Object.entries({ publisher: '', isbn: '', ...extra })) if (keys.includes('colophon')) await page.fill(`#ask input[name="${key}"]`, value);
     await page.click('#askGo');
+    if (extra.isbn && extra.isbn.length !== 13) { check('틀린 ISBN: 창에 남아 고칠 수 있음', await page.isVisible('#ask input[name="isbn"]')); await page.fill('#ask input[name="isbn"]', ''); await page.click('#askGo'); }
     const file = await save();
     queue.push([`모양 ${name}`, file]);
     check(`모양 ${name}: 판권`, execFileSync('unzip', ['-l', file]).toString().includes('colophon') === keys.includes('colophon'));
