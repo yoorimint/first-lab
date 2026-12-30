@@ -10,7 +10,7 @@ export const NEW_FILM = { shape: 'first', fill: 'blur', join: 'cut', motion: tru
 const NO_WORDS = { text: '', place: 'low', look: 'edge', size: 1 };
 let count = 0;
 const newId = () => `${Date.now().toString(36)}-${(count += 1)}`;
-export const newClip = (kind, key, seconds) => ({ id: newId(), key, kind, from: 0, to: seconds, speed: 1, volume: 1, turn: 0, color: '#111318', words: { ...NO_WORDS, ...(kind === 'card' && { place: 'middle', look: 'plain', size: 1.5 }) } });
+export const newClip = (kind, key, seconds) => ({ id: newId(), key, kind, from: 0, to: seconds, speed: 1, volume: 1, turn: 0, color: '#111318', words: { ...NO_WORDS, ...(kind === 'card' && { place: 'middle', look: 'plain', size: 2 }) } });
 
 export const lengthOf = ({ from, to, speed }) => (to - from) / speed;
 
@@ -43,8 +43,9 @@ export function move(film, id, step) {
   clips.splice(Math.max(0, Math.min(clips.length, at + step)), 0, one);
   return put(film, clips);
 }
-/** after 다음에 끼워 넣음 (없으면 맨 뒤) */
+/** after 다음에 끼워 넣음 (없으면 맨 뒤, 'first' 면 맨 앞) */
 export function insert(film, added, after) {
+  if (after === 'first') return put(film, [...added, ...film.clips]);
   const at = film.clips.findIndex((c) => c.id === after);
   const clips = [...film.clips];
   clips.splice(at < 0 ? clips.length : at + 1, 0, ...added);

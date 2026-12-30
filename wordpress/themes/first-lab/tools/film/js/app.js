@@ -6,7 +6,7 @@ import { askOptions, busy, progress, reason, setupUi, showResult, toast } from '
 import { readyFont } from '../../dictation/js/burn.js';
 import { long } from '../../video/js/long.js';
 import { frames } from '../../video/js/movie.js';
-import { clock, length } from '../../video/js/plan.js';
+import { clock, length, seconds as readTime } from '../../video/js/plan.js';
 import { pick, playhead, setupStrip, showStrip } from '../../video/js/strip.js';
 import { forget, keep, kept, keptFile } from './keep.js';
 import { makeFilm } from './make.js';
@@ -74,10 +74,11 @@ function showClips() {
     const own = c.kind === 'card' ? { width: 16, height: 9 } : facing(sourceOf(c.key), c.turn);
     const canvas = make('canvas', { height: 116, width: Math.round(116 * Math.min(1.8, own.width / own.height)) });
     const ctx = canvas.getContext('2d');
-    if (c.kind === 'card') { Object.assign(ctx, { fillStyle: c.color }); ctx.fillRect(0, 0, canvas.width, 116); Object.assign(ctx, { fillStyle: '#fff', font: '700 26px sans-serif', textAlign: 'center' }); ctx.fillText(c.words.text.slice(0, 7) || '글', canvas.width / 2, 68, canvas.width - 10); } else {
+    if (c.kind === 'card') { Object.assign(ctx, { fillStyle: c.color }); ctx.fillRect(0, 0, canvas.width, 116); Object.assign(ctx, { fillStyle: '#fff', font: '700 26px sans-serif', textAlign: 'center' }); ctx.fillText(c.words.text.split('\n')[0].slice(0, 14) || '글', canvas.width / 2, 68, canvas.width - 12); } else {
       thumb(c).then((small) => { if (!small) return; ctx.translate(canvas.width / 2, 58); ctx.rotate((c.turn * Math.PI) / 180); const [w, h] = c.turn % 180 ? [116, canvas.width] : [canvas.width, 116]; ctx.drawImage(small, -w / 2, -h / 2, w, h); });
     }
     const b = make('button', { type: 'button', ariaPressed: String(c.id === chosen), onclick: () => choose(c.id) }, canvas, make('span', { textContent: String(i + 1) }), make('small', { textContent: length(lengthOf(c)) }));
+    b.draggable = true;
     b.setAttribute('aria-label', `${i + 1}번째 장면, ${length(lengthOf(c))}`);
     return b;
   });
@@ -102,6 +103,7 @@ function showPanel() {
   $('clipName').textContent = `${at + 1}번째 장면: ${isVideo || c.kind === 'photo' ? sourceOf(c.key).name : nameOf[c.kind]}`;
   $('trim').hidden = !isVideo;
   $('stayBox').hidden = isVideo;
+  $('wordAll').hidden = film.clips.length < 2;
   $('stayAll').hidden = c.kind !== 'photo' || film.clips.filter((x) => x.kind === 'photo').length < 2;
   $('volumeBox').hidden = !isVideo || !sourceOf(c.key).movie.sound;
   $('speedBox').hidden = !isVideo;
@@ -116,7 +118,7 @@ function showPanel() {
   $('right').disabled = at === film.clips.length - 1;
   if (isVideo) { showCut(c); if (strip?.key !== c.key || strip.id !== c.id) drawStrip(c); else sync(c); }
 }
-const showCut = (c) => { $('trimInfo').textContent = c.to - c.from < sourceOf(c.key).seconds - 0.05 ? `${length(sourceOf(c.key).seconds)} 가운데 ${clock(c.from)}부터 ${clock(c.to)}까지` : '빨간 손잡이를 끌어 앞뒤를 잘라요.'; };
+const showCut = (c) => { for (const k of ['from', 'to']) if (document.activeElement !== $(k)) $(k).value = clock(c[k]); $('trimInfo').textContent = c.to - c.from < sourceOf(c.key).seconds - 0.05 ? `원래 ${length(sourceOf(c.key).seconds)} 가운데 ${length(c.to - c.from)}만 써요.` : '빨간 손잡이를 끌어 앞뒤를 잘라요.'; };
 const sync = (c) => { loading = true; pick({ from: c.from, to: c.to }); loading = false; };
 function drawStrip(c) {
   if (strip) strip.movie.closed = true; // 앞의 띠를 그리던 일은 그만둠
@@ -131,7 +133,10 @@ function showAll() {
   $('pickTune').textContent = film.music ? '다른 음악으로' : '배경 음악 넣기';
   if (film.music) { $('tuneVolume').value = film.music.volume; $('tuneName').textContent = `음악: ${sourceOf(film.music.key).name} (${length(sourceOf(film.music.key).seconds)})`; }
   const { total } = timeline(film);
-  $('total').textContent = `${film.clips.length}장면, ${length(total)}`;
+  $('total').replaceChildren(make('span', { className: 'fm-many', textContent: `${film.clips.length}장면, ` }), length(total));
+  const less = film.clips.reduce((n, c) => n + lengthOf(c), 0) - total;
+  $('overlap').hidden = less < 0.1;
+  $('overlap').textContent = `장면이 서서히 겹치며 넘어가서 모두 더한 것보다 ${length(less)} 짧아요.`;
   $('undo').disabled = !past.length;
 }
 function showTime(t = player.now) {
@@ -242,6 +247,21 @@ function reset() {
   player.load();
 }
 
+/** 제목·끝인사처럼 글만 나오는 화면 */
+function askCard() {
+  const hasTitle = film.clips[0].kind === 'card';
+  askOptions({ name: '글 화면 넣기', hint: '제목이나 끝인사처럼 글만 나오는 화면이에요', button: '넣기', fields: [
+    { name: 'text', type: 'text', label: '보일 글', start: '', placeholder: hasTitle ? '예: 봐 주셔서 고맙습니다' : '예: 우리 여행', need: '보일 글을 적어 주세요' },
+    { name: 'where', type: 'radio', label: '어디에', start: hasTitle ? 'last' : 'first', options: [['first', '맨 앞'], ['here', '고른 장면 바로 뒤'], ['last', '맨 끝']] },
+  ] }, ({ text, where }) => {
+    const c = newClip('card', null, CARD);
+    c.words.text = text.trim();
+    change(insert(film, [c], { first: 'first', here: chosen, last: null }[where]));
+    chosen = c.id;
+    readyFont(text).then(() => render(spanOf(c.id).start + spanOf(c.id).fade + 0.01));
+  });
+}
+
 /* ---------- 이어서 하기 ---------- */
 let later = 0;
 let told = false;
@@ -283,7 +303,7 @@ function askSave() {
   const { total } = timeline(film);
   const size = (side) => fileSize(weightOf(frameSize(film, (c) => sourceOf(c.key), side), total));
   askOptions({ name: 'MP4로 저장', hint: `${length(total)}짜리 영상이에요. 만드는 동안 이 화면을 켜 두세요`, button: '만들기', fields: [
-    { name: 'side', type: 'radio', label: '화질', start: '1080', options: [['1080', `선명하게 (1080p, 약 ${size(1080)})`], ['720', `가볍게 (720p, 약 ${size(720)})`]] },
+    { name: 'side', type: 'radio', label: '화질', start: '1080', options: [['1080', `선명하게: 텔레비전·유튜브 (1080p, 약 ${size(1080)})`], ['720', `가볍게: 카톡으로 보낼 때 (720p, 약 ${size(720)})`]] },
   ] }, save);
 }
 async function save({ side }) {
@@ -291,8 +311,9 @@ async function save({ side }) {
   const got = await long('영상을 만드는 중', (watch) => makeFilm(film, sourceOf, { side: Number(side), ...watch }));
   if (!got) return;
   saved = true;
+  const title = film.clips.find((c) => c.kind === 'card' && c.words.text.trim())?.words.text.trim().split('\n')[0].slice(0, 30); // 나중에 알아보기 쉽게
   const first = film.clips.find((c) => c.key);
-  showResult([{ name: `${safeName(first ? sourceOf(first.key).name : '내 영상')}_편집.mp4`, blob: got.blob, note: `${got.size.width}×${got.size.height}, ${length(timeline(film).total)}, ${fileSize(got.blob.size)}` }]);
+  showResult([{ name: `${safeName(title || (first ? `${sourceOf(first.key).name}_편집` : '내 영상'))}.mp4`, blob: got.blob, note: `${got.size.width}×${got.size.height}, ${length(timeline(film).total)}, ${fileSize(got.blob.size)}` }]);
 }
 
 /* ---------- 이벤트 ---------- */
@@ -312,11 +333,26 @@ setupStrip({
     showClips.later = setTimeout(showClips, 300);
   },
 });
+for (const b of root.querySelectorAll('[data-step]')) {
+  const [edge, step] = b.dataset.step.split(' ');
+  b.addEventListener('click', () => trimTo(edge, clip()[edge] + Number(step)));
+}
+/** 시간을 적거나 단추로 자름 */
+function trimTo(edge, t) { pick({ [edge]: t }, edge); const s = spanOf(chosen); jump(edge === 'from' ? s.start + s.fade + 0.01 : s.end - 0.04); }
+for (const id of ['from', 'to']) {
+  $(id).addEventListener('focus', () => $(id).select());
+  $(id).addEventListener('keydown', (e) => { if (e.key === 'Enter') $(id).blur(); });
+  $(id).addEventListener('blur', () => {
+    const t = readTime($(id).value);
+    if (t === null) toast('시간은 1:23처럼 적어 주세요'); else if (Math.abs(t - clip()[id]) >= 0.05) trimTo(id, t);
+    showCut(clip());
+  });
+}
 let adding = false;
 for (const b of root.querySelectorAll('[data-start]')) b.addEventListener('click', () => { adding = false; $('files').accept = ACCEPT[b.dataset.start]; $('files').click(); });
 $('more').addEventListener('click', () => { adding = true; $('files').accept = ACCEPT.both; $('files').click(); });
 $('files').addEventListener('change', async () => { const files = [...$('files').files]; $('files').value = ''; if (!files.length) return; if (!adding) { reset(); await forget(); } add(files); });
-$('card').addEventListener('click', () => { const c = newClip('card', null, CARD); change(insert(film, [c], chosen)); chosen = c.id; render(spanOf(c.id).start + spanOf(c.id).fade + 0.01); $('words').focus(); });
+$('card').addEventListener('click', askCard);
 $('last').addEventListener('click', openLast);
 $('forget').addEventListener('click', async () => { reset(); await forget(); showLast(); toast('지난번 것을 지웠어요'); });
 $('home').addEventListener('click', goHome);
@@ -325,12 +361,28 @@ $('play').addEventListener('click', () => { if (player.playing) { halt(); player
 $('seek').addEventListener('input', () => { halt(); const t = Number($('seek').value); const one = showing(timeline(film), t).at(-1); if (one && one.clip.id !== chosen) { chosen = one.clip.id; follow(); showPanel(); } jump(t); });
 $('split').addEventListener('click', () => { halt(); const got = split(film, player.now); if (!got) { toast('나눌 곳까지 재생하거나 아래 막대를 옮긴 뒤 눌러 주세요', false, 6000); return; } change(got.film); chosen = got.id; render(spanOf(got.id).start + spanOf(got.id).fade + 0.01); toast('둘로 나눴어요', true); });
 for (const [id, step] of [['left', -1], ['right', 1]]) $(id).addEventListener('click', () => { change(move(film, chosen, step)); render(spanOf(chosen).start + spanOf(chosen).fade + 0.01); });
+/* 컴퓨터에서는 장면을 끌어서도 옮김 */
+let carried = -1;
+const target = (e) => [...$('clips').children].indexOf(e.target.closest('button'));
+const aim = (at) => [...$('clips').children].forEach((b, i) => b.classList.toggle('is-target', i === at && at !== carried));
+$('clips').addEventListener('dragstart', (e) => { halt(); carried = target(e); e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', ''); });
+$('clips').addEventListener('dragover', (e) => { if (carried < 0) return; e.preventDefault(); aim(target(e)); });
+$('clips').addEventListener('dragend', () => { carried = -1; aim(-1); });
+$('clips').addEventListener('drop', (e) => {
+  const to = target(e);
+  if (carried < 0 || to < 0 || to === carried) return;
+  e.preventDefault();
+  chosen = film.clips[carried].id;
+  change(move(film, chosen, to - carried));
+  render(spanOf(chosen).start + spanOf(chosen).fade + 0.01);
+});
 $('drop').addEventListener('click', () => { const at = film.clips.indexOf(clip()); if (film.clips.length === 1) { toast('하나 남은 장면이에요. 다른 것으로 하려면 처음으로 가세요'); return; } change(drop(film, chosen)); chosen = film.clips[Math.min(at, film.clips.length - 1)].id; render(spanOf(chosen).start + 0.01); toast('장면을 지웠어요', true); });
 $('stay').addEventListener('change', () => { edit({ to: Number($('stay').value) }); render(spanOf(chosen).start + spanOf(chosen).fade + 0.01); });
 $('stayAll').addEventListener('click', () => { const to = clip().to; change({ ...film, clips: film.clips.map((c) => (c.kind === 'photo' ? { ...c, to } : c)) }); render(); toast(`모든 사진을 ${to}초씩으로 맞췄어요`, true); });
 let typing = 0;
 $('words').addEventListener('input', () => { const text = $('words').value; edit({ words: { ...clip().words, text } }, `words${chosen}`); readyFont(text).then(redraw); clearTimeout(typing); typing = setTimeout(showClips, 500); });
 for (const k of ['place', 'size', 'look']) $(k).addEventListener('change', () => { edit({ words: { ...clip().words, [k]: k === 'size' ? Number($(k).value) : $(k).value } }); redraw(); });
+$('wordAll').addEventListener('click', () => { const { text, ...shape } = clip().words; change({ ...film, clips: film.clips.map((c) => (c.kind === 'card' ? c : { ...c, words: { ...c.words, ...shape } })) }); redraw(); toast('모든 장면의 글을 같은 모양으로 맞췄어요', true); });
 for (const k of ['volume', 'speed']) $(k).addEventListener('change', () => { edit({ [k]: Number($(k).value) }); render(spanOf(chosen).start + spanOf(chosen).fade + 0.01); });
 $('color').addEventListener('change', () => { edit({ color: $('color').value }); render(); });
 $('turn').addEventListener('click', () => { edit({ turn: (clip().turn + 90) % 360 }); render(); });

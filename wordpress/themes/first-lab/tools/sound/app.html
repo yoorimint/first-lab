@@ -1,0 +1,48 @@
+<div class="pt sn alignfull" data-task="{type}">
+  <section id="start" class="pt-start" aria-label="시작하기">
+    <div class="pt-hello">
+      <p class="pt-ask" id="askJob">소리로 무엇을 할까요?</p>
+      <div class="pt-quick" role="group" aria-labelledby="askJob">
+        <button type="button" data-start="cut"><b>자르기</b><span>필요한 곳만 MP3로</span></button>
+        <button type="button" data-start="ring"><b>벨소리 만들기</b><span>노래에서 30초 골라요</span></button>
+        <button type="button" data-start="join"><b>여러 개 이어 붙이기</b><span>순서를 바꾸고 겹쳐요</span></button>
+        <button type="button" data-start="clear"><b>녹음 또렷하게</b><span>잡음은 줄이고 작은 말은 크게</span></button>
+      </div>
+      <p class="sn-note"><button type="button" id="back" hidden>하던 것으로 돌아가기</button></p>
+      <p class="sn-note sn-drop">MP3·녹음·동영상 파일을 여기로 끌어다 놓아도 돼요.</p>
+    </div>
+    <noscript><p class="pt-say">자바스크립트를 켜야 쓸 수 있어요.</p></noscript>
+  </section>
+  <input type="file" id="files" accept="audio/*,video/*,.mp3,.m4a,.wav,.flac,.ogg,.aac,.amr,.mkv" multiple hidden>
+
+  <section id="work" class="sn-desk" aria-label="다듬기" hidden>
+    <div class="sn-wave" id="wave"><canvas id="picture" role="img" aria-label="소리의 크기를 그린 그림"></canvas><i class="sn-now" id="now"></i>
+      <button type="button" role="slider" data-edge="from" aria-label="고른 곳의 시작" aria-valuemin="0"></button><button type="button" role="slider" data-edge="to" aria-label="고른 곳의 끝" aria-valuemin="0"></button></div>
+    <input type="range" id="scroll" min="0" max="1" step="0.001" value="0" aria-label="보는 곳 옮기기" hidden>
+    <div class="sn-row sn-play">
+      <button type="button" id="play">듣기</button>
+      <span>시작</span><span class="sn-time"><button type="button" data-step="from -0.1" aria-label="시작을 조금 앞으로">−</button><input id="from" autocomplete="off" aria-label="시작 시간"><button type="button" data-step="from 0.1" aria-label="시작을 조금 뒤로">+</button></span>
+      <span>끝</span><span class="sn-time"><button type="button" data-step="to -0.1" aria-label="끝을 조금 앞으로">−</button><input id="to" autocomplete="off" aria-label="끝 시간"><button type="button" data-step="to 0.1" aria-label="끝을 조금 뒤로">+</button></span>
+      <button type="button" id="closer">크게 보기</button><button type="button" id="farther" hidden>작게 보기</button>
+    </div>
+    <p class="pt-hint" id="hint"></p>
+    <div class="sn-row"><button type="button" id="keep">고른 곳만 남기기</button><button type="button" id="cut">고른 곳 지우기</button><button type="button" id="all">모두 고르기</button><button type="button" id="undo">되돌리기</button></div>
+
+    <div class="sn-more">
+      <section aria-labelledby="fixName"><h2 class="sn-title" id="fixName">소리 다듬기</h2>
+        <div class="sn-row"><label>소리 크기 <select id="level"><option value="keep">그대로</option><option value="even">듣기 좋게 고르게</option><option value="loud">아주 크게</option></select></label>
+          <label class="pt-choice"><input type="checkbox" id="clean"> 말소리만 남기고 잡음 줄이기</label></div>
+        <div class="sn-row"><label>처음 <select id="fadeIn"><option value="0">바로 시작</option><option value="1">1초 동안 서서히</option><option value="3">3초 동안 서서히</option></select></label>
+          <label>끝 <select id="fadeOut"><option value="0">바로 끝</option><option value="2">2초 동안 서서히</option><option value="5">5초 동안 서서히</option></select></label></div>
+        <div class="sn-row"><button type="button" id="tighten">말 없는 곳 줄이기</button></div>
+      </section>
+      <section aria-labelledby="fileName"><h2 class="sn-title" id="fileName">넣은 파일</h2>
+        <ol id="fileList" class="sn-files"></ol>
+        <div class="sn-row"><button type="button" id="more">파일 더 넣기</button><label id="joinBox">사이 <select id="join"><option value="none">바로 잇기</option><option value="gap">1.5초 쉬기</option><option value="fade">2초 겹쳐 잇기</option></select></label></div>
+      </section>
+    </div>
+  </section>
+
+  <div id="bar" class="pt-bar sn-bar" role="group" aria-label="저장" hidden><button type="button" id="home">처음으로</button><output id="total"></output><button type="button" id="save" class="pt-main">파일로 저장</button></div>
+
+{ui}</div>

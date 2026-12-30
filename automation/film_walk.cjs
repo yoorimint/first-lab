@@ -70,6 +70,8 @@ async function choose(page, button, files, input = '#files') {
   await quiet(page);
 }
 async function begin(page, files, button = '[data-start=both]') { await choose(page, button, files); await page.waitForSelector('#work:not([hidden])'); }
+/** 글 화면 넣기 */
+async function card(page, text, where = 'last') { await page.click('#card'); await page.fill('#ask [name=text]', text); await page.check(`#ask [name=where][value=${where}]`, { force: true }); await page.click('#askGo'); await page.waitForTimeout(300); }
 const show = (page) => page.evaluate(() => { for (const d of document.querySelectorAll('.fm details')) d.open = true; });
 const pickClip = (page, n) => page.click(`#clips button >> nth=${n}`);
 async function seek(page, t) { await page.evaluate((v) => { const s = document.querySelector('#seek'); s.value = v; s.dispatchEvent(new Event('input')); }, t); await page.waitForTimeout(250); }
@@ -121,8 +123,7 @@ const TESTS = {
     const page = await open(browser);
     await begin(page, [F.wide, F.tall, F.photo, F.mute]);
     await show(page);
-    await page.click('#card');
-    await page.fill('#words', '끝까지 봐 주셔서\n고맙습니다');
+    await card(page, '끝까지 봐 주셔서 고맙습니다');
     for (const shape of ['first', 'wide', 'tall', 'square', 'feed']) for (const fill of ['blur', 'crop', 'black']) for (const join of ['cut', 'fade']) {
       await page.selectOption('#shape', shape); await page.selectOption('#fill', fill); await page.selectOption('#join', join);
       const { streams } = await same(page, `모양 ${shape} ${fill} ${join}`, 5);
@@ -151,8 +152,9 @@ const TESTS = {
           const now = await screen(page, 200);
           const rows = []; let edge = 0;
           for (let y = 0; y < 200; y += 1) for (let x = 0; x < 200; x += 1) { const i = (y * 200 + x) * 3; if (Math.abs(now[i] - plain[i]) + Math.abs(now[i + 1] - plain[i + 1]) + Math.abs(now[i + 2] - plain[i + 2]) > 60) { rows.push(y); if (x < 2 || x > 197 || y < 2 || y > 197) edge += 1; } }
-          const middle = (Math.min(...rows) + Math.max(...rows)) / 2;
-          const right = { low: middle > 100, middle: Math.abs(middle - 100) < 25, high: middle < 100 }[place];
+          const [top, bottom] = [Math.min(...rows), Math.max(...rows)];
+          const middle = (top + bottom) / 2;
+          const right = { low: bottom > 145, middle: Math.abs(middle - 100) < 25, high: top < 55 }[place];
           if (rows.length < 40 || edge || !right) wrong.push(`${place} ${size} ${look} (${rows.length}점, 가장자리 ${edge}, 가운데 ${middle})`);
         }
         check(`글 ${shape} '${text.slice(0, 6)}' 48가지`, !wrong.length, wrong.slice(0, 6).join(' / '));
@@ -205,6 +207,11 @@ const TESTS = {
     await same(page, '자른 것 저장', 6);
     await page.click('#undo');
     check('자르기 되돌리기는 한 번에', Math.abs(await totalOf(page) - 8) < 0.1, await totalOf(page));
+    await page.fill('#to', '0:01.5'); await page.press('#to', 'Enter');
+    check('시간을 적어 자르기', Math.abs(await totalOf(page) - 7.5) < 0.05, await totalOf(page));
+    await page.click('[data-step="to 0.1"]');
+    check('조금 뒤로 단추', Math.abs(await totalOf(page) - 7.6) < 0.05, await totalOf(page));
+    while (Math.abs(await totalOf(page) - 8) > 0.05 && await page.isEnabled('#undo')) await page.click('#undo');
     await seek(page, 1);
     await page.click('#split');
     check('둘로 나누기', await count(page) === 4 && Math.abs(await totalOf(page) - 8) < 0.1);
@@ -215,6 +222,19 @@ const TESTS = {
     check('맨 뒤로 옮기면 더 못 옮김', await page.isDisabled('#right') && (await page.innerText('#clipName')).startsWith('3번째'));
     await page.click('#left');
     await same(page, '옮긴 것 저장', 6);
+    const orderOf = () => page.$$eval('#clips small', (all) => all.map((x) => x.textContent).join(' '));
+    const was = await orderOf();
+    await page.locator('#clips button').nth(2).dragTo(page.locator('#clips button').nth(0));
+    check('장면을 끌어서 맨 앞으로', await orderOf() !== was && (await page.innerText('#clipName')).startsWith('1번째'), `${was} → ${await orderOf()}`);
+    await page.click('#undo');
+    check('끌어 옮긴 것 되돌리기', await orderOf() === was);
+    await pickClip(page, 0);
+    await page.selectOption('#size', '1.5'); await page.selectOption('#look', 'yellow'); await page.click('#wordAll'); await pickClip(page, 2);
+    check('모든 장면 글을 같은 모양으로', await page.inputValue('#size') === '1.5' && await page.inputValue('#look') === 'yellow');
+    await page.selectOption('#join', 'fade');
+    check('겹쳐서 짧아진 까닭이 보임', await page.isVisible('#overlap'), await page.textContent('#overlap'));
+    await page.selectOption('#join', 'cut');
+    check('바로 바뀌면 안내가 없음', !(await page.isVisible('#overlap')));
     await pickClip(page, 0);
     await page.selectOption('#stay', '7');
     check('사진 시간', Math.abs(await totalOf(page) - 10) < 0.1, await totalOf(page));
@@ -223,8 +243,7 @@ const TESTS = {
     await pickClip(page, 0);
     await page.click('#stayAll');
     check('모든 사진에 똑같이', Math.abs(await totalOf(page) - (7 * 3 + 3)) < 0.1, await totalOf(page));
-    await page.click('#card');
-    await page.fill('#words', '우리 여행');
+    await card(page, '우리 여행');
     await page.selectOption('#color', '#24523f');
     await page.waitForTimeout(700);
     check('글 화면 넣기', await count(page) === 6);
@@ -233,8 +252,7 @@ const TESTS = {
     let times = 0;
     while (await page.isEnabled('#undo') && times < 40) { await page.click('#undo'); times += 1; }
     check('끝까지 되돌리면 처음 넣은 그대로', await count(page) === 3 && Math.abs(await totalOf(page) - 8) < 0.1, `${times}번 ${await count(page)}`);
-    await page.click('#card');
-    await page.fill('#words', '다시 열어도 남음');
+    await card(page, '다시 열어도 남음');
     await choose(page, '#pickTune', F.music);
     await page.waitForTimeout(2500);
     await page.click('#home');
