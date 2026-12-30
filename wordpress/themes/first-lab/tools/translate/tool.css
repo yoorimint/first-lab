@@ -32,6 +32,9 @@
 .tl-sheet canvas{display:block;width:100%;height:auto}
 .tl-turn span{min-width:72px;text-align:center;font-size:16px}
 .tl-turn .pt-main{margin-left:auto}
+.tl-list.is-pasted li{display:flex;flex-direction:column}
+.tl-list.is-pasted .tl-from{order:1;margin:8px 0 0}
+.tl .tl-hand{position:fixed;top:0;left:0;width:1px;height:1px;padding:0;opacity:0}
 @media (max-width:480px){
   .tl-tools{flex-direction:column}
   .tl .pt-bar button{padding-inline:12px}

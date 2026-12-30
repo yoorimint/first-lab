@@ -6,7 +6,7 @@ export const inverse = ([a, b, c, d, e, f]) => { const n = a * d - b * c; return
 const START = [1, 0, 0, 1, 0, 0];
 const flat = (args) => (args?.length === 1 && typeof args[0] === 'object' ? [...args[0]] : [...args ?? []]);
 
-/** pdf.js 의 명령 목록 → 글자를 그리는 명령마다 { from, to (화면 자리), size, color, hidden, inForm, back: 지웠을 때 건너뛸 만큼, again: 다시 그릴 때 쓸 값 } */
+/** pdf.js 의 명령 목록 → 글자를 그리는 명령마다 { from, to (화면 자리), size, color, hidden, inForm, ends: 빈칸을 뺀 글자의 양 끝, back: 지웠을 때 건너뛸 만큼, again: 다시 그릴 때 쓸 값 } */
 export function findShows({ fnArray, argsArray }, OPS, view) {
   const shows = [];
   let s = { m: view, size: 0, lead: 0, char: 0, word: 0, wide: 1, rise: 0, mode: 0, color: '#000000' };
@@ -17,15 +17,23 @@ export function findShows({ fnArray, argsArray }, OPS, view) {
   const move = (x, y) => { line = times(line, [1, 0, 0, 1, x, y]); text = line; };
   const show = (glyphs) => {
     let run = 0;
+    let first = null; // 눈에 보이는 글자가 시작하고 끝나는 곳
+    let last = 0;
     for (const g of glyphs) {
       if (typeof g === 'number') run -= (g * s.size) / 1000;
-      else if (g) run += (g.width * s.size) / 1000 + s.char + (g.isSpace ? s.word : 0);
+      else if (g) {
+        const seen = g.unicode?.trim();
+        if (seen) first ??= run;
+        run += (g.width * s.size) / 1000 + s.char + (g.isSpace ? s.word : 0);
+        if (seen) last = run;
+      }
     }
     const all = times(s.m, text);
     const [x0, y0] = apply(all, 0, s.rise);
+    const ends = [first ?? 0, last].map((x) => apply(all, x * s.wide, s.rise));
     text = times(text, [1, 0, 0, 1, run * s.wide, 0]);
     const [x1, y1] = apply(times(s.m, text), 0, s.rise);
-    shows.push({ from: [x0, y0], to: [x1, y1], size: Math.hypot(all[2], all[3]) * Math.abs(s.size), color: s.color, hidden: s.mode === 3 || s.mode === 7, inForm: forms > 0, back: s.size ? (-run * 1000) / s.size : 0, blank: !glyphs.some((g) => g?.unicode?.trim()), again: { m: all, size: s.size, char: s.char, word: s.word, wide: s.wide, rise: s.rise } });
+    shows.push({ from: [x0, y0], to: [x1, y1], ends, size: Math.hypot(all[2], all[3]) * Math.abs(s.size), color: s.color, hidden: s.mode === 3 || s.mode === 7, inForm: forms > 0, back: s.size ? (-run * 1000) / s.size : 0, blank: !glyphs.some((g) => g?.unicode?.trim()), again: { m: all, size: s.size, char: s.char, word: s.word, wide: s.wide, rise: s.rise } });
   };
   const acts = {
     save: () => { stack.push(s); s = { ...s }; },

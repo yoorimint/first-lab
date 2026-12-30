@@ -25,7 +25,7 @@ export const ACCEPT = { pdf: '.pdf,application/pdf', office: '.docx,.docm,.dotx,
 export async function openFile(file, more) {
   const old = file.name.match(OLD)?.[1].toLowerCase();
   if (old) throw new Error(`.${old} 파일은 바로 못 열어요. ${SAVE_AS[old] ?? '원래 프로그램에서 PDF'} 형식으로 저장한 뒤 넣어 주세요`);
-  if (/^(image|audio|video)\//.test(file.type)) throw new Error(/^image/.test(file.type) ? '사진은 바로 못 옮겨요. 사진을 PDF로 만들어 넣으면 속의 영어를 읽어서 옮겨요' : '소리와 영상은 못 열어요. 자막 파일(SRT)이나 문서를 넣어 주세요');
+  if (/^(image|audio|video)\//.test(file.type)) throw new Error(/^image/.test(file.type) ? '사진은 바로 못 옮겨요. PDF 도구에서 사진을 PDF로 만들어 넣으면 옮겨요. 사진 속 글자는 영어만 읽어요' : '소리와 영상은 못 열어요. 자막 파일(SRT)이나 문서를 넣어 주세요');
   const type = KINDS.find((k) => k.match.test(file.name)) ?? (file.type === 'application/pdf' ? KINDS[0] : null);
   if (!type) throw new Error('PDF, 워드(docx), 파워포인트(pptx), 엑셀(xlsx), 자막(srt·vtt), 글(txt) 파일을 넣어 주세요');
   if (!file.size) throw new Error('속이 빈 파일이에요. 다른 파일을 골라 주세요');

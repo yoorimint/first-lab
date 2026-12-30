@@ -40,7 +40,9 @@ function uprightTurn(page, items) {
     const [a, b, c, d] = page.getViewport({ scale: 1, rotation: (page.rotate + turn) % 360 }).transform;
     return items.reduce((n, { str = '', transform: t }) => { const [dx, dy] = t ? [a * t[0] + c * t[1], b * t[0] + d * t[1]] : [0, 0]; return n + (dx > 0 && Math.abs(dy) <= dx * 0.03 ? str.length : 0); }, 0);
   };
-  return [0, 90, 180, 270].map((turn) => [turn, upright(turn)]).reduce((best, one) => (one[1] > best[1] ? one : best))[0];
+  const now = upright(0);
+  const [turn, most] = [90, 180, 270].map((t) => [t, upright(t)]).reduce((best, one) => (one[1] > best[1] ? one : best));
+  return most > now * 3 ? turn : 0; // 세워 적은 그림 속 낱말이 많아도 설명 글이 바로 서 있으면 그대로
 }
 
 /** 쪽 하나의 글자 조각과 그것을 그린 명령 */
@@ -69,7 +71,7 @@ async function readPage(source, doc, i, OPS, lib) {
     const w = width * zoom;
     const near = shows.filter((s) => Math.abs(s.from[1] - y) < 1);
     const drawn = near.filter((s) => !s.blank && x >= s.from[0] - 1 && x <= Math.max(s.to[0], s.from[0]) + 0.5).sort((p, q) => Math.abs(p.from[0] - x) - Math.abs(q.from[0] - x))[0];
-    const whole = near.filter((s) => s.op && !s.blank && !s.hidden && s.from[0] >= x - 1 && s.to[0] <= x + w + 1);
+    const whole = near.filter((s) => s.op && !s.blank && !s.hidden && s.ends[0][0] >= x - 1 && s.ends[1][0] <= x + w + 1);
     runs.push({ x, y, w, size: Math.hypot(t[2], t[3]) * zoom || dx, text: str, font: drawn?.font, bold: BOLD.test(drawn?.font ?? ''), color: drawn?.hidden ? '#000000' : drawn?.color, shows: whole.includes(drawn) ? whole : null });
   }
   const blocks = inOrder(toBlocks(toStrips(runs), { width: view.width, height: view.height, rules: ink.lines }), view.width);
@@ -191,8 +193,8 @@ function clearText(page, { shows, ink }, boxes, lib) {
   const backs = new Map();
   for (const show of shows) {
     if (show.blank) continue;
-    const middle = [(show.from[0] + show.to[0]) / 2, show.from[1]];
-    const [first, last] = [[show.from[0] + 0.5, show.from[1]], [show.to[0] - 0.5, show.to[1]]].map(homeOf);
+    const middle = [(show.ends[0][0] + show.ends[1][0]) / 2, show.from[1]];
+    const [first, last] = [[show.ends[0][0] + 0.5, show.from[1]], [show.ends[1][0] - 0.5, show.to[1]]].map(homeOf);
     const home = homeOf(middle) ?? first ?? last;
     if (!home) continue;
     if (show.inForm || !matched || !first || !last) { home.cover = true; continue; }

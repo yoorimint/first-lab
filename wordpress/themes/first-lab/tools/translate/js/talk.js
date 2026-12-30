@@ -1,12 +1,13 @@
 // 토막들을 모아 일꾼에게 나눠 맡기고, 돌아온 글을 다듬어 담음
 import { plainOf } from './runs.js';
-import { calm, halves, isStray, polish, polishTagged, shortWord, worthSaying } from './words.js';
+import { calm, easy, formally, halves, isStray, polish, polishTagged, shortWord, worthSaying } from './words.js';
 
 const BATCH = 1400; // 한 번에 맡길 글자 수: 크면 빠르고, 작으면 화면에 빨리 나옴
 const LONGEST = 1800; // 문장부호 없이 이보다 길면 나눠 맡김
 
-/** units 에 ko(보일 글)와 said(되돌려 넣을 글)를 채움. 같은 글은 한 번만 옮김. ready: 보내기 전에 글을 손볼 일 (번체 → 간체) */
-export async function translate(units, lang, team, { onPart = () => {}, dropped = () => false, ready = (text) => text } = {}) {
+/** units 에 ko(보일 글)와 said(되돌려 넣을 글)를 채움. 같은 글은 한 번만 옮김. ready: 보내기 전에 글을 손볼 일 (번체 → 간체), talky: 자막처럼 주고받는 말이라 말투를 그대로 둠 */
+export async function translate(units, lang, team, { onPart = () => {}, dropped = () => false, ready = lang === 'en' ? easy : (text) => text, talky = false } = {}) {
+  const tone = talky ? (ko) => ko : formally;
   const jobs = new Map(); // 보낼 글 → { send, html, units }
   for (const unit of units) {
     if (unit.ko !== undefined) continue;
@@ -40,7 +41,7 @@ export async function translate(units, lang, team, { onPart = () => {}, dropped 
       let ko = said.slice(at, at += pieces[i].length).join(' ');
       if (isStray(ko, job.send, lang)) ko = await again(job, say) ?? ko;
       if (dropped()) return;
-      for (const unit of job.units) finish(unit, ko, unit.text);
+      for (const unit of job.units) finish(unit, tone(ko), unit.text);
     }
     done += list.reduce((n, j) => n + j.send.length, 0);
     onPart(done / total);

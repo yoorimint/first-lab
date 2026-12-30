@@ -8,7 +8,7 @@ import { forget, keep, keptFile, keptWork, refill } from './keep.js';
 import { sample, toFetch, toSimple, translators } from './libs.js';
 import { ACCEPT, openFile, openPaste } from './open.js';
 import { putAll, translate } from './talk.js';
-import { LANGUAGES, languageOf } from './words.js';
+import { LANGUAGES, languageOf, worthSaying } from './words.js';
 
 const $ = (id) => document.getElementById(id);
 const root = document.querySelector('.pt');
@@ -16,6 +16,7 @@ const make = (tag, props = {}, ...kids) => { const el = Object.assign(document.c
 const EDITABLE = (() => { try { const p = document.createElement('p'); p.contentEditable = 'plaintext-only'; return 'plaintext-only'; } catch { return 'true'; } })();
 const PASTED = '붙여 넣은 글.txt';
 const PAGE = 40; // 한 번에 펼칠 토막 수
+const FEW = 12; // 토막이 이보다 적으면 찾기 칸 없이 번역부터 보임
 const RARE = '们这国会说对为时个来电东'; // 번체에는 없는 글자
 
 let doc = null; // openFile 이 돌려준 문서 + { file, pasted, stored }
@@ -72,7 +73,7 @@ function warn(found, all) {
     found === 'other' && '영어가 아닌 다른 나라 말인 것 같아요. 뜻이 많이 틀릴 수 있어요.',
     found === 'zh' && ![...RARE].some((c) => all.includes(c)) && /[們這國會說對為時個來電東]/.test(all) && '번체 중국어예요. 간체보다 틀리는 곳이 더 많아요.',
     doc.scanned && '사진으로 된 PDF라 글자를 읽어서 옮겨요. 흐린 글자는 틀리게 읽을 수 있어요.',
-    doc.held && `수식이 찾는 말 ${doc.held}가지는 계산이 깨지지 않게 원문 그대로 둬요.`,
+    doc.held?.length && `수식이 찾아 쓰는 말(${doc.held.slice(0, 5).join(', ')}${doc.held.length > 5 ? ` 등 ${doc.held.length}가지` : ''})은 바꾸면 계산이 깨져서 원문 그대로 둬요.`,
   ].filter(Boolean);
   $('warn').textContent = notes.join(' ');
   $('warn').hidden = !notes.length;
@@ -91,6 +92,10 @@ async function ready() {
 
 async function start() {
   const mine = round;
+  if (!doc.units.some((u) => u.ko === undefined && worthSaying(u.text, lang))) { // 받을 것 없이 바로 알림
+    toast(languageOf(doc.units.map((u) => u.text).join('\n')) === 'ko' ? '이미 한국어라 옮길 글이 없어요' : `${LANGUAGES[lang]}로 된 글이 없어요. '원문'이 맞는지 봐 주세요`, false, 9000);
+    return;
+  }
   const team = await ready();
   if (!team || mine !== round) return;
   running = true;
@@ -101,7 +106,7 @@ async function start() {
   draw();
   try {
     await translate(doc.units, lang, team, {
-      dropped, ready: lang === 'zh' ? await toSimple() : undefined,
+      dropped, talky: doc.kind === 'srt', ready: lang === 'zh' ? await toSimple() : undefined,
       onPart: (ratio) => {
         if (dropped()) return;
         $('ratio').value = ratio;
@@ -132,11 +137,15 @@ function halt() {
 function draw() {
   const some = done().length > 0;
   const all = finished();
-  const letters = doc.units.reduce((n, u) => n + u.text.length, 0);
-  if (!running) $('info').textContent = `${doc.count ? `${doc.count}쪽, ` : ''}원문 ${letters.toLocaleString()}자${all ? '를 모두 옮겼어요' : some ? ' 가운데 일부만 옮겼어요' : ''}`;
+  const length = (units) => units.reduce((n, u) => n + u.text.length, 0);
+  const letters = length(doc.units);
+  const part = Math.min(99, Math.round((length(doc.units.filter((u) => u.ko !== undefined)) / letters) * 100));
+  if (!running) $('info').textContent = `${doc.count ? `${doc.count}쪽, ` : ''}원문 ${letters.toLocaleString()}자${all ? '를 모두 옮겼어요' : some ? ` 가운데 ${part}%만 옮겼어요` : ''}`;
   $('making').hidden = !running;
   $('tongue').disabled = running;
   $('result').hidden = !some;
+  $('tools').hidden = doc.units.length < FEW;
+  $('list').classList.toggle('is-pasted', Boolean(doc.pasted));
   $('look').hidden = doc.kind !== 'pdf' || running;
   const copy = doc.pasted && some;
   Object.assign($('go'), { textContent: !some ? '한국어로 번역하기' : copy ? '번역한 글 복사하기' : '저장하기', disabled: running });
@@ -218,9 +227,19 @@ async function freshen() {
   doc.save = again.save;
 }
 async function copy() {
-  const text = await (await build({})).text();
-  const ok = await navigator.clipboard?.writeText(text.replace(/^\ufeff/, '')).then(() => true, () => false);
+  const text = (await (await build({})).text()).replace(/^\ufeff/, '');
+  const ok = await navigator.clipboard?.writeText(text).then(() => true, () => false) || copyOldWay(text);
   if (ok) { safe = true; toast('번역한 글을 복사했어요. 붙여 넣을 곳에 붙이세요'); } else showResult([{ name: '번역.txt', blob: new Blob(['\ufeff', text], { type: 'text/plain' }), text }]);
+}
+
+/** 앱 속 브라우저처럼 복사를 막아 둔 곳에서 */
+function copyOldWay(text) {
+  const box = make('textarea', { value: text, readOnly: true, className: 'tl-hand' });
+  root.append(box);
+  box.select();
+  const ok = document.execCommand('copy');
+  box.remove();
+  return ok;
 }
 
 /* ---------- 옮긴 PDF 를 저장 전에 보기 ---------- */
@@ -249,7 +268,7 @@ let waiting = 0;
 function remember() {
   clearTimeout(waiting);
   const mine = doc;
-  waiting = setTimeout(async () => { if (doc === mine && !mine.example) mine.stored = await keep({ ...mine, lang }); }, 800);
+  waiting = setTimeout(async () => { if (doc === mine && !mine.example && some()) mine.stored = await keep({ ...mine, lang }); }, 800);
 }
 async function showLast() {
   const work = await keptWork();

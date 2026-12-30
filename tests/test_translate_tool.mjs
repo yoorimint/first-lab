@@ -5,7 +5,7 @@ import { test } from 'node:test';
 
 const TOOL = new URL('../wordpress/themes/first-lab/tools/translate/', import.meta.url);
 const at = (name) => import(new URL(`js/${name}.js`, TOOL));
-const { calm, halves, isStray, languageOf, polish, polishTagged, rejoin, shortWord, worthSaying } = await at('words');
+const { calm, halves, isStray, languageOf, easy, formally, polish, polishTagged, rejoin, shortWord, worthSaying } = await at('words');
 const { toBlocks, toStrips, chain, inOrder, isFormula, seat, TOKENS } = await at('blocks');
 const { cut, translate, putAll } = await at('talk');
 const { decode, openSubtitles, openText } = await at('plain');
@@ -59,6 +59,17 @@ test('방문자가 찾은 것: 베낀 주소·이름, 되풀이, 화면과 다�
   assert.equal(polish('경찰 훈련', 'police drill'), '경찰 훈련');
   assert.equal(polish('여기서 뭐하는거야?', 'What are you doing here?'), '여기서 뭐하는 거야?');
   for (const keep of ['[3] Denny Britz, Anna Goldie, and Quoc V. Le. Massive exploration. CoRR, 2017.', 'Dyer et al. (2016) [8]', 'Vinyals & Kaiser el al. (2014) [37]']) assert.equal(worthSaying(keep, 'en'), false, keep);
+});
+
+test('말투를 합니다체로 맞추고, 관용구는 풀어서 맡김', () => {
+  for (const [from, to] of [['축구 팀에 뽑혔다!', '축구 팀에 뽑혔습니다!'], ['나는 간다. 그는 먹는다.', '나는 갑니다. 그는 먹습니다.'], ['길다.', '깁니다.'], ['이것은 책이다.', '이것은 책입니다.'], ['시간이 없어.', '시간이 없습니다.'], ['그렇습니다. 아니다.', '그렇습니다. 아닙니다.'], ['우리는 캐나다. 푸른 바다.', '우리는 캐나다. 푸른 바다.'], ['끝났다</b>', '끝났다</b>']]) assert.equal(formally(from), to);
+  assert.equal(easy("School is out and I made the soccer team! I can't wait to see you."), 'School vacation has started and I was selected for the soccer team! I really want to see you.');
+  assert.equal(easy("If we don't hear from you, we'll cancel it."), "if you do not reply, we'll cancel it.");
+  assert.equal(easy('We made the team budget. The book is out. Take care of the dog.'), 'We made the team budget. The book is out. Take care of the dog.');
+});
+test('붙어 나온 조사 띄우기, 가을·있을 때는 그대로', () => {
+  for (const [from, to] of [['사용 전에이 설명서를 읽고', '사용 전에 이 설명서를 읽고'], ['이 사양을주의 깊게', '이 사양을 주의 깊게'], ['전액 환불을받을 수', '전액 환불을 받을 수'], ['1월 8일까지이 메일', '1월 8일까지 이 메일'], ['가을에는 마을에서', '가을에는 마을에서'], ['있을때는 받을수록', '있을때는 받을수록']]) assert.equal(polish(from, 'x.'), to);
+  assert.equal(polish('사양을 주의 깊게', '请仔细阅读说明书。'), '설명서를 주의 깊게');
 });
 
 test('영어 문장이 그대로 남으면 알아채고 반으로 나눔', () => {
@@ -116,7 +127,7 @@ const team = (answer) => ({ size: 1, say: async (list) => list.map(({ text }) =>
 test('자막: 두 줄로 나뉜 문장도 시각은 그대로', async () => {
   const srt = '1\n00:00:01,000 --> 00:00:02,000\nI never thought that\n\n2\n00:00:02,000 --> 00:00:04,000\nit would end like this.\n\n3\n00:00:05,000 --> 00:00:06,000\n<i>Run!</i>\n';
   const doc = openSubtitles(srt);
-  await translate(doc.units, 'en', team((t) => (/Run/.test(t) ? '뛰어!' : '이렇게 끝날 줄은 정말 몰랐어.')));
+  await translate(doc.units, 'en', team((t) => (/Run/.test(t) ? '뛰어!' : '이렇게 끝날 줄은 정말 몰랐어.')), { talky: true });
   const out = await doc.save(() => putAll(doc.units), {});
   assert.deepEqual(out.match(/\d\d:\d\d:\d\d,\d{3} --> \d\d:\d\d:\d\d,\d{3}/g), srt.match(/\d\d:\d\d:\d\d,\d{3} --> \d\d:\d\d:\d\d,\d{3}/g));
   assert.match(out, /<i>뛰어!<\/i>/);

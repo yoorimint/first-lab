@@ -197,19 +197,19 @@ export async function openSheets(bytes) {
   const { used, columns } = wordsInFormulas(pack, sheets);
   const heads = pack.names(/^xl\/tables\/table\d+\.xml$/).flatMap((name) => { const doc = pack.xml(name); return all(doc, S, 'tableColumn').map((el) => ({ el, doc })); });
   const units = [];
-  let held = 0; // 수식 때문에 그대로 둔 칸
+  const held = new Set(); // 수식 때문에 그대로 둔 말
   const cells = [...(pack.xml('xl/sharedStrings.xml') ? all(pack.xml('xl/sharedStrings.xml'), S, 'si') : []), ...sheets.flatMap((name) => all(pack.xml(name), S, 'is'))];
   for (const cell of cells) {
     for (const tag of ['rPh', 'phoneticPr']) all(cell, S, tag).forEach((el) => el.remove()); // 일본어 읽는 법
     const text = cell.textContent.trim().toLowerCase();
-    if (used.has(text) || columns.has(text)) { if (/\p{L}{2}/u.test(text)) held += 1; continue; }
+    if (used.has(text) || columns.has(text)) { if (/\p{L}{2}/u.test(text)) held.add(cell.textContent.trim()); continue; }
     units.push(...lines(cell));
   }
   for (const name of pack.names(/^xl\/drawings\/drawing\d+\.xml$/)) for (const p of all(pack.xml(name), A, 'p')) units.push(...segments(p, KINDS.drawing));
   units.push(...charts(pack, /^xl\/charts\/chart\d+\.xml$/));
   for (const name of pack.names(/^xl\/comments\d*\.xml$/)) for (const el of all(pack.xml(name), S, 'text')) units.push(...segments(el, KINDS.sheet).map((one) => ({ ...one, place: '메모' })));
   return {
-    units, held,
+    units, held: [...held],
     save(put) {
       const before = new Map(cells.map((cell) => [cell, cell.textContent]));
       put();

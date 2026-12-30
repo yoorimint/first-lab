@@ -46,7 +46,7 @@ const SHORT = {
     item=품목|items=품목|description=내용|remarks=비고|remark=비고|note=참고|notes=참고|no.=번호|no=번호|date=날짜|due date=기한|invoice=송장|invoice no.=송장 번호|invoice number=송장 번호|invoice date=송장 날짜|
     po number=발주 번호|purchase order=발주서|quotation=견적서|packing list=포장 명세서|name=이름|address=주소|phone=전화|tel=전화|email=이메일|e-mail=이메일|fax=팩스|contact=연락처|signature=서명|title=직함|position=직책|department=부서|company=회사|
     customer=고객|supplier=공급업체|seller=판매자|buyer=구매자|bill to=청구처|ship to=배송지|status=상태|yes=예|no,=아니요|page=쪽|abstract=초록|references=참고 문헌|acknowledgements=감사의 글|acknowledgments=감사의 글|appendix=부록|
-    running time=사용 시간|run time=사용 시간|sales=매출|revenue=매출|growth=성장률|market share=시장 점유율|warning=경고|caution=주의|danger=위험|contents=차례|table of contents=차례|index=찾아보기|specifications=사양|features=특징|troubleshooting=문제 해결|warranty=보증|model=모델|weight=무게|size=크기|color=색상|q&a=질의응답|
+    best regards=감사합니다|warm regards=감사합니다|kind regards=감사합니다|regards=감사합니다|sincerely=감사합니다|yours sincerely=감사합니다|sincerely yours=감사합니다|running time=사용 시간|run time=사용 시간|sales=매출|revenue=매출|growth=성장률|market share=시장 점유율|warning=경고|caution=주의|danger=위험|contents=차례|table of contents=차례|index=찾아보기|specifications=사양|features=특징|troubleshooting=문제 해결|warranty=보증|model=모델|weight=무게|size=크기|color=색상|q&a=질의응답|
     january=1월|february=2월|march=3월|april=4월|may=5월|june=6월|july=7월|august=8월|september=9월|october=10월|november=11월|december=12월|
     jan=1월|feb=2월|mar=3월|apr=4월|jun=6월|jul=7월|aug=8월|sep=9월|oct=10월|nov=11월|dec=12월|mon=월|tue=화|wed=수|thu=목|fri=금|sat=토|sun=일`,
   ja: '数量=수량|単価=단가|金額=금액|合計=합계|小計=소계|消費税=소비세|納期=납기|備考=비고|品名=품명|品番=품번|型番=모델 번호|単位=단위|日付=날짜|氏名=이름|住所=주소|電話番号=전화번호|会社名=회사명|見積書=견적서|請求書=청구서|注文書=주문서|納品書=납품서|目次=차례|注意=주의|警告=경고|危険=위험|仕様=사양|保証書=보증서|定休日=정기 휴무|取扱説明書=사용 설명서|契約書=계약서|甲=갑|乙=을',
@@ -55,9 +55,11 @@ const SHORT = {
 const shorts = Object.fromEntries(Object.entries(SHORT).map(([lang, list]) => [lang, new Map(list.split('|').map((pair) => pair.trim().split(/=(?=[^=]+$)/)))]));
 /** 'Qty:' → '수량:'. 모르는 말이면 undefined */
 export function shortWord(text, lang) {
-  const [, word, tail] = text.trim().match(/^(.*?)\s*([:：]?)$/s);
+  const [, word, tail] = text.trim().match(/^(.*?)\s*([:：,]?)$/s);
+  const whole = shorts[lang].get(text.trim().toLowerCase());
+  if (whole) return whole;
   const found = shorts[lang].get(word.toLowerCase());
-  return found && found + (tail && ':');
+  return found && found + (tail === ',' ? ',' : tail && ':');
 }
 
 /* ---------- 옮기기 전 ---------- */
@@ -87,6 +89,8 @@ const FIXES = [
   [/([를]|[으]로|대상으로)(하지|하는|하여|합니다|하고|하며)/g, '$1 $2'],
   [/(책임을|의무를|영향을|도움을)(지지|지며|집니다|주지|줍니다|받지|받습니다)/g, '$1 $2'],
   [/(\d) %/g, '$1%'],
+  [/([가-힣](?:에|까지|부터|하고|하여|때))이 (?=[가-힣])/g, '$1 이 '], // '사용 전에이 설명서'
+  [/([가-힣]*[가-힣])을(?=[가-힣]{2})(?!지로|수록|지라도|지도|뿐|거리|거야|거예|것|까요|때|텐데|테니|정도|만큼)/g, (all, word) => (/(?:^|[^가-힣])(?:가|마|노|고)$|[있없했었았겠받먹읽찾많같높낮넣놓닫믿싶]$/.test(word) ? all : `${all} `)], // '사양을주의 깊게'
   [/알게(되|된|돼)/g, '알게 $1'],
   [/([는은할될갈볼을]) ?거(야|예요|죠)(?=[\s.,!?]|$)/g, '$1 거$2'], // '하는거야'
   [/(^|\s)(\d{1,2}월) (\d{4})(?=$|[^\d년])/g, '$1$3년 $2'], // '2월 2027'
@@ -132,8 +136,11 @@ const TERMS = [
   [/\bcordless\b/i, /코드가 ?없는|무선의/g, '무선'],
   [/\b(?:power|electric|cordless|hammer|impact) drill|\bdrill bits?\b/i, /교련|훈련/g, '드릴'],
   [/\bmanagement team\b/i, /관리 ?팀/g, '경영진'],
+  [/説明書|说明书|說明書/, /사양(을|은|이|과|으로|에|의)?(?=[\s.,]|$)/g, (all, from = '') => tail('설명서', from)],
+  [/濡らさない/, /물을 젖히지/g, '물에 적시지'],
   [/\bshare of (?:visitors|users|customers|sales)\b/i, /의 몫/g, ' 비중'],
 ];
+const tail = (word, from) => word + ({ 을: '를', 은: '는', 이: '가', 과: '와', 으로: '로' }[from] ?? from); // 받침 없는 말로 바꿀 때 조사도
 const terms = (text, source) => TERMS.reduce((out, [when, from, to]) => (when.test(source) ? out.replace(from, to) : out), text);
 
 const AGAIN = /(\S{1,12})(?:\s+\1){3,}/g;
@@ -169,6 +176,38 @@ export function polish(ko, source) {
   if (/^\s*\d+(?:\.\d+)*\s/.test(source)) text = text.replace(/^(\d+(?:\.\d+)*)(?=[가-힣])/, '$1 '); // '2 Background' → '2배경'
   if (!ends(source)) text = text.replace(/([가-힣])\.$/, '$1');
   return source.match(/^\s*/)[0] + text + source.match(/\s*$/)[0];
+}
+
+/* ---------- 관용구와 말투 ---------- */
+/** 모델이 낱말 그대로 옮기는 영어 관용구를 쉬운 말로 풀어서 맡김: [찾을 말, 풀어 쓴 말] */
+const EASY = [
+  [/\bcan(?:'|’)?(?:t|not) wait to\b/gi, 'really want to'],
+  [/\bcan(?:'|’)?(?:t|not) wait for\b/gi, 'am really looking forward to'],
+  [/\blook(?:ing)? forward to hearing (?:back )?from you\b/gi, (all) => (/^looking/i.test(all) ? 'waiting for your reply' : 'will wait for your reply')],
+  [/\bif (we|I) (?:don(?:'|’)t|do not) hear (?:back )?from you\b/gi, 'if you do not reply'],
+  [/\b(school) is out\b/gi, '$1 vacation has started'],
+  [/\b(I|he|she|they|we|you) made the (\w+ )?team(?=[.!?,;]|\s+(?:and|this|last|at|when|because|in)\b|$)/gi, (_, who, kind = '') => `${who} ${/^(?:they|we|you)$/i.test(who) ? 'were' : 'was'} selected for the ${kind}team`],
+  [/\bplease find (?:attached|enclosed)\b/gi, 'I have attached'],
+  [/\b(?:am|'m|’m) running late\b/gi, ' will be late'],
+  [/\b(?:are|'re|’re) running late\b/gi, ' will be late'],
+  [/\bgive (me|us) a call\b/gi, 'call $1'],
+  [/(^|[.!?]\s+)sounds good(?=[.!,]|$)/gi, '$1That is a good idea'],
+  [/(^|[.!?]\s+)take care(?=[.!,]|$)/gi, '$1Stay healthy'],
+  [/\bget back to (you|me|us)\b/gi, 'reply to $1'],
+];
+export const easy = (text) => EASY.reduce((out, [from, to]) => out.replace(from, to), text).replace(/ {2,}/g, ' ');
+
+const NOUNS = /(?:바다|캐나다|소다|판다|수다|잔치마다|때마다|날마다|보다|마다)$/;
+const bottom = (c) => (c.charCodeAt(0) - 0xac00) % 28; // 받침 (0 이면 없음)
+const swapBottom = (c, to) => String.fromCharCode(c.charCodeAt(0) - bottom(c) + to);
+/** 한 글 안에서 '했다'와 '합니다'가 섞이지 않게 문장 끝을 합니다체로 */
+export function formally(ko) {
+  return ko.replace(/([가-힣]*)([가-힣])다(?=[.!]["”’]?(?:\s|<|$))/g, (all, head, c) => {
+    if (c === '니' && head && bottom(head.at(-1)) === 17) return all; // 이미 '합니다'
+    if (NOUNS.test(all)) return all;
+    if (c === '는' && head) return `${head}습니다`; // 먹는다
+    return head + ([0, 4, 8].includes(bottom(c)) ? `${swapBottom(c, 17)}니다` : `${c}습니다`); // 크다·한다·길다 / 있다
+  }).replace(/([가-힣])어(?=[.!]["”’]?(?:\s|<|$))/g, (all, c) => ([18, 20].includes(bottom(c)) || c === '싶' ? `${c}습니다` : all)); // 있어·없어·했어·싶어
 }
 
 /* ---------- 긴 글을 문단으로 ---------- */
