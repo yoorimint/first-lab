@@ -1,0 +1,117 @@
+// 옮기기 전과 뒤에 글을 다듬는 일. 화면 없이 검사할 수 있는 계산만
+
+const HANGUL = /[가-힣]/g;
+const KANA = /[\u3041-\u3096\u30a1-\u30fa]/g;
+const HAN = /[\u3400-\u4dbf\u4e00-\u9fff]/g;
+const LATIN = /[A-Za-z\u00c0-\u024f]/g;
+const count = (text, kind) => text.match(kind)?.length ?? 0;
+const COMMON = /\b(?:the|of|and|to|in|is|are|for|that|with|you|this|on|be|or|not|by|it|as|from|at|we|your|i|a|an|if|do|have|will|please)\b/gi;
+
+export const LANGUAGES = { en: '영어', ja: '일본어', zh: '중국어' };
+
+/** 어느 나라 말인지 → 'en'·'ja'·'zh'·'ko', 로마자를 쓰는 다른 말이면 'other', 글자가 없으면 null */
+export function languageOf(text) {
+  const some = text.slice(0, 200000);
+  const [ko, kana, han, latin] = [HANGUL, KANA, HAN, LATIN].map((kind) => count(some, kind));
+  if (!ko && !kana && !han && !latin) return null;
+  const east = ko * 2 + (kana + han) * 2; // 한 글자가 로마자 두셋 몫
+  if (east < latin) {
+    const words = some.match(/[A-Za-z\u00c0-\u024f']+/g).length;
+    return words > 40 && count(some, COMMON) / words < 0.12 ? 'other' : 'en';
+  }
+  if (ko > kana + han) return 'ko';
+  return kana > (kana + han) * 0.06 ? 'ja' : 'zh';
+}
+
+const SOURCE = { en: /[A-Za-z]{2}/, ja: /[\u3041-\u3096\u30a1-\u30fa\u3400-\u9fff]/, zh: /[\u3400-\u9fff]/ };
+const KEEP = [
+  /^\S+@\S+\.\w+$/, /^(?:https?:\/\/|www\.)\S+$/i, // 메일·홈페이지 주소
+  /^[^a-z]*\d[^a-z]*$/, // 'AB-1234', 'SKU 00812' 같은 번호
+  /^[A-Z]{1,5}(?:[/&.-][A-Z]{1,4})*\.?$/, // USB, N/A, Q&A
+];
+/** 옮길 글인지. 숫자·주소·이미 한글인 것은 그대로 둠 */
+export function worthSaying(text, lang) {
+  const bare = text.trim();
+  if (!SOURCE[lang].test(bare) || (lang === 'en' && !/[a-z]/.test(bare) && KEEP.some((one) => one.test(bare))) || KEEP.slice(0, 2).some((one) => one.test(bare))) return false;
+  return count(bare, HANGUL) <= count(bare, LATIN) + count(bare, HAN) + count(bare, KANA);
+}
+
+/* ---------- 표 머리처럼 짧은 말 ---------- */
+const SHORT = {
+  en: `qty=수량|quantity=수량|unit price=단가|price=가격|unit=단위|amount=금액|total=합계|total amount=합계 금액|grand total=총합계|subtotal=소계|tax=세금|vat=부가세|discount=할인|shipping=배송비|balance due=남은 금액|
+    item=품목|items=품목|description=내용|remarks=비고|remark=비고|note=참고|notes=참고|no.=번호|no=번호|date=날짜|due date=기한|invoice=송장|invoice no.=송장 번호|invoice number=송장 번호|invoice date=송장 날짜|
+    po number=발주 번호|purchase order=발주서|quotation=견적서|packing list=포장 명세서|name=이름|address=주소|phone=전화|tel=전화|email=이메일|e-mail=이메일|fax=팩스|contact=연락처|signature=서명|title=직함|position=직책|department=부서|company=회사|
+    customer=고객|supplier=공급업체|seller=판매자|buyer=구매자|bill to=청구처|ship to=배송지|status=상태|yes=예|no,=아니요|page=쪽|abstract=초록|references=참고 문헌|acknowledgements=감사의 글|acknowledgments=감사의 글|appendix=부록|
+    warning=경고|caution=주의|danger=위험|contents=차례|table of contents=차례|index=찾아보기|specifications=사양|features=특징|troubleshooting=문제 해결|warranty=보증|model=모델|weight=무게|size=크기|color=색상|q&a=질의응답|
+    january=1월|february=2월|march=3월|april=4월|may=5월|june=6월|july=7월|august=8월|september=9월|october=10월|november=11월|december=12월|
+    jan=1월|feb=2월|mar=3월|apr=4월|jun=6월|jul=7월|aug=8월|sep=9월|oct=10월|nov=11월|dec=12월|mon=월|tue=화|wed=수|thu=목|fri=금|sat=토|sun=일`,
+  ja: '数量=수량|単価=단가|金額=금액|合計=합계|小計=소계|消費税=소비세|納期=납기|備考=비고|品名=품명|品番=품번|型番=모델 번호|単位=단위|日付=날짜|氏名=이름|住所=주소|電話番号=전화번호|会社名=회사명|見積書=견적서|請求書=청구서|注文書=주문서|納品書=납품서|目次=차례|注意=주의|警告=경고|危険=위험|仕様=사양|保証書=보증서|定休日=정기 휴무|取扱説明書=사용 설명서|契約書=계약서|甲=갑|乙=을',
+  zh: '数量=수량|單價=단가|单价=단가|金额=금액|金額=금액|合计=합계|合計=합계|总计=총계|小计=소계|交货期=납기|备注=비고|備註=비고|品名=품명|型号=모델|规格=규격|单位=단위|日期=날짜|姓名=이름|地址=주소|电话=전화|公司名称=회사명|报价单=견적서|发票=송장|合同=계약서|目录=차례|注意=주의|警告=경고|危险=위험|使用说明书=사용 설명서|说明书=설명서|甲方=갑|乙方=을',
+};
+const shorts = Object.fromEntries(Object.entries(SHORT).map(([lang, list]) => [lang, new Map(list.split('|').map((pair) => pair.trim().split(/=(?=[^=]+$)/)))]));
+/** 'Qty:' → '수량:'. 모르는 말이면 undefined */
+export function shortWord(text, lang) {
+  const [, word, tail] = text.trim().match(/^(.*?)\s*([:：]?)$/s);
+  const found = shorts[lang].get(word.toLowerCase());
+  return found && found + (tail && ':');
+}
+
+/* ---------- 옮기기 전 ---------- */
+const PROPER = /^(?:[IVX]+|USA?|UK|EU|UN|LED|LCD|USB|CD|DVD|TV|PC|AC|DC|CEO|CFO|CTO|HR|IT|AI|PDF|URL|ID|FAQ|VAT|FOB|CIF|ISO|CE|FCC|KC|SMS|GPS|API|OK|PIN|QR|NASA|WHO|GDP|SKU|NATO|HDMI|WI-?FI)$/;
+/** 모두 큰 글자로 쓴 문장은 틀리게 옮기므로 보통 글로: 'DO NOT OPEN THE COVER.' → 'Do not open the cover.' */
+export function calm(text) {
+  const words = text.match(/[A-Za-z][A-Za-z'’-]*/g) ?? [];
+  const loud = words.filter((w) => w.length > 1 && w === w.toUpperCase());
+  if (loud.length < 2 || loud.length < words.length * 0.75) return text;
+  let first = true;
+  return text.replace(/[A-Za-z][A-Za-z'’-]*|[.!?:]\s/g, (part) => {
+    if (/^[.!?:]\s$/.test(part)) { first = true; return part; }
+    const small = PROPER.test(part) || part === 'I' ? part : part.toLowerCase();
+    const out = first ? small[0].toUpperCase() + small.slice(1) : small;
+    first = false;
+    return out;
+  });
+}
+
+/* ---------- 옮긴 뒤 ---------- */
+const UNIT = '년|월|일|시|분|초|세|개|명|원|건|번|회|배|쪽|장|대|주|퍼센트|달러|유로|엔|위안|시간|개월|일간|년간|가지|단계|킬로|센티|미터|그램|만|억|천';
+const FIXES = [
+  [new RegExp(`(\\d) (?=(?:${UNIT})(?![가-힣]*습니))`, 'g'), '$1'], // '30 일' → '30일'
+  [/([가-힣](?:는|은|에게|에서|를|을))이 (?=[가-힣])/g, '$1 이 '], // '우리는이 계약' → '우리는 이 계약'
+  [/([가-힣]적) (인|으로) /g, '$1$2 '], // '간접적 인 손해'
+  [/수(있|없)/g, (all, what, i, whole) => (/[을를할될일릴칠울열날낼설]\s$/.test(whole.slice(0, i)) ? `수 ${what}` : all)], // '할 수없는'
+  [/([를]|[으]로|대상으로)(하지|하는|하여|합니다|하고|하며)/g, '$1 $2'],
+  [/(책임을|의무를|영향을|도움을)(지지|지며|집니다|주지|줍니다|받지|받습니다)/g, '$1 $2'],
+  [/ 될 수없는/g, '될 수 없는'],
+  [/\$ (\d)/g, '$$$1'],
+  [/ +([.,!?])(?=\s|$)/g, '$1'],
+];
+/** 모델의 버릇(띄어쓰기) 바로잡기 */
+const tidy = (ko) => FIXES.reduce((text, [from, to]) => text.replace(from, to), ko);
+
+/** 원문 끝의 부호와 앞뒤 빈칸을 되살림. 제목에 붙은 마침표, 약자에 붙은 조사도 뗌 */
+export function polish(ko, source) {
+  let text = tidy(ko.trim());
+  if (/^[A-Za-z0-9/&.-]+$/.test(source.trim())) text = text.replace(/^([A-Za-z0-9/&.-]+?)(?:은|는|이|가|을|를)$/, '$1');
+  if (!/[.。!?！？]["')\]]?$/.test(source.trim())) text = text.replace(/([가-힣])\.$/, '$1');
+  return source.match(/^\s*/)[0] + text + source.trimEnd().slice(source.trimEnd().length).concat(source.match(/\s*$/)[0]);
+}
+
+/* ---------- 긴 글을 문단으로 ---------- */
+const END = /[.!?。！？:;]["'”’)\]]?$/;
+/** 메일·PDF 에서 복사한 글은 문장 가운데서 줄이 바뀜 → 이어 붙임. 줄마다 길이가 비슷하고 끝맺지 않은 줄만 */
+export function rejoin(text) {
+  const lines = text.replace(/\r\n?/g, '\n').split('\n');
+  const widest = lines.map((l) => l.length).sort((a, b) => b - a)[Math.floor(lines.length / 10)] ?? 0;
+  if (widest < 40 || widest > 130) return lines.join('\n');
+  const out = [];
+  for (const line of lines) {
+    const last = out.at(-1);
+    const joins = last && line.trim() && last.length > 0 && lastLine(last).length > widest * 0.7 && !END.test(last) && !/^\s*(?:[-*•·]|\d+[.)]|\([a-z\d]\))\s/.test(line);
+    if (!joins) out.push(line);
+    else if (/[a-z]-$/.test(last) && /^[a-z]/.test(line.trim())) out[out.length - 1] = last.slice(0, -1) + line.trim();
+    else out[out.length - 1] = `${last}${/[\u3040-\u9fff]$/.test(last) ? '' : ' '}${line.trim()}`;
+  }
+  return out.join('\n');
+}
+const lastLine = (text) => text.slice(-130);
