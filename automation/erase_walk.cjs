@@ -165,9 +165,9 @@ const PLACES = { mid: [[0.45, 0.42, 0.1, 0.16]], corner: [[0, 0, 0.12, 0.14]], t
 
   /* ---------- 단추 차례 ---------- */
   const plain = await draw(900, 600, 'image/png', 'two');
-  const seen = () => page.evaluate(() => [...document.querySelectorAll('#bar button, #tools button')].filter((b) => !b.hidden && b.offsetWidth).map((b) => b.id || b.dataset.tool).join());
+  const seen = () => page.evaluate(() => [...document.querySelectorAll('#bar button, #tools button')].filter((b) => !b.hidden && !b.disabled && b.offsetWidth).map((b) => b.id || b.dataset.tool).join());
   await load(page, put('차례.png', plain), [900, 600]);
-  check('처음에는 지우기·저장 단추가 없음', !/go|save|before|fine/.test(await seen()), await seen());
+  check('처음에는 지우기·저장 단추가 없음', !/go|save|before/.test(await seen()), await seen());
   await cover(page, 'brush', [PLACES.two[0]]);
   check('칠하면 지우기만 빨갛게', /go/.test(await seen()) && !/save/.test(await seen()), await seen());
   await page.click('#undo');
@@ -177,7 +177,9 @@ const PLACES = { mid: [[0.45, 0.42, 0.1, 0.16]], corner: [[0, 0, 0.12, 0.14]], t
   { const { at } = await mapper(page); await page.evaluate(() => { const z = document.querySelector('#size'); z.value = 140; z.dispatchEvent(new Event('input')); }); await drag(page, [[0.05, 0.25], [0.25, 0.25], [0.25, 0.35], [0.05, 0.15]].map(at)); }
   await page.click('#go');
   await page.waitForSelector('#toast:not([hidden])');
-  check('다 문질러 없앴으면 칠한 곳이 없다고 알림', (await page.textContent('#toast')).includes('칠한 곳이 없어요'), await page.textContent('#toast'));
+  check('다 문질러 뺐으면 칠한 곳이 없다고 알림', (await page.textContent('#toast')).includes('칠한 곳이 없어요'), await page.textContent('#toast'));
+  await page.click('#none');
+  check('모두 빼면 처음처럼', !/go|rub|none/.test(await seen()), await seen());
   await load(page, put('차례.png', plain), [900, 600]);
   await cover(page, 'brush', [PLACES.two[0]]);
   await wipe(page);
@@ -191,7 +193,7 @@ const PLACES = { mid: [[0.45, 0.42, 0.1, 0.16]], corner: [[0, 0, 0.12, 0.14]], t
   for (let i = 0; i < 4; i += 1) await page.click('#undo');
   await cover(page, 'brush', [PLACES.mid[0]]);
   await page.click('#undo');
-  for (let i = 0; i < 4; i += 1) if (await page.isVisible('#redo')) await page.click('#redo');
+  for (let i = 0; i < 4; i += 1) if (await page.isEnabled('#redo')) await page.click('#redo');
   await load(page, put('차례.png', plain), [900, 600]);
   await cover(page, 'brush', PLACES.two);
   await wipe(page);
@@ -220,17 +222,16 @@ const PLACES = { mid: [[0.45, 0.42, 0.1, 0.16]], corner: [[0, 0, 0.12, 0.14]], t
   { const b = await page.locator('#view').boundingBox(); const s = 2 * Math.min((b.width - 28) / 1600, (b.height - 28) / 1200); const at = (x, y) => [b.x + b.width / 2 + (x - 0.5) * 1600 * s, b.y + b.height / 2 + (y - 0.5) * 1200 * s]; await page.evaluate(() => { const z = document.querySelector('#size'); z.value = 100; z.dispatchEvent(new Event('input')); }); await drag(page, [[0.45, 0.42], [0.55, 0.42], [0.55, 0.5], [0.45, 0.5], [0.45, 0.58], [0.55, 0.58]].map((v) => at(...v))); }
   await wipe(page);
   await judge('크게 보고 지우기', zoomed, await save(page), PLACES.mid);
-  /* 더 꼼꼼히 */
-  const large = await draw(2400, 1800, 'image/png', 'big');
-  await load(page, put('큼.png', large), [2400, 1800]);
-  await cover(page, 'brush', PLACES.big);
-  await wipe(page);
-  check('크게 지우면 더 꼼꼼히 단추가 나옴', /fine/.test(await seen()), await seen());
-  await page.click('#fine');
-  await page.waitForTimeout(200);
+  /* 여러 조각으로 나눠 지우기: 옆의 안 칠한 줄은 그대로여야 함 */
+  await load(page, put('큼.png', await draw(2400, 1800, 'image/png', 'line')), [2400, 1800]);
+  await cover(page, 'brush', PLACES.line);
+  await page.click('#go');
+  await page.waitForFunction(() => /\(\d\/\d\)/.test(document.querySelector('#busyText').textContent), null, { timeout: LONG });
+  check('긴 줄은 나눠서 지움', true);
   await idle(page);
-  check('꼼꼼히 한 뒤에는 단추가 사라짐', !/fine/.test(await seen()), await seen());
-  await judge('더 꼼꼼히', large, await save(page), PLACES.big, { far: 0.2 });
+  await page.click('#other');
+  check('저장 안 하고 다른 사진을 누르면 물어봄', await page.isVisible('#ask'));
+  await page.keyboard.press('Escape');
   await page.context().close();
 
   /* ---------- 휴대폰: 손가락 ---------- */

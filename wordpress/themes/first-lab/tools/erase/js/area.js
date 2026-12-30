@@ -2,7 +2,7 @@
 const GRID = 240; // 칠한 곳을 이만한 칸으로 줄여서 이어진 것을 찾음
 
 /** 이어진 덩어리들 → { ids: 점마다 묶음 번호(1부터), boxes: [{ x, y, w, h }] }. least: 이 크기 안에 드는 작은 덩어리들은 한 묶음으로 */
-export function groupsOf(mask, width, height, least) {
+function groupsOf(mask, width, height, least) {
   const step = Math.max(1, Math.ceil(Math.max(width, height) / GRID));
   const [w, h] = [Math.ceil(width / step), Math.ceil(height / step)];
   const cells = new Int32Array(w * h);
@@ -46,11 +46,68 @@ function join(lumps, least) {
   return list;
 }
 
-const AROUND = 2; // 지울 것의 몇 배를 보여 줄지
-/** 묶음 하나를 가운데 두는 정사각형. 사진보다 크면 밖으로 나가고, 나간 데는 거울처럼 비춤 */
-export function squareOf({ x, y, w, h }, width, height, least) {
+const ROOM = 3.2; // 전깃줄처럼 긴 것: 굵기의 몇 배를 보여 줄지
+const AROUND = 2; // 뭉친 것: 크기의 몇 배를 보여 줄지
+const THIN = 8; // 굵기의 몇 배보다 길어야 긴 것으로 볼지. 뭉툭한 것을 나누면 가려진 데가 많아 회색 얼룩이 됨
+/**
+ * 지울 차례: 묶음마다 굵기에 맞는 네모를 정하고, 전깃줄처럼 긴 것은 그 네모에 맞게 잘라 나눔 (통째로 줄여 그리면 뭉개짐)
+ * least: 가장 작은 네모, most: 많아야 몇 번 그릴지 → { ids: 점마다 차례(1부터), jobs: [{ x, y, w, h, side }] }
+ */
+export function jobsOf(mask, width, height, { least, most }) {
+  const { ids, boxes } = groupsOf(mask, width, height, least * 0.55);
+  const thick = thickness(ids, width, height, boxes.length);
+  for (let wider = 1; ; wider *= 1.25) {
+    const plans = boxes.map((box, i) => {
+      const need = Math.max(box.w, box.h);
+      if (need < thick[i] * THIN) return { ...box, side: Math.max(least, need * AROUND), cuts: [1, 1] };
+      const side = Math.max(least, thick[i] * ROOM) * wider;
+      const cuts = [box.w, box.h].map((v) => (v > side * 0.8 ? Math.ceil(v / (side * 0.6)) : 1));
+      return { ...box, side, cuts };
+    });
+    if (wider < 100 && plans.reduce((n, { cuts: [p, q] }) => n + (p > 1 && q > 1 ? Math.max(p, q) : p * q), 0) > most) continue;
+    const made = split(ids, width, height, plans);
+    if (made.jobs.length <= Math.max(most, boxes.length) || wider > 100) return made;
+  }
+}
+/** 묶음을 바둑판처럼 잘라 칠이 있는 칸만 남김 */
+function split(ids, width, height, plans) {
+  const numbers = new Map(); // 묶음·칸 → 차례
+  const out = new Uint16Array(ids.length);
+  const jobs = [];
+  for (let y = 0; y < height; y += 1) for (let x = 0; x < width; x += 1) {
+    const id = ids[y * width + x];
+    if (!id) continue;
+    const { x: left, y: top, w, h, side, cuts: [across, down] } = plans[id - 1];
+    const key = `${id},${Math.floor(((x - left) * across) / w)},${Math.floor(((y - top) * down) / h)}`;
+    let n = numbers.get(key);
+    if (!n) { jobs.push({ x0: x, y0: y, x1: x, y1: y, side }); n = jobs.length; numbers.set(key, n); }
+    const job = jobs[n - 1];
+    if (x < job.x0) job.x0 = x;
+    if (x > job.x1) job.x1 = x;
+    if (y > job.y1) job.y1 = y;
+    out[y * width + x] = n;
+  }
+  return { ids: out, jobs: jobs.map(({ x0, y0, x1, y1, side }) => ({ x: x0, y: y0, w: x1 - x0 + 1, h: y1 - y0 + 1, side })) };
+}
+/** 묶음마다 가장 굵은 데의 굵기 */
+function thickness(ids, width, height, count) {
+  const deep = new Uint16Array(ids.length);
+  const most = new Float64Array(count);
+  const at = (x, y) => (x < 0 || y < 0 || x >= width || y >= height ? 60000 : deep[y * width + x]); // 사진 밖은 벽으로 안 봄
+  for (let y = 0; y < height; y += 1) for (let x = 0; x < width; x += 1) if (ids[y * width + x]) deep[y * width + x] = 1 + Math.min(at(x - 1, y), at(x, y - 1), at(x - 1, y - 1), at(x + 1, y - 1));
+  for (let y = height - 1; y >= 0; y -= 1) for (let x = width - 1; x >= 0; x -= 1) {
+    const i = y * width + x;
+    if (!ids[i]) continue;
+    deep[i] = Math.min(deep[i], 1 + Math.min(at(x + 1, y), at(x, y + 1), at(x + 1, y + 1), at(x - 1, y + 1)));
+    if (deep[i] > most[ids[i] - 1]) most[ids[i] - 1] = deep[i];
+  }
+  return Array.from(most, (v) => Math.min(v * 2, Math.max(width, height)));
+}
+
+/** 지울 것을 가운데 두는 정사각형. 사진보다 크면 밖으로 나가고, 나간 데는 거울처럼 비춤 */
+export function squareOf({ x, y, w, h, side: want }, width, height, least) {
   const need = Math.max(w, h);
-  const side = Math.ceil(Math.max(Math.min(Math.max(need * AROUND, least), Math.max(width, height)), need * 1.15));
+  const side = Math.ceil(Math.max(Math.min(Math.max(want, need * 1.4, least), Math.max(width, height)), need * 1.15));
   const place = (from, size, all) => { const at = Math.round(from + size / 2 - side / 2); return side >= all ? Math.round((all - side) / 2) : Math.min(Math.max(at, 0), all - side); };
   return { x: place(x, w, width), y: place(y, h, height), side };
 }

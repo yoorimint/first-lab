@@ -15,24 +15,24 @@
       <div class="er-row" id="tools" role="group" aria-label="칠하는 방법">
         <button type="button" data-tool="brush">칠하기</button>
         <button type="button" data-tool="loop">둘러싸기</button>
-        <button type="button" data-tool="rub" id="rub" hidden>칠 지우기</button>
-        <button type="button" data-tool="move" id="move" hidden>옮기기</button>
+        <button type="button" data-tool="rub" id="rub" disabled>칠 빼기</button>
+        <label id="sizeBox" class="er-size">붓 크기<input type="range" id="size" min="8" max="140"></label>
         <button type="button" id="closer">크게 보기</button>
         <button type="button" id="whole" hidden>전체 보기</button>
-        <label id="sizeBox" class="er-size">붓 크기<input type="range" id="size" min="8" max="140"></label>
+        <button type="button" data-tool="move" id="move" hidden>옮기기</button>
+        <button type="button" id="none" hidden>모두 빼기</button>
       </div>
       <p class="er-say" id="say" role="status"></p>
     </div>
-    <div class="er-stage"><canvas id="view" role="img" aria-label="지울 곳을 칠하는 사진"></canvas><p class="er-load" id="load" role="status" hidden></p></div>
+    <div class="er-stage"><canvas id="view" role="img" aria-label="지울 곳을 칠하는 사진"></canvas></div>
   </section>
 
   <div id="bar" class="pt-bar" role="group" aria-label="마무리" hidden>
     <div>
       <button type="button" id="other">다른 사진</button>
       <button type="button" id="undo">되돌리기</button>
-      <button type="button" id="redo" hidden>다시 하기</button>
+      <button type="button" id="redo" disabled>다시 하기</button>
       <button type="button" id="before" hidden>원래 사진 보기</button>
-      <button type="button" id="fine" hidden>더 꼼꼼히</button>
       <button type="button" id="save" class="pt-main" hidden>저장하기</button>
       <button type="button" id="go" class="pt-main" hidden>칠한 곳 지우기</button>
     </div>

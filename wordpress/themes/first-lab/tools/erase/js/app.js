@@ -1,9 +1,9 @@
 // 화면 묶기: 사진 넣기 → 칠하기 → 지우기(묶음마다) → 견주기·되돌리기 → 저장
 import { safeName } from '../../pdf/js/output.js';
 import { fileSize } from '../../pdf/js/ranges.js';
-import { busy, progress, setupUi, showResult, toast } from '../../pdf/js/ui.js';
+import { askOptions, busy, progress, setupUi, showResult, toast } from '../../pdf/js/ui.js';
 import { canvasOf, openPhoto } from '../../shrink/js/open.js';
-import { groupsOf, squareOf } from './area.js';
+import { jobsOf, squareOf } from './area.js';
 import { boardOn } from './board.js';
 import { FINE, fill, QUICK, ready, stop } from './engine.js';
 import { samplePhoto } from './sample.js';
@@ -11,13 +11,13 @@ import { samplePhoto } from './sample.js';
 const $ = (id) => document.getElementById(id);
 const root = document.querySelector('.pt');
 const touch = matchMedia('(pointer:coarse)').matches;
-const TOOLS = { brush: '지울 것을 덮어 칠하세요. 그림자까지 넉넉히 칠해야 깨끗해요.', loop: '지울 것을 빙 둘러 그리세요. 안쪽이 모두 칠해져요.', rub: '잘못 칠한 곳을 문지르면 칠이 없어져요.', move: '사진을 끌어서 옮기세요.' };
+const TOOLS = { brush: '지울 것을 덮어 칠하세요. 그림자까지 넉넉히 칠해야 깨끗해요.', loop: '지울 것을 빙 둘러 그리세요. 안쪽이 모두 칠해져요.', rub: '잘못 칠한 곳을 문지르면 칠이 빠져요.', move: '사진을 끌어서 옮기세요.' };
 
 let photo = null; // { name, canvas, type, seeThrough }
 let done = []; // 되돌릴 일: { strokes: 그때의 칠 } 또는 { strokes, patches: [{ x, y, before, after }] }
 let undone = [];
 let note = ''; // 지운 뒤의 안내
-let coarse = false; // 방금 지운 것이 작은 그림을 많이 키운 것인지
+let loading = ''; // 지우개를 받는 동안의 안내
 let unsaved = false;
 const took = { [QUICK]: 6000, [FINE]: 25000 }; // 한 번에 걸리는 시간 (ms). 돌려 보고 고침
 let engine = 'cpu';
@@ -25,7 +25,7 @@ let engine = 'cpu';
 const board = boardOn($('view'), {
   changed: () => { done.push({ strokes: board.strokes.slice(0, -1) }); undone = []; note = ''; show(); },
   moved: show,
-  missed: () => toast('누른 채로 빙 둘러 그려야 칠해져요', false, 3000),
+  missed: () => { note = '누른 채로 빙 둘러 그려야 칠해져요.'; show(); },
 });
 let tool = 'brush';
 
@@ -35,20 +35,20 @@ function show() {
   const painted = board.strokes.length > 0;
   const erased = Boolean(lastErase());
   for (const b of $('tools').querySelectorAll('[data-tool]')) b.setAttribute('aria-pressed', b.dataset.tool === tool);
-  $('rub').hidden = !painted && tool !== 'rub';
+  $('rub').disabled = !painted;
+  $('none').hidden = !(painted && tool === 'rub');
   $('move').hidden = board.zoom <= 1;
-  if (tool === 'move' && board.zoom <= 1) { use('brush'); return; }
+  if ((tool === 'move' && board.zoom <= 1) || (tool === 'rub' && !painted)) { use('brush'); return; }
   $('whole').hidden = board.zoom <= 1;
   $('sizeBox').hidden = tool === 'loop' || tool === 'move';
   $('go').hidden = !painted;
   $('save').hidden = painted || !erased;
   $('before').hidden = !erased || painted;
-  $('fine').hidden = !coarse || painted;
   $('undo').disabled = !done.length;
-  $('redo').hidden = !undone.length;
-  $('say').textContent = (!painted && note) || TOOLS[tool];
+  $('redo').disabled = !undone.length;
+  $('say').textContent = loading || note || TOOLS[tool];
 }
-function use(name) { tool = name; board.use(name); show(); }
+function use(name) { tool = name; note = ''; board.use(name); show(); }
 
 /* ---------- 사진 넣기 ---------- */
 async function take(file) {
@@ -60,7 +60,7 @@ async function take(file) {
 }
 function begin(next) {
   photo = next;
-  [done, undone, note, coarse, unsaved] = [[], [], '', false, false];
+  [done, undone, note, unsaved] = [[], [], '', false];
   $('start').hidden = true;
   $('work').hidden = $('bar').hidden = false;
   root.classList.add('has-pages');
@@ -71,9 +71,9 @@ function begin(next) {
 }
 /** 칠하는 동안 미리 받아 둠 */
 function prepare() {
-  const said = (r) => { $('load').hidden = r >= 1; $('load').textContent = `지우개를 준비하는 중 ${Math.floor(r * 100)}% (처음 한 번). 먼저 칠하고 있어도 돼요.`; };
-  said(0);
-  ready((r) => said(Math.min(0.99, r))).then((kind) => { engine = kind; said(1); }, (e) => { console.warn(e); $('load').textContent = '지우개를 받지 못했어요. 인터넷을 확인하세요. 지울 때 다시 받아요.'; });
+  const said = (text) => { loading = text; show(); };
+  ready((r) => said(`먼저 칠하고 계세요. 지우개를 준비하고 있어요 ${Math.min(99, Math.floor(r * 100))}% (처음 한 번)`))
+    .then((kind) => { engine = kind; said(''); }, (e) => { console.warn(e); said('지우개를 받지 못했어요. 인터넷을 확인하세요. 지울 때 다시 받아요.'); });
 }
 
 /* ---------- 지우기 ---------- */
@@ -96,31 +96,27 @@ function cut(source, { x, y, side }, size, { white = false } = {}) {
 }
 const cellsOf = (data) => { const cells = new Uint8Array(data.length / 4); for (let i = 0; i < cells.length; i += 1) cells[i] = data[i * 4 + 3] > 24 ? 1 : 0; return cells; };
 
-/** 칠한 곳을 모두 지움. n: 모델에 보여 줄 칸 수 (안 주면 알아서) */
-async function erase(size) {
+const TURNS = { cpu: 8, gpu: 16 }; // 한 번 지울 때 많아야 몇 조각으로 나눌지 (한 조각에 몇 초)
+/** 칠한 곳을 모두 지움 */
+async function erase() {
   const { mask, strokes } = board;
   const { width, height } = mask;
   const cells = cellsOf(context(mask).getImageData(0, 0, width, height).data);
+  if (!cells.includes(1)) { toast('칠한 곳이 없어요. 지울 것을 덮어 칠하세요'); return; }
   const zoomed = photo.canvas.width / width; // 칠한 판 한 점이 사진 몇 점인지
-  const groups = groupsOf(cells, width, height, (QUICK * 0.55) / zoomed);
-  if (!groups.boxes.length) { toast('칠한 곳이 없어요. 지울 것을 덮어 칠하세요'); return; }
   let halted = false;
   const patches = [];
   const undo = () => { for (const { x, y, before } of [...patches].reverse()) put(before, x, y); board.fresh(); };
   const ok = await busy('지우는 중', async () => {
     engine = await ready((r) => progress(r * 0.5, `지우개를 준비하는 중 ${Math.floor(r * 100)}%`));
-    $('load').hidden = true;
-    coarse = false;
-    for (const [i, box] of groups.boxes.entries()) {
-      const area = squareOf({ x: box.x * zoomed, y: box.y * zoomed, w: box.w * zoomed, h: box.h * zoomed }, photo.canvas.width, photo.canvas.height, QUICK);
-      const n = size ?? (engine === 'gpu' && area.side > QUICK * 1.2 ? FINE : QUICK);
-      const [own, wait] = [i + 1, i + 2].map((from, later) => stencil(groups.ids, width, height, (id) => (later ? id >= from : id === from)));
-      const waited = pretend(i / groups.boxes.length, 1 / groups.boxes.length, took[n], groups.boxes.length > 1 ? `지우는 중 (${i + 1}/${groups.boxes.length})` : '지우는 중');
-      try {
-        const patch = await redraw(area, n, own, wait);
-        patches.push(patch);
-        if (area.side > n * 1.8 && n === QUICK) coarse = true;
-      } finally { took[n] = waited(); }
+    loading = '';
+    const { ids, jobs } = jobsOf(cells, width, height, { least: QUICK / zoomed, most: TURNS[engine] });
+    for (const [i, job] of jobs.entries()) {
+      const area = squareOf(Object.fromEntries(Object.entries(job).map(([k, v]) => [k, v * zoomed])), photo.canvas.width, photo.canvas.height, QUICK);
+      const n = engine === 'gpu' && area.side > QUICK * 1.2 ? FINE : QUICK;
+      const [own, wait] = [i + 1, i + 2].map((from, later) => stencil(ids, width, height, (id) => (later ? id >= from : id === from)));
+      const waited = pretend(i / jobs.length, 1 / jobs.length, took[n], jobs.length > 1 ? `지우는 중 (${i + 1}/${jobs.length})` : '지우는 중');
+      try { patches.push(await redraw(area, n, own, wait)); } finally { took[n] = waited(); }
     }
     return true;
   }, { stop: () => { halted = true; stop(); } });
@@ -190,7 +186,7 @@ function clearAgain({ data }, { data: gray }) {
 function undo() {
   const last = done.pop();
   if (!last) return;
-  if (last.patches) { for (const { x, y, before } of [...last.patches].reverse()) put(before, x, y); board.fresh(); coarse = false; }
+  if (last.patches) { for (const { x, y, before } of [...last.patches].reverse()) put(before, x, y); board.fresh(); }
   undone.push({ ...last, next: board.strokes });
   board.strokes = last.strokes;
   note = '';
@@ -211,14 +207,6 @@ function lookBefore(on) {
   board.cover(on ? done.flatMap(({ patches }) => patches ?? []).reverse() : null);
   $('before').textContent = on ? '지운 사진 보기' : '원래 사진 보기';
 }
-async function finer() {
-  const { strokes } = lastErase();
-  while (done.at(-1) && !done.at(-1).patches) undo();
-  undo();
-  board.strokes = strokes;
-  undone = [];
-  await erase(FINE);
-}
 
 /* ---------- 저장 ---------- */
 async function save() {
@@ -231,7 +219,12 @@ async function save() {
 /* ---------- 이벤트 ---------- */
 setupUi({ saved: () => { unsaved = false; }, undo });
 const guarded = (run) => () => { if (looking) lookBefore(false); return run(); };
-for (const id of ['open', 'other']) $(id).addEventListener('click', () => $('file').click());
+$('open').addEventListener('click', () => $('file').click());
+$('other').addEventListener('click', () => {
+  if (unsaved) askOptions({ name: '저장하지 않은 사진이 있어요', hint: '다른 사진을 넣으면 지금 지운 것이 없어져요.', button: '그래도 다른 사진' }, () => $('file').click());
+  else $('file').click();
+});
+$('none').addEventListener('click', () => { done.push({ strokes: board.strokes }); undone = []; board.strokes = []; use('brush'); });
 $('sample').addEventListener('click', () => begin({ name: '예시 바닷가.jpg', canvas: samplePhoto(), type: 'jpg' }));
 $('file').addEventListener('change', (e) => { const [file] = e.target.files; e.target.value = ''; take(file); });
 for (const b of $('tools').querySelectorAll('[data-tool]')) b.addEventListener('click', guarded(() => use(b.dataset.tool)));
@@ -241,7 +234,6 @@ $('whole').addEventListener('click', () => board.whole());
 $('undo').addEventListener('click', guarded(undo));
 $('redo').addEventListener('click', guarded(redo));
 $('before').addEventListener('click', () => lookBefore(!looking));
-$('fine').addEventListener('click', guarded(finer));
 $('go').addEventListener('click', guarded(() => erase()));
 $('save').addEventListener('click', guarded(save));
 /** 처음 크게 볼 때 가운데 둘 곳: 칠한 곳, 없으면 방금 지운 곳 */

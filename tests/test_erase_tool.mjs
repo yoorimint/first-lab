@@ -9,30 +9,37 @@ const { fillIn } = await import(new URL('js/fill.js', TOOL));
 
 const painted = (w, h, ...boxes) => { const mask = new Uint8Array(w * h); for (const [x, y, bw, bh] of boxes) for (let j = y; j < y + bh; j += 1) for (let i = x; i < x + bw; i += 1) mask[j * w + i] = 1; return mask; };
 
+const HOW = { least: 256, most: 8 };
 test('떨어진 칠은 따로, 붙은 칠과 작은 칠끼리는 함께 지움', () => {
   const [w, h] = [1600, 1000];
-  const near = A.groupsOf(painted(w, h, [100, 100, 20, 20], [140, 100, 20, 20]), w, h, 140);
-  assert.equal(near.boxes.length, 1);
-  const far = A.groupsOf(painted(w, h, [100, 100, 20, 20], [1400, 800, 20, 20]), w, h, 140);
-  assert.equal(far.boxes.length, 2);
-  const ids = new Set(far.ids);
-  assert.deepEqual([...ids].sort(), [0, 1, 2]);
-  assert.equal(A.groupsOf(painted(w, h), w, h, 140).boxes.length, 0);
+  assert.equal(A.jobsOf(painted(w, h, [100, 100, 20, 20], [140, 100, 20, 20]), w, h, HOW).jobs.length, 1);
+  const far = A.jobsOf(painted(w, h, [100, 100, 20, 20], [1400, 800, 20, 20]), w, h, HOW);
+  assert.equal(far.jobs.length, 2);
+  assert.deepEqual([...new Set(far.ids)].sort(), [0, 1, 2]);
+  assert.equal(A.jobsOf(painted(w, h), w, h, HOW).jobs.length, 0);
 });
-test('묶음의 네모가 칠한 점을 모두 담고, 칠한 점마다 번호가 있음', () => {
-  const [w, h] = [1000, 700];
-  const mask = painted(w, h, [3, 5, 300, 10], [280, 5, 12, 400], [900, 690, 100, 10]);
-  const { ids, boxes } = A.groupsOf(mask, w, h, 60);
-  for (let i = 0; i < mask.length; i += 1) {
-    assert.equal(ids[i] > 0, mask[i] === 1);
-    if (!mask[i]) continue;
-    const [x, y, b] = [i % w, Math.floor(i / w), boxes[ids[i] - 1]];
-    assert.ok(x >= b.x && x < b.x + b.w && y >= b.y && y < b.y + b.h);
+test('조각마다 칠한 점을 모두 담고, 칠한 점마다 차례가 있고, 조각 수가 넘치지 않음', () => {
+  const [w, h] = [1600, 1200];
+  for (const boxes of [[[3, 5, 300, 10], [280, 5, 12, 400], [900, 690, 100, 10]], [[0, 300, 1600, 20], [0, 360, 1600, 20], [0, 420, 1600, 20]], [[0, 0, 1600, 1200]], [[700, 0, 9, 1200], [0, 600, 1600, 9]], [[600, 300, 190, 700]]]) {
+    const mask = painted(w, h, ...boxes);
+    const { ids, jobs } = A.jobsOf(mask, w, h, HOW);
+    assert.ok(jobs.length >= 1 && jobs.length <= 8, `${jobs.length}`);
+    for (let i = 0; i < mask.length; i += 1) {
+      assert.equal(ids[i] > 0, mask[i] === 1);
+      if (!mask[i]) continue;
+      const [x, y, b] = [i % w, Math.floor(i / w), jobs[ids[i] - 1]];
+      assert.ok(x >= b.x && x < b.x + b.w && y >= b.y && y < b.y + b.h);
+    }
   }
+});
+test('긴 줄은 나눠서 또렷하게, 뭉친 것은 한 번에', () => {
+  const wire = A.jobsOf(painted(1600, 1200, [0, 300, 1600, 20]), 1600, 1200, HOW);
+  assert.ok(wire.jobs.length >= 6 && Math.max(...wire.jobs.map((b) => b.side)) < 450, JSON.stringify(wire.jobs[0]));
+  assert.equal(A.jobsOf(painted(1600, 1200, [500, 500, 300, 280]), 1600, 1200, HOW).jobs.length, 1);
 });
 test('보여 줄 네모는 지울 것을 다 담고, 될 수 있으면 사진 안에 있음', () => {
   for (const [box, w, h] of [[{ x: 10, y: 10, w: 50, h: 20 }, 4000, 3000], [{ x: 3900, y: 2900, w: 100, h: 100 }, 4000, 3000], [{ x: 0, y: 0, w: 4000, h: 3000 }, 4000, 3000], [{ x: 100, y: 0, w: 60, h: 400 }, 6000, 400], [{ x: 2, y: 2, w: 5, h: 5 }, 40, 30]]) {
-    const s = A.squareOf(box, w, h, 256);
+    const s = A.squareOf({ side: 0, ...box }, w, h, 256);
     assert.ok(s.x <= box.x && s.y <= box.y && s.x + s.side >= box.x + box.w && s.y + s.side >= box.y + box.h, JSON.stringify([box, s]));
     if (s.side <= w) assert.ok(s.x >= 0 && s.x + s.side <= w);
     if (s.side <= h) assert.ok(s.y >= 0 && s.y + s.side <= h);
@@ -58,7 +65,7 @@ function sand(scale, texture) {
   const out = new Float32Array(n * n * 3);
   out.fill(180, 0, n * n); out.fill(150, n * n, 2 * n * n); out.fill(110, 2 * n * n);
   const hole = painted(n, n, [100, 90, 60, 80]);
-  return { big, side, small, out, hole, n };
+  return { big, side, small, out, hole, wait: new Uint8Array(n * n), n };
 }
 const spread = ({ data }, wanted) => { let [sum, square, count] = [0, 0, 0]; for (let i = 0; i < data.length; i += 4) if (wanted(i / 4)) { sum += data[i]; square += data[i] ** 2; count += 1; } const mean = sum / count; return [mean, Math.sqrt(square / count - mean * mean)]; };
 
@@ -68,7 +75,7 @@ test('지울 곳 밖의 점은 하나도 안 바뀜', () => {
   const k = got.side / got.n;
   for (let y = 0; y < made.h; y += 1) for (let x = 0; x < made.w; x += 1) {
     const [cx, cy] = [(made.x + x + 0.5) / k, (made.y + y + 0.5) / k];
-    if (cx > 96 && cx < 164 && cy > 86 && cy < 174) continue;
+    if (cx > 98 && cx < 162 && cy > 88 && cy < 172) continue;
     for (let c = 0; c < 4; c += 1) assert.equal(made.data[(y * made.w + x) * 4 + c], got.big[((made.y + y) * got.side + made.x + x) * 4 + c]);
   }
 });
@@ -84,6 +91,32 @@ test('매끈한 곳에는 없던 무늬가 안 생김', () => {
   const got = sand(4, 0);
   const [, rough] = spread(fillIn(got), () => true);
   assert.ok(rough < 0.6, `결 ${rough}`);
+});
+/** 조각 둘레에 색을 칠해 둠: 사진과 줄인 그림 모두 */
+function dye(got, [x, y, w, h], color) {
+  const k = got.side / got.n;
+  for (let j = y; j < y + h; j += 1) for (let i = x; i < x + w; i += 1) got.small.set([...color, 255], (j * got.n + i) * 4);
+  for (let j = Math.floor(y * k); j < (y + h) * k; j += 1) for (let i = Math.floor(x * k); i < (x + w) * k; i += 1) got.big.set([...color, 255], (j * got.side + i) * 4);
+}
+const at = (got, made, x, y) => { const k = got.side / got.n; const [i, j] = [Math.round(x * k) - made.x, Math.round(y * k) - made.y]; return i < 0 || j < 0 || i >= made.w || j >= made.h ? null : made.data[(j * made.w + i) * 4]; };
+test('덜 칠한 테두리는 따라 지우고, 바로 옆의 다른 물건은 안 건드림', () => {
+  const got = sand(3, 0);
+  dye(got, [98, 90, 62, 80], [20, 20, 20]); // 지울 것: 왼쪽으로 두 칸 덜 칠함
+  dye(got, [162, 90, 20, 80], [60, 110, 90]); // 두 칸 옆의 상품 상자
+  const made = fillIn(got);
+  assert.ok(at(got, made, 98.7, 130) > 150, `덜 칠한 데 ${at(got, made, 98.7, 130)}`);
+  for (const x of [163.5, 165, 170]) assert.ok([null, 60].includes(at(got, made, x, 130)), `상자 ${x}: ${at(got, made, x, 130)}`);
+});
+test('옆에 있는 줄이나 아직 안 지운 것을 베껴 오지 않음', () => {
+  for (const waiting of [false, true]) {
+    const got = sand(4, 0);
+    for (const y of [70, 80, 176, 186]) { dye(got, [0, y, 256, 1], [20, 20, 20]); if (waiting) got.wait.fill(1, y * 256, (y + 1) * 256); }
+    const made = fillIn(got);
+    const inner = (i) => { const y = (Math.floor(i / made.w) + made.y) / 4; return y > 92 && y < 168; };
+    let low = 255;
+    for (let i = 0; i < made.w * made.h; i += 1) if (inner(i)) low = Math.min(low, made.data[i * 4]);
+    assert.ok(low > 165, `가장 어두운 점 ${low}`);
+  }
 });
 test('모두 칠해서 가져올 결이 없어도 멈추지 않음', () => {
   const got = sand(2, 40);

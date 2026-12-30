@@ -5,15 +5,17 @@ const [BLOCK, STEP] = [14, 10]; // 옮겨 심는 조각의 크기와 간격 (작
 const TRIES = 600;
 const NEAR = 0.4; // 가까운 데 (네모 한 변의 몫)
 const FAR = 45; // 색이 이만큼 다르면 결을 거의 안 옮김
+const SAMPLES = 12;
 const BROAD = 3; // 바탕색으로 칠 둘레 (칸). 이보다 잔 것은 사진의 닮은 데서 가져옴
 const EDGE = 10; // 바탕의 밝기가 이만큼 갈리면 무늬를 덜 옮김
 
 /**
- * big: 네모 자리의 원래 사진(RGBA, side×side), small: 그것을 n×n 으로 줄인 것(RGBA), out: 모델이 그린 것(RGB 0~255, 세 판이 차례로), hole: 지울 칸(n×n)
+ * big: 네모 자리의 원래 사진(RGBA, side×side), small: 그것을 n×n 으로 줄인 것(RGBA), out: 모델이 그린 것(RGB 0~255, 세 판이 차례로), hole: 지울 칸(n×n), wait: 아직 안 지운 다른 칸
  * → 고칠 부분만 { x, y, w, h, data(RGBA) }. 지울 곳 밖은 원래 점 그대로
  */
-export function fillIn({ big, side, small, out, hole, n }) {
+export function fillIn({ big, side, small, out, hole: painted, wait, n }) {
   const scale = side / n;
+  const hole = spill(painted, small, out, n);
   const soft = blur(hole, n);
   const base = new Float32Array(n * n * 3); // 지울 곳은 모델 것, 밖은 원래 것
   const plain = new Float32Array(n * n * 3);
@@ -22,7 +24,7 @@ export function fillIn({ big, side, small, out, hole, n }) {
   const [x0, y0] = [box.x0, box.y0].map((v) => Math.max(0, Math.floor((v - 1) * scale)));
   const [x1, y1] = [box.x1, box.y1].map((v) => Math.min(side, Math.ceil((v + 1) * scale)));
   const [w, h] = [x1 - x0, y1 - y0];
-  const grain = scale > 1.1 ? grainOf({ big, side, plain, base, soft, hole, n, scale, x0, y0, w, h }) : null;
+  const grain = scale > 1.1 ? grainOf({ big, side, plain, base, soft, hole, wait, n, scale, x0, y0, w, h }) : null;
   const data = new Uint8ClampedArray(w * h * 4);
   const [at, was, a] = [new Float32Array(3), new Float32Array(3), new Float32Array(1)];
   for (let y = 0; y < h; y += 1) {
@@ -46,11 +48,33 @@ export function fillIn({ big, side, small, out, hole, n }) {
   return { x: x0, y: y0, w, h, data };
 }
 
+const [LEFT, SAME] = [30, 24];
+/** 덜 칠한 테두리까지 지움. 칠한 데와 색이 이어지는데(SAME) 모델은 다른 색을 그린(LEFT) 칸만. 옆에 있는 남의 물건은 색이 안 이어져서 안 건드림 */
+function spill(painted, small, out, n) {
+  const hole = Uint8Array.from(painted);
+  let edge = [];
+  for (let i = 0; i < hole.length; i += 1) if (hole[i]) edge.push(i);
+  for (let ring = 0; ring < 3; ring += 1) {
+    const next = [];
+    for (const i of edge) {
+      const [x, y] = [i % n, Math.floor(i / n)];
+      for (const [p, q] of [[x - 1, y], [x + 1, y], [x, y - 1], [x, y + 1]]) {
+        const j = q * n + p;
+        if (p < 0 || q < 0 || p >= n || q >= n || hole[j]) continue;
+        const far = (get) => Math.max(...[0, 1, 2].map((c) => Math.abs(small[j * 4 + c] - get(c))));
+        if (far((c) => small[i * 4 + c]) < SAME && far((c) => out[c * n * n + j]) > LEFT) { hole[j] = 1; next.push(j); }
+      }
+    }
+    edge = next;
+  }
+  return hole;
+}
+
 /** 지울 곳에 심을 잔결. 원래 사진에서 '줄였다 다시 키운 것'을 뺀 나머지가 잔결 */
-function grainOf({ big, side, plain, base, soft, hole, n, scale, x0, y0, w, h }) {
+function grainOf({ big, side, plain, base, soft, hole, wait, n, scale, x0, y0, w, h }) {
   const sum = new Float32Array(w * h * 3);
   const weight = new Float32Array(w * h);
-  const bad = countIn(grow(hole, n, 1), n); // 지울 곳이 섞인 조각은 못 씀
+  const bad = countIn(grow(hole.map((v, i) => v || wait[i]), n, 2), n); // 지울 것이 섞인 조각은 못 씀
   const free = (x, y) => x >= 0 && y >= 0 && x + BLOCK <= n && y + BLOCK <= n && !bad(x, y, BLOCK);
   const need = countIn(soft.map((v) => (v > 0 ? 1 : 0)), n);
   const spots = [];
@@ -64,6 +88,19 @@ function grainOf({ big, side, plain, base, soft, hole, n, scale, x0, y0, w, h })
   const of = (x, y) => { const [mean, sigma] = whole(x, y); const slope = bend(x, y)[1]; return [mean, sigma, fine(sigma, slope), slope]; };
   const there = (x, y) => { const [mean, sigma] = all(x, y); return [mean, sigma, fine(sigma, bent(x, y)[1])]; };
   const [was, low, mine, soil] = [new Float32Array(3), new Float32Array(3), new Float32Array(3), new Float32Array(3)];
+  const [busy, spot] = [new Float32Array(1), new Float32Array(3)];
+  const lively = new Float32Array(n * n); // 모델이 그린 것에서 무늬가 많은 자리
+  { const rough = broad(base.map((v, i) => Math.abs(v - ground[i])), n); for (let i = 0; i < lively.length; i += 1) lively[i] = (rough[i * 3] + rough[i * 3 + 1] + rough[i * 3 + 2]) / 3; }
+  /** 조각 하나의 잔결이 보통 얼마나 센지. 드문드문 재 봄 */
+  const levelOf = (left, top) => {
+    const all = [];
+    for (let j = 0.5; j < SAMPLES; j += 1) for (let i = 0.5; i < SAMPLES; i += 1) {
+      const [x, y] = [left + (i * BLOCK * scale) / SAMPLES, top + (j * BLOCK * scale) / SAMPLES].map((v) => Math.min(side - 1, Math.floor(v)));
+      look(plain, n, 3, (x + 0.5) / scale - 0.5, (y + 0.5) / scale - 0.5, spot);
+      all.push(Math.abs(big[(y * side + x) * 4 + 1] - spot[1]));
+    }
+    return all.sort((p, q) => p - q)[Math.floor(all.length / 2)]; // 가운데 값: 줄 하나가 지나가도 안 커짐
+  };
   const found = new Map(); // 조각 자리 → 고른 데와의 거리
   const last = n - BLOCK;
   const places = Array.from({ length: Math.ceil(last / STEP) + 1 }, (_, i) => Math.min(last, i * STEP));
@@ -84,9 +121,11 @@ function grainOf({ big, side, plain, base, soft, hole, n, scale, x0, y0, w, h })
       }
       if (best.cost === Infinity) continue;
       found.set([bx, by].join(), best);
-      const keep = best.trust;
       const loose = clip(2 - own[3] / EDGE) * clip((own[2] - 3) / 5); // 1 이면 무늬까지 옮김. 하늘과 땅이 갈리는 데나 매끈한 데서는 모델이 그린 모양을 따름
       const [ox, oy] = [Math.round(best.dx * scale), Math.round(best.dy * scale)];
+      const level = levelOf((bx + best.dx) * scale, (by + best.dy) * scale);
+      const usual = 4 + 3 * level; // 고른 조각의 잔결보다 훨씬 센 것은 결이 아니라 물건의 테두리. 옮기면 없던 줄이 생김
+      const keep = best.trust * clip(level / 1.5); // 잔결이 없는 그림·매끈한 물건에서는 옮길 것이 없음
       const [left, top] = [Math.max(x0, Math.floor(bx * scale)), Math.max(y0, Math.floor(by * scale))];
       const [right, bottom] = [Math.min(x0 + w, Math.ceil((bx + BLOCK) * scale)), Math.min(y0 + h, Math.ceil((by + BLOCK) * scale))];
       for (let y = top; y < bottom; y += 1) {
@@ -101,7 +140,12 @@ function grainOf({ big, side, plain, base, soft, hole, n, scale, x0, y0, w, h })
           look(base, n, 3, (x + 0.5) / scale - 0.5, (y + 0.5) / scale - 0.5, mine);
           look(ground, n, 3, (x + 0.5) / scale - 0.5, (y + 0.5) / scale - 0.5, soil);
           const to = (y - y0) * w + x - x0;
-          for (let c = 0; c < 3; c += 1) sum[to * 3 + c] += (big[(fy * side + fx) * 4 + c] - was[c] + loose * (was[c] - low[c] + soil[c] - mine[c])) * much * keep;
+          look(lively, n, 1, (x + 0.5) / scale - 0.5, (y + 0.5) / scale - 0.5, busy);
+          const most = usual + 2.5 * busy[0];
+          for (let c = 0; c < 3; c += 1) {
+            const bit = Math.max(-most, Math.min(most, big[(fy * side + fx) * 4 + c] - was[c]));
+            sum[to * 3 + c] += (bit + loose * (was[c] - low[c] + soil[c] - mine[c])) * much * keep;
+          }
           weight[to] += much;
         }
       }
@@ -164,10 +208,11 @@ function look(from, n, depth, x, y, to) {
   const down = n * depth;
   for (let c = 0; c < depth; c += 1) to[c] = (from[at + c] * (1 - u) + from[at + depth + c] * u) * (1 - v) + (from[at + down + c] * (1 - u) + from[at + down + depth + c] * u) * v;
 }
-/** 지울 곳은 1, 가장자리 두 칸에 걸쳐 0 으로 */
+/** 지울 곳은 1, 바로 옆 칸에서 절반, 그 밖은 0 */
 function blur(hole, n) {
   const out = Float32Array.from(hole);
-  for (const [r, share] of [[1, 0.66], [2, 0.33]]) { const wide = grow(hole, n, r); for (let i = 0; i < out.length; i += 1) if (!out[i] && wide[i]) out[i] = share; }
+  const wide = grow(hole, n, 1);
+  for (let i = 0; i < out.length; i += 1) if (!out[i] && wide[i]) out[i] = 0.5;
   return out;
 }
 function boundsOf(values, n) {

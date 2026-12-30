@@ -28,14 +28,13 @@ const ACTS = {
   async run({ big, side, small, hole, wait, n }) {
     const session = await sessionOf(n);
     const all = n * n;
-    const wide = grow(hole, n, Math.round(n / 85)); // 덜 칠한 테두리가 남지 않게 조금 넓힘
-    const blind = grow(wide, n, 2); // 모델은 섞는 테두리까지 새로 그림
+    const blind = grow(hole, n, Math.round(n / 85) + 1); // 덜 칠한 테두리의 색이 배경으로 번지지 않게 모델에게는 조금 넓게 가림. 사진에서 바꾸는 것은 칠한 곳과 거기서 이어지는 테두리만
     const [image, mask] = [new Float32Array(all * 3), new Float32Array(all)];
     for (let i = 0; i < all; i += 1) { mask[i] = blind[i] || wait[i] ? 1 : 0; for (let c = 0; c < 3; c += 1) image[c * all + i] = small[i * 4 + c] / 255; }
     const { output } = await session.run({ image: new ort.Tensor('float32', image, [1, 3, n, n]), mask: new ort.Tensor('float32', mask, [1, 1, n, n]) });
     const out = await output.getData();
     checkSame(out, image, mask);
-    const { x, y, w, h, data } = fillIn({ big, side, small, out, hole: wide, n });
+    const { x, y, w, h, data } = fillIn({ big, side, small, out, hole, wait, n });
     output.dispose?.();
     return { x, y, w, h, data };
   },
