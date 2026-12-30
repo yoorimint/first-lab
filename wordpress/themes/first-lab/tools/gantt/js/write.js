@@ -2,7 +2,7 @@
 import { MAIN, OFFICE, PACK, XML } from '../../excel/js/write.js';
 import { letter } from '../../excel/js/table.js';
 import { esc, zip } from '../../pdf/js/office.js';
-import { countDays, dayNo, holidayOf, iso, partsOf } from './dates.js';
+import { dayNo, holidayOf, iso, partsOf } from './dates.js';
 import { tableOf } from './layout.js';
 import { colorsOf, HEAD_BACK, INK, REST_BACK } from './look.js';
 
@@ -51,9 +51,9 @@ export async function toXlsx(plan) {
     const front = place.get(row.after);
     const range = (c) => `${letter(c)}${kids[0]}:${letter(c)}${kids[1]}`;
     const start = kids ? `MIN(${range(FROM)})` : front ? (plan.isWork ? `WORKDAY(${letter(TO)}${front},1,${holidays})` : `${letter(TO)}${front}+1`) : '';
-    const n = row.start === undefined ? 0 : countDays(row.start, row.end, plan.isWork);
+    const n = row.days ?? 0;
     const end = kids ? `MAX(${range(TO)})` : front ? (plan.isWork ? `WORKDAY(${letter(FROM)}${r}-1,${n},${holidays})` : `${letter(FROM)}${r}+${n - 1}`) : '';
-    const days = plan.isWork ? `NETWORKDAYS(${letter(FROM)}${r},${letter(TO)}${r},${holidays})` : `${letter(TO)}${r}-${letter(FROM)}${r}+1`;
+    const days = plan.isWork ? `MAX(1,NETWORKDAYS(${letter(FROM)}${r},${letter(TO)}${r},${holidays}))` : `${letter(TO)}${r}-${letter(FROM)}${r}+1`;
     const long = `(${range(TO)}-${range(FROM)}+1)`;
     return [
       text(0, r, kind('name'), row.name), text(WHO, r, kind('text'), row.who ?? ''),
@@ -75,7 +75,7 @@ export async function toXlsx(plan) {
     const say = (formula, color, priority) => `<cfRule type="expression" dxfId="${dxf(color)}" priority="${priority}"><formula>${esc(formula)}</formula></cfRule>`;
     return [`<conditionalFormatting sqref="${letter(FIRST)}${r}:${last}${r}">${isHead ? '' : say(`AND(${done}>0,${a}<=${to},${a}+(${b}-${a}+1)*${done}-1>=${from})`, deep, i * 2 + 1)}${say(`AND(${a}<=${to},${b}>=${from})`, isHead ? deep : bar, i * 2 + 2)}</conditionalFormatting>`];
   });
-  const heads = ['추진 내용', '담당', '시작', '끝', plan.isWork ? '일수\n(근무일)' : '일수', '진행'];
+  const heads = ['추진 내용', '담당', '시작', '끝', plan.isWork ? '근무일' : '일수', '진행'];
   const note = TOP + rows.length + 1;
   const lines = [
     line(1, [text(0, 1, 'title', plan.title || '추진일정표')], 32),

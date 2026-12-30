@@ -66,18 +66,20 @@ export function rowsOf({ jobs, isWork }) {
   let hue = jobs[0]?.kind === 'head' ? -1 : 0;
   const rows = jobs.map((job) => { if (job.kind === 'head') hue += 1; return { ...job, hue: job.color ?? hue }; });
   rows.forEach((row, i) => {
-    if (row.kind === 'job') { row.days = countDays(row.start, row.end, isWork); row.hue = row.color ?? rows.slice(0, i).findLast(({ kind }) => kind === 'head')?.hue ?? 0; return; }
+    if (row.kind === 'job') { row.days = Math.max(1, countDays(row.start, row.end, isWork)); row.hue = row.color ?? rows.slice(0, i).findLast(({ kind }) => kind === 'head')?.hue ?? 0; return; }
     const kids = [];
     for (const kid of rows.slice(i + 1)) { if (kid.kind === 'head') break; kids.push(kid); }
     if (!kids.length) return;
     row.start = Math.min(...kids.map(({ start }) => start));
     row.end = Math.max(...kids.map(({ end }) => end));
-    row.days = countDays(row.start, row.end, isWork);
+    row.days = Math.max(1, countDays(row.start, row.end, isWork));
     const all = kids.reduce((n, { start, end }) => n + end - start + 1, 0);
     row.done = Math.round(kids.reduce((n, { start, end, done }) => n + (end - start + 1) * (done || 0), 0) / all);
   });
   return rows;
 }
+/** 하루짜리(보고·마감)는 마름모로. 하루씩 보는 표에서는 한 칸이 곧 하루라 그대로 칸으로 */
+export const isPoint = ({ kind, start, end }, unit) => kind === 'job' && start === end && unit !== 'day';
 /** 전체 기간 */
 export function spanOf({ jobs }) {
   const all = jobs.filter(({ kind }) => kind === 'job');

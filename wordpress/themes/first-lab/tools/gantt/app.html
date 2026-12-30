@@ -1,0 +1,57 @@
+<div class="pt mm gt alignfull" data-task="{type}">
+  <section id="start" class="pt-start" aria-label="일정표 시작하기">
+    <div class="pt-hello">
+      <div id="mine" class="mm-mine" hidden>
+        <h2 class="pt-title">이어서 하기</h2>
+        <ul id="mineList"></ul>
+        <button type="button" id="mineAll" hidden>모두 보기</button>
+      </div>
+      <p class="pt-ask" id="askJob">어떻게 시작할까요?</p>
+      <div class="pt-quick" role="group" aria-labelledby="askJob">
+        <button type="button" id="blank"><b>빈 일정표</b><span>한 줄씩 적어 넣기</span></button>
+        <button type="button" id="paste"><b>글·표 붙여넣기</b><span>엑셀 칸이나 챗GPT 답도 돼요</span></button>
+        <button type="button" id="openFile"><b>엑셀 파일 열기</b><span>쓰던 일정표에서 가져오기</span></button>
+        <button type="button" data-sample="business"><b>사업계획서 추진일정</b><span>달마다 칸을 칠한 표</span></button>
+        <button type="button" data-sample="site"><b>프로젝트 일정</b><span>예시에서 고쳐 쓰기</span></button>
+        <button type="button" data-sample="event"><b>행사 준비</b><span>예시에서 고쳐 쓰기</span></button>
+        <button type="button" data-sample="study"><b>과제·논문</b><span>예시에서 고쳐 쓰기</span></button>
+        <button type="button" data-sample="repair"><b>공사·집 수리</b><span>하루씩, 쉬는 날 빼고</span></button>
+      </div>
+      <p class="pt-cut" id="why" role="alert" hidden></p>
+    </div>
+    <noscript><p class="pt-say">자바스크립트를 켜야 쓸 수 있어요.</p></noscript>
+  </section>
+  <input type="file" id="file" hidden>
+
+  <section id="desk" class="mm-desk" aria-label="일정표" hidden>
+    <div class="mm-top">
+      <button type="button" id="home">처음으로</button>
+      <button type="button" id="undo" disabled>되돌리기</button>
+      <button type="button" id="redo" disabled>다시 하기</button>
+      <button type="button" id="outline">글로 보기</button>
+      <button type="button" id="shape">모양</button>
+      <button type="button" id="shift">날짜 옮기기</button>
+      <button type="button" id="save" class="pt-main">저장하기</button>
+    </div>
+    <p class="pt-cut" id="cut" role="alert" hidden></p>
+    <div class="gt-bar-top">
+      <input id="title" aria-label="일정표 제목" placeholder="제목 (예: 2027년 추진일정)" autocomplete="off" maxlength="80">
+      <select id="unit" aria-label="칸 하나의 크기"></select>
+    </div>
+    <div id="board" class="gt-board"></div>
+    <form id="quick" class="gt-quick" autocomplete="off">
+      <input id="line" aria-label="더할 일정" placeholder="예: 시장조사 2주 김민수" enterkeyhint="done" maxlength="200">
+      <button type="submit" id="lineGo">더하기</button>
+    </form>
+    <p id="tip" class="mm-tip gt-tip" role="status"></p>
+    <div id="tools" class="mm-tools" role="toolbar" aria-label="고른 일정"></div>
+    <div id="looks" class="mm-tools" role="toolbar" aria-label="모양 고르기" hidden></div>
+  </section>
+
+  <dialog id="write" class="mm-write" aria-labelledby="writeTitle">
+    <h2 class="pt-title" id="writeTitle"></h2>
+    <p class="pt-hint" id="writeHint"></p>
+    <textarea id="text" rows="12" spellcheck="false" aria-labelledby="writeTitle"></textarea>
+    <div class="pt-actions"><button type="button" id="writeClose">취소</button><button type="button" id="writeGo" class="pt-main">일정표로 만들기</button></div>
+  </dialog>
+{ui}</div>

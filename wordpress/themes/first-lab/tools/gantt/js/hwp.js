@@ -3,6 +3,7 @@ import { blankHwp, newHwpFile } from '../../hwp/js/engine.js';
 import { cellsOf } from './columns.js';
 import { tableOf } from './layout.js';
 import { colorsOf } from './look.js';
+import { isPoint } from './plan.js';
 
 const MM = 283.465; // 1mm = 283.465 HWPUNIT
 const LINE = { type: 1, width: 1, color: '#7d838f' };
@@ -11,6 +12,7 @@ const SIDE_MM = { who: 17, span: 25, done: 12 };
 const [TALL, WIDE] = [170, 257]; // 여백 20mm 를 뺀 A4 세로·가로의 너비
 const NAME_MM = 42;
 const NARROW = { day: 4.2, week: 5.4, month: 7, quarter: 11 };
+const ROW = Math.round(7 * MM); // 줄 높이. 칸 속성으로 줘야 표 전체 높이까지 맞음 (resizeTableCells 의 heightDelta 는 마지막 줄을 늘려 놓음)
 const HEADS = 2;
 
 /** 칸 너비(mm)들과, 가로로 놓을지 */
@@ -34,7 +36,7 @@ export async function toHwp(plan, end, { load, rest = async () => {} } = {}) {
   const call = (name, ...args) => JSON.parse(doc[name](...args.map((arg) => (arg && typeof arg === 'object' ? JSON.stringify(arg) : arg))) || '{}');
   try {
     const margin = Math.round(20 * MM);
-    call('setPageDef', 0, { ...JSON.parse(doc.getPageDef(0)), landscape: isWide, marginLeft: margin, marginRight: margin, marginTop: margin, marginBottom: margin });
+    call('setPageDef', 0, { ...JSON.parse(doc.getPageDef(0)), landscape: isWide, marginLeft: margin, marginRight: margin, marginTop: margin, marginBottom: margin, marginHeader: 0, marginFooter: 0 });
     const wide = sides.length + columns.length;
     call('insertText', 0, 0, 0, title);
     call('insertParagraph', 0, 1);
@@ -42,7 +44,7 @@ export async function toHwp(plan, end, { load, rest = async () => {} } = {}) {
     const one = JSON.parse(doc.getCellProperties(0, at, no, 0));
     call('applyCharFormat', 0, 0, 0, title.length, { bold: true, fontSize: 1600 });
     call('applyParaFormat', 0, 0, { alignment: 'center', spacingAfter: 12 });
-    call('resizeTableCells', 0, at, no, Array.from({ length: (rows.length + HEADS) * wide }, (_, cellIdx) => ({ cellIdx, widthDelta: Math.round(widths[cellIdx % wide] * MM) - one.width, heightDelta: Math.round(7 * MM) - one.height })));
+    call('resizeTableCells', 0, at, no, Array.from({ length: (rows.length + HEADS) * wide }, (_, cellIdx) => ({ cellIdx, widthDelta: Math.round(widths[cellIdx % wide] * MM) - one.width, heightDelta: 0 })));
     call('beginBatch');
     const put = (r, c, text, { size = 1000, bold = false, align = 'center', color = '#000000', back = '' } = {}) => {
       const cell = r * wide + c;
@@ -52,7 +54,7 @@ export async function toHwp(plan, end, { load, rest = async () => {} } = {}) {
         call('applyParaFormatInCell', 0, at, no, cell, 0, { alignment: align, lineSpacing: 120, lineSpacingType: 'Percent' });
       }
       const pad = Math.round((c < sides.length ? 1 : 0.1) * MM);
-      call('setCellProperties', 0, at, no, cell, { ...EDGES, verticalAlign: 1, applyInnerMargin: true, paddingLeft: pad, paddingRight: pad, paddingTop: 0, paddingBottom: 0, ...(r < HEADS && { isHeader: true }), ...(back && { fillType: 'solid', fillColor: back }) });
+      call('setCellProperties', 0, at, no, cell, { ...EDGES, height: ROW, verticalAlign: 1, applyInnerMargin: true, paddingLeft: pad, paddingRight: pad, paddingTop: 0, paddingBottom: 0, ...(r < HEADS && { isHeader: true }), ...(back && { fillType: 'solid', fillColor: back }) });
     };
     const HEAD = { bold: true, back: '#e8edf7' };
     const small = unit === 'day' ? 700 : unit === 'week' ? 800 : 900;
@@ -67,10 +69,10 @@ export async function toHwp(plan, end, { load, rest = async () => {} } = {}) {
       sides.forEach((side, c) => put(r, c, side.of(row), { bold: isHead, align: side.align, size: side.id === 'name' ? 1000 : 900, back: isHead ? '#f3f5f9' : '' }));
       const spot = row.start === undefined ? { from: -1, to: -2 } : cellsOf(columns, row);
       const { deep, bar } = colorsOf(row, plan.color);
-      const isPoint = row.start === row.end && !isHead;
+      const isMark = isPoint(row, unit);
       columns.forEach((_, k) => {
         const isOn = k >= spot.from && k <= spot.to;
-        put(r, sides.length + k, isOn && isPoint ? '◆' : '', { color: deep, back: isOn && !isPoint ? (isHead ? deep : bar) : '' });
+        put(r, sides.length + k, isOn && isMark ? '◆' : '', { color: deep, back: isOn && !isMark ? (isHead ? deep : bar) : '' });
       });
       if (i % 8 === 7) await rest(i / rows.length);
     }

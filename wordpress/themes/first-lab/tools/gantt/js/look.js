@@ -11,5 +11,5 @@ export const HEAD_BACK = '#eceff5';
 /** 한 줄의 색: { deep 묶음 막대·끝낸 부분, bar 일정 막대 } */
 export function colorsOf({ hue, kind }, color) {
   const deep = color === 'mono' ? '#3c414c' : HUES[(color === 'one' ? 0 : hue) % HUES.length];
-  return { deep, bar: kind === 'head' ? deep : tint(deep, color === 'mono' ? 0.55 : 0.72), pale: tint(deep, 0.34) };
+  return { deep, bar: kind === 'head' ? deep : tint(deep, color === 'mono' ? 0.45 : 0.62), pale: tint(deep, 0.3) };
 }

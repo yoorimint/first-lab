@@ -2,7 +2,7 @@
 import { cellsOf, columnsOf, groupsOf, unitFor } from './columns.js';
 import { partsOf, monthText, spanText } from './dates.js';
 import { colorsOf, HEAD_BACK, INK, LINE, REST_BACK, SOFT } from './look.js';
-import { rowsOf, spanOf } from './plan.js';
+import { isPoint, rowsOf, spanOf } from './plan.js';
 
 /** 화면 밖으로 나가는 모든 것(그림·한글·엑셀)이 같이 쓰는 표: { unit, columns, groups, rows, sides } */
 export function tableOf(plan) {
@@ -74,8 +74,9 @@ export function drawTable(plan, { paper, measure, isTrim = false, isOne = isTrim
   let y;
   const rect = (x, top, w, h, fill, more = {}) => ops.push({ op: 'rect', x: x + shift, y: top, w, h, fill, ...more });
   const text = (words, x, base, { size = SIZE, bold = false, color = INK, align = 'left', w = 0 } = {}) => {
+    if (!words) return;
     const long = measure(words, size, bold);
-    ops.push({ op: 'text', text: words, x: x + shift + (align === 'center' ? (w - long) / 2 : 0), y: base, size, bold, color, width: long });
+    ops.push({ op: 'text', text: words, x: x + shift + (align === 'center' ? (w - long) / 2 : 0), y: base, size, bold, color, width: long, room: align === 'center' ? { x: x + shift, w } : null });
   };
   const middle = (list, x, top, w, h, look = {}) => list.forEach((words, i) => text(words, x, top + h / 2 + (i - (list.length - 1) / 2) * 13 + (look.size ?? SIZE) * 0.36, { ...look, w }));
   const across = (at, thick = 0.7, color = LINE) => rect(margin, at - thick / 2, right - margin, thick, color);
@@ -153,9 +154,9 @@ export function drawTable(plan, { paper, measure, isTrim = false, isOne = isTrim
     const { deep, bar } = colorsOf(row, plan.color);
     const isHead = row.kind === 'head';
     const at = cellsOf(columns, row);
-    if (row.start === row.end && !isHead) { // 하루짜리: 마름모
+    if (isPoint(row, unit)) {
       const { from, to } = columns[at.from];
-      const center = unit === 'day' || plan.look === 'cell' ? 0.5 : (row.start - from + 0.5) / (to - from + 1);
+      const center = plan.look === 'cell' ? 0.5 : (row.start - from + 0.5) / (to - from + 1);
       text('◆', colX(at.from) + cell * center - 10, top + h / 2 + 5, { size: 14, color: deep, align: 'center', w: 20 });
       return;
     }
@@ -182,6 +183,7 @@ export function toShapes({ page, pages }, { width, height }) {
   return pages.map((ops) => ({ ops: ops.map((o) => {
     if (o.op === 'rect') return { ...o, r: 0, x: o.x * k + dx, y: o.y * k + dy, w: o.w * k, h: o.h * k };
     const size = o.size * k;
-    return { op: 'text', x: o.x * k + dx, y: o.y * k + dy - size * 1.02, w: o.width * k + 2, h: size * 1.33, size, color: o.color, align: 'left', valign: 'top', gap: 1.33, single: true, paras: [{ runs: [{ text: o.text, bold: o.bold }] }] };
+    const { x, w } = o.room ?? { x: o.x, w: o.width + 2 }; // 가운데 글은 칸 너비로: 글꼴이 달라도 가운데에 옴
+    return { op: 'text', x: x * k + dx, y: o.y * k + dy - size * 1.02, w: w * k, h: size * 1.33, size, color: o.color, align: o.room ? 'center' : 'left', valign: 'top', gap: 1.33, single: true, paras: [{ runs: [{ text: o.text, bold: o.bold }] }] };
   }) }));
 }
