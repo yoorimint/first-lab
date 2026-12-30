@@ -2,6 +2,8 @@
 import { drawPage, firstLook, makePdf, measurer } from '../../chat/js/paper.js';
 import { isDate, dayText, textOf } from '../../excel/js/cells.js';
 import { openFile as openBook } from '../../excel/js/libs.js';
+import { decode } from '../../pdf/js/decode.js';
+import { zipLib } from '../../pdf/js/libs.js';
 import { safeName } from '../../pdf/js/output.js';
 import { dayOf, shelf } from '../../pdf/js/shelf.js';
 import { askOptions, askPassword, busy, progress, setupUi, showResult, toast } from '../../pdf/js/ui.js';
@@ -9,7 +11,8 @@ import { addMonths, countDays, endAfter, fromIso, iso, mondayOf, openDay, partsO
 import { toHwp } from './hwp.js';
 import { drawTable, toShapes } from './layout.js';
 import { HUE_NAMES, HUES } from './look.js';
-import { blankPlan, COLORS, fromOutline, fromText, isBehind, LOOKS, MOST, moveEnd, newId, settle, spanOf, toJobs, toText, UNITS } from './plan.js';
+import { blankPlan, COLORS, fromOutline, fromPaste, fromText, isBehind, LOOKS, MOST, moveEnd, newId, settle, spanOf, toJobs, toText, UNITS } from './plan.js';
+import { paintedCells, withMarks } from './paint.js';
 import { readGrid } from './read.js';
 import { SAMPLES } from './samples.js';
 import { dropped, makeView } from './view.js';
@@ -250,7 +253,7 @@ const EXAMPLE = "예:\n[기획]\n시장조사 1/4~1/15 김민수\n화면 설계 
 const openPaste = () => openWrite({
   title: '글이나 표를 붙여넣으세요', go: '일정표로 만들기', text: '',
   hint: '한 줄에 일정 하나씩. 날짜는 1/4~1/15, 1월~3월, 2주, 1주차처럼 적어요. 엑셀에서 복사한 칸이나 챗GPT가 준 표도 돼요.',
-  run: (text) => open({ jobs: fromText(text, { today }) }),
+  run: (text) => open(fromPaste(text, { today })),
 });
 const openOutline = () => openWrite({
   title: '글로 보고 한꺼번에 고치기', go: '이대로 바꾸기', text: toText(plan), hint: '한 줄이 일정 하나, [ ]로 싼 줄은 단계예요. 줄을 옮기거나 지우고, 새로 적어도 돼요.',
@@ -325,16 +328,28 @@ const tellWhy = (text) => { $('why').textContent = text; $('why').hidden = false
 async function openFile(file) {
   if (!file) return;
   $('why').hidden = true;
-  if (/\.(?:txt|md)$/i.test(file.name)) { open({ jobs: fromText(await file.text(), { today }) }); return; }
+  if (/\.(?:txt|md)$/i.test(file.name)) {
+    const given = fromPaste(decode(new Uint8Array(await file.arrayBuffer())) ?? '', { today });
+    if (given.jobs.length) open(given); else tellWhy(`'${file.name}'에 적힌 글이 없어요.`);
+    return;
+  }
   let isStopped = false;
   const book = await busy('파일을 여는 중', () => openBook(file, async (...given) => { $('busy').close(); const password = await askPassword(...given); if (password === null) isStopped = true; else $('busy').showModal(); return password; }));
   if (!book || isStopped) return;
   const cellText = (cell) => (isDate(cell) ? dayText(cell.v) : textOf(cell));
-  const found = book.sheets.filter(({ hidden }) => !hidden).map(({ name, grid }) => { const rows = grid.map((row) => Array.from(row ?? [], cellText)); return { name, title: titleOf(rows), jobs: readGrid(rows, { today }) }; }).filter(({ jobs }) => jobs);
-  if (!found.length) { tellWhy(`'${file.name}'에서 일정을 찾지 못했어요. 작업 이름과 시작·끝 날짜(또는 월마다 표시한 칸)가 있는 표여야 해요. 칸을 색으로만 칠한 표는 ■ 같은 글자를 적거나, 이름과 날짜를 복사해 '글·표 붙여넣기'에 넣어 주세요.`); return; }
+  const sheets = book.sheets.filter(({ hidden }) => !hidden).map(({ name, grid }) => ({ name, rows: grid.map((row) => Array.from(row ?? [], cellText)) }));
+  const readAll = (all) => all.map(({ name, rows }) => ({ name, title: titleOf(rows), jobs: readGrid(rows, { today }) })).filter(({ jobs }) => jobs?.some(({ isSaid }) => isSaid));
+  let found = readAll(sheets);
+  if (!found.length && book.kind === 'xlsx') { const painted = await paintedIn(book.bytes); found = readAll(sheets.map(({ name, rows }) => ({ name, rows: withMarks(rows, painted.get(name) ?? []) }))); }
+  if (!found.length) { tellWhy(`'${file.name}'에서 일정을 찾지 못했어요. 작업 이름과 시작·끝 날짜(또는 월마다 표시한 칸)가 있는 표여야 해요.`); return; }
   const show = ({ jobs, title }) => { open({ title, jobs: toJobs(jobs, { today, isWork: true }) }); toast(`일정 ${jobs.filter(({ kind }) => kind === 'job').length}개를 가져왔어요`); };
   if (found.length === 1) { show(found[0]); return; }
   askOptions({ name: '어느 시트를 열까요?', button: '열기', fields: [{ name: 'at', label: '시트', type: found.length > 5 ? 'select' : 'radio', start: '0', options: found.map(({ name, jobs }, i) => [String(i), `${name} (${jobs.length}줄)`]) }] }, ({ at: i }) => show(found[Number(i)]));
+}
+async function paintedIn(bytes) {
+  const { strFromU8, unzipSync } = await zipLib();
+  const files = unzipSync(bytes, { filter: ({ name }) => /^xl\/(?:workbook|styles|_rels\/workbook|worksheets\/[^/]+)\.xml(?:\.rels)?$/.test(name) });
+  return paintedCells((name) => (files[name] ? strFromU8(files[name]) : ''));
 }
 /** 표 위에 한 칸만 적힌 줄이 있으면 제목으로 */
 function titleOf(rows) {

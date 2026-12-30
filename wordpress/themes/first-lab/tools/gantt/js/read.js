@@ -15,10 +15,16 @@ const FORMS = [
   ["'?(20\\d\\d|\\d\\d)\\s*년\\s*(\\d{1,2})\\s*월", ([y, m]) => ({ y, m })],
   ['(20\\d\\d)\\s*[.\\-/]\\s*(\\d{1,2})(?!\\d)(?:\\s*월|\\.(?!\\d))?', ([y, m]) => ({ y, m })],
   ["(?:'?(20\\d\\d|\\d\\d)\\s*년\\s*)?([1-4])\\s*(?:\\/\\s*4\\s*)?분기", ([y, q]) => ({ y, q })],
+  ["(?:'?(20\\d\\d|\\d\\d)\\s*년\\s*)?([상하])반기", ([y, h]) => ({ y, h })],
   ['(\\d{1,2})\\s*월(?!\\s*\\d)', ([m]) => ({ m })],
+  ['[Dd]\\s*([-+])\\s*(\\d{1,3})(?!\\d)', ([sign, n]) => ({ dday: sign === '-' ? -n : n })],
+  ['(?:[Dd]-?[Dd][Aa][Yy]|디데이)', () => ({ dday: 0 })],
   ['(\\d{1,2})\\s*개월\\s*차', ([rm]) => ({ rm })],
   ['(\\d{1,2})\\s*주\\s*차', ([rw]) => ({ rw })],
   ['[Mm]\\s*\\+\\s*(\\d{1,2})', ([rm]) => ({ rm })],
+  ['[Ww](?:eek\\s*)?(\\d{1,2})(?![\\dA-Za-z])', ([rw]) => ({ rw })],
+  ['[Dd](?:ay\\s*)?(\\d{1,3})(?![\\dA-Za-z])', ([rd]) => ({ rd })],
+  ['(\\d{1,3})\\s*일\\s*차', ([rd]) => ({ rd })],
   [`(\\d{1,2})[.\\-](\\d{1,2})(?!\\d)(?:\\.(?!\\d))?${DAY_NAME}`, ([m, d]) => ({ m, d, weak: true })],
 ].map(([form, read]) => ({ test: new RegExp(form, 'y'), read }));
 /** 끝나는 쪽에서 앞의 것을 물려받아 숫자만 적은 것 */
@@ -32,6 +38,9 @@ const PAIRS = [
   [`([1-4])${TO}([1-4])\\s*(?:\\/\\s*4\\s*)?분기`, (a, b) => [{ q: a }, { q: b }]],
   [`(\\d{1,2})${TO}(\\d{1,2})\\s*개월\\s*차?`, (a, b) => [{ rm: a }, { rm: b }]],
   [`(\\d{1,2})${TO}(\\d{1,2})\\s*주\\s*차`, (a, b) => [{ rw: a }, { rw: b }]],
+  [`[Ww]eek\\s*(\\d{1,2})${TO}(\\d{1,2})(?!\\d)`, (a, b) => [{ rw: a }, { rw: b }]],
+  [`[Dd]ay\\s*(\\d{1,3})${TO}(\\d{1,3})(?!\\d)`, (a, b) => [{ rd: a }, { rd: b }]],
+  [`(\\d{1,3})${TO}(\\d{1,3})\\s*일\\s*차`, (a, b) => [{ rd: a }, { rd: b }]],
 ].map(([form, read]) => ({ test: new RegExp(form, 'y'), read }));
 const WEEKS = new RegExp(`(\\d{1,2})\\s*월\\s*([1-5])${TO}([1-5])\\s*주차?`, 'y');
 const LONG = /(\d{1,3})\s*(일(?:간|동안)?|주(?:일|간|동안)?|개월(?:간|동안)?|달(?:간|동안)?)(?![가-힣\d])/g;
@@ -50,9 +59,9 @@ function oneAt(text, from) {
 }
 
 /** 글에서 언제인지 찾음 → { from, to: 글에서의 자리, a, b: 적힌 시작과 끝 } */
-function findSpan(text) {
+export function findSpan(text) {
   for (let from = 0; from < text.length; from += 1) {
-    if (!/[\d'Mm]/.test(text[from]) || (from && /[\d.A-Za-z]/.test(text[from - 1]) && /[\dMm]/.test(text[from]))) continue;
+    if (!/[\d'MmWwDd상하디]/.test(text[from]) || (from && /[\d.A-Za-z]/.test(text[from - 1]) && text[from] !== "'")) continue;
     const weeks = at(WEEKS, text, from);
     if (weeks) { const [, m, a, b] = numbers(weeks); if (isReal({ m })) return { from, to: from + weeks[0].length, a: { m, w: a }, b: { m, w: b } }; }
     for (const { test, read } of PAIRS) {
@@ -81,7 +90,7 @@ function findSpan(text) {
   return null;
 }
 /** 며칠 동안인지 → { from, to, n, unit: 'd'|'w'|'m' } */
-function findLong(text) {
+export function findLong(text) {
   LONG.lastIndex = 0;
   const found = LONG.exec(text);
   if (!found || !Number(found[1])) return null;
@@ -97,10 +106,13 @@ const monthOf = (day) => day - partsOf(day).d + 1;
 /** 날짜를 안 적은 '1개월차·1주차' 의 시작: 다가오는 1일·월요일 */
 const baseFor = (spot, today) => (spot.rm ? (partsOf(today).d === 1 ? today : addMonths(monthOf(today), 1)) : mondayOf(today + 6));
 /** 적힌 날짜를 진짜 날로. near: 이 언저리의 해로, first: 이미 읽은 것 가운데 가장 이른 날 (해를 안 적었으면 그 달보다 앞으로 안 감), base: 사업을 시작하는 날 → [첫날, 끝날] */
-function daysOf(spot, { near, base, first = null }) {
+function daysOf(spot, { near, base, first = null, dday = near }) {
+  if (spot.dday !== undefined) return [dday + spot.dday, dday + spot.dday];
   if (spot.rm) return [addMonths(base, spot.rm - 1), addMonths(base, spot.rm) - 1];
+  if (spot.rd) return [base + spot.rd - 1, base + spot.rd - 1];
   if (spot.rw) { const monday = mondayOf(base) + (spot.rw - 1) * 7; return [monday, monday + 4]; }
   const inYear = (y) => {
+    if (spot.h) return spot.h === '상' ? [dayNo(y, 1, 1), monthEnd(y, 6)] : [dayNo(y, 7, 1), monthEnd(y, 12)];
     if (spot.q) return [dayNo(y, spot.q * 3 - 2, 1), monthEnd(y, spot.q * 3)];
     if (spot.w) { const monday = weekOf(y, spot.m, spot.w); return [monday, monday + 4]; }
     if (spot.part) return { 초: [dayNo(y, spot.m, 1), dayNo(y, spot.m, 10)], 중: [dayNo(y, spot.m, 11), dayNo(y, spot.m, 20)] }[spot.part] ?? [dayNo(y, spot.m, 21), monthEnd(y, spot.m)];
@@ -125,13 +137,18 @@ function whenOf(span, long, where) {
 export const endOf = (start, { n, unit }, isWork) => (unit === 'm' ? addMonths(start, n) - 1 : unit === 'w' ? start + n * 7 - (isWork && partsOf(start).week === 1 ? 3 : 1) : endAfter(start, n, isWork));
 
 const PERCENT = /(?:^|[\s(])(\d{1,3})\s*%\)?/;
-const clean = (text) => text.replace(/[\s:,·|()\-–~/]+$/, '').replace(/^[\s:,·|)\-–~/]+/, '').replace(/\(\s*\)/g, '').replace(/\s{2,}/g, ' ').trim();
+const clean = (text) => text.replace(/[\s:,·|(\-–~/]+$/, '').replace(/^([^()]*)\)$/, '$1').replace(/^[\s:,·|)\-–~/]+/, '').replace(/\(\s*\)/g, '').replace(/\s{2,}/g, ' ').trim();
 /** 한 줄 → { name, who, done, when } */
 function readLine(raw, where) {
   let text = raw;
   const percent = PERCENT.exec(text);
   if (percent) text = `${text.slice(0, percent.index)} ${text.slice(percent.index + percent[0].length)}`;
-  const span = findSpan(text);
+  let span = findSpan(text);
+  if (span && span.a.m === undefined && !span.a.y && !span.a.q && !span.a.h) { // '1주차 (1/4~1/8)': 진짜 날짜가 따로 있으면 그것으로
+    const [front, back] = [text.slice(0, span.to), text.slice(span.to)];
+    const real = findSpan(back);
+    if (real?.a.m) { if (span.a.dday !== undefined) { text = `${front.slice(0, span.from)}${back}`; span = findSpan(text); } else span = { ...real, from: real.from + span.to, to: real.to + span.to }; }
+  }
   let [before, after] = span ? [text.slice(0, span.from), text.slice(span.to)] : [text, ''];
   let long = null;
   for (const side of [after, before]) {
@@ -155,62 +172,99 @@ const HEAD = /^\s*(?:\[(.+)\]|#{1,6}\s+(.+?)|(.+?)[:：])\s*$/;
 /** 글 → [{ kind: 'head'|'job', name, who, done, start, end, long }]. today: 오늘, isWork: 쉬는 날을 빼고 셈 */
 export function readText(raw, { today, base = null, isWork = true, near = null }) {
   const lines = raw.normalize('NFC').replace(/\u00a0/g, ' ').split(/\r\n|\r|\n/).filter((line) => line.trim());
-  const isTable = (line) => /\t/.test(line) || (line.match(/\|/g) ?? []).length >= 2;
-  if (lines.filter(isTable).length >= Math.max(1, lines.length / 2) && !lines.some((line) => /^\s*\[.+\]\s*$/.test(line))) {
-    const grid = lines.map((line) => (/\t/.test(line) ? line.split('\t') : line.trim().replace(/^\||\|$/g, '').split('|')).map((cell) => cell.replace(/\*\*/g, '').trim()));
-    const found = readGrid(grid, { today, base, isWork });
-    if (found) return found;
-  }
   const year = yearBy(lines, { today, near, base });
-  const read = lines.map((line) => { const one = readLine(bare(line).replaceAll('|', ' '), { ...year, isWork }); year.seen(one.when); return { ...one, line }; });
+  const read = lines.map((line) => { const one = readLine(bare(line), { ...year, isWork }); year.seen(one.when); return { ...one, line, deep: deepOf(line) }; });
   const isDated = read.some(({ when }) => when);
-  return read.map(({ line, name, who, done, when }, i) => {
+  const out = [];
+  let parent = null; // 아래에 딸린 줄이 있는 줄. 날짜를 안 적은 줄은 이 기간을 물려받음
+  read.forEach(({ line, name, who, done, when, deep }, i) => {
+    const detail = i && deep >= read[i - 1].deep ? DETAIL.exec(bare(line)) : null;
+    if (detail) { tellMore(out.at(-1), detail, { who: name || who, when }); return; }
+    if (parent && deep <= parent.deep) parent = null;
     const said = HEAD.exec(line);
-    const isHead = !when && (said || (isDated && read[i + 1]?.when));
-    if (isHead) return { kind: 'head', name: bare(said?.slice(1).find(Boolean) ?? line) };
-    return { kind: 'job', name: name || '이름 없는 일정', who, done, ...(when ?? { long: { n: 1, unit: 'w' } }) };
+    const kid = read[i + 1];
+    const isParent = kid && kid.deep > deep && read.slice(i + 1).find((one) => one.deep <= deep || !DETAIL.test(bare(one.line)))?.deep > deep;
+    if (isParent || (!when && (said || (isDated && !parent && kid?.when)))) {
+      if (isParent) parent = { deep, when };
+      out.push({ kind: 'head', name: (when ? name : bare(said?.slice(1).find(Boolean) ?? line).replace(/\s*[:：]$/, '')) || bare(line) });
+      return;
+    }
+    let own = when;
+    if (parent?.when?.start !== undefined && !own) own = parent.when;
+    else if (parent?.when?.start !== undefined && own.long && out.at(-1).kind === 'head') own = { start: parent.when.start, end: endOf(parent.when.start, own.long, isWork) };
+    out.push({ kind: 'job', name: name || '이름 없는 일정', who, done, ...(own ?? { long: { n: 1, unit: 'w' } }) });
   });
+  return out;
+}
+/** 줄이 얼마나 안으로 들어갔는지: 앞 빈칸 + 줄머리표 */
+const deepOf = (line) => { const [, space, mark = ''] = /^(\s*)([-*•·○◦▷]\s+)?/.exec(line); return space.replace(/\t/g, '    ').length * 2 + (mark ? 1 : 0) - (/^\s*#/.test(line) ? 9 - /#+/.exec(line)[0].length : 0); };
+/** 새 일정이 아니라 위의 줄을 설명하는 줄: '기간: 1/4~1/8', '담당: 김민수', '산출물: …' */
+const DETAIL = /^(기간|일정|일시|날짜|담당자?|책임자?|산출물|결과물|비고|목표|목적|설명|주요\s?내용|예산|장소|상태)\s*[:：]/;
+function tellMore(job, [, key], { who, when }) {
+  if (!job) return;
+  if (/^(?:기간|일정|일시|날짜)/.test(key) && when) { delete job.long; delete job.start; delete job.end; Object.assign(job, when, { kind: 'job', who: job.who ?? '', done: job.done ?? 0 }); }
+  if (/^(?:담당|책임)/.test(key) && job.kind === 'job') job.who = who.replace(/^[^:：]*[:：]\s*/, '').slice(0, 40);
 }
 /** 해를 안 적은 날짜를 어느 해로 볼지. 읽어 가며 가장 이른 날을 기억함 */
 function yearBy(lines, { today, near = null, base = null }) {
   let start = base;
-  for (const line of base === null ? lines : []) { const span = findSpan(line); if (span) { start = span.a.rm || span.a.rw ? baseFor(span.a, today) : daysOf(span.a, { near: today })[0]; break; } }
-  return { near: near ?? today, first: near, base: start ?? today, seen(when) { if (when?.start !== undefined) this.first = Math.min(this.first ?? Infinity, when.start); } };
+  for (const line of base === null ? lines : []) { const span = findSpan(line); if (span) { start = span.a.rm || span.a.rw || span.a.rd ? baseFor(span.a, today) : daysOf(span.a, { near: today })[0]; break; } }
+  return { dday: ddayOf(lines, today), near: near ?? today, first: near, base: start ?? today, seen(when) { if (when?.start !== undefined) this.first = Math.min(this.first ?? Infinity, when.start); } };
+}
+
+/** 'D-30' 이 있는 글의 D-day: 'D-day 3/20' 처럼 적힌 날, 없으면 가장 먼 것이 오늘이 되게 */
+function ddayOf(lines, today) {
+  let far = 0;
+  for (const line of lines) {
+    if (/D-?day|디데이|D-0(?!\d)/i.test(line)) { const span = findSpan(line.replace(/D-?day|디데이|D-0(?!\d)/gi, ' ')); if (span?.a.m) return daysOf(span.a, { near: today })[0]; }
+    for (const [, n] of line.matchAll(/(?:^|[^A-Za-z])D\s*-\s*(\d{1,3})/gi)) far = Math.max(far, Number(n));
+  }
+  return today + far;
 }
 
 /* ---------- 표 ---------- */
 const COLS = [
   ['group', /^(?:단계|구분|대분류|분류|공종|부문|단위과제)$/], ['name', /작업|업무|내용|항목|일정명|할일|과업|활동|세부|공정|추진|과제|^일정$|^이름$|task/i],
   ['start', /시작|착수|개시|착공|start/i], ['end', /종료|완료일|끝|마감|준공|end/i], ['span', /기간|일시|날짜|^일정$|언제/], ['days', /일수|소요/],
-  ['who', /담당|책임|주관|수행|작업자|who/i], ['done', /진행|진척|공정률|달성|완료율|%/],
+  ['who', /담당|책임|주관|수행|작업자|who/i], ['done', /진행률|진행율|진행도|진척|공정률|달성|완료율|%/], ['state', /상태|진행|현황/],
 ];
 const flat = (cell) => String(cell ?? '').replace(/\s+/g, ' ').trim();
-const MONTH_HEAD = /^(?:'?(20\d\d|\d\d)\s*[년.\-/]\s*)?(\d{1,2})\s*월?$/;
-/** 월이 늘어선 제목 줄 → 칸마다 { c, y, m }. 셋은 이어져야 */
-function monthHeads(row, { year: said, today }) {
-  const out = [];
-  row.forEach((cell, c) => { const found = MONTH_HEAD.exec(flat(cell)); if (!found || Number(found[2]) < 1 || Number(found[2]) > 12) return; if (!/월/.test(flat(cell)) && !out.length && Number(found[2]) !== 1) return; out.push({ c, y: found[1] ? Number(found[1]) % 2000 + 2000 : null, m: Number(found[2]) }); });
-  const isRun = out.length >= 3 && out.every(({ m }, i) => !i || m === (out[i - 1].m % 12) + 1);
-  if (!isRun) return [];
-  let year = out[0].y ?? said ?? partsOf(daysOf({ m: out[0].m }, { near: today })[0]).y;
-  return out.map((one, i) => { if (one.y) year = one.y; else if (i && one.m === 1) year += 1; return { ...one, y: year }; });
+/** 시간이 늘어선 제목 줄을 알아보는 법: [무엇, 모양, 몇 다음에 1로 돌아오는지] */
+const TIMES = [['m', /^(?:'?(20\d\d|\d\d)\s*[년.\-/]\s*)?(\d{1,2})\s*월?$/, 12], ['q', /^(?:'?(20\d\d|\d\d)\s*[년.\-/]?\s*)?([1-4])\s*(?:\/\s*4\s*)?(?:분기|Q)$/i, 4], ['q', /^()Q([1-4])$/i, 4], ['rw', /^()(?:W|Week\s*)?(\d{1,2})\s*(?:주차?|W)?$/i, 0], ['rm', /^()M(\d{1,2})$/i, 0], ['rm', /^()(\d{1,2})\s*개월\s*차?$/, 0], ['rd', /^()(?:D|Day\s*)?(\d{1,2})\s*(?:일차?)?$/i, 0]];
+/** 월·분기·주차가 늘어선 제목 줄 → 칸마다 { c, from, to } (날 번호). 셋은 이어져야. under: 그 아랫줄 ('1월' 밑의 1·2·3·4주) */
+function timeHeads(row, under, { year: said, today, base }) {
+  for (const [kind, form, turn] of TIMES) {
+    const out = [];
+    row.forEach((cell, c) => { const found = form.exec(flat(cell)); if (found && Number(found[2])) out.push({ c, y: found[1] ? Number(found[1]) % 2000 + 2000 : null, n: Number(found[2]), isSaid: /\D/.test(flat(cell)) }); });
+    const weeks = under ? under.map((cell) => Number(/^(?:W)?([1-6])\s*(?:주차?)?$/i.exec(flat(cell))?.[1]) || 0) : [];
+    const isSplit = kind === 'm' && out.length && weeks.filter(Boolean).length >= 3 && weeks[out[0].c] === 1; // 달마다 주로 나뉜 표
+    const isRun = out.length >= (isSplit ? 1 : 3) && out.every(({ n }, i) => !i || n === (turn ? out[i - 1].n % turn : out[i - 1].n) + 1) && (out[0].n === 1 || out.every((one) => one.isSaid));
+    if (!isRun) continue;
+    if (!turn) { const start = base ?? baseFor({ [kind]: 1 }, today); return out.map(({ c, n }) => { const [from, to] = daysOf({ [kind]: n }, { base: start }); return { c, from, to }; }); }
+    let year = out[0].y ?? said ?? partsOf(daysOf({ [kind]: out[0].n }, { near: today })[0]).y;
+    const all = out.map(({ c, y, n }, i) => { if (y) year = y; else if (i && n === 1) year += 1; return { c, y: year, n }; });
+    if (!isSplit) return all.map(({ c, y, n }) => { const [from, to] = daysOf({ [kind]: n, y }, {}); return { c, from, to }; });
+    return weeks.flatMap((w, c) => { const own = all.findLast((one) => one.c <= c); if (!w || !own) return []; const [from, to] = daysOf({ m: own.n, y: own.y, w }, {}); return [{ c, from, to, isSplit: true }]; });
+  }
+  return [];
 }
 /** 표 → 일정들. 못 알아보면 null */
 export function readGrid(given, { today, base = null, isWork = true }) {
   const grid = given.map((row) => Array.from(row ?? [], flat)).filter((row) => row.some(Boolean) && !row.every((cell) => /^:?-*:?$/.test(cell)));
   const kindsOf = (row) => row.map((cell) => (cell && cell.length < 20 ? COLS.find(([, test]) => test.test(cell.replace(/\s/g, '')))?.[0] : undefined));
-  const thisYear = { today, year: Number(/20\d\d/.exec(grid.slice(0, 4).flat().join(' '))?.[0]) || null };
+  const thisYear = { today, base, year: Number(/20\d\d/.exec(grid.slice(0, 4).flat().join(' '))?.[0]) || null };
   let [head, months, cols] = [-1, [], []];
   for (let r = 0; r < Math.min(grid.length, 12) && head < 0; r += 1) {
     const kinds = kindsOf(grid[r]);
-    const found = monthHeads(grid[r], thisYear);
+    const found = timeHeads(grid[r], grid[r + 1], thisYear);
     if (new Set(kinds.filter(Boolean)).size >= 2 && !grid[r].some((cell) => findSpan(cell)?.a.d)) [head, cols, months] = [r, kinds, found];
     else if (found.length) { // 월이 아랫줄에 따로 있는 표
       const up = r ? kindsOf(grid[r - 1]) : [];
       [head, months, cols] = [r, found, kinds.some(Boolean) ? kinds : up];
     }
   }
-  if (head >= 0 && !months.length && grid[head + 1]) { const under = monthHeads(grid[head + 1], thisYear); if (under.length) { months = under; head += 1; } }
+  if (head >= 0 && !months.length && grid[head + 1]) { const under = timeHeads(grid[head + 1], grid[head + 2], thisYear); if (under.length) { months = under; head += 1; } }
+  if (months[0]?.isSplit) head += 1;
   const body = grid.slice(head + 1);
   if (!body.length) return null;
   const before = months[0]?.c ?? Infinity;
@@ -235,15 +289,16 @@ export function readGrid(given, { today, base = null, isWork = true }) {
     const count = findLong(cellOf(row, 'days')) ?? (/^\d{1,3}$/.test(cellOf(row, 'days')) ? { n: Number(cellOf(row, 'days')), unit: 'd' } : null);
     if (count?.n && a && !b) when = { start: a.start, end: endOf(a.start, count, isWork) };
     if (!when && count?.n) when = { long: count };
-    if (!when && marked.length) when = { start: dayNo(marked[0].y, marked[0].m, 1), end: monthEnd(marked.at(-1).y, marked.at(-1).m) };
+    if (!when && marked.length) when = { start: marked[0].from, end: marked.at(-1).to };
     year.seen(when);
     if (title && title !== group && (name || !when)) { group = title; out.push({ kind: 'head', name: title }); if (!name) continue; }
     if (!name && !title) continue;
     if (/^(?:합계|계|총계)$/.test(name)) continue;
     const share = /^(\d{1,3}(?:\.\d+)?)\s*%?$/.exec(cellOf(row, 'done'));
-    const done = share ? Math.round(Math.min(100, share[0].includes('%') || Number(share[1]) > 1 ? Number(share[1]) : Number(share[1]) * 100)) : /완료|끝/.test(cellOf(row, 'done')) ? 100 : 0;
+    const isOver = /^(?:완료|끝|done|complete)/i.test((cellOf(row, 'state') || cellOf(row, 'done')).replace(/^[^\p{L}]+/u, '').replace(/\s/g, ''));
+    const done = share ? Math.round(Math.min(100, share[0].includes('%') || Number(share[1]) > 1 ? Number(share[1]) : Number(share[1]) * 100)) : isOver ? 100 : 0;
     if (!when && row.filter(Boolean).length === 1) { out.push({ kind: 'head', name: name || title }); continue; }
-    out.push({ kind: 'job', name: name || title, who: cellOf(row, 'who').slice(0, 40), done, ...(when ?? { long: { n: 1, unit: 'w' } }) });
+    out.push({ kind: 'job', name: name || title, who: cellOf(row, 'who').slice(0, 40), done, isSaid: Boolean(when), ...(when ?? { long: { n: 1, unit: 'w' } }) });
   }
   return out.some(({ kind }) => kind === 'job') ? out : null;
 }

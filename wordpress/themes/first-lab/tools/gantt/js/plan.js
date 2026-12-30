@@ -1,5 +1,6 @@
 // 일정표 하나: { title, unit, look, hue, isWork, shows, jobs }. 이어 붙인 일정 밀기, 묶음의 기간, 글로 적기. 화면 없음 (검사: tests/test_gantt_tool.mjs)
 import { addMonths, countDays, endAfter, iso, monthEnd, openDay, partsOf } from './dates.js';
+import { readPaste } from './paste.js';
 import { endOf, readText } from './read.js';
 
 export const MOST = 300;
@@ -49,17 +50,25 @@ export function moveEnd({ start, end }, to, isWork) {
 /** 읽은 것(read.js) → 일정들. 길이만 적은 것은 앞 일정 뒤에 이어 붙임. front: 이미 있는 일정 가운데 이어 붙일 것 */
 export function toJobs(found, { today, isWork, front = null }) {
   let last = front;
+  const made = new Map(); // 읽은 것 → 일정
   return found.map((one) => {
     if (one.kind === 'head') return { id: newId(), kind: 'head', name: one.name };
     const { long, name, who, done } = one;
     const start = one.start ?? openDay(last ? last.end + 1 : today, isWork);
     const job = { id: newId(), kind: 'job', name, who, done, start, end: one.end ?? endOf(start, long, isWork) };
-    if (long && last) job.after = last.id;
+    if (one.front && made.has(one.front)) job.after = made.get(one.front).id; else if (long && last) job.after = last.id;
+    made.set(one, job);
     last = job;
     return job;
   });
 }
 export const fromText = (text, { today, isWork = true, front = null, base = null, near = front?.start ?? null }) => toJobs(readText(text, { today, isWork, near, base }), { today, isWork, front });
+
+/** 통째로 붙인 글 → 일정표에 넣을 것 { title, isWork, jobs } */
+export function fromPaste(text, { today }) {
+  const { title, isWork = true, found } = readPaste(text, { today, isWork: true });
+  return { title, isWork, jobs: toJobs(found, { today, isWork }) };
+}
 
 /** 화면과 종이에 나갈 줄: 묶음에는 아래 일정들을 합친 기간이 붙음. hue: 몇째 묶음인지 */
 export function rowsOf({ jobs, isWork }) {

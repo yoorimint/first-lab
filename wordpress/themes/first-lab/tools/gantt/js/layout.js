@@ -29,7 +29,7 @@ const NARROW = { day: 13, week: 21, month: 25, quarter: 34 };
 /** 칸 너비에 맞게 줄을 나눔. 띄어쓰기에서, 한 낱말이 길면 글자에서 */
 export function wrap(text, width, size, measure, isBold = false, most = 3) {
   const lines = [''];
-  for (const word of text.split(/(?<=\s)/)) {
+  for (const word of text.match(/\s*\S+\s*/g) ?? [text]) {
     if (measure((lines.at(-1) + word).trimEnd(), size, isBold) <= width) { lines[lines.length - 1] += word; continue; }
     if (lines.at(-1).trim()) lines.push('');
     for (const letter of word) { if (lines.at(-1) && measure(lines.at(-1) + letter, size, isBold) > width) lines.push(''); lines[lines.length - 1] += letter; }

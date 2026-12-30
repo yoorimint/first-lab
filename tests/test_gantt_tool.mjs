@@ -7,9 +7,9 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 
 const HOME = new URL('../wordpress/themes/first-lab/tools/gantt/js/', import.meta.url);
-const [dates, read, plans, columns, layouts, writes, { SAMPLES }] = await Promise.all(['dates', 'read', 'plan', 'columns', 'layout', 'write', 'samples'].map((name) => import(new URL(`${name}.js`, HOME))));
+const [dates, read, plans, columns, layouts, writes, paint, { SAMPLES }] = await Promise.all(['dates', 'read', 'plan', 'columns', 'layout', 'write', 'paint', 'samples'].map((name) => import(new URL(`${name}.js`, HOME))));
 const { countDays, endAfter, fromIso, iso, spanText, monthText } = dates;
-const { blankPlan, fromOutline, fromText, isBehind, LOOKS, COLORS, rowsOf, settle, spanOf, toJobs, toText, UNITS } = plans;
+const { blankPlan, fromOutline, fromPaste, fromText, isBehind, LOOKS, COLORS, rowsOf, settle, spanOf, toJobs, toText, UNITS } = plans;
 const NOW = fromIso('2026-12-31');
 const jobsOf = (text, more = {}) => fromText(text, { today: NOW, ...more });
 const say = (job) => (job.kind === 'head' ? `[${job.name}]` : [job.name, iso(job.start), iso(job.end), job.who, job.done || ''].join('|'));
@@ -78,13 +78,44 @@ test('쉬는 날을 빼고 셈: 설 연휴와 대체공휴일까지', () => {
 });
 
 test('표를 읽음: 제목 줄, 묶음 칸, 월마다 표시한 칸, 제목 없는 표', () => {
-  const names = (text) => jobsOf(text).map(say);
+  const names = (text) => fromPaste(text, { today: NOW }).jobs.map(say);
   assert.deepEqual(names('| 단계 | 작업 | 시작일 | 종료일 | 담당 | 진행률 |\n|---|---|---|---|---|---|\n| 기획 | 요구사항 | 2027-01-04 | 2027-01-15 | 김민수 | 100% |\n| | 화면 | 2027-01-18 | 2027-01-29 | 이서연 | 30% |\n| 개발 | 서버 | 2027-02-01 | 2027-03-12 | 박지훈 | |'),
     ['[기획]', '요구사항|2027-01-04|2027-01-15|김민수|100', '화면|2027-01-18|2027-01-29|이서연|30', '[개발]', '서버|2027-02-01|2027-03-12|박지훈|']);
   assert.deepEqual(names('세부 추진내용\t1월\t2월\t3월\t4월\t비고\n문헌 조사\t■\t■\t\t\t\n실험\t\t■\t■\t■\t\n보고서\t\t\t\t●\t'), ['문헌 조사|2027-01-01|2027-02-28||', '실험|2027-02-01|2027-04-30||', '보고서|2027-04-01|2027-04-30||']);
   assert.deepEqual(names('시장조사\t2027. 1. 4\t2027. 1. 15\n개발\t2027. 1. 18\t2027. 2. 26'), ['시장조사|2027-01-04|2027-01-15||', '개발|2027-01-18|2027-02-26||']);
   assert.deepEqual(names('작업\t기간\t담당\n장판\t1/12~1/13\t김'), ['장판|2027-01-12|2027-01-13|김|']);
   assert.equal(read.readGrid([['이름', '전화'], ['김민수', '010-1234-5678']], { today: NOW })?.some(({ kind, start }) => kind === 'job' && start !== undefined) ?? false, false, '일정이 아닌 표');
+});
+
+test('통째로 붙인 글: 챗GPT 답, 딸린 목록, 주차·분기 칸 표, D-30, 머메이드', () => {
+  const of = (text) => { const { title, isWork, jobs } = fromPaste(text, { today: NOW }); return { title, isWork, jobs: jobs.map(say), all: jobs }; };
+  const answer = of('좋아요! 아래는 정리한 일정표입니다.\n\n## 📅 전체 일정\n\n**1단계: 기획 (1월 4일 ~ 1월 15일)**\n- 요구사항 분석: 1/4 ~ 1/8 (담당: 김민수)\n- 화면 설계: 1/11 ~ 1/15\n\n---\n필요하시면 엑셀 표로도 만들어 드릴게요!');
+  assert.equal(answer.title, '전체 일정');
+  assert.deepEqual(answer.jobs, ['[1단계: 기획]', '요구사항 분석|2027-01-04|2027-01-08|김민수|', '화면 설계|2027-01-11|2027-01-15||']);
+  assert.deepEqual(of('1주차 (1/4~1/8)\n- 분석\n- 설계\n2주차 (1/11~1/15)\n- 개발').jobs, ['[1주차]', '분석|2027-01-04|2027-01-08||', '설계|2027-01-04|2027-01-08||', '[2주차]', '개발|2027-01-11|2027-01-15||']);
+  assert.deepEqual(of('### 1단계: 기획\n- 기간: 1/4 ~ 1/15\n- 담당: 김민수\n- 주요 내용: 정리\n### 2단계: 개발\n- 기간: 1/18 ~ 2/26').jobs, ['1단계: 기획|2027-01-04|2027-01-15|김민수|', '2단계: 개발|2027-01-18|2027-02-26||']);
+  assert.deepEqual(of('| 단계 | 세부 내용 | 1주 | 2주 | 3주 |\n|---|---|---|---|---|\n| 기획 | 조사 | ■ | ■ | |\n| | 설계 | | ■ | ■ |').jobs, ['[기획]', '조사|2027-01-04|2027-01-15||', '설계|2027-01-11|2027-01-22||']);
+  assert.deepEqual(of('추진 내용\t1월\t\t\t\t2월\t\t\t\n\t1\t2\t3\t4\t1\t2\t3\t4\n설계\t\t\t■\t■\t■\t\t\t').jobs, ['설계|2027-01-18|2027-02-05||']);
+  assert.deepEqual(of('| 항목 | 1Q | 2Q | 3Q | 4Q |\n|---|---|---|---|---|\n| 개발 | | ○ | ○ | |').jobs, ['개발|2027-04-01|2027-09-30||']);
+  assert.deepEqual(of('D-day 3/20 행사\nD-14 초대장 발송\nD-30~D-20 장소 예약').jobs, ['행사|2027-03-20|2027-03-20||', '초대장 발송|2027-03-06|2027-03-06||', '장소 예약|2027-02-18|2027-02-28||']);
+  assert.deepEqual(of('상반기 시범\n하반기 확대').jobs, ['시범|2027-01-01|2027-06-30||', '확대|2027-07-01|2027-12-31||']);
+  const drawn = '```mermaid\ngantt\n    title 개발 일정\n    dateFormat YYYY-MM-DD\n    section 기획\n    분석 :done, a1, 2027-01-04, 5d\n    설계 :a2, after a1, 3d\n    section 개발\n    구현 :crit, 2027-01-18, 2027-01-29\n    발표 :milestone, m1, 2027-01-29, 0d\n```';
+  assert.deepEqual({ ...of(drawn), all: null }, { title: '개발 일정', isWork: false, all: null, jobs: ['[기획]', '분석|2027-01-04|2027-01-08||100', '설계|2027-01-09|2027-01-11||', '[개발]', '구현|2027-01-18|2027-01-29||', '발표|2027-01-29|2027-01-29||'] });
+  const { all } = of(drawn);
+  assert.equal(all[2].after, all[1].id);
+  assert.equal(of(drawn.replace('section 기획', 'excludes weekends\n    section 기획')).jobs[2], '설계|2027-01-11|2027-01-13||', '주말을 빼라고 적혀 있으면 뺌');
+});
+
+test('색으로만 칠한 칸도 읽음. 흰색과 줄무늬는 빼고', () => {
+  const files = {
+    'xl/workbook.xml': '<workbook><sheets><sheet name="A&amp;B" sheetId="1" r:id="rId1"/></sheets></workbook>',
+    'xl/_rels/workbook.xml.rels': '<Relationships><Relationship Id="rId1" Target="worksheets/sheet1.xml"/></Relationships>',
+    'xl/styles.xml': '<styleSheet><fills count="4"><fill><patternFill/></fill><fill><patternFill patternType="solid"><fgColor rgb="FF6080D0"/></patternFill></fill><fill><patternFill patternType="solid"><fgColor rgb="FFFFFFFF"/></patternFill></fill><fill><patternFill patternType="solid"><fgColor theme="0" tint="-0.1"/></patternFill></fill></fills><cellXfs><xf fillId="0"/><xf fillId="1"/><xf fillId="2"><alignment/></xf><xf fillId="3"/></cellXfs></styleSheet>',
+    'xl/worksheets/sheet1.xml': '<sheetData><row r="2"><c r="A2" t="s"><v>1</v></c><c r="B2" s="1"/><c r="C2" s="1"/><c r="D2" s="2"/></row><row r="3"><c r="A3" s="3"><v>2</v></c><c r="B3" s="3"/><c r="C3" s="3"/><c r="D3" s="1"/></row></sheetData>',
+  };
+  const painted = paint.paintedCells((name) => files[name] ?? '');
+  const grid = paint.withMarks([['추진 내용', '1월', '2월', '3월'], ['조사'], ['설계']], painted.get('A&B'));
+  assert.deepEqual(toJobs(read.readGrid(grid, { today: NOW }), { today: NOW, isWork: true }).map(say), ['조사|2027-01-01|2027-02-28||', '설계|2027-03-01|2027-03-31||']);
 });
 
 test('글로 보기는 그대로 돌아옴: 단계·담당·진행·이어 붙임·색', () => {
