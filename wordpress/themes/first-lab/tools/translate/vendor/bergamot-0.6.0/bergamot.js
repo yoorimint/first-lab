@@ -770,7 +770,7 @@ function loadBergamot(Module) {
   }
 
   function exportAsmFunctions(asm) {
-    var global_object = this;
+    var global_object = globalThis; // 퍼스트랩에서 고침: 모듈에서는 this 가 비어 있음
     for (var __exportedFunc in asm) {
       var jsname = asmjsMangle(__exportedFunc);
       global_object[jsname] = Module[jsname] = asm[__exportedFunc];
@@ -3640,5 +3640,5 @@ function loadBergamot(Module) {
   return Module;
 }
 
-// 퍼스트랩에서 더한 한 줄 (모듈로 불러오려고)
+// 퍼스트랩에서 더함 (모듈로 불러오려고)
 export default loadBergamot;

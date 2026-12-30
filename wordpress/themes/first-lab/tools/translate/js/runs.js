@@ -105,7 +105,7 @@ function segment(list, kind) {
   const html = groups.length > 1;
   return {
     text, html,
-    send: html ? groups.map((g, i) => `<s id="${i}">${escape(g.text)}</s>`).join('') : text,
+    send: html ? groups.map((g, i) => `<b id="${i}">${escape(g.text)}</b>`).join('') : text,
     /** said: 옮긴 글. 모양이 여럿이면 꼬리표가 든 글, 손으로 고친 글이면 가장 긴 조각의 모양 하나로 */
     put(said, plain = !html) {
       const main = groups.reduce((a, b) => (b.text.length > a.text.length ? b : a));
@@ -114,7 +114,7 @@ function segment(list, kind) {
   };
 }
 
-/** '<s id="1">새 방법</s>을' → 조각마다 모양을 단 글. 꼬리표 밖의 글(조사·빈칸)은 앞 조각에 */
+/** '<b id="1">새 방법</b>을' → 조각마다 모양을 단 글. 꼬리표 밖의 글(조사·빈칸)은 앞 조각에 */
 export function tagged(said, groups, parse = (html) => new DOMParser().parseFromString(`<body>${html}`, 'text/html').body) {
   const out = [];
   const walk = (el, group) => {

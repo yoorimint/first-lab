@@ -1,21 +1,69 @@
 // PDF 글자 조각 → 문단 상자. 화면 없이 검사할 수 있는 계산만 (자리는 왼쪽 위가 0, 아래로 갈수록 커짐)
 
 const near = (a, b, part) => Math.abs(a - b) <= Math.max(a, b) * part;
-const LIST = /^\s*(?:[•▪■●○◦‣–—*-]\s|\(?(?:\d{1,3}|[a-zA-Z]|[ivxIVX]{1,4})[.)]\s|\d+(?:\.\d+)+\.?\s|\[\d+\])/;
+const LIST = /^\s*(?:[•▪■●○◦‣–—*-]\s|\(?(?:\d{1,3}|[a-zA-Z]|[ivxIVX]{1,4})[.)]\s|\d+(?:\.\d+)+\.?\s|\[\d+\]\s+[A-Z])/;
+const BULLET = /^\s*(?:[•▪■●○◦‣–—*-]|\(?(?:\d{1,3}|[a-zA-Z]|[ivxIVX]{1,4})[.)])\s*$/; // 글과 떨어져 있는 글머리표·번호
 const ENDS = /[.!?:;。！？]["'”’)\]]*\s*$/;
 const SMALL = /^\s*[a-z(]/;
 const EAST = /[\u3040-\u30ff\u3400-\u9fff]/;
+
+/* ---------- 문장 속 수식 ---------- */
+/** 수식은 옮기지 않고 그림처럼 데려감. 글에는 이 글자 하나로 자리만 표시 */
+const SEAT = 0xe000;
+export const TOKEN = /[\ue000-\uf8ff]/;
+export const TOKENS = /[\ue000-\uf8ff]/g;
+export const tokenChar = (i) => String.fromCharCode(SEAT + i);
+export const tokenIndex = (char) => char.charCodeAt(0) - SEAT;
+const MATH_FONT = /(?:^|\+)(?:CM(?:MI|SY|EX|BSY)|MSAM|MSBM|EU[FSR]M|RSFS|STMARY|LASY|WASY|(?:NEW)?[TP]X(?:MI|SY|EX))|math/i;
+const TALL = /CMEX|TXEX/i; // 큰 루트·합 기호는 자리가 위로 치우쳐 있음
+const SOFT = /^[\d\s()[\]{}=+\-−,.|/<>:;′'·×≤≥∈…]*$/;
+const EDGE = /^[\s,.;:]*$/;
+
+/** 한 줄의 조각들에서 수식(기울인 기호·첨자와 그 사이의 숫자·부호)을 한 덩이로 묶음 */
+function gatherMath(runs, row) {
+  const common = most(runs.map((r) => [r.font ?? '', r.text.length]));
+  const kindOf = (r) => {
+    if (/^\s*[•*†‡§¶]*\s*$/.test(r.text) && !(r.size < row.size * 0.82)) return EDGE.test(r.text) ? 'soft' : 'text';
+    if (MATH_FONT.test(r.font ?? '')) return 'math';
+    if (r.size < row.size * 0.82 && Math.abs(r.y - row.y) > row.size * 0.08 && !/^(?:st|nd|rd|th|TM)$/i.test(r.text.trim())) return 'math';
+    return SOFT.test(r.text) ? (r.font !== common || EDGE.test(r.text) ? 'soft' : 'text') : 'text';
+  };
+  const out = [];
+  let group = [];
+  const flush = () => {
+    const tail = [];
+    while (group.length && EDGE.test(group.at(-1).text)) tail.unshift(group.pop());
+    while (group.length && EDGE.test(group[0].text)) out.push(group.shift());
+    if (group.some((r) => r.kind === 'math') && group.every((r) => r.shows?.length)) out.push(tokenOf(group)); else out.push(...group);
+    out.push(...tail);
+    group = [];
+  };
+  for (const run of runs) {
+    const kind = kindOf(run);
+    const last = group.at(-1);
+    if (kind === 'text' || (last && run.x - (last.x + last.w) > row.size)) flush();
+    if (kind === 'text') out.push(run); else group.push({ ...run, kind });
+  }
+  flush();
+  return out;
+}
+function tokenOf(group) {
+  const x = Math.min(...group.map((r) => r.x));
+  const shows = [...new Set(group.flatMap((r) => r.shows))];
+  return { x, y: group[0].y, w: Math.max(...group.map((r) => r.x + r.w)) - x, size: Math.max(...group.map((r) => r.size)), text: group.map((r) => r.text).join('').trim(), bold: false, color: group[0].color, token: { shows } };
+}
 
 /** 글자 조각 [{x, y, w, size, text, bold, color}] → 같은 높이로 이어진 줄 토막. 넓게 벌어진 곳(단 사이·표 칸 사이)에서 끊음 */
 export function toStrips(runs) {
   const rows = [];
   for (const run of [...runs].sort((a, b) => a.y - b.y || a.x - b.x)) {
-    const row = rows.findLast((r) => Math.abs(r.y - run.y) < Math.max(r.size, run.size) * 0.45 && run.y - r.y < r.size); // 위·아래 첨자도 같은 줄
-    if (row) { row.runs.push(run); if (run.size > row.size) { row.size = run.size; row.y = run.y; } } else rows.push({ y: run.y, size: run.size, runs: [run] });
+    const row = rows.findLast((r) => { const [big, small] = [Math.max(r.size, run.size), Math.min(r.size, run.size)]; return Math.abs(r.y - run.y) < big * (TALL.test(run.font) || TALL.test(r.runs[0].font) ? 0.95 : small < big * 0.82 ? 0.62 : 0.45); }); // 위·아래 첨자와 작은 분수도 같은 줄
+    if (row) { row.runs.push(run); if (run.size > row.size || TALL.test(row.runs[0].font)) { row.size = run.size; row.y = run.y; if (TALL.test(row.runs[0].font)) row.runs.push(row.runs.shift()); } } else rows.push({ y: run.y, size: run.size, runs: [run] });
   }
   const strips = [];
   for (const row of rows) {
     row.runs.sort((a, b) => a.x - b.x);
+    row.runs = gatherMath(row.runs, row);
     let strip = null;
     const mine = [];
     for (const run of row.runs) {
@@ -23,12 +71,15 @@ export function toStrips(runs) {
       const size = Math.min(strip?.size ?? run.size, run.size);
       if (!strip || gap > Math.max(strip.size, run.size) * 1.05 || gap < -size * 2) { strip = { x: run.x, y: run.y, w: 0, size: 0, text: '', runs: [], row }; mine.push(strip); }
       const space = strip.text && gap > size * 0.15 && !/\s$/.test(strip.text) && !/^\s/.test(run.text) && !(EAST.test(run.text[0]) && EAST.test(strip.text.at(-1)));
-      strip.text += (space ? ' ' : '') + run.text;
+      strip.text += (space ? ' ' : '') + (run.token ? '\ue000' : run.text);
       strip.w = Math.max(strip.w, run.x + run.w - strip.x);
       if (run.size > strip.size) { strip.size = run.size; strip.y = run.y; }
       strip.runs.push(run);
     }
-    mine.forEach((one) => { one.beside = mine.length; });
+    const marks = mine.filter((one) => BULLET.test(one.text));
+    mine.forEach((one, i) => { // beside: 한 줄에 나란히 선 칸 수, limit: 옆 칸이 시작하는 곳, listed: 앞에 글머리표가 있음
+      Object.assign(one, { beside: mine.length - marks.length, limit: mine[i + 1]?.x ?? null, listed: marks.includes(mine[i - 1]) });
+    });
     strips.push(...mine.filter((one) => one.text.trim()));
   }
   return strips;
@@ -40,34 +91,37 @@ const overlap = (a, b) => Math.min(right(a), right(b)) - Math.max(a.x, b.x);
 const boldOf = (strip) => most(strip.runs.map((r) => [Boolean(r.bold), r.text.trim().length || 0.1]));
 
 /** 위 문단에 이어지는 줄인지 */
-function follows(block, strip) {
+function follows(block, strip, rules) {
   const last = block.lines.at(-1);
   const gap = strip.y - last.y;
   if (gap < strip.size * 0.75 || gap > strip.size * 1.9 || !near(last.size, strip.size, 0.12)) return false;
   if (block.lines.length > 1 && gap > (last.y - block.lines.at(-2).y) * 1.22) return false;
   if (boldOf(last) !== boldOf(strip) && !(SMALL.test(strip.text) && !ENDS.test(last.text))) return false;
-  if (LIST.test(strip.text)) return false;
+  if (strip.listed || rules.some((r) => r.y > last.y && r.y < strip.y - strip.size * 0.3 && r.x0 < strip.x + strip.w / 2 && r.x1 > strip.x + strip.w / 2)) return false; // 표의 가로줄이 사이에 있음
+  if (LIST.test(strip.text) || /^\S+@\S+$/.test(strip.text.trim())) return false;
   const middle = Math.abs((strip.x + strip.w / 2) - (last.x + last.w / 2)) < strip.size * 0.8;
   const inset = strip.x - block.x; // 왼쪽 끝에서 들어간 만큼
   if (!middle && (inset < -strip.size * 3 || inset > strip.size * (LIST.test(block.lines[0].text) ? 3.5 : 0.9))) return false;
   if (overlap(last, strip) < Math.min(last.w, strip.w) * 0.5) return false;
   if (strip.beside > 2 || last.beside > 2) return SMALL.test(strip.text) && !ENDS.test(last.text); // 표의 칸
   const wide = Math.max(...block.lines.map(right));
-  const short = right(last) < wide - strip.size * 4 && right(last) < right(strip) - strip.size * 4;
-  if (short && ENDS.test(last.text)) return false; // 짧게 끝난 줄 = 문단 끝
+  const word = (strip.text.trim().match(/^\S+/)?.[0].length ?? 0) * (strip.w / Math.max(1, strip.text.length));
+  if (/^[^a-z]/.test(strip.text.trim()) && last.w + word + strip.size < (last.limit ? last.limit - last.x - strip.size : Math.max(wide - block.x, strip.w))) return false; // 다음 낱말이 들어갈 자리가 있는데 줄을 바꿈 = 일부러 바꾼 것
+  if (middle && strip.w < last.w * 0.6 && /^[A-Z\d]/.test(strip.text) && !/(?:[,&-]|\b(?:a|an|the|of|and|or|for|in|on|to|with|by|from|is|are|at))\s*$/i.test(last.text)) return false; // 가운데 맞춘 제목 아래의 날짜·이름
   if (!middle && inset > strip.size * 0.7 && !LIST.test(block.lines[0].text) && ENDS.test(last.text)) return false; // 첫 줄 들여쓰기
   return true;
 }
 
 const LEADER = /\s*(?:[.·…_]\s*){5,}\s*/;
-/** 줄 토막 → 문단 상자 [{ x, y(위), w, h, size, lines, text, bold, color, align, tail }]. y 는 상자의 위쪽 */
+/** 줄 토막 → 문단 상자 [{ tokens: 문장 속 수식, x, y(위), w, h, size, lines, text, bold, color, align, tail }]. y 는 상자의 위쪽 */
 export function toBlocks(strips, page) {
   const blocks = [];
   for (const strip of [...strips].sort((a, b) => a.y - b.y || a.x - b.x)) {
-    const home = blocks.filter((b) => follows(b, strip)).sort((a, b) => overlap(b, strip) - overlap(a, strip) || b.lines.at(-1).y - a.lines.at(-1).y)[0];
+    const home = blocks.filter((b) => follows(b, strip, page.rules ?? [])).sort((a, b) => overlap(b, strip) - overlap(a, strip) || b.lines.at(-1).y - a.lines.at(-1).y)[0];
     if (home) { home.lines.push(strip); home.x = Math.min(home.x, strip.x); } else blocks.push({ x: strip.x, lines: [strip] });
   }
-  return blocks.map((block) => finish(block, page));
+  const body = most(strips.map((s) => [Math.round(s.size), s.text.length])) ?? 10; // 이 쪽의 본문 크기
+  return blocks.map((block) => finish(block, { ...page, body }));
 }
 
 function finish({ lines }, page) {
@@ -77,10 +131,12 @@ function finish({ lines }, page) {
   const top = lines[0].y - lines[0].size * 0.95;
   const pitch = lines.length > 1 ? (lines.at(-1).y - lines[0].y) / (lines.length - 1) : size * 1.3;
   const runs = lines.flatMap((l) => l.runs);
-  const joined = lines.map((l) => l.text.trim()).reduce(glue);
+  const tokens = runs.flatMap((r) => (r.token ? [{ ...r.token, x: r.x, w: r.w, text: r.text, y: lines.find((l) => l.runs.includes(r)).y }] : []));
+  let nth = 0;
+  const joined = lines.map((l) => l.text.trim()).reduce(glue).replace(/\ue000/g, () => tokenChar(nth++));
   const leader = lines.length === 1 && joined.match(LEADER); // 차례의 점선: '서론 ........ 3'
   return {
-    x, y: top, w, h: lines.at(-1).y + lines.at(-1).size * 0.3 - top, size, pitch, lines,
+    tokens, x, y: top, w, h: lines.at(-1).y + lines.at(-1).size * 0.3 - top, size, pitch, lines,
     text: leader ? joined.slice(0, leader.index) : joined, tail: leader ? joined.slice(leader.index + leader[0].length) : null,
     bold: lines.every(boldOf), color: most(runs.map((r) => [r.color ?? '#000000', r.text.trim().length])) ?? '#000000',
     align: alignOf(lines, size, page),
@@ -99,7 +155,8 @@ function alignOf(lines, size, page) {
     return l > size * 2 && r < size * 0.3 ? 'right' : 'left';
   }
   const [{ x, w, beside }] = lines;
-  return beside === 1 && page && Math.abs(x + w / 2 - page.width / 2) < size * 0.8 && x > page.width * 0.18 ? 'center' : 'left';
+  const centered = beside === 1 && page.width && Math.abs(x + w / 2 - page.width / 2) < Math.max(size * 0.8, page.width * 0.01);
+  return centered && (x > page.width * 0.18 || size > page.body * 1.15) ? 'center' : 'left';
 }
 
 /** 읽는 차례: 두 단이면 왼쪽 단을 다 읽고 오른쪽 */
@@ -130,8 +187,13 @@ export function chain(pages) {
   return groups;
 }
 
+const PLAIN = /\b(?:the|of|and|is|are|to|in|for|we|by|with|that|this|be|as|on|a|an|from|or|where|which)\b/i;
 /** 그 문단이 글이 아니라 수식·기호·숫자 뭉치인지 */
 export function isFormula(text) {
+  if (TOKEN.test(text)) {
+    const words = text.match(/[A-Za-z]{2,}/g) ?? [];
+    return words.length < 3 || !PLAIN.test(text) || (text.includes('=') && words.length < 6);
+  }
   const bare = text.replace(/\s/g, '');
   if (EAST.test(bare)) return false;
   const words = text.match(/[A-Za-z]{3,}/g) ?? [];
@@ -141,11 +203,13 @@ export function isFormula(text) {
 
 /* ---------- 한글 앉히기 ---------- */
 /** 글을 폭에 맞춰 줄로. measure(글자): 크기 1일 때의 폭 */
-export function wrap(text, widthAt, measure) {
+export function wrap(text, widthAt, measure, hang = 0) {
   const lines = [];
   let line = '';
   let used = 0;
   const widthOf = (s) => [...s].reduce((n, c) => n + measure(c), 0);
+  const room = widthAt;
+  widthAt = (n) => room(n) - (n ? hang : 0); // hang: 둘째 줄부터 들여 쓸 만큼 (목록)
   const push = () => { lines.push({ text: line, w: used }); line = ''; used = 0; };
   for (const word of text.split(/\s+/).filter(Boolean)) {
     const w = widthOf(word);
@@ -163,19 +227,21 @@ export function wrap(text, widthAt, measure) {
     room: 상자마다 { w, h } 늘려 써도 되는 자리. y 는 글자의 바닥 줄 */
 export function seat(text, boxes, room, measure) {
   const { size: full } = boxes[0];
+  const mark = text.match(LIST)?.[0] ?? '';
+  const hang = [...mark].reduce((n, c) => n + measure(c), 0);
   let best = null;
   for (let scale = 1; scale >= 0.5; scale -= 0.04) {
     const size = full * scale;
     const pitch = Math.max(size * 1.28, Math.min(boxes[0].pitch, size * 1.6));
     const counts = boxes.map((box, i) => Math.max(1, Math.floor((room[i].h - size * 1.2) / pitch + 1.001)));
     const boxOf = (n) => { let i = 0; let left = n; while (i < boxes.length - 1 && left >= counts[i]) { left -= counts[i]; i += 1; } return [i, left]; };
-    const lines = wrap(text, (n) => room[boxOf(n)[0]].w / size, measure);
+    const lines = wrap(text, (n) => room[boxOf(n)[0]].w / size, measure, hang);
     const total = counts.reduce((a, b) => a + b, 0);
     best = { size, lines: lines.map((line, n) => {
       const [i, row] = boxOf(n);
       const box = boxes[i];
       const w = line.w * size;
-      const x = box.align === 'center' ? box.x + (box.w - w) / 2 : box.align === 'right' ? box.x + box.w - w : box.x;
+      const x = box.align === 'center' ? box.x + (box.w - w) / 2 : box.align === 'right' ? box.x + box.w - w : box.x + (n ? hang * size : 0);
       return { page: box.page, x, y: box.y + box.size * 0.95 + row * pitch, w, text: line.text, last: n === lines.length - 1, box };
     }) };
     if (lines.length <= total) break;
@@ -189,7 +255,8 @@ export function roomOf(block, others, page) {
   const beside = others.filter((o) => o !== block && o.y < bottom - 1 && o.y + o.h > block.y + 1);
   const edge = Math.min(page.width - Math.min(block.x, page.width * 0.08), ...beside.filter((o) => o.x >= right(block) - 1).map((o) => o.x - block.size * 0.6));
   const single = block.lines.length === 1;
-  const w = single && block.align === 'left' ? Math.max(block.w, Math.min(edge - block.x, single ? Infinity : block.w)) : block.w;
+  const middle = block.x + block.w / 2;
+  const w = !single ? block.w : Math.max(block.w, block.align === 'left' ? edge - block.x : 2 * Math.min(edge - middle, middle - page.width * 0.08));
   const under = others.filter((o) => o !== block && o.y >= bottom - 1 && o.x < block.x + w && right(o) > block.x).map((o) => o.y);
   const free = Math.min(page.height * 0.96, ...under) - bottom;
   return { w: Math.max(w, block.size), h: block.h + Math.max(0, Math.min(free * 0.7, block.pitch * (single ? 1 : 2))) };

@@ -10,6 +10,7 @@ let service;
 let models;
 
 const start = (load, wasmBinary) => new Promise((ok, no) => {
+  addEventListener('unhandledrejection', ({ reason }) => no(reason), { once: true }); // 엔진이 안에서 넘어지면 끝없이 기다리지 않게
   const module = load({ INITIAL_MEMORY: MEMORY, print() {}, printErr() {}, wasmBinary, onAbort: no, onRuntimeInitialized: async () => { await null; ok(module); } });
 });
 

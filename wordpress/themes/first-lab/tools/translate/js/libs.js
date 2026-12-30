@@ -51,3 +51,15 @@ export async function translators(lang, progress, signal) {
   team = { lang, size: crew.length, close, say: (texts, dropped = () => false) => give((send) => (dropped() ? null : send({ job: 'say', texts }))) };
   return team;
 }
+
+export const sample = async () => (await fetch(at('images/sample.pdf'))).blob();
+
+/** 중국어 번체 → 간체 글자표 (모델이 간체만 배웠음) */
+let simple = null;
+export async function toSimple() {
+  if (!simple) {
+    const rows = await fetch(at('vendor/opencc-data-1.4.2/TSCharacters.txt')).then((r) => r.text());
+    simple = new Map(rows.split('\n').map((row) => row.trim().split(/[\t ]/)).filter(([from, to]) => to && from !== to));
+  }
+  return (text) => [...text].map((c) => simple.get(c) ?? c).join('');
+}

@@ -82,19 +82,45 @@ const FIXES = [
   [/수(있|없)/g, (all, what, i, whole) => (/[을를할될일릴칠울열날낼설]\s$/.test(whole.slice(0, i)) ? `수 ${what}` : all)], // '할 수없는'
   [/([를]|[으]로|대상으로)(하지|하는|하여|합니다|하고|하며)/g, '$1 $2'],
   [/(책임을|의무를|영향을|도움을)(지지|지며|집니다|주지|줍니다|받지|받습니다)/g, '$1 $2'],
-  [/ 될 수없는/g, '될 수 없는'],
+  [/(\d) %/g, '$1%'],
+  [/(^|\s)(\d{1,2}월) (\d{4})(?=$|[^\d년])/g, '$1$3년 $2'], // '2월 2027'
+  [/([가-힣]+) (된|됨|됩니다|되었습니다|되지|되는|되어|되고)(?=[\s.,)]|$)/g, (all, word, end) => (/^(?:잘|다|안|못|덜|더|꼭|이미|아직|수|것|게|지|도|만)$|[이가은는도만게지]$/.test(word) ? all : word + end)], // '누락 된'
+  [/([가-힣]{2}[^다모부오고자누기이흐푸빠무따치서마])를(?=[가-힣]{2})/g, '$1를 '], // '가이드를주의 깊게'
   [/\$ (\d)/g, '$$$1'],
   [/ +([.,!?])(?=\s|$)/g, '$1'],
 ];
 /** 모델의 버릇(띄어쓰기) 바로잡기 */
 const tidy = (ko) => FIXES.reduce((text, [from, to]) => text.replace(from, to), ko);
 
+const ADDRESS = /[^\s<>()[\]]+@[A-Za-z\d-]+(?:\.[A-Za-z\d-]+)+/g;
+/** 메일 주소까지 한글로 옮긴 것을 원래대로 */
+function restore(text, source) {
+  const real = source.match(ADDRESS) ?? [];
+  const said = text.match(ADDRESS) ?? [];
+  let i = 0;
+  return real.length && real.length === said.length ? text.replace(ADDRESS, () => real[i++]) : text;
+}
+
+/** 옮기지 못하고 영어 문장이 그대로 남았는지 (낱말 여섯 개가 이어짐) */
+export const isStray = (ko, source, lang) => lang === 'en' && /[a-z]/.test(source) && /[A-Za-z][a-z'’-]*(?:[ ,]+[a-z][a-z'’-]*){5}/.test(ko);
+
+/** 문장 하나씩, 그래도 길면 쉼표·이음말에서 한 번 더 나눔. 꼬리표를 가르지는 않음 */
+export function halves(text) {
+  const spots = [...text.matchAll(/[.!?;:]\s+(?=[A-Z<(“"])|,\s+|\s(?=(?:and|which|that|where|while|because|but|to|with)\s)/g)].map((m) => m.index + m[0].length)
+    .filter((i) => (text.slice(0, i).match(/<b /g) ?? []).length === (text.slice(0, i).match(/<\/b>/g) ?? []).length && i > text.length * 0.2 && i < text.length * 0.8);
+  if (!spots.length) return [text];
+  const ends = spots.filter((i) => /[.!?;:]\s+$/.test(text.slice(0, i)));
+  const cut = (ends.length ? ends : spots).reduce((a, b) => (Math.abs(b - text.length / 2) < Math.abs(a - text.length / 2) ? b : a));
+  return [text.slice(0, cut).trim(), text.slice(cut).trim()];
+}
+
 /** 원문 끝의 부호와 앞뒤 빈칸을 되살림. 제목에 붙은 마침표, 약자에 붙은 조사도 뗌 */
 export function polish(ko, source) {
-  let text = tidy(ko.trim());
-  if (/^[A-Za-z0-9/&.-]+$/.test(source.trim())) text = text.replace(/^([A-Za-z0-9/&.-]+?)(?:은|는|이|가|을|를)$/, '$1');
-  if (!/[.。!?！？]["')\]]?$/.test(source.trim())) text = text.replace(/([가-힣])\.$/, '$1');
-  return source.match(/^\s*/)[0] + text + source.trimEnd().slice(source.trimEnd().length).concat(source.match(/\s*$/)[0]);
+  let text = restore(tidy(ko.trim()), source);
+  text = text.replace(/([A-Za-z0-9.)])(?:은|는|이|가|을|를)$/, '$1');
+  if (/^\s*\d+(?:\.\d+)*\s/.test(source)) text = text.replace(/^(\d+(?:\.\d+)*)(?=[가-힣])/, '$1 '); // '2 Background' → '2배경'
+  if (!/[.。!?！？]["')\]]?$/.test(source.trim()) || /\bNo\.$/.test(source.trim())) text = text.replace(/([가-힣])\.$/, '$1');
+  return source.match(/^\s*/)[0] + text + source.match(/\s*$/)[0];
 }
 
 /* ---------- 긴 글을 문단으로 ---------- */

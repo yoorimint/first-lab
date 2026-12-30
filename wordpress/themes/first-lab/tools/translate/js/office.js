@@ -62,6 +62,7 @@ export async function openWord(bytes) {
 function pale(p) {
   for (const name of ['drawing', 'pict', 'object', 'br', 'sectPr', 'bookmarkStart', 'bookmarkEnd', 'footnoteReference', 'endnoteReference', 'pageBreakBefore']) all(p, W, name).filter((el) => name !== 'br' || el.getAttributeNS(W, 'type')).forEach((el) => el.remove());
   for (const el of [...p.getElementsByTagName('mc:AlternateContent')]) el.remove();
+  unnumber(p);
   for (const run of all(p, W, 'r')) {
     let props = all(run, W, 'rPr')[0];
     if (!props) { props = p.ownerDocument.createElementNS(W, 'w:rPr'); run.prepend(props); }
@@ -72,6 +73,18 @@ function pale(p) {
     if (later) later.before(color); else props.append(color);
   }
   return p;
+}
+
+/** 원문 문단에는 번호를 매기지 않음 (옮긴 문단과 두 번 세지 않게) */
+function unnumber(p) {
+  const make = (name, value) => { const el = p.ownerDocument.createElementNS(W, `w:${name}`); if (value !== undefined) el.setAttributeNS(W, 'w:val', value); return el; };
+  let props = all(p, W, 'pPr')[0];
+  if (!props) { props = make('pPr'); p.prepend(props); }
+  all(props, W, 'numPr').forEach((el) => el.remove());
+  const number = make('numPr');
+  number.append(make('ilvl', '0'), make('numId', '0'));
+  const early = [...props.children].filter((c) => ['pStyle', 'keepNext', 'keepLines', 'pageBreakBefore', 'framePr', 'widowControl'].includes(c.localName)).at(-1);
+  if (early) early.after(number); else props.prepend(number);
 }
 
 /* ---------- 파워포인트 ---------- */
