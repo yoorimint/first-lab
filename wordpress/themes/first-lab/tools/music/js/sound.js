@@ -1,4 +1,5 @@
 // 소리 읽기, 악보 소리 내기
+import { readable } from '../../video/js/amr.js';
 import { RATE } from './listen.js';
 
 export const LONGEST = 600; // 한 번에 듣는 길이 (초)
@@ -7,7 +8,7 @@ export const LONGEST = 600; // 한 번에 듣는 길이 (초)
 export async function readSound(file) {
   const Offline = window.OfflineAudioContext ?? window.webkitOfflineAudioContext;
   let audio;
-  try { audio = await new Offline(1, 1, RATE).decodeAudioData(await file.arrayBuffer()); } catch { throw new Error('소리를 읽지 못했어요. MP3, M4A, WAV 같은 녹음 파일인지 봐 주세요'); }
+  try { audio = await new Offline(1, 1, RATE).decodeAudioData(await (await readable(file)).arrayBuffer()); } catch { throw new Error('소리를 읽지 못했어요. MP3, M4A, WAV 같은 녹음 파일인지 봐 주세요'); }
   const length = Math.min(audio.length, LONGEST * audio.sampleRate);
   const mono = new Float32Array(length);
   for (let c = 0; c < audio.numberOfChannels; c += 1) {

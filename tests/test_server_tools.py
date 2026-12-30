@@ -1,5 +1,9 @@
 """도구 파일을 내보내는 서버 설정: 줄여 보내기, wasm 형식, 부품 30일 기억, 큰 조각 되풀이 받기 막기, 마이크 (12/30)."""
+import os
 import re
+import shutil
+import subprocess
+import tempfile
 import unittest
 from pathlib import Path
 
@@ -43,6 +47,47 @@ class ToolFiles(unittest.TestCase):
 
     def test_microphone_only_for_us(self):
         self.assertIn("microphone=(self)", HEADERS)
+
+
+
+class InstallTheme(unittest.TestCase):
+    """12/30 테마가 410MB 로 커졌는데 배포마다 지우고 다시 복사 → 그동안 사이트가 깨짐. 바뀐 파일만 넣거나 다 만든 뒤 바꿔 끼움."""
+
+    def install(self, source, site, rsync="rsync"):
+        owner = f"{os.getuid()}:{os.getgid()}"
+        return subprocess.run(["bash", str(ROOT / "server/install-theme.sh"), str(source), str(site), owner], capture_output=True, text=True, env={**os.environ, "RSYNC": rsync})
+
+    def test_replaces_and_removes(self):
+        with tempfile.TemporaryDirectory() as name:
+            folder = Path(name)
+            for i, rsync in enumerate(["없는-프로그램"] + (["rsync"] if shutil.which("rsync") else [])):
+                source, site = folder / f"repo{i}", folder / f"wp{i}/themes/first-lab"
+                (source / "tools/새 도구").mkdir(parents=True)
+                site.mkdir(parents=True)
+                (source / "style.css").write_text("새 것")
+                (source / "tools/새 도구/app.js").write_text("1")
+                (site / "style.css").write_text("옛 것")
+                (site / "지울 것.txt").write_text("x")
+                run = self.install(source, site, rsync)
+                self.assertEqual(run.returncode, 0, run.stderr)
+                self.assertEqual((site / "style.css").read_text(), "새 것")
+                self.assertEqual((site / "tools/새 도구/app.js").stat().st_mode & 0o777, 0o640)
+                self.assertFalse((site / "지울 것.txt").exists())
+                self.assertEqual([p.name for p in (folder / f"wp{i}").iterdir()], ["themes"])
+                self.assertIn("디스크 남은 곳", run.stdout)
+
+    def test_wrong_source_changes_nothing(self):
+        with tempfile.TemporaryDirectory() as name:
+            site = Path(name) / "themes/first-lab"
+            site.mkdir(parents=True)
+            (site / "style.css").write_text("그대로")
+            self.assertNotEqual(self.install(Path(name) / "없음", site).returncode, 0)
+            self.assertEqual((site / "style.css").read_text(), "그대로")
+
+    def test_no_script_deletes_the_theme_first(self):
+        for path in (ROOT / "server").glob("*.sh"):
+            if path.name != "install-theme.sh":
+                self.assertNotRegex(path.read_text(encoding="utf-8"), r'rm -rf "?\$THEME_DIR')
 
 
 if __name__ == "__main__":

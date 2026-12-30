@@ -2,16 +2,21 @@
 import { busy, progress } from '../../pdf/js/ui.js';
 import { remaining } from './plan.js';
 
-/** run({ onProgress(0~1), stopped(), onCancel(그만두는 일) }) 의 결과. 그만두면 null */
+const phone = matchMedia('(pointer: coarse)').matches;
+/** 휴대폰은 다른 앱으로 넘어가면 이 화면을 재워 버림. 몇 분 걸릴 때만 알림 */
+const stay = (left) => (phone && /분/.test(left) ? '다른 앱을 열면 멈출 수 있으니 이 화면을 켜 두세요' : '');
+
+/** run({ onProgress(0~1, 하는 일), stopped(), onCancel(그만두는 일) }) 의 결과. 그만두면 null */
 export async function long(label, run) {
   const awake = await navigator.wakeLock?.request('screen').catch(() => null);
   let [stopped, cancel, began] = [false, () => {}, performance.now()];
   let last = 0;
-  const onProgress = (ratio) => {
+  const onProgress = (ratio, doing = label) => {
     if (ratio < last) began = performance.now(); // 다시 만드는 중이면 시간도 새로 잼
     last = ratio;
     const passed = (performance.now() - began) / 1000;
-    progress(ratio, [`${label} ${Math.floor(ratio * 100)}%`, remaining(ratio, passed)].filter(Boolean).join('\n'));
+    const left = remaining(ratio, passed);
+    progress(ratio, [`${doing} ${Math.floor(ratio * 100)}%`, left, stay(left)].filter(Boolean).join('\n'));
   };
   try {
     return await busy(label, async () => {

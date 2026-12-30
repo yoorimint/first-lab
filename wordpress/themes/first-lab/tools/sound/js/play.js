@@ -3,8 +3,8 @@ import { RATE, render, toBuffer } from './render.js';
 
 const AHEAD = 6; // 미리 만들어 둘 길이(초)
 
-/** hooks: { onTime(전체 시각), onEnd() } */
-export function openPlayer({ onTime, onEnd }) {
+/** hooks: { onTime(전체 시각), onEnd() }, make: 소리 만드는 함수 (render 와 같은 꼴) */
+export function openPlayer({ onTime, onEnd, make = render }) {
   let context = null;
   let run = 0; // 지금 트는 차례. 바뀌면 앞의 것은 그만둠
   let nodes = [];
@@ -37,7 +37,7 @@ export function openPlayer({ onTime, onEnd }) {
         requestAnimationFrame(tick);
       };
       requestAnimationFrame(tick);
-      for await (const lines of render(work, sourceOf, { from, chunk: 1.5 })) {
+      for await (const lines of make(work, sourceOf, { from, chunk: 1.5 })) {
         if (mine !== run) return;
         if (!lines[0].length) continue;
         const buffer = toBuffer(lines);

@@ -1,4 +1,5 @@
 // 소리 파일 열기: 한 번 훑어 파형(1초에 PEAKS 칸)과 크기(LUFS)를 재 둠. 소리 자체는 쓸 때마다 조금씩 풂 (긴 녹음도 메모리를 조금만 씀)
+import { readable } from '../../video/js/amr.js';
 import { media } from '../../video/js/libs.js';
 import { lufs } from './plan.js';
 
@@ -21,8 +22,9 @@ function weigher(rate) {
 }
 
 /** 파일 → { file, name, track, start, seconds, rate, peaks, loud } */
-export async function openSound(file, { onProgress = () => {}, stopped = () => false } = {}) {
-  if (!file.size) throw new Error('빈 파일이에요');
+export async function openSound(given, { onProgress = () => {}, stopped = () => false } = {}) {
+  if (!given.size) throw new Error('빈 파일이에요');
+  const file = await readable(given);
   const { ALL_FORMATS, AudioBufferSink, BlobSource, Input } = await media();
   const input = new Input({ formats: ALL_FORMATS, source: new BlobSource(file) });
   if (!(await input.canRead().catch(() => false))) throw new Error('읽을 수 없는 파일이에요. MP3·M4A·WAV·FLAC 소리나 동영상을 골라 주세요');

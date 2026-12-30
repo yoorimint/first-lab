@@ -26,9 +26,7 @@ fi
 if changed "^wordpress/themes/$THEME/"; then
   log "테마 설치"
   THEME_DIR=$WEB_ROOT/wp-content/themes/$THEME
-  rm -rf "$THEME_DIR" && cp -r "$REPO_DIR/wordpress/themes/$THEME" "$THEME_DIR"
-  chown -R "$WP_USER:www-data" "$THEME_DIR"
-  find "$THEME_DIR" -type d -exec chmod 750 {} + && find "$THEME_DIR" -type f -exec chmod 640 {} +
+  bash "$REPO_DIR/server/install-theme.sh" "$REPO_DIR/wordpress/themes/$THEME" "$THEME_DIR" "$WP_USER:www-data"
 fi
 
 log "직접 작성한 글·갱신 파일 올리기"

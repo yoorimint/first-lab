@@ -118,6 +118,7 @@ const COPY_ALL = '글자 복사하기';
 const picked = () => $('doneText').value.slice($('doneText').selectionStart, $('doneText').selectionEnd);
 
 /** files[0].words: 이 일에 맞는 말 { title, save, each, main: 빨간 단추의 id } (없으면 '다 만들었어요' 따위)
+    files[0].next: 이어서 할 일 { label, go } (다른 도구로 넘기기 따위)
     save: 이미 '저장하기'를 눌러 만든 것이면 또 누르게 하지 않고 바로 저장 */
 const saveWord = (file) => file.words?.save ?? (file.pieces ? '묶어서 저장하기' : '저장하기');
 const MOST_EACH = 30; // 이보다 많으면 하나씩 받기가 더 번거로움
@@ -144,6 +145,8 @@ export function showResult(files, { save = false } = {}) {
   $('doneShare').textContent = photos ? '사진첩·카톡으로 보내기' : '카톡·메일로 보내기';
   mainButton(file.words?.main && !$(file.words.main).hidden ? file.words.main : asText ? 'doneCopy' : photos && touch ? 'doneShare' : touch && !$('doneEach').hidden ? 'doneEach' : 'doneSave');
   $('doneMore').hidden = !on.more || file.blob.type !== 'application/pdf' || file.closed;
+  $('doneNext').hidden = !file.next;
+  if (file.next) $('doneNext').textContent = file.next.label;
   $('doneInApp').hidden = !isInApp();
   $('done').classList.remove('is-saved');
   $('done').showModal();
@@ -206,6 +209,7 @@ export function setupUi(hooks) {
   $('pwCancel').addEventListener('click', () => $('pwBox').close(''));
   $('busy').addEventListener('cancel', (e) => e.preventDefault());
   $('doneSave').addEventListener('click', () => { saveFiles(results); saved(results); });
+  $('doneNext').addEventListener('click', () => results[0].next.go());
   $('doneEach').addEventListener('click', () => { saveFiles(results[0].pieces); saved(results[0].pieces); });
   $('doneShare').addEventListener('click', async () => { if (await shareFiles(toShare(results[0]))) on.saved(); });
   $('doneCopy').addEventListener('click', async () => {

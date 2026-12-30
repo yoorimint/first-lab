@@ -120,6 +120,7 @@ dialog .pt-menu{padding:16px 0 0}
 .pt .pt-place{font-weight:700;font-size:15px;letter-spacing:-.02em;min-height:1lh} /* 저장한 뒤 한 줄이 늘어 단추가 밀리지 않게 */
 .pt .pt-read{margin-top:12px;resize:vertical;line-height:1.6}
 .pt #done .pt-main{order:-1;min-height:54px;flex:1 0 100%;font-size:18px}
+.pt #done.is-saved #doneNext{flex:1 0 100%;min-height:54px}
 .pt #done.is-saved #doneSave{order:-1;flex:1 0 100%;min-height:54px}
 .pt #done.is-saved #doneClose{order:9}
 
