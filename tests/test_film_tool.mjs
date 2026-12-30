@@ -99,10 +99,10 @@ test('배경 음악: 영상 소리 아래에서만 작아짐', () => {
   near(valueAt(musicLoudness(timeline({ ...film, clips: [clips[0], clips[0]] }), 1, () => true), 6), 0.3); // 이어지면 사이에서 커지지 않음
 });
 
-test('짧은 음악 되풀이: 이음매에서 합이 늘 1', () => {
+test('짧은 음악 되풀이: 이음매에서 두 소리의 힘을 더하면 늘 1', () => {
   for (const seconds of [0.5, 3, 200]) {
     const { step } = turnOf(seconds, 0);
-    for (let t = 0.001; t < step * 3; t += step / 37) { const sum = [0, 1, 2, 3].reduce((n, k) => { const { line } = turnOf(seconds, k); return n + (t < line[0][0] || t > line.at(-1)[0] ? 0 : valueAt(line, t)); }, 0); near(sum, 1); }
+    for (let t = 0.001; t < step * 3; t += step / 37) { const sum = [0, 1, 2, 3].reduce((n, k) => { const { line } = turnOf(seconds, k); return n + (t < line[0][0] || t > line.at(-1)[0] ? 0 : valueAt(line, t) ** 2); }, 0); near(sum, 1, 0.03); }
   }
 });
 

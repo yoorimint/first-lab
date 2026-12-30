@@ -114,4 +114,4 @@ export function lufs(blocks) {
 /* ---------- 저장 ---------- */
 export const KINDS = { mp3: { ext: 'mp3', bits: 192e3 }, m4a: { ext: 'm4a', bits: 192e3 }, wav: { ext: 'wav', bits: 1411e3 }, m4r: { ext: 'm4r', bits: 192e3 } };
 export const weightOf = (kind, seconds) => (KINDS[kind].bits * seconds) / 8;
-export const RING = 30; // 아이폰 벨소리로 넣을 수 있는 길이(초)
+export const RING = 29; // 벨소리로 고르는 길이(초). 아이폰은 30초보다 짧아야 바로 벨소리로 정할 수 있음

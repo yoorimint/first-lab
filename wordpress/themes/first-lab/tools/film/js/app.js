@@ -135,7 +135,7 @@ function showAll() {
   $('motion').checked = film.motion;
   $('tuneBox').hidden = $('tuneName').hidden = !film.music;
   $('pickTune').textContent = film.music ? '다른 음악으로' : '배경 음악 넣기';
-  if (film.music) { $('tuneVolume').value = film.music.volume; $('tuneName').textContent = `음악: ${sourceOf(film.music.key).name} (${length(sourceOf(film.music.key).seconds)})`; }
+  if (film.music) { $('tuneVolume').value = film.music.volume; $('tuneName').textContent = `음악: ${sourceOf(film.music.key).name} (${length(sourceOf(film.music.key).seconds)}${sourceOf(film.music.key).seconds < timeline(film).total - 0.5 ? ', 끝까지 되풀이돼요' : ''})`; }
   const own = [...new Set(film.clips.filter((c) => c.kind === 'video' && sourceOf(c.key).movie.sound).map((c) => c.volume))];
   $('ownBox').hidden = !own.length;
   $('own').value = own.length === 1 && [0, 0.4, 1].includes(own[0]) ? own[0] : '';
@@ -221,7 +221,7 @@ async function add(files) {
 /** 처음 넣은 것에 맞춘 모양: 가로·세로가 섞이면 많은 쪽, 사진만이면 서서히 넘어가게 */
 function look(clips) {
   const tall = clips.filter((c) => { const s = sourceOf(c.key); return s.height > s.width; }).length;
-  return { shape: tall && tall < clips.length ? (tall * 2 >= clips.length ? 'tall' : 'wide') : 'first', ...(clips.every((c) => c.kind === 'photo') && { join: 'fade' }) };
+  return { shape: tall && tall < clips.length && tall * 2 !== clips.length ? (tall * 2 > clips.length ? 'tall' : 'wide') : 'first', ...(clips.every((c) => c.kind === 'photo') && { join: 'fade' }) };
 }
 async function putTune(file) {
   if (!file) return;

@@ -204,9 +204,9 @@ const TESTS = {
     const long = make('a노래.wav', Buffer.concat(Array.from({ length: 9 }, (_, i) => { const w = new Float32Array(new Uint8Array(tone('a')).buffer); return Buffer.from(w.map((v) => v * (i >= 4 && i < 7 ? 1 : 0.2)).buffer); })));
     await begin(song, [long], 'ring');
     const ring = await song.getAttribute('#wave [data-edge=from]', 'aria-valuenow').then(Number);
-    check('벨소리: 큰 곳 30초를 고름', near(ring, 40, 1), ring);
+    check('벨소리: 큰 곳을 고름', near(ring, 40, 1), ring);
     const got = await save(song, { kind: 'm4r', what: 'part' });
-    check('벨소리 이름과 길이', /_벨소리\.m4r$/.test(got.name) && near(decode(got.file).length / RATE, 30, 0.1), got.name);
+    check('벨소리 이름과 길이', /_벨소리\.m4r$/.test(got.name) && near(decode(got.file).length / RATE, 29, 0.1), got.name);
     await song.click('#all'); await song.click('#save'); await song.check('#ask [name=kind][value=m4r]', { force: true }); await song.click('#askGo'); await song.waitForTimeout(300);
     check('긴 아이폰 벨소리는 까닭을 알림', /40초/.test(await song.textContent('#toast')), await song.textContent('#toast'));
     await song.context().close();

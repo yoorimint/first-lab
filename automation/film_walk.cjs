@@ -240,6 +240,7 @@ const TESTS = {
     await pickClip(page, 0);
     check('이 글을 모든 장면에', await page.inputValue('#words') === '전화 000-0000');
     await page.click('#undo');
+    await pickClip(page, 0);
     check('모든 장면 글 되돌리기', await page.inputValue('#words') === '');
     await page.selectOption('#own', '0');
     await pickClip(page, 2);

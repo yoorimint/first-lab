@@ -31,7 +31,7 @@ const peaksOf = (key) => sourceOf(key).peaks;
 const gainFor = (part) => gainOf(work.level, sourceOf(part.key).loud);
 const HINT = {
   cut: '빨간 손잡이를 끌거나 그림 위를 끌어서 남길 곳을 고르세요. 고른 곳만 저장돼요.',
-  ring: '가장 신나는 곳 30초를 골라 뒀어요. 파란 곳을 옮겨 가며 들어 보세요.',
+  ring: '가장 소리가 큰 곳 29초를 골라 뒀어요. 다른 곳이 좋으면 그림 위를 끌어서 다시 고르세요.',
   join: '차례대로 이어 붙였어요. 아래에서 순서와 사이를 바꿀 수 있어요.',
   clear: '잡음을 줄이고 크기를 고르게 맞췄어요. 듣고 나서 저장하세요.',
 };
@@ -149,9 +149,9 @@ function askSave() {
   const { from, to } = chosen();
   const { total } = timeline(work);
   const size = (kind) => fileSize(weightOf(kind, to - from));
-  askOptions({ name: '파일로 저장', hint: job === 'ring' && isApple ? '아이폰은 받은 파일을 아이폰의 개러지밴드로 열어야 벨소리로 지정할 수 있어요' : '', button: '저장하기', fields: [
+  askOptions({ name: '파일로 저장', hint: job === 'ring' && isApple ? '받은 파일을 파일 앱에서 열고 공유 단추를 눌러 "벨소리로 사용"을 고르세요 (iOS 26부터)' : '', button: '저장하기', fields: [
     ...(isWhole() ? [] : [{ name: 'what', type: 'radio', label: '무엇을', start: 'part', options: [['part', `고른 곳만 (${length(to - from)})`], ['all', `전체 (${length(total)})`]] }]),
-    { name: 'kind', type: 'radio', label: '형식', start: job === 'ring' && isApple ? 'm4r' : 'mp3', options: [['mp3', `MP3: 어디서나 열림 (약 ${size('mp3')})`], ['m4a', 'M4A: 아이폰·맥'], ['wav', `WAV: 편집용, 큼 (약 ${size('wav')})`], ['m4r', '아이폰 벨소리 (M4R)']] },
+    { name: 'kind', type: 'radio', label: '형식', start: 'mp3', options: [['mp3', `MP3: 어디서나 열림 (약 ${size('mp3')})`], ['m4a', 'M4A: 아이폰·맥'], ['wav', `WAV: 편집용, 큼 (약 ${size('wav')})`], ['m4r', 'M4R: 컴퓨터로 옮겨 넣는 아이폰 벨소리']] },
   ] }, save);
 }
 async function save({ what, kind }) {

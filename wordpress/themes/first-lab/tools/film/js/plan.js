@@ -98,11 +98,12 @@ export function musicLoudness({ spans, total }, volume, talks = () => false) {
   const out = Math.min(2, total / 3);
   return both(line, [[0, 1], [total - out, 1], [total, 0]]).filter(([t]) => t <= total);
 }
+const CURVE = [0, 0.2, 0.4, 0.6, 0.8, 1]; // 겹치는 동안 두 소리의 힘을 더한 것이 늘 같게
 /** 되풀이하는 음악의 k 번째 (이음매를 겹쳐 끊기지 않게) → { step: 되풀이 간격, line } */
 export function turnOf(seconds, k) {
-  const lap = Math.min(0.3, seconds / 4);
+  const lap = Math.min(0.2, seconds / 4);
   const step = seconds - lap;
-  return { step, line: [[k * step, k ? 0 : 1], [k * step + lap, 1], [k * step + step, 1], [k * step + seconds, 0]] };
+  return { step, line: [...CURVE.map((x) => [k * step + x * lap, k ? Math.sin((x * Math.PI) / 2) : 1]), ...CURVE.map((x) => [k * step + step + x * lap, Math.cos((x * Math.PI) / 2)])] };
 }
 /** 꺾은선에서 시각 t 의 값 */
 export function valueAt(line, t) {
