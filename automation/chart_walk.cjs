@@ -322,6 +322,13 @@ async function phone(browser) {
       const over = await page.evaluate(() => { const v = document.querySelector('.gr-view').getBoundingClientRect(); const cell = document.activeElement.getBoundingClientRect(); return { cover: [0.1, 0.5, 0.9].flatMap((x) => [0.2, 0.6, 0.95].map((y) => document.elementFromPoint(v.left + v.width * x, v.top + v.height * y))).some((e) => e?.closest('#sheet')), seen: cell.top >= v.bottom - 2 && cell.bottom < innerHeight, view: v.height / innerHeight }; });
       check(`${device} ${kind} 적는 동안`, !over.cover && over.seen && over.view < 0.4, JSON.stringify(over));
       await page.evaluate(() => document.activeElement.blur()); await page.waitForTimeout(400);
+      if (kind === 'bar') { // 자판의 '다음'만 눌러 이름·숫자를 차례로
+        check(`${device} 직접 적기부터`, (await page.textContent('#example .pt-main')) === '직접 적기');
+        const mine = [['월', '4200'], ['화', '6100'], ['수', '3900'], ['목', '7200'], ['금', '5000'], ['토', '8300'], ['일', '2500']];
+        await page.click('#blank'); for (const one of mine.flat()) { await page.keyboard.type(one); await page.keyboard.press('Enter'); }
+        await settled(page); check(`${device} 다음만 눌러 적기`, JSON.stringify((await grid(page)).slice(1, 8)) === JSON.stringify(mine), JSON.stringify(await grid(page)));
+        await page.evaluate(() => document.activeElement.blur()); await page.waitForTimeout(400);
+      }
       await openLooks(page); await page.waitForTimeout(100);
       const r = await page.evaluate(() => ({ over: document.documentElement.scrollWidth - innerWidth, small: [...document.querySelectorAll('.pt button, .pt select, .pt input:not([type=checkbox]):not([type=file])')].filter((e) => e.offsetParent && e.getBoundingClientRect().height < 40).map((e) => e.id || e.textContent), red: [...document.querySelectorAll('.pt .pt-main')].filter((e) => e.offsetParent && !e.closest('dialog')).length, tall: document.querySelector('.gr-view').getBoundingClientRect().height / innerHeight, bar: document.querySelector('#bar').getBoundingClientRect().height }));
       check(`${device} ${kind}`, r.over <= 0 && !r.small.length && r.red === 1 && r.tall < 0.56 && r.bar < 80, JSON.stringify(r));

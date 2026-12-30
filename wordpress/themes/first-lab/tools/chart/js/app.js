@@ -5,7 +5,7 @@ import { textOf } from '../../excel/js/cells.js';
 import { dayOf } from '../../pdf/js/shelf.js';
 import { safeName, saveFile, savedPlace } from '../../pdf/js/output.js';
 import { askOptions, askPassword, busy, progress, reason, setupUi, showResult, toast } from '../../pdf/js/ui.js';
-import { choose, columnsOf, flip, guessPick, needsPick, raceGrid, readHtml, readText, settle, suit, timeLike, toData } from './data.js';
+import { choose, columnsOf, flatOnes, flip, guessPick, needsPick, pickTitle, raceGrid, readCell, readHtml, readText, settle, suit, timeLike, toData } from './data.js';
 import { hitAt, measure, paint, toSvg } from './draw.js';
 import * as shelf from './keep.js';
 import { SAMPLES } from './sample.js';
@@ -107,7 +107,7 @@ function refresh({ sheet = false } = {}) {
   $('solidBox').hidden = c.kind !== 'pie';
   $('sortBox').hidden = ['line', 'race'].includes(c.kind) || (c.kind !== 'pie' && timeLike(data.labels));
   $('example').hidden = !now.example;
-  $('rePick').hidden = !now.raw;
+  $('rePick').hidden = now.example || !(now.raw || many);
   $('another').hidden = now.example;
   $('save').classList.toggle('pt-main', !now.example); // 지금 할 일 하나만 빨갛게
   markWrong();
@@ -122,6 +122,8 @@ function sayNotes() {
   const notes = [...frame.notes];
   if (now.chart.kind === 'race' && data.labels.length < 3 && data.series.length) notes.push('순위 경주는 때가 셋은 넘어야 재미있어요. 줄마다 연도나 달을 적어 주세요.');
   if (now.chart.kind === 'race' && data.series.length && data.series.length < 3) notes.push('첫 줄에 겨룰 이름을 여럿 적어 주세요.');
+  const flat = ['bar', 'side', 'line'].includes(now.chart.kind) ? flatOnes(data.series) : [];
+  if (flat.length) notes.push(`'${flat.slice(0, 3).join("', '")}' 값이 다른 것보다 훨씬 작아 납작하게 보여요.${$('rePick').hidden ? '' : " 표 아래 '쓸 칸 고르기'에서 따로 골라 그리면 잘 보여요."}`);
   $('notes').hidden = !notes.length;
   $('notes').textContent = notes.join('\n');
 }
@@ -137,9 +139,9 @@ function markWrong() {
 
 // ── 표
 const widthOf = () => Math.max(2, ...now.grid.map((r) => r.length));
-const HINTS = [['', '이름'], ['예: 1월', '숫자']]; // 빈 칸에 흐리게: [첫 줄, 나머지 줄][첫 칸, 나머지 칸]
+const HINTS = [['', '이름'], ['예: 1월', '숫자']]; // 빈 칸에 흐리게: [머리글 줄, 첫 줄][첫 칸, 나머지 칸]
 function cellBox(r, c) {
-  const el = make('input', { type: 'text', value: now.grid[r]?.[c] ?? '', autocomplete: 'off', placeholder: HINTS[Math.min(r, 1)][Math.min(c, 1)] });
+  const el = make('input', { type: 'text', value: now.grid[r]?.[c] ?? '', autocomplete: 'off', placeholder: HINTS[r]?.[Math.min(c, 1)] ?? '' });
   Object.assign(el.dataset, { r, c });
   el.setAttribute('aria-label', !r ? (c ? `${c}번째 칸 이름` : '표 왼쪽 위 칸') : c ? `${now.grid[r]?.[0] || `${r}번째 줄`}, ${now.grid[0]?.[c] || `${c}번째 칸`}` : `${r}번째 줄 이름`);
   if (c && r) el.inputMode = 'text';
@@ -176,13 +178,19 @@ $('sheet').addEventListener('input', ({ target }) => {
 });
 let later;
 const soon = () => { clearTimeout(later); later = setTimeout(() => { if (now) refresh(); }, 350); };
+const ONLY_TOUCH = matchMedia('(hover: none) and (pointer: coarse)').matches; // 휴대폰·태블릿
+/** 휴대폰에서 새로 적을 때: 이름 → 그 줄 숫자 → 다음 줄 이름. 이미 적힌 칸이면 없음 (엑셀처럼 아래로) */
+function nextEmpty(r, c) {
+  const next = boxAt(r, c + 1) ?? boxAt(r + 1, 0);
+  return next && !next.value ? next : null;
+}
 $('sheet').addEventListener('keydown', (e) => {
   if (e.isComposing || !e.target.dataset.r) return;
   const [r, c] = [Number(e.target.dataset.r), Number(e.target.dataset.c)];
   const go = { Enter: [e.shiftKey ? -1 : 1, 0], ArrowDown: [1, 0], ArrowUp: [-1, 0] }[e.key];
   if (!go) return;
   e.preventDefault();
-  const next = boxAt(r + go[0], c);
+  const next = (e.key === 'Enter' && !e.shiftKey && ONLY_TOUCH && nextEmpty(r, c)) || boxAt(r + go[0], c);
   next?.focus();
   next?.select();
 });
@@ -193,10 +201,10 @@ $('sheet').addEventListener('focusin', ({ target }) => { if (target.matches('inp
 
 // ── 표 들이기
 /** cells: 새 표의 칸들 */
-function take(cells, { name = '' } = {}) {
+function take(cells, { title = '', name = '' } = {}) {
   const got = settle(cells);
   if (got.grid.length < 2 || !got.grid.slice(1).some((r) => r.slice(1).some((c) => toData([['', ''], ['', c]]).series.length))) { toast('숫자가 든 표를 찾지 못했어요. 첫 칸에 이름, 다음 칸에 숫자가 오게 해 주세요', false, 7000); return false; }
-  const meta = { title: got.title || name, unit: got.unit, dropped: got.dropped };
+  const meta = { title: got.title || title, name, unit: got.unit, dropped: got.dropped };
   if (needsPick(got.grid)) openPick(got.grid, meta); else put(got.grid, meta);
   return true;
 }
@@ -206,7 +214,7 @@ function titleOf(grid) {
   if (names.length !== 1 || names[0].length < 2 || /^(값|합계|금액|숫자|개수|수량)$/.test(names[0])) return '';
   return /^[가-힣]{1,5}$/.test(corner) && !/별$|^(항목|구분|이름|내용)$/.test(corner) ? `${corner}별 ${names[0]}` : names[0];
 }
-function put(grid, { title = '', unit = '', dropped = 0, raw = null, merged = 0 } = {}) {
+function put(grid, { title = '', name = '', unit = '', dropped = 0, raw = null, merged = 0 } = {}) {
   const from = now?.chart;
   if (now) remember();
   const fits = suit(grid);
@@ -215,7 +223,7 @@ function put(grid, { title = '', unit = '', dropped = 0, raw = null, merged = 0 
   let table = fits.turned ? flip(grid) : grid;
   if (picked === 'race') table = raceGrid(grid);
   const sort = picked === 'side' && !timeLike(table.slice(1).map((r) => r[0])) ? 'big' : wasExample ? '' : from.sort;
-  now = { id: now && !wasExample ? now.id : String(Date.now()), chart: { ...FRESH, ...(from ?? {}), kind: picked, title: title || (wasExample ? titleOf(table) : from.title), unit: unit || (wasExample ? '' : from.unit), source: wasExample ? '' : from.source, sort, focus: null, col: 0 }, grid: table, example: false, raw };
+  now = { id: now && !wasExample ? now.id : String(Date.now()), chart: { ...FRESH, ...(from ?? {}), kind: picked, title: title || (wasExample && titleOf(table)) || name || (wasExample ? '' : from.title), unit: unit || (wasExample ? '' : from.unit), source: wasExample ? '' : from.source, sort, focus: null, col: 0 }, grid: table, example: false, raw };
   openWork();
   const says = [];
   if (dropped) says.push(`합계 ${dropped > 1 ? `${dropped}개는` : '줄은'} 빼고 그렸어요`);
@@ -224,6 +232,7 @@ function put(grid, { title = '', unit = '', dropped = 0, raw = null, merged = 0 
 }
 
 let picking = null;
+const wholes = []; // 칸을 고르기 전의 온 표. 되돌리기 기록에는 번호만 넣음
 function openPick(grid, meta, was = null) {
   picking = { grid, meta };
   const cols = columnsOf(grid);
@@ -231,7 +240,7 @@ function openPick(grid, meta, was = null) {
   options('pickLabel', cols.map((c) => [c.at, c.name]), guess.label);
   $('pickHow').value = guess.how ?? 'sum';
   $('pickList').replaceChildren(...cols.filter((c) => c.numeric).map((c) => make('label', { className: 'pt-choice' }, make('input', { type: 'checkbox', value: c.at, checked: guess.values.includes(c.at) }), make('span', { textContent: c.name }))));
-  $('pickHint').textContent = `${(grid.length - 1).toLocaleString('ko-KR')}줄짜리 표예요. 예를 들어 '지점'과 '금액'을 고르면 지점마다 금액을 더해 그려요.`;
+  $('pickHint').textContent = `${(grid.length - 1).toLocaleString('ko-KR')}줄짜리 표예요. 이름마다 막대나 선이 하나씩 생겨요.`;
   $('pickValues').hidden = $('pickHow').value === 'count';
   $('pick').showModal();
 }
@@ -242,10 +251,17 @@ $('pickGo').addEventListener('click', () => {
   how.values = how.values.filter((v) => v !== how.label);
   if (how.how !== 'count' && !how.values.length) { toast('숫자로 쓸 칸을 하나는 골라 주세요'); return; }
   $('pick').close();
-  const { grid, merged } = choose(picking.grid, how);
-  put(grid, { ...picking.meta, merged, raw: picking.grid.length <= 3000 ? { grid: picking.grid, how } : null });
+  const whole = picking.grid;
+  const { grid, merged } = choose(whole, how);
+  if (!wholes.includes(whole)) wholes.push(whole);
+  put(grid, { ...picking.meta, title: picking.meta.title || pickTitle(whole, how), merged, raw: { at: wholes.indexOf(whole), how } });
 });
-$('rePick').addEventListener('click', () => openPick(now.raw.grid, {}, now.raw.how));
+$('rePick').addEventListener('click', () => {
+  const whole = now.raw ? wholes[now.raw.at] : now.grid.filter((r) => r.some((c) => String(c ?? '').trim()));
+  const how = now.raw?.how ?? { label: 0, how: 'sum', values: data.series.map((s) => s.at) };
+  const mine = now.chart.title; // 손으로 적은 제목은 그대로, 저절로 붙은 제목은 새로 고른 칸에 맞춰
+  openPick(whole, { title: mine === pickTitle(whole, how) ? '' : mine }, how);
+});
 
 async function openTable(files) {
   const file = files[0];
@@ -254,7 +270,7 @@ async function openTable(files) {
   const book = await busy(`${file.name} 여는 중`, () => openFile(file, async (name, wrong) => { const word = await askPassword(name, wrong); return word === '' ? null : word; }));
   if (!book) return;
   const stem = book.name.replace(/\.[^.]+$/, '');
-  const use = (sheet) => { const { cols, rows } = toTable(sheet, { keepTotals: true }); const body = rows.map((r) => r.map(textOf)); take(sheet.head.row < 0 ? body : [cols, ...body], { name: titleAbove(sheet) || (book.sheets.length > 1 ? sheet.name : /^(통합 ?문서|book|sheet|제목 ?없음|표|data)\s*\d*$/i.test(stem) ? '' : stem) }); };
+  const use = (sheet) => { const { cols, rows } = toTable(sheet, { keepTotals: true }); const body = rows.map((r) => r.map(textOf)); take(sheet.head.row < 0 ? body : [cols, ...body], { title: titleAbove(sheet), name: (book.sheets.length > 1 ? sheet.name : /^(통합 ?문서|book|sheet|제목 ?없음|표|data)\s*\d*$/i.test(stem) ? '' : stem) }); };
   const sheets = book.sheets.filter((s) => !s.hidden);
   if (sheets.length < 2) { use(sheets[0] ?? book.sheets[0]); return; }
   askOptions({ name: '어느 시트로 그릴까요?', button: '이 시트로 그리기', fields: [{ name: 'at', label: '시트', type: 'select', options: sheets.map((s, i) => [String(i), s.name]), start: '0' }] }, ({ at }) => use(sheets[Number(at)]));
@@ -315,6 +331,11 @@ root.addEventListener('dragover', (e) => { if (e.dataTransfer?.types.includes('F
 root.addEventListener('dragleave', (e) => { if (!root.contains(e.relatedTarget)) root.classList.remove('is-over'); });
 root.addEventListener('drop', (e) => { if (!e.dataTransfer?.files.length) return; e.preventDefault(); root.classList.remove('is-over'); openTable([...e.dataTransfer.files]); });
 
+if (ONLY_TOUCH) { // 휴대폰에는 붙여 넣을 표가 없을 때가 많아 직접 적기부터
+  $('pasteOpen').classList.remove('pt-main');
+  $('blank').classList.add('pt-main');
+  $('pasteOpen').before($('blank'));
+}
 $('blank').addEventListener('click', () => {
   remember();
   mineNow();
@@ -411,7 +432,7 @@ function openHow() {
   const race = now.chart.kind === 'race';
   const seconds = secondsOf(now.chart, data);
   const order = race ? ['mp4', 'gif', 'png'] : ['png', 'pptx', 'mp4', 'gif', 'clear', 'svg'];
-  $('howList').replaceChildren(...order.map((key, i) => { const w = WAYS[key]; return make('button', { type: 'button', className: i ? '' : 'pt-main', onclick: () => { $('how').close(); saveAs(w); } }, make('b', { textContent: race && key === 'png' ? '마지막 장면 그림' : w.name }), make('span', { textContent: key === 'mp4' ? `${seconds}초 MP4. 유튜브·인스타·발표에` : w.by })); }));
+  $('howList').replaceChildren(...order.map((key, i) => { const w = WAYS[key]; return make('button', { type: 'button', className: i ? '' : 'pt-main', onclick: () => { $('how').close(); saveAs(w); } }, make('b', { textContent: race && key === 'png' ? '마지막 장면 그림' : w.name }), make('span', { textContent: key === 'clear' && now.chart.paper === 'dark' ? '글씨가 밝은색이라 어두운 곳에 얹을 때' : key === 'mp4' ? `${seconds}초 MP4. 유튜브·인스타·발표에` : w.by })); }));
   $('how').showModal();
 }
 async function saveAs(way) {
@@ -464,11 +485,13 @@ function goHome() {
   renderMine();
   if (root.getBoundingClientRect().top < 0) root.scrollIntoView({ block: 'start' });
 }
+const kindOf = (x) => { const name = KINDS[x.chart?.kind]?.name ?? ''; return x.chart?.kind === 'race' ? name : `${name} 그래프`.trim(); };
+const namesOf = (x) => (x.chart?.kind === 'race' ? x.grid[0].slice(1) : x.grid.slice(1).map((r) => r[0])).map((c) => String(c ?? '').trim()).filter(Boolean).slice(0, 3).join(', ');
 function renderMine() {
   const all = shelf.list();
   $('mine').hidden = !all.length;
   $('mineList').replaceChildren(...all.map((x) => make('li', {},
-    make('button', { type: 'button', onclick: () => { now = { id: x.id, chart: { ...FRESH, ...x.chart }, grid: x.grid.map((r) => r.map((c) => String(c ?? ''))), example: false, raw: null }; past = []; chosenKind = true; openWork(); } }, make('b', { textContent: x.chart?.title || x.grid[1]?.[0] || '제목 없는 그래프' }), make('small', { textContent: `${KINDS[x.chart?.kind]?.name ?? '그래프'} · ${dayOf(x.time)}` })),
+    make('button', { type: 'button', onclick: () => { now = { id: x.id, chart: { ...FRESH, ...x.chart }, grid: x.grid.map((r) => r.map((c) => String(c ?? ''))), example: false, raw: null }; past = []; chosenKind = true; openWork(); } }, make('b', { textContent: x.chart?.title || namesOf(x) || '제목 없는 그래프' }), make('small', { textContent: `${kindOf(x)} · ${dayOf(x.time)}` })),
     make('button', { type: 'button', textContent: '지우기', onclick: () => { gone = x; shelf.drop(x.id); renderMine(); toast('그래프를 지웠어요', true); } }))));
 }
 let gone = null; // 방금 지운 그래프 (되돌리기)

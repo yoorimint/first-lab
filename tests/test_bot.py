@@ -3583,6 +3583,39 @@ class LawApiTest(unittest.TestCase):
             marked = law_watch.mark_posts(just, post_id_of=ids.get, wp=wp)
         self.assertEqual(sorted(marked), ["5", "823"])   # 초안도 표시, 휴지통 글은 빼고
 
+    def test_law_change_marked_before_it_starts(self):
+        """12/30 #2085·#389: 12/22 공포·1/1 시행 세법을 시행된 뒤에야 표시 → 2주 전에 표시하고, 시행된 날 또 표시하지 않음."""
+        import datetime as dt
+        from bot import changed, law_watch
+        meta = {}
+
+        def wp(*args):
+            if args[:3] == ("post", "meta", "update"):
+                meta[args[3]] = args[5]
+            return "publish"
+        today = dt.date(2026, 12, 30)
+        soon = {"date": "2027-01-01", "law": "부가가치세법", "posts": ["간이"]}
+        later = {"date": "2027-02-15", "law": "소득세법", "posts": ["간이"]}
+        self.assertEqual(law_watch.early([soon, later, {**soon, "posts": []}], today), [soon])
+        with mock.patch("bot.settings.wp_meta", side_effect=lambda pid, key, w: meta.get(str(pid), "")):
+            self.assertEqual(law_watch.mark_posts([soon], post_id_of={"간이": "2085"}.get, wp=wp, today=today), ["2085"])
+            self.assertTrue(changed.pending(meta["2085"], "2026-11-12"))
+            self.assertFalse(changed.pending(meta["2085"], "2026-12-30"))   # 오늘 확인했으면 풀림
+            self.assertEqual(law_watch.mark_posts([soon], post_id_of={"간이": "2085"}.get, wp=wp), [])   # 시행된 날
+
+    def test_review_records_the_day_it_was_verified(self):
+        import datetime as dt, tempfile
+        sys.path.insert(0, str(ROOT / "automation"))
+        import apply_review
+        from bot import publish_queue
+        with tempfile.TemporaryDirectory() as d:
+            path = apply_review.record_verified(389, "글", 2, Path(d), dt.datetime(2026, 12, 30, 15, 5))
+            data = json.loads(path.read_text(encoding="utf-8"))
+        self.assertTrue(data["prepublish"] and data["type"] == "review_done")
+        with mock.patch.object(publish_queue, "wp_cli"), mock.patch.object(publish_queue.freshness, "mark_verified") as seen:
+            publish_queue.mark_prepublished(389, path.name)
+        seen.assert_called_once_with(389, dt.date(2026, 12, 30))
+
     def test_link_watch_flags_only_gone_pages(self):
         """공개 뒤 공식 링크가 없는 페이지가 되면 재확인 표시, 접속 실패·차단은 표시 안 함 (12/28 #8898)."""
         import datetime as dt, http.client as http_client, io, urllib.error
@@ -3711,6 +3744,9 @@ class LawApiTest(unittest.TestCase):
             self.assertIsNone(law_api.full_name("독립유공자예우법 시행규칙"))
         checked = "<p>부동산 거래신고 등에 관한 법률</p><p>2026년 12월 12일 기준으로 이 시행령 개정은 아직 공포되지 않았어요.</p><p>시행령이 나오면 확인하세요.</p>"
         self.assertEqual(set(law_watch.proposal_dates(checked).values()), {dt.date(2026, 12, 12)})  # 12/26 #2842
+        opinion = ("<p>보건복지부가 입법예고한 시행령안은 위기상황을 아래처럼 정해요.</p><p>다만 시행령안은 2026년 12월 9일까지 의견을 받은 뒤 확정돼요.</p>"
+                   "<p class=\"fl-basis\">근거: 사회보장급여법</p>")
+        self.assertEqual(set(law_watch.proposal_dates(opinion).values()), {dt.date(2026, 12, 9)})  # 12/30 #1878
         done = "<p>시행규칙 개정안을 발표했어요. 이 개정은 12월 10일부터 시행됐어요.</p><p>근거: 대기환경보전법 제60조의2</p>"
         self.assertEqual(law_watch.proposal_laws(done), set())  # 이미 확정 내용으로 고친 글(#1397)은 표시하지 않음
 
@@ -7569,6 +7605,14 @@ firstlab_stats_render_page();
         src = (ROOT / "automation" / "api_sync.py").read_text(encoding="utf-8")
         self.assertIn('key=os.environ.get("SERVER_SSH_KEY", "")', src)
         self.assertIn("pkey=load_key(key)", src)
+
+    def test_calc_option_names(self):
+        """12/30 #2085: 글이 계산기에 없는 옛 선택지 이름을 고르라고 함."""
+        from bot import condition_gate as cg
+        calc = '[firstlab_calc id="vat"]'
+        self.assertTrue(cg.calc_option_names(calc + "<p>계산기에서 '간이과세자 납부세액'을 고르면 계산해요.</p>"))
+        self.assertEqual(cg.calc_option_names(calc + "<p>계산기에서 '간이과세자 낼 세금'을 고르고 업종을 골라 주세요.</p>"), [])
+        self.assertEqual(cg.calc_option_names("<p>계산기에서 '없는 이름'을 고르면</p>"), [])   # 계산기가 없는 글
 
     def test_calc_input_guide(self):
         """11/20 같은 꼴 2번(#7615·#7901): 글에 넣은 계산기의 입력 칸을 하나도 안내하지 않으면 새 글 관문이 막음 —

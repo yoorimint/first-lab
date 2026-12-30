@@ -9,6 +9,7 @@
     "check:<함수 이름>"  이 오류를 다음부터 막는 코드 검사 (CHECK_MODULES 안의 함수여야 함 — condition_gate 의 검사는 고치기 전 글에 실제로 걸려야 통과)
     "review_only:<이유>"        코드로 못 막는 사실 오류(공식 값과 다름 등) — 이유를 남기고 automation/review-only-log.md 에 쌓임 (같은 꼴이 쌓이면 검사로 옮김)
   패치가 없으면(오류 0) 파일 없이 실행 → 검수 완료만 기록.
+  공개 글이거나 --verified 를 붙이면(보류 초안의 바뀐 근거를 확인했을 때) 확인한 날도 서버에 남겨 '근거 바뀜' 표시·보류가 풀림.
   본문은 /tmp/firstlab-review/post-<글번호>.json (automation/unreviewed.py 가 받아 둔 것) 과 대조한다.
 """
 from __future__ import annotations
@@ -114,6 +115,7 @@ def _prevention_problem(post: dict, p: dict) -> str | None:
               "round_headline": lambda: expiry.round_headline(post["title"], post["excerpt"], " ".join(expiry.blocks(post["content_html"]))),
               "headline_from_price": lambda: condition_gate.headline_from_price(post["title"], post["excerpt"], post["content_html"]),
               "small_workplace_items": lambda: condition_gate.small_workplace_items(post["content_html"]),
+              "calc_option_names": lambda: condition_gate.calc_option_names(post["content_html"]),
               "calc_input_guide": lambda: condition_gate.calc_input_guide(post["content_html"]),
               "ordinary_wage_rule": lambda: condition_gate.ordinary_wage_rule(post["content_html"]),
               "approx_rounding": lambda: condition_gate.approx_rounding(post["content_html"]),
@@ -265,7 +267,18 @@ def current_post(post_id: int, fetch=None) -> dict:
         return json.loads((OUT_DIR / f"post-{post_id}.json").read_text(encoding="utf-8"))
 
 
+def record_verified(post_id: int, title: str, patches: int, queue_dir: Path | None = None, now=None) -> Path:
+    """근거를 다시 확인한 기록 (서버: publish_queue review_done → freshness.mark_verified). 글쓰기가 꺼져 있어도 표시가 풀리게."""
+    import datetime as dt
+    now = now or dt.datetime.now()
+    path = (queue_dir or ROOT / "wordpress" / "queue") / f"reviewdone-{post_id}-{now:%Y%m%d-%H%M}.json"
+    path.write_text(json.dumps({"type": "review_done", "post_id": post_id, "title": title, "patches": patches, "prepublish": True}, ensure_ascii=False) + "\n", encoding="utf-8")
+    return path
+
+
 def main(argv: list[str]) -> int:
+    verified = "--verified" in argv
+    argv = [a for a in argv if a != "--verified"]
     if len(argv) < 3:
         print(__doc__)
         return 2
@@ -289,6 +302,8 @@ def main(argv: list[str]) -> int:
     with REVIEWED.open("a", encoding="utf-8") as f:  # 패치를 저장한 뒤에만
         f.write(f"{post_id} {title}\n")
     record_quality(post_id, items)
+    if verified or post.get("status") == "publish":
+        record_verified(post_id, title, len(items))
     print(f"글 {post_id}: 패치 {len(items)}개 저장, 검수 완료 기록")
     return 0
 

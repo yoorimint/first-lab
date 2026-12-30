@@ -58,9 +58,10 @@ export async function toGif(chart, data, { onProgress, stopped }) {
   while (colors.length < 256) colors.push([0, 0, 0]);
   const gif = GIFEncoder();
   let before = null;
+  const from = chart.kind === 'race' ? 0 : Math.ceil((1 - HOLD) * (count - 1)); // 되풀이되므로 다 그려진 모습부터: 멈춘 그림으로 보여 주는 곳에서 빈 그림이 되지 않게
   for (let i = 0; i < count; i += 1) {
     if (stopped()) return null;
-    const now = applyPalette(read(i / (count - 1)), palette);
+    const now = applyPalette(read(((i + from) % count) / (count - 1)), palette);
     gif.writeFrame(changed(now, before), size.width, size.height, { palette: i ? undefined : colors, delay: showFor(i, fps), transparent: i > 0, transparentIndex: CLEAR, dispose: 1 });
     before = now;
     if (i % 3 === 0) { onProgress(i / count); await rest(); }

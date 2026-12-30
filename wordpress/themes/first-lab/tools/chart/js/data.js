@@ -131,10 +131,12 @@ export function raceGrid(grid) {
 const NUMBERING = /^(?:no\.?|번호|순번|연번|순위|id|코드|.*(?:전화|연락처|우편번호|계좌).*)$/i;
 /** settle() 이 준 grid → 칸마다 { at, name, numeric } */
 export function columnsOf(grid) {
-  return (grid[0] ?? []).map((name, at) => {
+  const cols = (grid[0] ?? []).map((name, at) => {
     const cells = grid.slice(1).map((r) => r[at]).filter((c) => !blank(c));
-    return { at, name: name || (at ? `${at + 1}번째 칸` : '항목'), numeric: cells.length > 0 && cells.filter(isNumber).length >= cells.length * 0.8 && !cells.every((c) => DATE.test(c)), serial: NUMBERING.test(name) || counting(cells) };
+    return { at, name: name || (at ? `${at + 1}번째 칸` : '항목'), numbers: cells.filter(isNumber).length, numeric: cells.length > 0 && cells.filter(isNumber).length >= cells.length * 0.8 && !cells.every((c) => DATE.test(c)), serial: NUMBERING.test(name) || counting(cells) };
   });
+  if (!cols.some((c) => c.numeric)) for (const c of cols) c.numeric = c.at > 0 && c.numbers > 0; // 숫자 칸에 글자가 많이 섞인 표: 하나라도 숫자면 고를 수 있게
+  return cols;
 }
 /** 바로 그리기 어려운 표인지: 글자 칸이 둘 이상이거나, 같은 이름이 되풀이되거나, 숫자 칸이 너무 많음 */
 export function needsPick(grid) {
@@ -151,6 +153,20 @@ export function guessPick(grid) {
   const numbers = cols.filter((c) => c.numeric && c.at !== label.at);
   const good = numbers.filter((c) => !c.serial);
   return { label: label.at, values: (good.length ? good : numbers).slice(0, words.length > 1 ? 1 : 3).map((c) => c.at) };
+}
+/** 고른 칸으로 짓는 제목: '지점별 금액 합계' */
+export function pickTitle(grid, { label, values, how = 'sum' }) {
+  const by = String(grid[0][label] ?? '').trim();
+  if (!by || (how !== 'count' && values.length !== 1)) return '';
+  const each = new Set(grid.slice(1).map((r) => String(r[label] ?? '').trim())).size === grid.length - 1;
+  if (how === 'count') return `${by}별 개수`;
+  return `${by}별 ${String(grid[0][values[0]] ?? '').trim() || '값'}${each ? '' : how === 'mean' ? ' 평균' : ' 합계'}`;
+}
+/** 다른 것보다 훨씬 작아 납작하게 그려지는 줄의 이름들 */
+export function flatOnes(series) {
+  const tops = series.map((s) => Math.max(0, ...s.values.filter((v) => v !== null).map(Math.abs)));
+  const most = Math.max(0, ...tops);
+  return series.filter((_, i) => tops[i] > 0 && tops[i] < most / 12).map((s) => s.name);
 }
 /** → { grid, merged: 합쳐서 줄어든 줄 수 }. how: 'sum' | 'mean' | 'count' */
 export function choose(grid, { label, values, how = 'sum' }) {

@@ -163,6 +163,11 @@ def main() -> None:
             print(f"# 최근 공개 글 확인 실패: {type(e).__name__}")
         print(f"# 공개됐지만 공개 무렵 재검수 안 된 글 {len(recent)}편 (최근 {RECENT_DAYS}일) — 같이 검수")
         todo += recent
+        changed = [p for p in state.get("law_pending", []) if int(p["post_id"]) not in {int(t["post_id"]) for t in todo}]
+        print(f"# 근거 법령이 바뀐(곧 바뀌는) 공개 글 {len(changed)}편 — 바뀐 조문과 견주기. 고칠 것이 없어도 apply_review.py 로 확인 기록")
+        for p in changed:
+            print(f"  {p['post_id']}: {p['reason']}")
+        todo += changed
     for p in todo:
         path = save_body(int(p["post_id"]), state.get("rates"))
         raw = path.read_text(encoding="utf-8")

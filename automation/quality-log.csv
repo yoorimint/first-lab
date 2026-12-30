@@ -820,3 +820,9 @@ date,post,fixes,types
 2026-12-28,6966,1,outdated:1
 2026-12-29,6282,6,missing_condition:5 outdated:1
 2026-12-29,847,3,missing_condition:2 outdated:1
+2026-12-30,2085,9,missing_condition:2 outdated:4 wrong_fact:3
+2026-12-30,389,6,missing_condition:3 outdated:3
+2026-12-30,469,4,outdated:4
+2026-12-30,1878,7,missing_condition:4 outdated:3
+2026-12-30,849,4,outdated:4
+2026-12-30,3528,2,outdated:2

@@ -69,6 +69,8 @@ def run() -> str:
                         "status": "trash" if int(pid) in refreshed or rewritten(p.get("content", "")) else p.get("status", "")}
              for pid, p in bulk.items()}
     found = problems(patches, posts)
+    from .condition_gate import calc_option_names
+    found += [f"글 {pid}: {x}" for pid, p in posts.items() if p["status"] == "publish" for x in calc_option_names(p["content_html"])]
     state = load_state()
     state["patch_problems"] = found[:20]
     msg = f"고친 내용 서버 반영 확인: 패치 {len(patches)}개 중 문제 {len(found)}개" + (f" — {found[0][:80]}" if found else "")

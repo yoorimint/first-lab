@@ -18,7 +18,7 @@ const mix = (a, b, t) => `#${rgb(a).map((v, i) => Math.round(v + (rgb(b)[i] - v)
 /** 칠 위에 얹을 글씨 색: 칠이 밝으면 검정 */
 export const inkOn = (fill) => { const [r, g, b] = rgb(fill).map((v) => { const c = v / 255; return c <= 0.04 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4; }); return 0.2126 * r + 0.7152 * g + 0.0722 * b > 0.3 ? '#191919' : '#ffffff'; };
 
-export const TONES = { many: '여러 색', one: '한 색을 진하고 옅게', gray: '흑백' };
+export const TONES = { many: '여러 색', one: '한 가지 색', gray: '흑백' };
 /** 종이 색과 계열 n 개의 색. hue: 몇째 색부터 */
 export function themeOf({ paper = 'light', hue = 0, tone = 'many' }, n) {
   const base = PAPER[paper];

@@ -65,7 +65,7 @@ export function openBook(XLSX, bytes, name) {
   const read = (data, options) => XLSX.read(data, { cellNF: true, cellText: true, dense: true, dateNF: 'yyyy-mm-dd', sheetStubs: bytes.length < 5e6 /* 계산값이 없는 수식 칸을 세려고 */, ...options });
   if (zip || old || (bytes[0] === 0x09 && bytes[1] <= 0x08)) {
     let book;
-    try { book = read(bytes, { type: 'array' }); } catch (e) { if (/password|encrypt/i.test(e.message)) return { locked: true }; return { damaged: true }; }
+    try { book = read(bytes, { type: 'array' }); } catch (e) { if (!zip && /password|encrypt/i.test(e.message)) /* 암호 건 엑셀은 zip 이 아님 */ return { locked: true }; return { damaged: true }; }
     if (!book.SheetNames.length) return { broken: true };
     return { kind: zip && book.bookType !== 'xlsb' && book.bookType !== 'ods' ? 'xlsx' : 'xls', sheets: book.SheetNames.map((n, i) => sheetOf(XLSX, book, n, i)) };
   }

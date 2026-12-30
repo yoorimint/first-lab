@@ -26,6 +26,7 @@ QUEUE_DIR = Path(__file__).resolve().parent.parent / "wordpress" / "queue"
 LOOKAHEAD_DAYS = 120   # 이 안에 시행되는 개정을 글감으로
 JUST_DAYS = 30         # 최근 이 안에 시행된 개정은 기존 글 재검증
 MAX_LAWS = 400         # 하루에 여는 법령 수 (11/5 검토: 150 이면 몇 주 안에 넘어 가나다순 뒤쪽 법령을 영영 안 봄 — 넘으면 기록에 남김)
+EARLY_DAYS = 14        # 시행 이만큼 앞서 근거 글에 표시 (12/30: 시행된 뒤에야 표시해서, 1월 1일 바뀌는 세법 글이 그날부터 틀릴 뻔함)
 UPCOMING_POSTS = 10    # 시행 예정 항목마다 저장하는 글 수 (목록 크기만 줄임 — 재검증 표시는 전부, 12/28)
 UPCOMING_MAX = 150     # 저장하는 시행 예정 항목 수 (계산기 감시 bot/calc_watch 도 이 목록을 봄)
 WORKERS = 6            # 동시에 여는 수 (law.go.kr 이 끊지 않을 정도)
@@ -266,11 +267,19 @@ def merge_core(upcoming: list[dict], core: list[dict]) -> list[dict]:
     return merge(upcoming, [{**c, "posts": c["posts"] or posts.get(c["key"], [])} for c in core])
 
 
-def mark_posts(just: list[dict], post_id_of=None, wp=None) -> list[str]:
+def early(upcoming: list[dict], today: dt.date) -> list[dict]:
+    """곧(EARLY_DAYS 안) 시행될 개정 가운데 근거로 쓴 글이 있는 것."""
+    until = f"{today + dt.timedelta(days=EARLY_DAYS):%Y-%m-%d}"
+    return [u for u in upcoming if u["posts"] and u["date"] <= until]
+
+
+def mark_posts(just: list[dict], post_id_of=None, wp=None, today: dt.date | None = None) -> list[str]:
     """막 시행된 개정의 근거 글에 재검증 표시 — 공개 글은 갱신(bot/refresh)이, 공개 대기 초안은 공개 직전 확인(bot/freshness)이 처리.
     12/17 #823: 공개 글에만 표시해서, 12/4 고시 개정(당류·식용유지류 시행일 1년 앞당김) 때 초안이던 GMO 글이 표시 없이
-    12/16 옛 날짜 그대로 공개됨 ('막 시행' 항목은 한 번만 나오므로 그 뒤 공개돼도 다시 안 걸림)."""
-    from .changed import LIVE
+    12/16 옛 날짜 그대로 공개됨 ('막 시행' 항목은 한 번만 나오므로 그 뒤 공개돼도 다시 안 걸림).
+    today 를 주면 아직 시행 전인 개정: 표시 날짜는 오늘, 시행일은 괄호에. 미리 표시한 개정은 시행된 날 다시 표시하지 않음."""
+    from .changed import LIVE, META
+    from .settings import wp_meta
     post_id_of, wp = post_id_of or existing_post_id, wp or wp_cli
     marked = []
     for item in just:
@@ -278,7 +287,10 @@ def mark_posts(just: list[dict], post_id_of=None, wp=None) -> list[str]:
             post_id = post_id_of(keyword) if keyword else ""
             if not post_id or wp("post", "get", post_id, "--field=post_status").strip() not in LIVE:
                 continue
-            marked += flag([post_id], f"{item['date']} {item['law']}", wp)
+            ahead = f"{item['law']} ({item['date']} 시행)"
+            if ahead in (wp_meta(post_id, META, wp) or ""):
+                continue
+            marked += flag([post_id], f"{today:%Y-%m-%d} {ahead}" if today else f"{item['date']} {item['law']}", wp)
     return marked
 
 
@@ -465,7 +477,9 @@ def proposal_dates(text: str) -> dict[str, dt.date | None]:
     plain = re.sub(r"<[^>]+>", " ", text)
     seen = [d for m in re.finditer(r"([^.。]{0,40})기준[^.。]{0,60}아직", plain) for d in sentence_dates(m.group(1))]
     days = [d for seg in segs for m in re.finditer(r"([^.。]{0,40})입법예고", seg) for d in sentence_dates(m.group(1))]
-    start = max(seen) if seen else min(days) if days else None
+    # '12월 9일까지 의견을 받은 뒤 확정' — 의견 받는 동안에는 공포될 수 없음 (12/30 #1878: 예고일이 없어 9/29 의 다른 개정을 '확정'으로 표시, 계속 보류)
+    closes = [d for m in re.finditer(r"([^.。]{0,40})까지[^.。]{0,60}의견", plain) for d in sentence_dates(m.group(1))]
+    start = max(seen) if seen else max(closes) if closes else min(days) if days else None
     return dict.fromkeys(names, start)
 
 
@@ -567,6 +581,7 @@ def run(today: dt.date | None = None) -> str:
         rule_seen = None
     pre, pre_note = proposals(names)
     marked = mark_posts([j for j in just if j["posts"]])
+    ahead = mark_posts(early(upcoming, today), today=today)
     if law_api.available():
         try:
             api_note += ", " + mark_promulgated(today)
@@ -581,7 +596,7 @@ def run(today: dt.date | None = None) -> str:
     if rule_seen is not None:
         state["rule_versions"] = rule_seen
     msg = (f"법령 감시: 근거 법령 {len(laws)}개 확인, 앞으로 시행 {len(upcoming)}건({api_note}), "
-           f"입법예고 {len(pre)}건({pre_note}, 확정 아님), 막 시행 {len(just)}건(재검증 표시 {len(marked)}편)")
+           f"입법예고 {len(pre)}건({pre_note}, 확정 아님), 막 시행 {len(just)}건(재검증 표시 {len(marked)}편), {EARLY_DAYS}일 안 시행(미리 표시 {len(ahead)}편)")
     add_log(state, True, msg)
     save_state(state)
     return msg
