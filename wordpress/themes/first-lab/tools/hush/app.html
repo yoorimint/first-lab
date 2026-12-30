@@ -26,7 +26,7 @@
         <input type="range" id="seek" min="0" max="1" step="0.1" value="0" aria-label="재생 위치">
       </div>
       <p class="hu-legend"><span><i class="is-voice"></i>말소리</span><span><i class="is-noise"></i>잡음</span><output id="clock"></output></p>
-      <button type="button" id="play" class="hu-play">깨끗한 소리 듣기</button>
+      <div class="hu-row"><button type="button" id="back" hidden>10초 앞</button><button type="button" id="play" class="hu-play">깨끗한 소리 듣기</button><button type="button" id="ahead" hidden>10초 뒤</button></div>
       <fieldset class="hu-leaves" id="leaves"><legend>잡음을 얼마나 없앨까요?</legend>
         <label class="pt-choice"><input type="radio" name="leave" value="all" checked><span>모두 없애기 (말이 가장 또렷해요)</span></label>
         <label class="pt-choice"><input type="radio" name="leave" value="some"><span>조금 남기기 (영상에 어울려요)</span></label>

@@ -45,6 +45,8 @@ function play() {
   player.play(work, isOriginal() ? { leave: 1, gains: null } : wayOf(), at, work.store.seconds).catch((e) => { console.warn(e); toast('소리를 틀지 못했어요. 다시 눌러 주세요'); });
   showPlaying();
 }
+/** 듣던 자리에서 앞뒤로 */
+function jump(by) { at = Math.max(0, Math.min(work.store.seconds - 0.2, at + by)); if (player.playing) play(); else showPlaying(); }
 function pause() { player.stop(); showPlaying(); }
 /** 듣는 중에 바꾸면 그 자리에서 이어서 */
 function again() { if (player.playing) play(); refresh(); }
@@ -105,6 +107,7 @@ async function take(file) {
   $('note').textContent = noteOf(before, after) || (opened.soundOnly ? '옛 휴대폰의 영상이라 소리만 꺼내 저장할 수 있어요.' : '');
   $('note').hidden = !$('note').textContent;
   $('seek').max = store.seconds;
+  $('back').hidden = $('ahead').hidden = store.seconds < 60; // 긴 녹음은 그림에서 조금만 옮기기가 어려움
   $('start').hidden = true;
   for (const id of ['work', 'bar']) $(id).hidden = false;
   refresh();
@@ -158,6 +161,8 @@ $('other').addEventListener('click', () => { pause(); $('file').click(); });
 $('file').addEventListener('change', (e) => { const [file] = e.target.files; e.target.value = ''; take(file); }); // 같은 파일을 또 고를 수 있게 비움
 $('trySample').addEventListener('click', async () => { const file = await sample().then((got) => Object.assign(got, { sample: true })).catch(() => { toast('예시를 받지 못했어요. 인터넷 연결을 보고 다시 눌러 주세요'); }); take(file); });
 $('play').addEventListener('click', () => { if (player.playing) pause(); else play(); });
+$('back').addEventListener('click', () => jump(-10));
+$('ahead').addEventListener('click', () => jump(10));
 $('seek').addEventListener('input', () => { const on = player.playing; player.stop(); at = Number($('seek').value); if (on) play(); else showPlaying(); });
 $('ears').addEventListener('change', () => { if (player.playing) again(); else { refresh(); play(); } });
 $('leaves').addEventListener('change', () => { wish.leave = picked('leave'); root.querySelector('[name=ear][value=after]').checked = true; again(); });

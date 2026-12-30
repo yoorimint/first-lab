@@ -203,6 +203,10 @@ const picture = (file) => run('ffmpeg', ['-v', 'error', '-i', file, '-map', '0:v
     check('그만두면 앞의 것이 남음', (await page.textContent('#name')) === '예시' && await page.isVisible('#work'));
     await load(page, long);
     check('그만둔 것을 다시 하면 끝까지', (await page.textContent('#name')) === '긴 것', await page.textContent('#name'));
+    await page.click('#ahead');
+    await page.click('#ahead');
+    await page.click('#back');
+    check('긴 녹음은 10초씩 옮김', /^0:10 /.test(await page.textContent('#clock')), await page.textContent('#clock'));
     await page.check('[name=leave][value=all]'); // 앞에서 고른 것이 남아 있음
     compare('긴 것 (토막 이음매)', long, await save(page, 'wav'));
     await page.close();

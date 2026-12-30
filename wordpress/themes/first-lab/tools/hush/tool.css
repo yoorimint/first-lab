@@ -21,7 +21,9 @@
 .hu-legend .is-voice{background:var(--blue)}
 .hu-legend .is-noise{background:#b9c2d3}
 .hu .hu-legend output{color:var(--ink);margin-left:auto;font-variant-numeric:tabular-nums}
-.pt .hu-play{width:100%;min-height:56px;font-size:18px;font-weight:700;background:var(--blue);border-color:var(--blue);color:#fff}
+.hu-row{display:flex;gap:8px}
+.pt .hu-row button:not(.hu-play){min-height:56px;padding:6px 12px}
+.pt .hu-play{flex:1;padding:6px 8px;min-height:56px;font-size:18px;font-weight:700;background:var(--blue);border-color:var(--blue);color:#fff}
 .pt .hu-louder{margin-top:14px}
 .pt.hu #doneVideo{width:100%}
 @media (max-width:640px){
