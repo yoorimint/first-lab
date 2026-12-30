@@ -56,6 +56,8 @@ test('한 글자를 빼먹거나 더 쳐도 그 한 곳만 틀림', () => {
     const got = score.lineScore(target, typed);
     assert.deepEqual([got.wrong, got.missed], [wrong, missed], `${target} ← ${typed}`);
   }
+  const redAt = (a, b) => align(a, b, true).states.flatMap((x, i) => (x.state === 'bad' ? [i] : []));
+  assert.deepEqual(redAt('여든까지 간다.', '여든까지지 간다.'), [3]); // 두 번 친 '지'만 (12/30 방문자: '까'가 빨개짐)
   assert.equal(align('우물을 파도', '우물을파').states.filter((s) => s.state === 'bad').length, 1);
   assert.equal(score.lineScore('가나다', '전혀 다른 말을 아주 길게 침').right, 0);
   assert.equal(score.lineScore('가나다', '').wrong, 3);

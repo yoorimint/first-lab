@@ -42,13 +42,14 @@ export function align(target, typed, whole = false) {
   for (let j = 1; j <= m; j += 1) if (price(j) < price(end)) end = j;
   const states = want.map((char) => ({ char, state: 'wait', key: null }));
   for (let [i, j] = [n, end]; i || j;) {
-    if (i && j && cost[i][j] === cost[i - 1][j - 1] + pair(i - 1, j - 1)) {
+    const twice = i > 1 && j && got[i - 1] === got[i - 2] && got[i - 1] === want[j - 1] && cost[i][j] === cost[i - 1][j] + 1; // 같은 글자를 두 번 침: 뒤엣것이 더 친 것
+    if (!twice && i && j && cost[i][j] === cost[i - 1][j - 1] + pair(i - 1, j - 1)) {
       [i, j] = [i - 1, j - 1];
       if (states[j].state === 'bad') continue; // 뒤에 한 글자를 더 친 곳
       if (got[i] === want[j]) states[j].state = 'ok';
       else if (!pair(i, j)) states[j].state = 'half';
       else Object.assign(states[j], { state: 'bad', key: slipKey(want[j], got[i]) });
-    } else if (j && cost[i][j] === cost[i][j - 1] + 1) { j -= 1; Object.assign(states[j], { state: 'bad', key: strokes(want[j])[0] }); } // 빼먹음
+    } else if (!twice && j && cost[i][j] === cost[i][j - 1] + 1) { j -= 1; Object.assign(states[j], { state: 'bad', key: strokes(want[j])[0] }); } // 빼먹음
     else { i -= 1; states[Math.max(0, j - 1)].state = 'bad'; } // 더 침
   }
   return { states, end };
@@ -72,7 +73,7 @@ const ROWS = [
 const DOUBLE = { ㅃ: 'ㅂ', ㅉ: 'ㅈ', ㄸ: 'ㄷ', ㄲ: 'ㄱ', ㅆ: 'ㅅ', ㅒ: 'ㅐ', ㅖ: 'ㅔ' };
 /** 어느 손가락: 왼손 새끼 0 ~ 왼손 검지 3, 오른손 검지 4 ~ 오른손 새끼 7 */
 const FINGERS = ['0012333445677', '0123344567777', '01233445677', '0123344567'];
-export const FINGER_NAMES = ['왼손 새끼손가락', '왼손 약손가락', '왼손 가운뎃손가락', '왼손 집게손가락', '오른손 집게손가락', '오른손 가운뎃손가락', '오른손 약손가락', '오른손 새끼손가락'];
+export const FINGER_NAMES = ['왼손 새끼손가락', '왼손 넷째 손가락', '왼손 가운뎃손가락', '왼손 집게손가락', '오른손 집게손가락', '오른손 가운뎃손가락', '오른손 넷째 손가락', '오른손 새끼손가락'];
 export const KEYS = ROWS.map(([en, ko, shift], r) => [...en].map((k, i) => ({ en: k, ko: [...ko][i], shift: shift[i], finger: Number(FINGERS[r][i]) })));
 
 /** 글쇠 이름 → { key, shift } (자판에 없는 것이면 null) */

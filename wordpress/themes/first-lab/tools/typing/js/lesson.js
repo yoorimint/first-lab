@@ -17,14 +17,15 @@ function sentences(text) {
   for (const word of text.split(' ')) { out.at(-1).push(word); if (/[.!?]["')]*$/.test(word)) out.push([]); }
   return out.filter((s) => s.length).map((s) => s.join(' '));
 }
-/** 문장마다 한 줄. 긴 문장은 비슷한 길이로 나누되 쉼표 뒤를 먼저 고름. 띄어쓰기가 없으면 그냥 자름 */
+const PAUSE = /[은는을를에서고며면도로와과게]/; // 숨을 쉬어도 어색하지 않은 낱말의 끝
+/** 문장마다 한 줄. 긴 문장은 비슷한 길이로 나누되 쉼표 뒤, 조사 뒤를 먼저 고름. 띄어쓰기가 없으면 그냥 자름 */
 export function wrap(text, most = LINE) {
   const split = (line) => {
     const chars = [...line];
     if (chars.length <= most) return [line];
     const ideal = chars.length / Math.ceil(chars.length / most);
     const spots = chars.flatMap((c, i) => (c === ' ' && i <= most ? [i] : []));
-    const far = (i) => Math.abs(i - ideal) - (chars[i - 1] === ',' ? 6 : 0);
+    const far = (i) => Math.abs(i - ideal) - (chars[i - 1] === ',' ? 12 : PAUSE.test(chars[i - 1]) ? 4 : 0);
     const at = spots.sort((a, b) => far(a) - far(b))[0];
     return at ? [chars.slice(0, at).join(''), ...split(chars.slice(at + 1).join(''))] : [chars.slice(0, most).join(''), ...split(chars.slice(most).join('').trim())];
   };

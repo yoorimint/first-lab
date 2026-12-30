@@ -26,27 +26,30 @@ export function typeFor(want, kind, seeThrough) {
 }
 
 const [LOWEST, FAIR, BEST] = [25, 62, 92];
-const STEPS = 5;
-/** limit 바이트 안에서 가장 좋은 것 찾기.
+const FAIR_SHARE = 0.28; // 화질 FAIR 의 용량은 BEST 의 이쯤. 처음 크기를 어림할 때만 씀
+const CLOSE = 0.9; // 정한 용량의 이만큼을 채우면 그만 찾음
+const TRIES = 4;
+/** limit 바이트 안에서 가장 좋은 것 찾기. 큰 사진은 한 번 만드는 데 몇 초가 걸려, 용량을 어림해 적게 만들어 봄
  * encode(width, height, quality) → { size, ... }. fixed: 크기를 줄이면 안 될 때(증명사진)
  * 화질이 FAIR 아래로 내려가기 전에 먼저 크기를 줄임 (작고 또렷한 쪽이 크고 뭉개진 쪽보다 나음) */
 export async function fitUnder({ width, height, limit, fixed = false }, encode) {
   let [w, h] = [width, height];
-  let best = await encode(w, h, BEST);
-  if (best.size <= limit) return { ...best, width: w, height: h, quality: BEST };
-  best = await encode(w, h, FAIR);
-  for (let turn = 0; !fixed && best.size > limit && turn < 12 && Math.max(w, h) > 16; turn += 1) {
-    const shrink = Math.min(0.94, Math.max(0.2, Math.sqrt(limit / best.size) * 0.98));
-    [w, h] = [Math.max(1, Math.round(w * shrink)), Math.max(1, Math.round(h * shrink))];
-    best = await encode(w, h, FAIR);
-  }
-  let [low, high] = best.size <= limit ? [FAIR, BEST] : [LOWEST - 1, FAIR];
+  const top = await encode(w, h, BEST);
+  if (top.size <= limit) return { ...top, width: w, height: h, quality: BEST, over: false };
+  const shrink = (size) => { const by = Math.min(0.94, Math.max(0.1, Math.sqrt(limit / size) * 0.98)); [w, h] = [Math.max(1, Math.round(w * by)), Math.max(1, Math.round(h * by))]; };
+  if (!fixed && top.size * FAIR_SHARE > limit) shrink(top.size * FAIR_SHARE);
+  let best = await encode(w, h, FAIR);
+  for (let turn = 0; !fixed && best.size > limit && turn < 12 && Math.max(w, h) > 16; turn += 1) { shrink(best.size); best = await encode(w, h, FAIR); }
+  // 용량은 화질에 따라 곱으로 늘어나므로 로그로 어림해 사이를 찾음
+  const fits = best.size <= limit;
+  let [low, high] = fits ? [{ q: FAIR, size: best.size }, { q: BEST, size: best.size / FAIR_SHARE }] : [{ q: LOWEST - 1, size: best.size * FAIR_SHARE }, { q: FAIR, size: best.size }];
   let quality = FAIR;
-  let kept = best.size <= limit ? best : null;
-  for (let i = 0; i < STEPS && high - low > 2; i += 1) {
-    const middle = Math.round((low + high) / 2);
-    const got = await encode(w, h, middle);
-    if (got.size <= limit) { [low, kept, quality] = [middle, got, middle]; } else high = middle;
+  let kept = fits ? best : null;
+  for (let i = 0; i < TRIES && high.q - low.q > 2 && !(kept?.size > limit * CLOSE); i += 1) {
+    const share = Math.log((limit * 0.96) / low.size) / Math.log(high.size / low.size);
+    const q = Math.round(Math.min(high.q - 1, Math.max(low.q + 1, low.q + (high.q - low.q) * (Number.isFinite(share) ? share : 0.5))));
+    const got = await encode(w, h, q);
+    if (got.size <= limit) { [low, kept, quality] = [{ q, size: got.size }, got, q]; } else high = { q, size: got.size };
   }
   if (!kept) { quality = LOWEST; kept = await encode(w, h, LOWEST); }
   return { ...kept, width: w, height: h, quality, over: kept.size > limit };

@@ -78,6 +78,9 @@ fs.mkdirSync(shots, { recursive: true });
     for (; !(await done());) { await type(await line()); await enter(); }
     const fixed = await result();
     check(`${screen} 고친 글자도 정확도에 남음`, !/100%/.test(fixed.more), JSON.stringify(fixed));
+    // 1분 타수는 쉬어도 시계대로 (12/30 방문자 '친구와 겨룰 때 공평한가')
+    await begin('minute'); await type((await line()).slice(0, 12)); await page.clock.runFor(61000);
+    check(`${screen} 1분 타수는 쉬어도 끝남`, await done());
     // 띄어쓰기 하나를 빼먹어도 그 한 곳만 틀림
     await begin('short');
     await all('skip', (t, n) => (n === 1 ? t.replace(' ', '') : t));
@@ -92,13 +95,18 @@ fs.mkdirSync(shots, { recursive: true });
     check(`${screen} 1분 쉬어도 4초만 셈`, rested.speed > 400, JSON.stringify(rested));
     // 치는 동안 칸이 위아래로 움직이지 않음
     await begin('long', 0);
-    const tops = new Set();
-    for (; !(await done());) { tops.add(Math.round(await page.evaluate(() => document.querySelector('#typed').getBoundingClientRect().top + scrollY))); await type(await line()); await enter(); }
-    check(`${screen} 치는 칸이 안 움직임`, tops.size === 1, [...tops].join());
+    const [tops, boards] = [new Set(), new Set()];
+    const boardAt = () => page.evaluate(() => Math.round(document.querySelector('#board').getBoundingClientRect().top + scrollY));
+    for (; !(await done());) { tops.add(Math.round(await page.evaluate(() => document.querySelector('#typed').getBoundingClientRect().top + scrollY))); if (screen === 'pc') { boards.add(await boardAt()); await type('가'); boards.add(await boardAt()); await page.keyboard.press('Backspace'); } await type(await line()); await enter(); }
+    check(`${screen} 치는 칸이 안 움직임`, tops.size === 1 && boards.size <= 1, `${[...tops].join()} / ${[...boards].join()}`);
     // 자리 익히기는 다음 단계로 이어짐
     await begin('step', 1); await all('step'); await page.click('#nextStep');
     check(`${screen} 다음 단계로`, /3단계/.test(await page.textContent('#what')), await page.textContent('#what'));
     await page.click('#quit');
+    // 그만둔 단계는 끝낸 것으로 치지 않음 (12/30 방문자)
+    await begin('step', 2); await type(await line()); await enter(); await type(await line()); await page.click('#quit');
+    check(`${screen} 그만둔 단계`, /가운데 1줄/.test(await page.innerText('#gotName')) && !(await page.isVisible('#nextStep')), await page.innerText('#gotName'));
+    await page.click('#home');
     /* 5. 자주 틀리는 글쇠 */
     for (let i = 0; i < 4; i += 1) { await begin('step', 0); await all('weakup', (t) => t.replace(/\S+/g, (w) => `뷁${w.slice(1)}`)); }
     await home();
@@ -132,6 +140,9 @@ fs.mkdirSync(shots, { recursive: true });
     await page.click('[data-mode=mine]');
     check(`${screen} 기록을 지워도 내 글은 남음`, (await page.inputValue('#askFields textarea')).length > 0);
     check(`${screen} 옆으로 안 넘침`, await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+    await page.keyboard.press('Escape');
+    await begin('step', 0); await all('step'); await page.click('#home');
+    check(`${screen} 할 차례`, /2단계 할 차례/.test(await page.innerText('#stepNote')), await page.innerText('#stepNote'));
     check(`${screen} 화면 오류 없음`, !errors.length, errors.join(' / '));
     await context.close();
   }

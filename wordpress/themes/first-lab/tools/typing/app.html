@@ -7,7 +7,7 @@
         <button type="button" data-mode="short"><b>짧은 글</b><span>한 줄씩 열 줄</span></button>
         <button type="button" data-mode="long"><b>긴 글</b><span>이야기·시·헌법 조문</span></button>
         <button type="button" data-mode="word"><b>낱말</b><span>낱말 30개</span></button>
-        <button type="button" data-mode="step"><b>자리 익히기</b><span>자판을 안 보고 치려면</span></button>
+        <button type="button" data-mode="step"><b>자리 익히기</b><span id="stepNote">자판을 안 보고 치려면</span></button>
         <button type="button" data-mode="english"><b>영어</b><span>영어 문장 열 줄</span></button>
         <button type="button" data-mode="mine"><b>내 글로 연습</b><span id="mineNote">외울 글·업무 문구 붙여 넣기</span></button>
         <button type="button" data-mode="weak" id="weakJob" hidden><b>자주 틀리는 글쇠</b><span id="weakKeys"></span></button>
@@ -36,7 +36,7 @@
       <p id="after" class="ty-near" aria-hidden="true"></p>
     </div>
     <p class="pt-say" id="say" role="status"></p>
-    <p id="hands" class="ty-hands" hidden>왼손은 <b>ㅁㄴㅇㄹ</b>, 오른손은 <b>ㅓㅏㅣ;</b> 위에 올려 두고 시작하세요. ㄹ과 ㅓ 글쇠의 볼록한 점에 집게손가락이 와요.<span>글쇠 아래 색: <i>새끼</i><i>약지</i><i>가운데</i><i>왼손 집게</i><i>오른손 집게</i></span></p>
+    <p id="hands" class="ty-hands" hidden>왼손은 <b>ㅁㄴㅇㄹ</b>, 오른손은 <b>ㅓㅏㅣ;</b> 위에 올려 두고 시작하세요. ㄹ과 ㅓ 글쇠의 볼록한 점에 집게손가락이 와요. 띄어쓰기는 엄지로 쳐요.<span>글쇠 아래 색: <i>새끼</i><i>넷째</i><i>가운데</i><i>왼손 집게</i><i>오른손 집게</i></span></p>
     <div id="board" class="ty-board" aria-hidden="true"></div>
   </section>
 
@@ -45,7 +45,7 @@
     <p class="ty-big"><b id="gotSpeed"></b><span>타/분</span></p>
     <p id="gotSay"></p>
     <dl id="gotMore" class="ty-more"></dl>
-    <div class="pt-actions"><button type="button" id="nextStep" class="pt-main" hidden></button><button type="button" id="again" class="pt-main">한 번 더</button><button type="button" id="weakGo" hidden>틀린 글쇠만 연습</button><button type="button" id="home">다른 연습</button><button type="button" id="share">결과 복사</button></div>
+    <div class="pt-actions"><button type="button" id="nextStep" class="pt-main" hidden>다음 단계</button><button type="button" id="again" class="pt-main">한 번 더</button><button type="button" id="weakGo" hidden>틀린 글쇠만 연습</button><button type="button" id="home">다른 연습</button><button type="button" id="share">결과 복사</button></div>
   </section>
   {ui}
 </div>
