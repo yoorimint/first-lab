@@ -113,6 +113,7 @@ function showPair(job) {
   $('pair').hidden = !pair;
   $('jobs').hidden = Boolean(pair);
   $('askJob').textContent = pair?.ask ?? '자막을 어떻게 할까요?';
+  if ($('askJob').getBoundingClientRect().top < 0) $('start').scrollIntoView({ block: 'start' }); // 아래쪽 칸을 눌렀으면 첫 칸이 화면 위로 숨음
   if (!pair) return;
   $('pairNote').textContent = pair.note;
   $('pairSample').hidden = job !== 'auto';
@@ -204,13 +205,18 @@ async function align(voice, failed) {
   if (!voice) { state(`${failed}. 영상을 틀고 '직접 맞추기'로 말 한 줄만 맞춰 주세요.`.replace('요..', '요.')); return; }
   const result = await busy('자막을 맞추는 중', () => fit(voice, cues()));
   if (!result) return;
-  if (result.sure < NOT_MINE) { state(`${film?.cut ? '영상의 소리가 중간에 끝나서' : ''} 말소리와 맞는 자리를 찾지 못했어요. 이 영상의 자막이 맞는지 보고, 맞으면 ${film ? "'직접 맞추기'를" : "'몇 초 옮기기'를"} 써 주세요.`.trim()); return; }
+  if (result.sure < NOT_MINE) {
+    const cut = film?.cut ? '영상의 소리가 중간에 끝나서 ' : '';
+    state(film ? `${cut}말소리와 맞는 자리를 찾지 못했어요. 이 영상의 자막이 맞는지 보고, 맞으면 '직접 맞추기'를 써 주세요.` : `두 자막이 겹치는 자리를 찾지 못했어요. 같은 영상의 자막인지 보고, 맞으면 '몇 초 옮기기'를 써 주세요.`);
+    return;
+  }
   const was = cues();
   const message = explain(result, was);
   change(tracks.map((track) => ({ ...track, cues: moveAll(track.cues, result) })));
-  state(message + dropped(was.length, cues().length) + (film?.cut ? ' 영상의 소리가 중간에 끝나서 앞부분만 듣고 맞췄어요.' : ''));
-  const first = cues()[0];
-  if (film && first) player.currentTime = Math.max(0, first.from - 1.5);
+  state(message + (film && result.parts[1] ? ' 영상을 틀면 그 자리부터 나와요.' : '') + dropped(was.length, cues().length) + (film?.cut ? ' 영상의 소리가 중간에 끝나서 앞부분만 듣고 맞췄어요.' : ''));
+  const [, turn] = result.parts; // 나눠 맞췄으면 바뀐 자리부터, 아니면 첫 자막부터 보임
+  const at = turn ? cues().findIndex(({ n }) => n === was.find(({ from }) => from >= turn.since)?.n) : 0;
+  if (film && cues()[at]) player.currentTime = Math.max(0, cues()[at].from - 1.5);
 }
 
 async function merge(one, two) {

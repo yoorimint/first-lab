@@ -350,6 +350,9 @@ const JOBS = {
       const wide = async (step) => check(`${name} ${step}: 옆으로 안 넘침`, await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
       await shot('1'); await wide('첫 화면');
       await page.click('[data-job=auto]'); await shot('2'); await wide('고르기'); await page.click('#pairBack');
+      await page.click('[data-job=burn]');
+      check(`${name} 아래쪽 칸을 눌러도 첫 칸이 보임`, await page.evaluate(() => { const r = document.querySelector('#one').getBoundingClientRect(); return r.top >= 0 && r.top < innerHeight - 60; }));
+      await page.click('#pairBack');
       await page.click('#trySample');
       await page.waitForFunction(() => /당겼어요/.test(document.querySelector('#state').textContent), null, { timeout: 60000 });
       await page.waitForTimeout(400); await shot('3'); await wide('맞춘 뒤');
