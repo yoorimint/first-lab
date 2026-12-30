@@ -3,6 +3,7 @@
 // 쓰기:  node automation/visitors.cjs <이름> open <주소> [phone|small|pc]   ·   tap x y   ·   type 글   ·   key Enter
 //        folder 폴더 (폴더 고르는 창이 떴을 때. 그 폴더의 복사본으로 하니 진짜 파일은 그대로)   ·   inside (고른 폴더 안이 지금 어떤지)
 //        twice x y (두 번 누르기)   ·   paste 글파일 (여러 줄 붙여 넣기)   ·   swipe x1 y1 x2 y2 (길게 누르지 않고 바로 긋기)
+//        speak x y 소리파일 (그 자리 단추를 누르고 바로 마이크에 대고 그 소리로 말함)
 //        share tab|window|screen|cancel (화면 고르는 창이 떴을 때. 지어낸 화면이 나옴)
 //        scan 이름 (이 휴대폰 카메라로 그 사람 화면의 QR 을 비춤. 한 사람이 기기 둘을 쓰면 이름을 둘로: kim, kim-pc)
 //        write 200 글 (1분 200타로 한 글쇠씩. '/' 는 엔터)
@@ -51,9 +52,33 @@ if (who !== 'serve') {
     // 녹화할 화면을 고르는 창도 화면 없는 브라우저에서 안 뜸 → 지어낸 화면을 건네줌 (마이크·카메라는 브라우저의 가짜 장치)
     await context.exposeFunction('visitorShareOpened', (sound) => { me.news.push(`화면 고르는 창이 떴음: [브라우저 탭 | 창 | 전체 화면]${sound ? " 아래에 '오디오도 공유' 단추가 켜져 있음" : ''} → share 로 고르세요`); });
     if (!device.isMobile) await context.addInitScript(fakeScreen); else await context.addInitScript(() => { if (navigator.mediaDevices) navigator.mediaDevices.getDisplayMedia = undefined; });
+    await context.addInitScript(fakeVoice);
     await context.newPage();
     people.set(name, me);
     await me.page.goto(url);
+  }
+
+  /** 페이지 안에서: 마이크만 켜면 speak 로 준 소리가 들어감 (그 전에는 조용함) */
+  function fakeVoice() {
+    if (!navigator.mediaDevices) return;
+    const real = navigator.mediaDevices.getUserMedia.bind(navigator.mediaDevices);
+    let words = null; // 말할 소리
+    let mic = null;
+    const start = async () => {
+      if (!words || !mic?.out.stream.getTracks().some((track) => track.readyState === 'live')) return; // 앞 문장에서 쓰고 끈 마이크에는 말하지 않음
+      const node = new AudioBufferSourceNode(mic.context, { buffer: await mic.context.decodeAudioData(Uint8Array.from(atob(words), (c) => c.charCodeAt(0)).buffer) });
+      words = null;
+      node.connect(mic.out);
+      node.start(mic.context.currentTime + 0.6);
+    };
+    window.visitorSay = (data) => { words = data; start(); };
+    navigator.mediaDevices.getUserMedia = async (want) => {
+      if (want?.video) return real(want);
+      const context = new AudioContext();
+      mic = { context, out: context.createMediaStreamDestination() };
+      start();
+      return mic.out.stream;
+    };
   }
 
   /** 페이지 안에서: 화면 고르는 창 대신. share 가 오면 1초마다 바뀌는 지어낸 화면을 줌 */
@@ -83,6 +108,7 @@ if (who !== 'serve') {
 
   const DO = {
     look: () => {},
+    speak: async (me, x, y, file) => { await me.page.evaluate((data) => window.visitorSay(data), require('node:fs').readFileSync(file).toString('base64')); await DO.tap(me, x, y); await me.page.waitForTimeout(8000); },
     tap: (me, x, y) => (me.touch ? me.page.touchscreen.tap(+x, +y) : me.page.mouse.click(+x, +y)),
     twice: async (me, x, y) => { if (!me.touch) { await me.page.mouse.dblclick(+x, +y); return; } await me.page.touchscreen.tap(+x, +y); await me.page.waitForTimeout(90); await me.page.touchscreen.tap(+x, +y); },
     // 화면이 붙여 넣기를 직접 받으면(그래프 도구처럼 입력 칸 밖에서도) 그대로, 아니면 입력 칸에 적음

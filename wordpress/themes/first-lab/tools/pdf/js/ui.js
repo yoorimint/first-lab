@@ -88,7 +88,7 @@ function fieldRow(f, start) {
     return make('fieldset', {}, make('legend', { textContent: f.label }), ...f.options.map(([value, text]) => make('label', { className: 'pt-choice' }, make('input', { type: 'radio', name: f.name, value, checked: value === start }), make('span', { textContent: text }))));
   }
   if (f.type === 'check') return make('label', { className: 'pt-choice' }, make('input', { type: 'checkbox', name: f.name, checked: start }), make('span', { textContent: f.label }));
-  if (f.type === 'area') return make('label', { className: 'pt-field' }, f.label, make('textarea', { name: f.name, rows: 8, value: start }));
+  if (f.type === 'area') return make('label', { className: 'pt-field' }, f.label, make('textarea', { name: f.name, rows: 8, value: start, placeholder: f.example ?? '' }));
   const control = f.type === 'select'
     ? make('select', { name: f.name }, ...f.options.map(([value, text]) => make('option', { value, textContent: text, selected: value === start })))
     : make('input', { name: f.name, type: f.type, value: start, placeholder: f.placeholder ?? '', autocomplete: f.type === 'password' ? 'new-password' : 'off' });
