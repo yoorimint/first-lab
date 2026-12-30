@@ -16,7 +16,8 @@
 .lt-goal progress.is-over{accent-color:var(--red)}
 .lt-out{display:flex;flex-wrap:wrap;gap:8px;max-width:1000px;margin:0 auto;padding:14px max(14px,3vw)}
 .pt .lt-out button{min-height:48px}
-.pt .lt-out button:disabled,.pt .lt-count button:disabled{opacity:.45}
+.lt-go{white-space:nowrap}
+.pt .lt-go button:disabled,.pt .lt-out button:disabled,.pt .lt-count button:disabled{opacity:.45}
 .pt .lt-count .pt-main{min-height:48px;margin-left:auto;padding:6px 22px;font-size:17px}
 .lt-fix{padding:22px max(14px,3vw) 26px;background:var(--blue);color:#fff}
 .pt .lt-fix>*{max-width:1000px;margin-left:auto;margin-right:auto}

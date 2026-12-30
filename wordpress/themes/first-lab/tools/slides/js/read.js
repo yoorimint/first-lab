@@ -3,7 +3,9 @@
 
 /** '슬라이드 3: 제목', '[3장]', '3페이지 - 제목' 처럼 인공지능이 붙이는 장 표시 */
 const MARK = /^[[(【<]?\s*(?:(?:슬라이드|페이지|장표|slide|page)\s*\d+|\d+\s*(?:장|페이지|번째 ?슬라이드))\s*[\])】>]?\s*(?:[:：.\-–|]\s*|$)/i;
-const RULE = /^([-*_=])\1{2,}$/;
+const RULE = /^(?:([-*_=])\1{2,}|```\w*)$/; // 가로줄, 인공지능 답을 감싼 표시
+const CHAT = /(?:니다|어요|아요|게요|까요|세요|sure|here)[.!?:~]*$/i; // 인공지능이 답 앞뒤에 붙인 인사
+const OFFER = /^(?:필요하시면|원하시면|원하신다면|추가로|더 |혹시 )/;
 const LABEL = /^(?:제목|부제목?|소제목|내용|본문|핵심 ?내용|title|subtitle|content|body)\s*[:：]\s*/i;
 const NOTE = /^(?:[[(]?\s*(?:발표자?\s*(?:메모|노트|대본|멘트)|발표 ?내용|대본|노트|메모|speaker ?notes?|notes?)\s*[\])]?)\s*[:：]\s*/i;
 const BULLET = /^(\s*)(?:[-*•·▪◦○●■□▶※]|–)\s+/;
@@ -19,27 +21,37 @@ function cellsOf(line) {
   return null;
 }
 
-/** 글을 장 덩어리로 나눔: 제목 표시(#)가 있으면 그것, 없으면 '슬라이드 1', 그것도 없으면 빈 줄 */
+/** 글을 장 덩어리로 나눔: 제목 표시(#)가 있으면 그것, 없으면 '슬라이드 1', 그것도 없으면 빈 줄 → [{ at: 시작 줄, lines }] */
+/** 장을 무엇으로 나눈 글인가 */
+function styleOf(lines) {
+  if (lines.filter((l) => MARK.test(bare(l.replace(/^#+\s*/, '')))).length > 1) return 'mark';
+  return lines.some((l) => /^#{1,2}\s/.test(l)) ? 'head' : 'blank';
+}
 function split(lines) {
-  const heads = lines.filter((l) => /^#{1,2}\s/.test(l)).length;
-  const marks = lines.filter((l) => MARK.test(bare(l.replace(/^#+\s*/, '')))).length;
-  const parts = [[]];
-  const cut = () => { if (parts.at(-1).length) parts.push([]); };
-  if (marks > 1) {
-    for (const line of lines) {
+  const style = styleOf(lines);
+  const parts = [{ at: 0, lines: [] }];
+  const cut = (at) => { if (parts.at(-1).lines.length) parts.push({ at, lines: [] }); else parts.at(-1).at = at; };
+  const add = (line) => parts.at(-1).lines.push(line);
+  if (style === 'mark') {
+    for (const [i, line] of lines.entries()) {
       const text = bare(line.replace(/^#+\s*/, ''));
-      if (MARK.test(text)) { cut(); const rest = text.replace(MARK, ''); if (rest) parts.at(-1).push(`# ${rest}`); } else if (!RULE.test(line.trim())) parts.at(-1).push(line);
+      if (MARK.test(text)) { cut(i); const rest = text.replace(MARK, ''); if (rest) add(`# ${rest}`); } else if (!RULE.test(line.trim())) add(line);
     }
-  } else if (heads) {
-    for (const line of lines) { if (/^#{1,2}\s/.test(line)) cut(); if (!RULE.test(line.trim())) parts.at(-1).push(line); }
+  } else if (style === 'head') {
+    for (const [i, line] of lines.entries()) { if (/^#{1,2}\s/.test(line)) cut(i); if (!RULE.test(line.trim())) add(line); }
   } else {
-    for (const line of lines) { if (!line.trim() || RULE.test(line.trim())) cut(); else parts.at(-1).push(line); }
+    for (const [i, line] of lines.entries()) { if (!line.trim() || RULE.test(line.trim())) cut(i + 1); else add(line); }
   }
-  return parts.filter((part) => part.some((l) => l.trim()));
+  const full = parts.filter((part) => part.lines.some((l) => l.trim()));
+  if (style === 'blank' || full.length < 2) return full;
+  if (full[0].lines.every((l) => !l.trim() || CHAT.test(bare(l)))) full.shift();
+  const tail = full.at(-1);
+  while (tail.lines.length > 1 && (!tail.lines.at(-1).trim() || (OFFER.test(tail.lines.at(-1)) && CHAT.test(tail.lines.at(-1))))) tail.lines.pop();
+  return full;
 }
 
-function pageOf(lines) {
-  const page = { title: '', items: [], table: [], note: '', numbered: false, quote: '' };
+function pageOf({ at, lines }) {
+  const page = { at, title: '', items: [], table: [], note: '', numbered: false, quote: '' };
   let numbers = 0;
   let noting = false;
   for (const raw of lines) {
@@ -58,6 +70,12 @@ function pageOf(lines) {
     if (no) numbers += 1;
     const body = (head ? `**${bare(head[1])}**` : line.replace(dot ? BULLET : no ? NUMBER : /^\s*/, '')).replace(LABEL, '').trim();
     if (body) page.items.push({ text: body, level: page.items.length ? depth((dot ?? no)?.[1] ?? '') : 0 });
+  }
+  const named = lines.find((l) => /^\W*제목\s*[:：]/.test(bare(l)));
+  if (named && page.items.length) { // '슬라이드 1: 표지' 아래에 '제목: 환경 보호' 가 따로 있는 글
+    const real = bare(named.replace(BULLET, '')).replace(LABEL, '');
+    const k = page.items.findIndex((x) => bare(x.text) === real);
+    if (k >= 0) { page.items.splice(k, 1); page.title = real; }
   }
   page.numbered = numbers > 1 && numbers === page.items.filter((i) => !i.level).length;
   const wide = Math.max(0, ...page.table.map((r) => r.length));
@@ -79,7 +97,8 @@ function kindOf(page, i, count) {
   if (page.table.length > 1) return isNumbers(page.table) ? 'chart' : 'table';
   if (page.quote) return 'quote';
   if (i === 0 && page.items.length < 4 && page.items.every((x) => x.text.length < 60)) return 'cover';
-  if (!page.items.length) return i === count - 1 && /감사|끝|질문|Q ?& ?A|thank/i.test(page.title) ? 'end' : 'section';
+  if (i && i === count - 1 && page.items.length < 4 && /감사|끝|질문|Q ?& ?A|thank/i.test(page.title)) return 'end';
+  if (!page.items.length) return 'section';
   if (tops.length > 0 && tops.length < 5 && tops.length === page.items.length && page.items.every((x) => BIG.test(bare(x.text)))) return 'number';
   if (page.numbered && tops.length > 2 && tops.length < 6 && tops.every((x) => x.text.length < 60)) return 'steps';
   const named = tops.filter((x) => /^(?:\*\*)?[^:：]{1,20}(?:\*\*)?\s*[:：]\s*\S/.test(x.text)).length;
@@ -109,10 +128,31 @@ function spread(page) {
   return pages.map((items, i) => ({ ...page, items, note: i ? '' : page.note }));
 }
 
+const linesOf = (text) => text.replace(/\r\n?/g, '\n').replace(/^\ufeff/, '').replace(/[\u200b\u00a0]/g, ' ').split('\n');
 export function readSlides(text) {
-  const parts = split(text.replace(/\r\n?/g, '\n').replace(/^\ufeff/, '').replace(/[\u200b\u00a0]/g, ' ').split('\n'));
+  const parts = split(linesOf(text));
   const pages = parts.map(pageOf).filter((p) => p.title || p.items.length || p.table.length).flatMap(spread);
   return pages.map((page, i) => ({ ...page, kind: kindOf(page, i, pages.length) }));
+}
+/** 장마다의 글 조각 [{ at, lines }]. at 은 readSlides 의 at 과 같음 */
+const pieces = (text) => { const lines = linesOf(text); const starts = split(lines).map((p) => p.at); return starts.map((at, i) => ({ at, text: lines.slice(at, starts[i + 1] ?? lines.length).join('\n').trim() })); };
+const join = (list) => list.map((p) => p.text).join('\n\n');
+/** 줄 at 에서 시작하는 장을 step 만큼 옮긴 글 */
+export function movePage(text, at, step) {
+  const list = pieces(text);
+  const i = list.findIndex((p) => p.at === at);
+  const to = Math.max(0, Math.min(list.length - 1, i + step));
+  list.splice(to, 0, ...list.splice(i, 1));
+  return join(list);
+}
+export const dropPage = (text, at) => join(pieces(text).filter((p) => p.at !== at));
+/** 그 장 뒤에 새 장. 쓰던 글의 나누는 방식을 따라감 */
+export function addPage(text, at) {
+  const list = pieces(text);
+  const i = list.findIndex((p) => p.at === at);
+  const head = { mark: `슬라이드 ${list.length + 1}: 새 장`, head: '## 새 장', blank: '새 장' }[styleOf(linesOf(text))];
+  list.splice(i + 1, 0, { text: `${head}\n- 여기에 내용` });
+  return join(list);
 }
 /** 글 한 줄 → [{ text, bold }] */
 export const runsOf = (text) => text.split(/(\*\*[^*]+\*\*)/).filter(Boolean).map((t) => (/^\*\*.+\*\*$/.test(t) ? { text: t.slice(2, -2), bold: true } : { text: t.replace(/\*\*/g, ''), bold: false }));
@@ -122,5 +162,6 @@ export function kindsFor(page) {
   if (page.table.length > 1) list.push('table', ...(isNumbers(page.table) ? ['chart', 'line'] : []));
   if (page.items.length) list.push('list', ...(page.items.length < 7 ? ['cards'] : []), ...(page.items.length > 1 && page.items.length < 7 ? ['steps'] : []), ...(page.items.filter((x) => !x.level).length === 2 ? ['compare'] : []), ...(page.items.length < 5 && page.items.every((x) => BIG.test(bare(x.text))) ? ['number'] : []));
   if (page.quote || page.items.length < 3) list.push('quote');
-  return [...list, 'cover', 'section'];
+  if (page.photo) list.push('photo');
+  return [...list, 'cover', 'section', 'end'];
 }

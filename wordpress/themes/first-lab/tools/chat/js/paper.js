@@ -32,10 +32,10 @@ export function measurer() {
   };
 }
 
-/** 'photo' 는 화면·그림 파일에서만 그림. PDF 에는 색을 줄이지 않고 따로 얹음 */
-export function drawPage(ops, canvas, scale = SCALE, { photos = true } = {}) {
-  canvas.width = Math.round(PAGE.width * scale);
-  canvas.height = Math.round(PAGE.height * scale);
+/** 'photo' 는 화면·그림 파일에서만 그림. PDF 에는 색을 줄이지 않고 따로 얹음. page: 종이 크기 (없으면 A4) */
+export function drawPage(ops, canvas, scale = SCALE, { photos = true, page = PAGE } = {}) {
+  canvas.width = Math.round(page.width * scale);
+  canvas.height = Math.round(page.height * scale);
   const ctx = canvas.getContext('2d', { willReadFrequently: true });
   ctx.fillStyle = '#fff';
   ctx.fillRect(0, 0, canvas.width, canvas.height);
@@ -47,7 +47,8 @@ export function drawPage(ops, canvas, scale = SCALE, { photos = true } = {}) {
       ctx.fillText(o.text, o.x, o.y);
       continue;
     }
-    if (o.op === 'photo') { if (photos) ctx.drawImage(o.image, o.x, o.y, o.w, o.h); continue; }
+    if (o.op === 'photo') { if (photos) ctx.drawImage(o.image, ...(o.part ?? []), o.x, o.y, o.w, o.h); continue; } // part: 사진에서 쓸 네모
+    if (o.op === 'line') { ctx.beginPath(); o.points.forEach(([x, y], i) => ctx[i ? 'lineTo' : 'moveTo'](x, y)); ctx.strokeStyle = o.color; ctx.lineWidth = o.thick; ctx.lineJoin = 'round'; ctx.stroke(); continue; }
     ctx.beginPath();
     if (o.r && ctx.roundRect) ctx.roundRect(o.x, o.y, o.w, o.h, o.r); else ctx.rect(o.x, o.y, o.w, o.h);
     ctx.fillStyle = o.fill;
@@ -99,11 +100,11 @@ const plainWidth = (list) => list.reduce((n, code) => n + (code < 127 ? 500 : 10
 const num = (n) => n.toFixed(2);
 
 /** 안 보이는 글자층: 그린 글자와 같은 자리, 같은 너비 */
-export function textLayer(ops, emoji = new Map()) {
+export function textLayer(ops, emoji = new Map(), page = PAGE) {
   const line = (o) => {
     const list = codes(o.text, emoji);
     const squeeze = (o.width / ((plainWidth(list) / 1000) * o.size)) * 100;
-    return `/F1 ${num(o.size)} Tf ${num(squeeze)} Tz 1 0 0 1 ${num(o.x)} ${num(PAGE.height - o.y)} Tm <${list.map(hex4).join('')}> Tj`;
+    return `/F1 ${num(o.size)} Tf ${num(squeeze)} Tz 1 0 0 1 ${num(o.x)} ${num(page.height - o.y)} Tm <${list.map(hex4).join('')}> Tj`;
   };
   return `BT 3 Tr\n${ops.filter((o) => o.op === 'text').map(line).join('\n')}\nET`;
 }
@@ -135,7 +136,7 @@ function blankFont(doc, L, emoji) {
 const deflate = async (bytes) => new Uint8Array(await new Response(new Blob([bytes]).stream().pipeThrough(new CompressionStream('deflate'))).arrayBuffer());
 
 /** pages: layout() 결과. onPage(몇 쪽째) 가 false 를 주면 그만둠 → null */
-export async function makePdf(pages, title, onPage) {
+export async function makePdf(pages, title, onPage, { page: paper = PAGE } = {}) {
   const L = await pdfLib();
   const doc = await L.PDFDocument.create();
   doc.setTitle(title, { showInWindowTitleBar: true });
@@ -145,17 +146,17 @@ export async function makePdf(pages, title, onPage) {
   const canvas = document.createElement('canvas');
   for (const [i, ops] of pages.entries()) {
     if (onPage(i) === false) return null;
-    const ctx = drawPage(ops, canvas, SCALE, { photos: false });
+    const ctx = drawPage(ops, canvas, SCALE, { photos: false, page: paper });
     const { width, height } = canvas;
     const { pixels, colors } = toPalette(ctx.getImageData(0, 0, width, height).data);
     const dict = { Type: 'XObject', Subtype: 'Image', Width: width, Height: height, BitsPerComponent: 8, ColorSpace: ['Indexed', 'DeviceRGB', colors.length / 3 - 1, L.PDFHexString.of(hex(colors))] };
     const image = typeof CompressionStream === 'undefined'
       ? doc.context.flateStream(pixels, dict)
       : doc.context.stream(await deflate(pixels), { ...dict, Filter: 'FlateDecode' });
-    const page = doc.addPage([PAGE.width, PAGE.height]);
+    const page = doc.addPage([paper.width, paper.height]);
     const photos = await Promise.all(ops.filter((o) => o.op === 'photo').map(async (o, n) => ({ ...o, id: `Ph${n + 1}`, ref: (await doc.embedJpg(o.jpeg)).ref })));
     page.node.set(L.PDFName.of('Resources'), doc.context.obj({ XObject: { Im1: doc.context.register(image), ...Object.fromEntries(photos.map((p) => [p.id, p.ref])) }, Font: { F1: font } }));
-    page.node.set(L.PDFName.of('Contents'), doc.context.register(doc.context.flateStream(`q ${PAGE.width} 0 0 ${PAGE.height} 0 0 cm /Im1 Do Q\n${photos.map((p) => `q ${num(p.w)} 0 0 ${num(p.h)} ${num(p.x)} ${num(PAGE.height - p.y - p.h)} cm /${p.id} Do Q\n`).join('')}${textLayer(ops, emoji)}`)));
+    page.node.set(L.PDFName.of('Contents'), doc.context.register(doc.context.flateStream(`q ${paper.width} 0 0 ${paper.height} 0 0 cm /Im1 Do Q\n${photos.map((p) => `q ${num(p.w)} 0 0 ${num(p.h)} ${num(p.x)} ${num(paper.height - p.y - p.h)} cm /${p.id} Do Q\n`).join('')}${textLayer(ops, emoji, paper)}`)));
     await new Promise((ok) => { setTimeout(ok, 0); }); // 진행 막대와 '그만두기'가 움직일 틈
   }
   doc.context.assign(font, blankFont(doc, L, emoji));
@@ -165,8 +166,8 @@ export async function makePdf(pages, title, onPage) {
 }
 
 /** 저장 창에 보여 줄 첫 쪽 그림 */
-export function firstLook(pages) {
+export function firstLook(pages, page = PAGE) {
   const canvas = document.createElement('canvas');
-  drawPage(pages[0], canvas, 1.6);
+  drawPage(pages[0], canvas, 1.6, { page });
   return new Promise((ok) => { canvas.toBlob(ok, 'image/png'); });
 }

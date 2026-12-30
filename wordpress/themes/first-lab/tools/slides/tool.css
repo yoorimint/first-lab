@@ -1,0 +1,53 @@
+/* PPT 만들기. 나머지 모양은 PDF 도구의 tool.css 를 같이 씀 (pages.json 의 uses) */
+.pt .sl-tries{margin:16px 0 0;font-size:16px;line-height:2.8}
+.pt .sl-tries button{min-height:44px;margin-right:4px}
+.sl-desk{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(300px,1fr);gap:18px 26px;max-width:1240px;margin:0 auto;padding:18px max(14px,3vw) 24px}
+.sl-desk[hidden]{display:none}
+.sl-looks{grid-column:1/-1}
+.sl-view #view{display:block;width:100%;height:auto;aspect-ratio:16/9;border:1px solid var(--line)}
+.sl-view #view.can-move{cursor:grab;touch-action:pan-y}
+.sl-turn{display:flex;gap:14px;align-items:center;justify-content:center;margin:10px 0}
+.sl-turn b{min-width:5em;text-align:center;font-size:17px}
+.pt .sl-turn button:disabled,.pt .sl-this button:disabled{opacity:.4}
+.sl-strip{display:flex;gap:8px;overflow-x:auto;padding:4px 4px 10px}
+.pt .sl-strip button{flex:none;flex-direction:column;gap:2px;padding:4px;font-size:14px}
+.sl-strip canvas{display:block;border:1px solid var(--line)}
+.sl-this{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:6px}
+.pt .sl-name{margin:0 0 6px;font-size:16px;font-weight:700}
+.pt .sl-this .sl-name{display:flex;gap:8px;align-items:center;margin:0 6px 0 0;white-space:nowrap}
+.pt .sl-this select{width:auto;margin:0}
+.pt .sl-memo{margin:10px 0 0;padding:10px 12px;background:#fff4cc;font-size:16px;white-space:pre-line}
+.pt .sl-text textarea{height:min(56vh,520px);min-height:220px;padding:12px;border-color:var(--ink);line-height:1.6;resize:vertical}
+.sl-text summary{display:flex;align-items:center;min-height:48px;font-size:16px;font-weight:600;cursor:pointer}
+.pt .sl-how{margin:0;padding:0;list-style:none;font-size:16px;line-height:1.5}
+.pt .sl-how li{margin:0 0 6px}
+.sl #looks{display:flex;gap:10px;overflow-x:auto;padding:4px 4px 10px}
+.pt #looks button{flex:none;flex-direction:column;gap:4px;padding:5px;font-size:15px}
+.sl #looks canvas{display:block}
+.pt .sl-bar{display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end}
+.pt .sl-bar[hidden]{display:none}
+.pt .sl-bar button{min-height:50px}
+.pt .sl-bar .pt-main{padding:8px 26px;font-size:17px}
+.pt .sl-stage{position:fixed;inset:0;z-index:100000;display:flex;flex-direction:column;background:#000;color:#fff;outline:0}
+.pt .sl-stage[hidden]{display:none}
+.sl-stage #stageView{flex:1 1 0;min-height:0;width:100%;object-fit:contain;cursor:pointer;touch-action:manipulation}
+.sl-keys{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;justify-content:center;padding:8px}
+.sl-stage.is-quiet .sl-keys{position:absolute;inset:auto 0 0;opacity:0;pointer-events:none}
+.sl-stage.is-quiet #stageView{cursor:none}
+.pt .sl-keys button{min-height:46px}
+.sl-keys #stageTime{min-width:4em;font-size:20px;font-variant-numeric:tabular-nums}
+.sl-keys #stageTime:empty{display:none}
+.sl-note{flex:0 0 auto;max-height:34vh;overflow:auto;padding:12px max(16px,4vw);background:#fff;color:var(--ink)}
+.pt .sl-note p{margin:0;font-size:clamp(18px,2.4vw,26px);line-height:1.55;white-space:pre-line}
+@media (max-width:820px){
+  .sl-desk{display:flex;flex-direction:column;padding-top:12px}
+  .pt .sl-text textarea{height:38vh}
+}
+@media (max-width:560px){
+  .pt .sl-hello span{font-size:14px}
+  .pt .sl-bar{display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px}
+  .pt .sl-bar .pt-main{grid-column:1/-1;order:-1}
+  .pt .sl-bar button{min-height:46px;padding:6px}
+  .pt .sl-this button{padding:8px 11px}
+  .pt.sl .pt-toast{bottom:124px}
+}

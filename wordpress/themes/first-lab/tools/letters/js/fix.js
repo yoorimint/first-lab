@@ -88,7 +88,10 @@ export function unique(text, { loose = true } = {}) {
   return { text: out.join('\n'), count };
 }
 
-const byWord = new Intl.Collator('ko', { numeric: true });
+const words = new Intl.Collator('ko', { numeric: true });
+/** 전화번호뿐인 줄은 줄표·빈칸을 빼고 앞자리부터 견줌 */
+const digits = (line) => (/^[\d\s().+-]{8,}$/.test(line) ? line.replace(/\D/g, '') : '');
+const byWord = { compare: (a, b) => { const [x, y] = [digits(a), digits(b)]; return x && y ? (x < y ? -1 : Number(x > y)) : words.compare(a, b); } };
 /** 줄 순서. how: up 가나다, down 거꾸로, short 짧은 것부터, long 긴 것부터, flip 뒤집기, mix 섞기 */
 export function sortLines(text, { how = 'up' } = {}, random = Math.random) {
   const list = lines(text).filter((l) => l.trim());
@@ -121,16 +124,24 @@ export function reshape(text, { to = 'comma' } = {}) {
 }
 
 const FINDS = {
-  phone: /(?:\+82[- .]?)?0?1[016789][- .]?\d{3,4}[- .]?\d{4}|0(?:2|[3-6]\d|70|80)[- .)]?\d{3,4}[- .]?\d{4}|1[5-9]\d{2}-\d{4}/g,
+  phone: /(?:\+82[- .]?)?0?1[016789][- .]?\d{3,4}[- .]?\d{4}|0(?:2|[3-6]\d|70|80)[- .)]{0,2}\d{3,4}[- .]?\d{4}|1[5-9]\d{2}-\d{4}/g,
   mail: /[\w.+-]+@[\w-]+(?:\.[\w-]+)+/g,
   link: /(?:https?:\/\/|www\.)[^\s<>"'가-힣]+[^\s<>"'가-힣.,)]/g,
   number: /-?\d{1,3}(?:,\d{3})+(?:\.\d+)?|-?\d+(?:\.\d+)?/g,
 };
+/** 01012345678, 010 1234 5678 → 010-1234-5678 */
+export function dashed(phone) {
+  const n = phone.replace(/\D/g, '').replace(/^82/, '0');
+  const all = /^1[5-9]\d{6}$/.test(n) ? [n.slice(0, 4), n.slice(4)] : /^02/.test(n) ? ['02', n.slice(2, -4), n.slice(-4)] : [n.slice(0, 3), n.slice(3, -4), n.slice(-4)];
+  return all.join('-');
+}
 /** 전화번호·메일·주소·숫자만 뽑아 한 줄에 하나씩 */
 export function pull(text, { what = 'phone' } = {}) {
   const inNumber = (m) => what === 'phone' && (/\d/.test(text[m.index - 1] ?? '') || /\d/.test(text[m.index + m[0].length] ?? '')); // 긴 번호의 한 토막
-  const list = [...new Set([...text.matchAll(FINDS[what])].filter((m) => !inNumber(m)).map((m) => m[0]))];
-  return { text: list.join('\n'), count: list.length };
+  const found = [...text.matchAll(FINDS[what])].filter((m) => !inNumber(m)).map((m) => (what === 'phone' ? dashed(m[0]) : m[0]));
+  const list = [...new Set(found)];
+  const twice = found.length - list.length;
+  return { text: list.join('\n'), count: list.length, said: `${list.length}개를 뽑았어요${twice ? ` (겹친 ${twice}개는 한 번만)` : ''}` };
 }
 
 /** 글자 모양: 대문자·소문자·첫 글자만 크게, 전각 → 반각, 흩어진 자모 모으기 (맥에서 온 글) */

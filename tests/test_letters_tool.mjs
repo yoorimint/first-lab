@@ -79,6 +79,8 @@ test('찾아 바꾸기·뽑기·글자 모양', () => {
   assert.equal(F.replaceAll('가', { find: '' }).count, 0);
   const memo = '홍길동 010-1234-5678, 사무실 02-345-6789 / 대표번호 1588-1234 계좌 110-123-456789012 메일 a.b@c.co.kr https://first-lab.kr/a?b=1. 금액 1,234,500원 -3.5도 010-1234-5678';
   assert.equal(F.pull(memo).text, '010-1234-5678\n02-345-6789\n1588-1234');
+  assert.equal(F.pull('01055551234, +82 10-2222-3333, 02) 345-6789, 0212345678').text, '010-5555-1234\n010-2222-3333\n02-345-6789\n02-1234-5678');
+  assert.equal(F.sortLines('1588-1234\n01055551234\n010 9876 5432\n02-345-6789\n010-1234-5678').text, '010-1234-5678\n01055551234\n010 9876 5432\n02-345-6789\n1588-1234');
   assert.equal(F.pull(memo, { what: 'mail' }).text, 'a.b@c.co.kr');
   assert.equal(F.pull(memo, { what: 'link' }).text, 'https://first-lab.kr/a?b=1');
   assert.ok(F.pull(memo, { what: 'number' }).text.includes('1,234,500'));

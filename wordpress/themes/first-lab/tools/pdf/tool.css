@@ -144,8 +144,8 @@ dialog .pt-menu{padding:16px 0 0}
 .pt .pt-compare{width:min(1000px,calc(100vw - 16px))}
 .pt #cmpView{display:block;width:100%;height:auto;margin-top:12px;border:1px solid var(--line)}
 
-.pt .pt-toast{position:fixed;z-index:10;left:50%;bottom:96px;transform:translateX(-50%);display:flex;gap:14px;align-items:center;width:max-content;max-width:calc(100vw - 32px);padding:10px 16px;border-radius:4px;background:var(--ink);color:#fff}
-.pt .pt-toast button{flex:none;min-height:36px;background:none;color:#fff;border-color:#8b909c}
+.pt .pt-toast{position:fixed;z-index:10;left:50%;bottom:96px;transform:translateX(-50%);display:flex;gap:14px;align-items:center;width:max-content;max-width:calc(100vw - 32px);padding:10px 16px;border-radius:4px;background:var(--ink);color:#fff;pointer-events:none}
+.pt .pt-toast button{flex:none;pointer-events:auto;min-height:36px;background:none;color:#fff;border-color:#8b909c}
 
 @media(max-width:599px){
   .pt-hello{padding-top:16px}

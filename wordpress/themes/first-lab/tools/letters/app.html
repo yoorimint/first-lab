@@ -2,6 +2,7 @@
   <section class="lt-desk" aria-label="글 쓰는 곳">
     <div class="lt-count" role="group" aria-label="글자 수">
       <p class="lt-big"><span>공백 포함</span><b id="n-all">0</b>자</p>
+      <p id="part" hidden><span>고른 부분</span><b id="n-part">0</b>자</p>
       <p><span>공백 제외</span><b id="n-tight">0</b>자</p>
       <p><span id="bytesName">바이트(한글 2)</span><b id="n-bytes">0</b></p>
       <p><span>원고지</span><b id="n-sheets">0</b>장</p>
@@ -15,15 +16,16 @@
       <progress id="meter" max="1" value="0" aria-label="제한에서 쓴 만큼" hidden></progress>
       <p id="goalSay" role="status" hidden></p>
       <button type="button" id="pickOver" hidden>넘은 부분 보기</button>
+      <span class="lt-go"><button type="button" id="back" disabled>되돌리기</button> <button type="button" id="redo" disabled>다시 하기</button> <button type="button" id="openFile">파일 열기</button></span>
     </div>
   </section>
   <input type="file" id="file" accept=".txt,.md,.csv,text/plain" hidden>
   <section class="lt-fix" aria-label="글 고치기">
     <p class="pt-ask" id="askJob">이 글을 어떻게 고칠까요?</p>
     <div class="pt-quick" id="tiles" role="group" aria-labelledby="askJob"></div>
-    <details class="lt-more"><summary>줄 순서·겹친 줄·번호 붙이기 더 보기</summary><div id="others" class="lt-others"></div></details>
+    <details class="lt-more"><summary>전화번호만 뽑기, 겹친 줄 지우기, 순서 바꾸기</summary><div id="others" class="lt-others"></div></details>
   </section>
-  <div class="lt-out"><button type="button" id="back" hidden>되돌리기</button><button type="button" id="save">파일로 저장</button><button type="button" id="openFile">파일 열기</button><button type="button" id="wipe">모두 지우기</button></div>
+  <div class="lt-out"><button type="button" id="save">파일로 저장</button><button type="button" id="wipe">모두 지우기</button></div>
   <details id="detail" class="lt-detail"><summary>문장 수·읽는 시간·자주 쓴 낱말</summary>
     <dl><div><dt>낱말</dt><dd id="n-words">0</dd></div><div><dt>문장</dt><dd id="n-sentences">0</dd></div><div><dt>글이 있는 줄</dt><dd id="n-lines">0</dd></div><div><dt>문단</dt><dd id="n-paragraphs">0</dd></div><div><dt>소리 내어 읽으면</dt><dd id="n-spoken">0초</dd></div><div><dt>바이트 (한글 3)</dt><dd id="n-utf8">0</dd></div></dl>
     <p class="lt-name">자주 쓴 낱말</p><ul id="words"></ul>

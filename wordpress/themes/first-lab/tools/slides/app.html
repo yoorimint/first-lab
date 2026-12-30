@@ -1,0 +1,54 @@
+<div class="pt sl alignfull" data-task="{type}">
+  <section id="start" class="pt-start" aria-label="시작하기">
+    <div class="pt-hello">
+      <p class="pt-ask" id="askJob">발표할 글을 어떻게 가져올까요?</p>
+      <div class="pt-quick" role="group" aria-labelledby="askJob">
+        <button type="button" id="last" hidden><b>지난번 것 이어서</b><span id="lastName"></span></button>
+        <button type="button" id="paste"><b>글 붙여 넣기</b><span>메모, 보고서, AI가 써 준 글</span></button>
+        <button type="button" id="openFile"><b>파일 열기</b><span>워드(docx), 메모장(txt)</span></button>
+        <button type="button" id="askAi"><b>AI에게 시킬 말 만들기</b><span>챗GPT·제미나이에 붙여 넣기</span></button>
+      </div>
+      <p class="sl-tries" role="group" aria-label="보기로 해 보기"><span>글이 없으면 보기로:</span> <button type="button" data-sample="school">학교 발표</button> <button type="button" data-sample="report">회사 보고</button> <button type="button" data-sample="lesson">수업</button> <button type="button" data-sample="shop">가게 소개</button></p>
+      <p class="sl-tries" id="lastNote" hidden>지난번 것은 이 브라우저에만 있어요. <button type="button" id="forget">지우기</button></p>
+    </div>
+    <noscript><p class="pt-say">자바스크립트를 켜야 쓸 수 있어요.</p></noscript>
+  </section>
+  <input type="file" id="file" accept=".docx,.txt,.md,text/plain" hidden>
+  <input type="file" id="photoFile" accept="image/*" hidden>
+
+  <section id="work" class="sl-desk" aria-label="만들기" hidden>
+    <div class="sl-view">
+      <canvas id="view" role="img" aria-label="보고 있는 장"></canvas>
+      <div class="sl-turn"><button type="button" id="prev">이전 장</button><b id="where" role="status"></b><button type="button" id="next">다음 장</button></div>
+      <div id="strip" class="sl-strip" role="group" aria-label="장 고르기"></div>
+      <div class="sl-this">
+        <label class="sl-name">이 장의 모양 <select id="kind"></select></label>
+        <button type="button" id="pickPhoto">사진 넣기</button><button type="button" id="dropPhoto" hidden>사진 빼기</button>
+        <button type="button" id="add">새 장 넣기</button><button type="button" id="up">앞으로</button><button type="button" id="down">뒤로</button><button type="button" id="remove">이 장 지우기</button>
+      </div>
+      <p class="pt-hint" id="photoTip" hidden>사진을 끌면 보이는 자리가 바뀌어요.</p>
+      <p class="sl-memo" id="memo" hidden></p>
+    </div>
+    <div class="sl-text">
+      <label class="sl-name" for="text">글 (고치면 바로 바뀌어요)</label>
+      <textarea id="text" spellcheck="false" placeholder="# 발표 제목&#10;이름, 날짜&#10;&#10;## 첫 번째 장 제목&#10;- 내용&#10;- 내용"></textarea>
+      <details><summary>글 적는 법</summary>
+        <ul class="sl-how"><li><b>## 제목</b> 새 장. 표시가 하나도 없으면 빈 줄마다 새 장</li><li><b>- 내용</b> 점 찍힌 줄. 두 칸 띄우고 적으면 작은 줄</li><li><b>- 35% 줄어든 시간</b> 숫자를 크게</li><li><b>1. 이름: 설명</b> 차례 그림</li><li><b>&gt; 한마디</b> 크게 보여 줄 말</li><li><b>메모: 말할 내용</b> 화면에는 안 나오고 발표자만 봄</li><li>엑셀 표를 복사해 붙이면 표나 그래프</li></ul>
+      </details>
+    </div>
+    <div class="sl-looks">
+      <p class="sl-name" id="lookName">디자인</p>
+      <div id="looks" role="group" aria-labelledby="lookName"></div>
+    </div>
+  </section>
+
+  <div id="bar" class="pt-bar sl-bar" role="group" aria-label="저장" hidden>
+    <button type="button" id="home">처음으로</button><button type="button" id="other">PDF·그림</button><button type="button" id="show">발표하기</button><button type="button" id="save" class="pt-main">PPT로 저장</button>
+  </div>
+
+  <div id="stage" class="sl-stage" role="dialog" aria-modal="true" aria-label="발표 화면" tabindex="-1" hidden>
+    <canvas id="stageView" role="img" aria-label="발표 화면"></canvas>
+    <div id="stageNote" class="sl-note" hidden><p id="stageText"></p></div>
+    <div class="sl-keys" id="stageKeys"><span id="stageTime"></span><button type="button" id="stagePrev">이전</button><b id="stageWhere"></b><button type="button" id="stageNext">다음</button><button type="button" id="stageEnd">끝내기</button></div>
+  </div>
+{ui}</div>
