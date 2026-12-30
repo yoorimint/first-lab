@@ -12,7 +12,8 @@ const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'shadow-'));
 fs.writeFileSync(path.join(folder, 'package.json'), '{"type":"module"}');
 for (const part of ['shadow/js', 'recall/js', 'recall/vendor', 'subs/js']) fs.cpSync(path.join(tools, part), path.join(folder, part), { recursive: true });
 const load = (name) => import(pathToFileURL(path.join(folder, `shadow/js/${name}.js`)));
-const [{ heardAs }, { LESSONS, LEVELS }, P, W, C, { fromTyped, titleOf }] = await Promise.all(['match', 'lessons', 'plan', 'wave', 'captions', 'typed'].map(load));
+const [M, { LESSONS, LEVELS, PLACES }, P, W, C, { fromTyped, titleOf }] = await Promise.all(['match', 'lessons', 'plan', 'wave', 'captions', 'typed'].map(load));
+const { heardAs } = M;
 
 test('적는 법만 다른 말은 같은 말로 침', () => {
   for (const [text, said] of [
@@ -20,6 +21,24 @@ test('적는 법만 다른 말은 같은 말로 침', () => {
     ['How does five thirty sound?', 'how does 5:30 sound'], ["What's the Wi-Fi password?", 'what is the wifi password'], ['Sales went up by twenty percent.', 'sales went up by 20%'],
     ["I’m going to the bank.", "I'm gonna the bank"], ['An eighty-year-old woman is here.', 'an 80 year old woman is hear'], ['See you at ten.', 'sea you at 10'], ['It costs 3,500 won.', 'it costs three thousand five hundred one'],
   ]) assert.equal(heardAs(text, said).score, 1, `${text} / ${said}`);
+});
+test('낱말마다 시작하는 때: 못 알아들은 낱말은 사이를 나눔', () => {
+  const at = (text, from) => ({ text, from });
+  assert.deepEqual(M.wordStarts('Can I see it?', [at('Can', 0.05), at('I', 0.3), at('see', 0.5), at('it?', 0.9)], 1.2), [0, 0.3, 0.5, 0.9]);
+  assert.deepEqual(M.wordStarts('It is four dollars.', [at('It', 0), at('is$4', 0.4), at('dollars.', 1)], 2), [0, 0.4, 0.63, 1]);
+  const none = M.wordStarts('We never met before', [], 2);
+  assert.ok(none.length === 4 && none.every((v, i) => !i || v > none[i - 1]) && none[3] < 2, String(none));
+});
+test('이어서 할 줄은 마지막에 한 문장 다음, 뺀 줄 뒤는 당겨짐', () => {
+  const kept = P.fresh();
+  for (const n of [2, 3]) P.practiced(kept, 'x', n);
+  assert.equal(P.nextLine(kept, 'x', 5), 4);
+  P.practiced(kept, 'x', 4);
+  assert.equal(P.nextLine(kept, 'x', 5), 0);
+  P.markHard(kept, 'x:3'); P.markHard(kept, 'x:2'); P.markHard(kept, 'y:3');
+  kept.own = [{ id: 'x', count: 5 }];
+  P.dropLine(kept, 'x', 2);
+  assert.deepEqual([kept.seen.x, Object.keys(kept.cards).sort(), kept.own[0].count], [[2, 3], ['x:2', 'y:3'], 4]);
 });
 test('적어 넣은 글을 문장으로, 우리말은 앞 문장의 뜻으로', () => {
   const { lines, more } = fromTyped('1. I work at a bank.\n은행에서 일합니다.\nMr. Kim is my boss. He is kind! | 친절해요\n**Thank you.**');
@@ -42,11 +61,13 @@ test('다르게 들린 낱말을 짚음', () => {
   assert.equal(heardAs('Where are you from?', '').words.every((w) => !w.ok && w.heard === ''), true);
 });
 
-test('준비된 대화: 빈 줄이 없고 단계마다 여덟 가지까지', () => {
+test('준비된 대화: 빈 줄이 없고 자리마다 여덟 가지까지, 둘이 말하면 누구 말인지 있음', () => {
   assert.equal(new Set(LESSONS.map((l) => l.id)).size, LESSONS.length);
-  LEVELS.forEach((_, level) => { const n = LESSONS.filter((l) => l.level === level).length; assert.ok(n >= 3 && n <= 8, `${level}: ${n}`); });
+  for (const place of PLACES) { const n = LESSONS.filter((l) => l.place === place).length; assert.ok(n >= 3 && n <= 8, `${place}: ${n}`); }
+  assert.ok(LESSONS.every((l) => PLACES.includes(l.place) && LEVELS[l.level]));
   for (const { id, lines } of LESSONS) {
     assert.equal(lines.length, 10, id);
+    assert.ok(new Set(lines.map((l) => l.who)).size === 1 || (lines.every((l) => l.by) && new Set(lines.map((l) => l.by)).size === 2), id);
     for (const { who, en, ko } of lines) {
       assert.match(who, /^[AB]$/, id);
       assert.match(en, /^[A-Z][\x20-\x7e]*[.?!]$/, en);
@@ -64,10 +85,13 @@ test('소리가 지금 글로 만든 것임 (글을 고쳤으면 automation/make
   const maker = fs.readFileSync(new URL('../automation/make_shadow_sounds.cjs', import.meta.url), 'utf8');
   const speeds = JSON.parse(maker.match(/const SPEEDS = (\[[^\]]+\])/)[1]);
   const times = JSON.parse(fs.readFileSync(path.join(tools, 'shadow/sounds/times.json'), 'utf8'));
+  const starts = JSON.parse(fs.readFileSync(path.join(tools, 'shadow/sounds/words.json'), 'utf8')); // 낱말마다 시작하는 때
   assert.deepEqual(Object.keys(times).sort(), LESSONS.map((l) => l.id).sort());
   for (const { id, level, lines } of LESSONS) {
     assert.equal(times[id].of, createHash('sha1').update(speeds[level] + lines.map((l) => `${l.who}|${l.en}`).join('\n')).digest('hex').slice(0, 12), id);
     assert.equal(times[id].at.length, lines.length, id);
+    assert.equal(starts[id].of, times[id].of, id);
+    lines.forEach(({ en }, i) => { const at = starts[id].at[i]; assert.ok(at.length === en.split(' ').length && at.every((v, k) => !k || v > at[k - 1]) && at.at(-1) < times[id].at[i][1] - times[id].at[i][0], `${en} ${at}`); });
     times[id].at.forEach(([from, to], i, all) => {
       assert.ok(to > from && (!i || from > all[i - 1][1]), id);
       const words = lines[i].en.split(' ').length;

@@ -1,6 +1,6 @@
 // 영어 쉐도잉의 준비된 대화 소리 만들기. 문장마다 만든 뒤 받아쓰기로 다시 들어 보고, 글과 다르면 다른 씨앗으로 다시 만든다.
 // 쓰는 법: node automation/make_shadow_sounds.cjs <사이트 주소(예: http://127.0.0.1:8899)> [대화 이름 …]   (사이트에 받아쓰기·목소리 도구가 있어야 함, ffmpeg)
-// 결과: tools/shadow/sounds/<대화>.mp3 와 times.json { 대화: { of: 글의 지문, at: [[시작, 끝], …] } }
+// 결과: tools/shadow/sounds/<대화>.mp3 와 times.json { 대화: { of: 글의 지문, at: [[시작, 끝], …] } }, words.json (낱말마다 시작하는 때)
 const { chromium } = require('playwright');
 const { execFileSync } = require('node:child_process');
 const { createHash } = require('node:crypto');
@@ -20,6 +20,25 @@ const SPEEDS = [0.7, 0.78, 0.86]; // 쉬움·보통·어려움. 1 이면 너무 
 const ALONE = { present: 'F2', news: 'M3' };
 
 const stampOf = (lesson) => createHash('sha1').update(SPEEDS[lesson.level] + lesson.lines.map((l) => `${l.who}|${l.en}`).join('\n')).digest('hex').slice(0, 12);
+
+/** 낱말마다 시작하는 때(초)를 받아쓰기로 재어 둠: 화면에서 빨간 낱말을 누르면 그 낱말만 들려주려고. words.json { 대화: { of, at: [[초, …], …] } } */
+async function markWords(page, lessons, times) {
+  const file = path.join(TOOL, 'sounds/words.json');
+  const words = fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, 'utf8')) : {};
+  await page.goto(`${site}/english-shadowing/`);
+  for (const { id, lines } of lessons) {
+    if (words[id]?.of === times[id].of) continue;
+    const at = await page.evaluate(async ({ tools, name, texts }) => {
+      const load = (part) => import(`${tools}/${part}`);
+      const [{ lessonSounds }, { startsIn }] = await Promise.all(['shadow/js/sound.js', 'shadow/js/words.js'].map(load));
+      const out = [];
+      for (const [i, sound] of (await lessonSounds(name)).entries()) out.push(await startsIn(sound, texts[i]));
+      return out;
+    }, { tools: TOOLS, name: id, texts: lines.map((l) => l.en) });
+    words[id] = { of: times[id].of, at };
+    fs.writeFileSync(file, `${JSON.stringify(words)}\n`);
+  }
+}
 
 (async () => {
   const { LESSONS } = await import(path.join(TOOL, 'js/lessons.js')).catch(() => { fs.copyFileSync(path.join(TOOL, 'js/lessons.js'), path.join(os.tmpdir(), 'lessons.mjs')); return import(path.join(os.tmpdir(), 'lessons.mjs')); });
@@ -70,5 +89,6 @@ const stampOf = (lesson) => createHash('sha1').update(SPEEDS[lesson.level] + les
     times[lesson.id] = { of: stampOf(lesson), at };
     fs.writeFileSync(list, `${JSON.stringify(times)}\n`);
   }
+  await markWords(page, LESSONS, times);
   await browser.close();
 })().catch((e) => { console.error(e); process.exit(1); });

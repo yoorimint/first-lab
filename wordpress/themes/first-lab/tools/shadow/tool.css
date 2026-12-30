@@ -1,14 +1,14 @@
 /* 영어 쉐도잉. 나머지 모양은 PDF 도구의 tool.css 를 같이 씀 (pages.json 의 uses) */
 .sh .pt-quick{grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));min-height:0}
-.sh :is(.sh-today,.sh-own){padding:20px max(14px,4vw)}
+.sh .sh-today{padding:20px max(14px,4vw)}
 .sh .sh-today .pt-main{margin-top:14px;min-height:58px;padding:8px 22px;font-size:18px;text-align:left;line-height:1.35}
-.sh-own{border-top:1px solid var(--line)}
 .pt .sh-own ul{margin:12px 0;padding:0;list-style:none}
 .pt .sh-own li{display:flex;gap:8px;margin:0 0 8px}
 .pt .sh-own li button:first-child{flex:1;min-width:0;padding:10px 14px;text-align:left}
 .sh-own li b{display:block;font-size:17px;overflow-wrap:anywhere}
 .sh-own li span{font-size:15px;font-weight:400;color:var(--soft)}
 .pt .sh-own .sh-row{margin-top:10px}
+.pt .sh-by{margin:0 0 6px;font-size:16px;font-weight:600;color:var(--blue)}
 .sh .sh-en.is-veiled{border-radius:8px;background:#e9edf3;color:transparent;user-select:none}
 .pt .sh-pick{display:flex;gap:0;margin:0 0 14px}
 .pt .sh-pick button{flex:1;min-height:48px;margin-left:-1px;border-radius:0}
@@ -34,10 +34,13 @@
 .pt .sh-say.is-good{color:#1f6f43}
 .pt .sh-words{margin:6px 0 4px;font-size:21px;line-height:1.5}
 .sh-words span{display:inline-block;vertical-align:top}
+.pt .sh-words .is-off{min-height:0;padding:2px 4px;border:0;background:none;font:inherit;text-align:left;cursor:pointer}
 .sh-words .is-off b{color:var(--red);text-decoration:underline;text-underline-offset:4px}
 .sh-words .is-off small{display:block;font-size:14px;line-height:1.2;color:var(--soft)}
 .sh-result canvas{display:block;width:100%;margin:8px 0}
-.pt #check{width:100%;min-height:52px;margin-top:10px}
+.sh-check{margin-top:14px;padding-top:4px;border-top:1px solid var(--line)}
+.pt #check{width:100%;min-height:52px;margin-top:6px}
+.pt button.is-on{border-color:var(--blue);background:#eaf0fd;color:var(--blue)}
 .pt .sh-hard{margin:14px 0}
 .sh-foot{display:flex;flex-wrap:wrap;gap:8px;margin-top:20px;padding-top:14px;border-top:1px solid var(--line)}
 .sh-end{padding-top:22px}

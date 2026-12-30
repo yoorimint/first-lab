@@ -41,7 +41,7 @@ const text = async (page, id) => (await page.textContent(`#${id}`)).trim();
 /** 새 자료가 열리거나, 까닭을 알릴 때까지 */
 const opened = (page) => page.waitForFunction(() => !document.querySelector('#busy').open && (!document.querySelector('#desk').hidden || !document.querySelector('#toast').hidden || document.querySelector('#ask').open), null, { timeout: 400000 });
 const settle = (page, most = 400000) => page.waitForFunction(() => !document.querySelector('#busy').open, null, { timeout: most });
-const goTo = async (page, level, title) => { await page.click(`#levels [data-level="${level}"]`); await page.click(`#lessons button:has-text("${title}")`); await page.waitForSelector('#desk:not([hidden])'); };
+const goTo = async (page, title) => { for (const place of ['trip', 'life', 'work']) { await page.click(`#places [data-place="${place}"]`); if (await page.isVisible(`#lessons button:has-text("${title}")`)) break; } await page.click(`#lessons button:has-text("${title}")`); await page.waitForSelector('#desk:not([hidden])'); };
 const kept = (page) => page.evaluate(() => new Promise((ok) => { const r = indexedDB.open('fl-shadow', 1); r.onsuccess = () => { const q = r.result.transaction('kept').objectStore('kept').get('all'); q.onsuccess = () => ok(q.result); q.onerror = () => ok(null); }; }));
 async function say(page) {
   await page.click('#speak');
@@ -55,28 +55,29 @@ const PARTS = {
   async lessons() {
     const { page, close } = await open();
     let count = 0;
-    for (const level of [0, 1, 2]) {
-      await page.click(`#levels [data-level="${level}"]`);
+    for (const place of ['trip', 'life', 'work']) {
+      await page.click(`#places [data-place="${place}"]`);
       const titles = await page.$$eval('#lessons b', (all) => all.map((b) => b.textContent));
-      check(`단계 ${level}: 여덟 개까지`, titles.length > 2 && titles.length <= 8, String(titles.length));
+      check(`${place}: 여덟 개까지`, titles.length > 2 && titles.length <= 8, String(titles.length));
       for (const title of titles) {
-        await goTo(page, level, title);
+        await goTo(page, title);
         const flaws = [];
         for (let n = 1; n <= 10; n += 1) {
           if (await text(page, 'spot') !== `${n} / 10`) flaws.push(`${n}번째 자리 ${await text(page, 'spot')}`);
           if (!/[a-z]/i.test(await text(page, 'en')) || !/[가-힣]/.test(await text(page, 'ko'))) flaws.push(`${n}번째 글`);
           const loud = await page.evaluate(async ([id, i]) => { const { lessonSounds } = await import('/wp-content/themes/first-lab/tools/shadow/js/sound.js'); const { wave, rate } = (await lessonSounds(id))[i]; return [wave.length / rate, wave.reduce((a, v) => Math.max(a, Math.abs(v)), 0)]; }, [await idOf(page, title), n - 1]);
           if (loud[0] < 0.4 || loud[0] > 9 || loud[1] < 0.1) flaws.push(`${n}번째 소리 ${loud}`);
+          if (await page.evaluate(async ([id, i]) => { const load = (part) => import(`/wp-content/themes/first-lab/tools/shadow/js/${part}.js`); const [{ lessonSounds }, { startsOf, cutWord }, { LESSONS }] = await Promise.all(['sound', 'words', 'lessons'].map(load)); const sound = (await lessonSounds(id))[i]; const { en } = LESSONS.find((l) => l.id === id).lines[i]; const starts = await startsOf(id, i, sound, en); return !starts || starts.length !== en.split(/\s+/).length || starts.some((v, k) => { const { wave, rate } = cutWord(sound, starts, k); return (k && v <= starts[k - 1]) || wave.length / rate < 0.12 || !wave.some((x) => Math.abs(x) > 0.01); }); }, [await idOf(page, title), n - 1])) flaws.push(`${n}번째 낱말 자리`);
           await page.click('#skip');
           count += 1;
         }
-        check(`${title}: 열 문장과 끝 화면`, !flaws.length && await seen(page, 'end'), flaws.join(', '));
+        check(`${title}: 열 문장과 끝 화면`, !flaws.length && await seen(page, 'end') && await text(page, 'endTitle') === '모두 건너뛰었어요' && await text(page, 'skippedAgain') === '건너뛴 10문장 하기', flaws.join(', '));
         await page.click('#endLeave');
       }
     }
-    check('모두 210문장', count === 210, String(count));
+    check('모두 230문장', count === 230, String(count));
     check('건너뛴 것은 한 것으로 치지 않음', !(await kept(page))?.seen?.cafe, JSON.stringify(await kept(page)));
-    await goTo(page, 0, '카페');
+    await goTo(page, '카페');
     await page.click('#hearAll');
     check('이어 듣기: 단추가 멈추기로', await text(page, 'hearAll') === '멈추기');
     await page.waitForFunction(() => document.querySelector('#spot').textContent === '3 / 10', null, { timeout: 20000 });
@@ -104,7 +105,7 @@ const PARTS = {
     const good = await open({ sound: voice('cafe', 0, '맞게.wav') });
     let { page } = good;
     for (const [en, ko] of [[true, true], [false, true], [true, false], [false, false]]) {
-      await goTo(page, 0, '카페');
+      await goTo(page, '카페');
       while (await page.isEnabled('#before')) await page.click('#before');
       await page.setChecked('#seeEn', en);
       await page.setChecked('#seeKo', ko);
@@ -112,17 +113,19 @@ const PARTS = {
       await say(page);
       check('  말한 뒤에는 둘 다 보임', await shownEn(page) && await seen(page, 'ko'));
       check('  길이를 견줌', /원래 [\d.]+초, 나 [\d.]+초/.test(await text(page, 'advice')), await text(page, 'advice'));
-      if (await seen(page, 'check')) { await page.click('#check'); await settle(page); }
+      if (await seen(page, 'check')) { check('  받기 전에도 견줄 수 있다고 알림', /받지 않아도/.test(await text(page, 'checkBox'))); await page.click('#check'); await settle(page); }
       await page.waitForFunction(() => /알아들/.test(document.querySelector('#resultSay').textContent), null, { timeout: 60000 });
       check('  맞게 말하면 모두 알아들음', await text(page, 'resultSay') === '모든 낱말을 알아들었어요', await text(page, 'words'));
       check('  어려운 문장으로 표시하지 않음', !(await page.isChecked('#hard')));
       const drawn = await page.evaluate(() => { const c = document.querySelector('#picture'); const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let n = 0; for (let i = 3; i < d.length; i += 4) if (d[i]) n += 1; return n / (d.length / 4); });
       check('  그림이 그려짐', drawn > 0.05 && drawn < 0.7, String(drawn));
       await page.click('#hearMine');
+      check('  나오는 단추가 칠해짐', await page.$eval('#hearMine', (el) => el.classList.contains('is-on')));
       await page.click('#hearFirst');
+      check('  다른 소리를 틀면 옮겨 감', await page.$eval('#hearFirst', (el) => el.classList.contains('is-on')) && !(await page.$eval('#hearMine', (el) => el.classList.contains('is-on'))));
       await page.click('#leave');
     }
-    await goTo(page, 0, '카페');
+    await goTo(page, '카페');
     const spot = await text(page, 'spot');
     check('말한 다음 자리부터 이어짐', spot === '2 / 10', spot);
     await page.click('#speak');
@@ -133,12 +136,15 @@ const PARTS = {
     await page.waitForFunction(() => /알아들/.test(document.querySelector('#resultSay').textContent), null, { timeout: 60000 });
     check('다른 문장을 말하면 다르다고 함', /중 \d+낱말|알아들은 말이 없어요/.test(await text(page, 'resultSay')), await text(page, 'resultSay'));
     check('  저절로 어려운 문장', await page.isChecked('#hard'));
+    await page.click('#words button');
+    check('  빨간 낱말을 누르면 그 낱말이 나옴', await page.$eval('#words button', (el) => el.classList.contains('is-on')));
+    await page.waitForFunction(() => !document.querySelector('#words .is-on'), null, { timeout: 4000 });
     await page.click('#again');
     await page.waitForSelector('#talking:not([hidden])');
     await page.click('#leave');
     await page.waitForTimeout(800);
     check('말하는 중에 나가도 괜찮음', await seen(page, 'start'));
-    await goTo(page, 0, '카페');
+    await goTo(page, '카페');
     await page.click('#speak');
     await page.waitForSelector('#talking:not([hidden])');
     await page.click('#ways [data-way=write]');
@@ -147,14 +153,14 @@ const PARTS = {
 
     const quiet = await open({ sound: SILENCE() });
     ({ page } = quiet);
-    await goTo(page, 0, '카페');
+    await goTo(page, '카페');
     await say(page);
     check('조용하면 다시 말하라고 함', /들리지 않았어요/.test(await text(page, 'toast')) && await seen(page, 'speak'), await text(page, 'toast'));
     await quiet.close();
 
     const loud = await open({ sound: voice('hotel', 3, '시끄러움.wav', 'aeval=val(0)+0.012*(random(0)-0.5)') });
     ({ page } = loud);
-    await goTo(page, 1, '호텔');
+    await goTo(page, '호텔');
     for (let i = 0; i < 3; i += 1) await page.click('#skip');
     const began = Date.now();
     await say(page);
@@ -163,7 +169,7 @@ const PARTS = {
 
     const blocked = await open();
     ({ page } = blocked);
-    await goTo(page, 0, '카페');
+    await goTo(page, '카페');
     await page.click('#speak');
     await page.waitForSelector('#toast:not([hidden])');
     check('마이크가 막히면 할 일을 알림', /마이크/.test(await text(page, 'toast')) && await page.isEnabled('#speak'), await text(page, 'toast'));
@@ -173,7 +179,7 @@ const PARTS = {
   /** 받아 적기: 맞게·틀리게·비움·다르게 적은 것 */
   async write() {
     const { page, close } = await open();
-    await goTo(page, 0, '카페');
+    await goTo(page, '카페');
     await page.click('#ways [data-way=write]');
     check('영어를 가림', !(await shownEn(page)) && !(await seen(page, 'seeEn')));
     await page.click('#checkTyped');
@@ -196,6 +202,10 @@ const PARTS = {
     check('첫 화면: 오늘 한 것', /오늘 5문장/.test(await text(page, 'todayTitle')), await text(page, 'todayTitle'));
     check('첫 화면: 이어서 하기', /이어서 하기: 카페/.test(await text(page, 'go')), await text(page, 'go'));
     await page.click('#go');
+    check('  마지막에 한 다음 문장부터', await text(page, 'spot') === '6 / 10', await text(page, 'spot'));
+    for (let i = 0; i < 5; i += 1) await page.click('#skip');
+    await page.click('#skippedAgain');
+    check('  건너뛴 것만 다시', await text(page, 'spot') === '1 / 5', await text(page, 'spot'));
     for (let i = 0; i < 5; i += 1) await page.click('#skip');
     check('끝 화면: 어려운 문장은 이번에 한 것만', !(await seen(page, 'hardAgain')));
     check('  다음 대화는 다른 것', !/카페/.test(await text(page, 'onward')), await text(page, 'onward'));
@@ -220,7 +230,7 @@ const PARTS = {
       await context.close();
     };
     const type = async (page, typed) => { if (!(await seen(page, 'writeBox'))) await page.click('#ways [data-way=write]'); await page.fill('#typed', typed); await page.press('#typed', 'Enter'); await page.click('#next'); };
-    await on(0, async (page) => { await goTo(page, 0, '카페'); await type(page, 'hi'); await type(page, 'coffee'); await page.click('#leave'); check('그날에는 복습이 없음', !/다시 볼/.test(await text(page, 'todayTitle'))); });
+    await on(0, async (page) => { await goTo(page, '카페'); await type(page, 'hi'); await type(page, 'coffee'); await page.click('#leave'); check('그날에는 복습이 없음', !/다시 볼/.test(await text(page, 'todayTitle'))); });
     await on(1, async (page) => {
       check('다음 날 두 문장', await text(page, 'todayTitle') === '오늘 다시 볼 문장 2개', await text(page, 'todayTitle'));
       check('  며칠째인지', /복습하기/.test(await text(page, 'go')));
@@ -243,6 +253,7 @@ const PARTS = {
     const { page, close } = await open();
     const TEXT = '1. I have worked in sales for five years.\n저는 5년 동안 영업을 했습니다.\nMr. Kim taught me a lot. My biggest strength is listening to people.\n- Do you have any questions for me? | 질문 있으신가요?';
     const write = async (value, voice = 'F2', speed = '0.8') => {
+      await page.click('#places [data-place=own]');
       await page.click('#typeOwn');
       await page.fill('#askFields textarea', value);
       await page.selectOption('#askFields [name=voice]', voice);
@@ -273,11 +284,10 @@ const PARTS = {
       check(`  ${voice} 느리게 > 보통 > 빠르게`, length[`${voice}0.7`] > length[`${voice}0.8`] && length[`${voice}0.8`] > length[`${voice}0.95`], JSON.stringify(length));
     }
     await write('   ');
-    check('빈 글', /영어 문장을 적어/.test(await text(page, 'toast')) && await seen(page, 'start'));
+    check('빈 글: 창이 그대로', /영어 글을 적어/.test(await text(page, 'toast')) && await seen(page, 'askGo'), await text(page, 'toast'));
+    await page.click('#askCancel');
     await write('안녕하세요. 반갑습니다.');
-    check('우리말만', /영어 문장을 적어/.test(await text(page, 'toast')));
-    await page.click('#typeOwn');
-    check('  적은 글이 남아 있음', /안녕하세요/.test(await page.inputValue('#askFields textarea')));
+    check('우리말만: 창과 적은 글이 그대로', /영어 문장이 없어요/.test(await text(page, 'toast')) && /안녕하세요/.test(await page.inputValue('#askFields textarea')), await text(page, 'toast'));
     await page.click('#askCancel');
     await write(Array.from({ length: 64 }, (_, i) => `This is number ${i + 1}.`).join(' '));
     check('60문장까지', await text(page, 'spot') === '1 / 60' && /4문장은 빠졌어요/.test(await text(page, 'cut')), `${await text(page, 'spot')} ${await text(page, 'cut')}`);
@@ -301,6 +311,7 @@ const PARTS = {
     fs.writeFileSync(at('빈.mp3'), '');
     fs.writeFileSync(at('글.txt'), '안녕하세요');
     const { page, close } = await open();
+    await page.click('#places [data-place=own]');
     const put = async (list) => { await page.evaluate(() => { document.querySelector('#toast').hidden = true; }); await page.setInputFiles('#file', list); await opened(page); if (await seen(page, 'askGo')) { await page.click('#askGo'); await opened(page); } await page.waitForTimeout(250); };
     const read = () => page.evaluate(async () => { const id = await new Promise((ok) => { const r = indexedDB.open('fl-shadow', 1); r.onsuccess = () => { const q = r.result.transaction('kept').objectStore('kept').get('all'); q.onsuccess = () => ok(q.result.own[0].id); }; }); const { loadOwn } = await import('/wp-content/themes/first-lab/tools/shadow/js/own.js'); const { lines: all, sounds } = await loadOwn(id); return { lines: all, seconds: sounds.map((s) => s.wave.length / s.rate), loud: sounds.map((s) => s.wave.reduce((a, v) => Math.max(a, Math.abs(v)), 0)) }; });
     const said = lines.map((l) => l.en).join(' ');
@@ -348,10 +359,30 @@ const PARTS = {
     got = await read();
     check('  고른 부분만 나눔', got.lines.length > 10 && /20분부터/.test(await text(page, 'title')) && got.seconds.every((s) => s < 12), `${got.lines.length} ${await text(page, 'title')}`);
     await page.click('#leave');
-    for (const [name, list, want] of [['소리 없음', [make('소리 없음.webm')], /소리가 없는/], ['조용함', [make('조용함.mp3')], /말소리를 찾지 못/], ['깨진 것', [at('깨진.mp3')], /깨졌거나|못 여는/], ['빈 파일', [at('빈.mp3')], /빈 파일/], ['글 파일', [at('글.txt')], /아니에요/], ['자막만', [en], /같이 골라/], ['우리말 자막', [make('대화.mp3'), ko], /영어 자막이 아니/]]) {
+    for (const [name, list, want] of [['소리 없음', [make('소리 없음.webm')], /소리가 없는/], ['조용함', [make('조용함.mp3')], /말소리를 찾지 못/], ['깨진 것', [at('깨진.mp3')], /깨졌거나|못 여는/], ['빈 파일', [at('빈.mp3')], /빈 파일/], ['자막만', [en], /같이 골라/], ['우리말 자막', [make('대화.mp3'), ko], /영어 자막이 아니/]]) {
       await put(list);
       check(`${name}: 까닭을 알림`, want.test(await text(page, 'toast')) && await seen(page, 'start'), await text(page, 'toast'));
     }
+    await page.setInputFiles('#file', at('글.txt'));
+    await page.waitForSelector('#ask[open]');
+    check('글 파일은 적어 넣는 칸으로', await page.inputValue('#askFields textarea') === '안녕하세요', await text(page, 'askTitle'));
+    await page.click('#askCancel');
+    // 잘못 나뉜 문장 빼기: 뒤의 번호와 다시 볼 표시가 같이 당겨짐
+    await put([make('대화.mp3'), en, ko]);
+    await page.click('#ways [data-way=write]');
+    for (const typed of [lines[0].en, 'x', 'x']) { await page.fill('#typed', typed); await page.press('#typed', 'Enter'); await page.click('#next'); }
+    await page.click('#before');
+    await page.click('#before');
+    await page.click('#fix');
+    await page.check('#askFields [name=drop]');
+    await page.click('#askGo');
+    await page.waitForFunction(() => / 9$/.test(document.querySelector('#spot').textContent));
+    got = await read();
+    const all = await kept(page);
+    const id = all.own[0].id;
+    check('문장 빼기', got.lines.length === 9 && got.lines[1].en === lines[2].en && got.seconds.length === 9 && all.own[0].count === 9 && await text(page, 'spot') === '2 / 9', await text(page, 'spot'));
+    check('  한 자리와 다시 볼 자리', all.seen[id].join() === '0,1' && Object.keys(all.cards).filter((k) => k.startsWith(id)).join() === `${id}:1`, JSON.stringify([all.seen[id], Object.keys(all.cards)]));
+    await page.click('#leave');
     const count = await page.$$eval('#ownList li', (all) => all.length);
     await page.click('#ownList li:first-child button:last-child');
     check('지우기', await page.$$eval('#ownList li', (all) => all.length) === count - 1);

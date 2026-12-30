@@ -10,7 +10,7 @@ export const partsOf = (key) => { const cut = key.lastIndexOf(':'); return { id:
 /** 한 문장을 했음 */
 export function practiced(kept, id, at, today = dayNo()) {
   kept.log[today] = (kept.log[today] ?? 0) + 1;
-  kept.seen[id] = [...new Set([...(kept.seen[id] ?? []), at])];
+  kept.seen[id] = [...(kept.seen[id] ?? []).filter((n) => n !== at), at]; // 마지막에 한 것이 맨 뒤
 }
 export const seenCount = (kept, id) => kept.seen[id]?.length ?? 0;
 
@@ -37,8 +37,20 @@ export function nextLesson(kept, lessons) {
   const left = lessons.filter((one) => seenCount(kept, one.id) < one.lines.length);
   return left.find((one) => seenCount(kept, one.id)) ?? left[0] ?? lessons[0];
 }
-/** 이어서 할 줄 */
-export const nextLine = (kept, id, count) => { const at = Array.from({ length: count }, (_, i) => i).find((i) => !kept.seen[id]?.includes(i)); return at ?? 0; };
+/** 이어서 할 줄: 마지막에 한 문장 다음부터 안 한 것. 건너뛴 앞 문장은 뒤를 다 하고 나서 */
+export function nextLine(kept, id, count) {
+  const seen = kept.seen[id] ?? [];
+  const left = Array.from({ length: count }, (_, i) => i).filter((i) => !seen.includes(i));
+  return left.find((i) => i > (seen.at(-1) ?? -1)) ?? left[0] ?? 0;
+}
+/** 내 자료에서 한 줄을 뺌: 뒤의 번호를 하나씩 당김 */
+export function dropLine(kept, id, at) {
+  const moved = (n) => (n > at ? n - 1 : n);
+  if (kept.seen[id]) kept.seen[id] = kept.seen[id].filter((n) => n !== at).map(moved);
+  kept.cards = Object.fromEntries(Object.entries(kept.cards).filter(([key]) => key !== keyOf(id, at)).map(([key, card]) => { const part = partsOf(key); return [part.id === id ? keyOf(id, moved(part.at)) : key, card]; }));
+  const own = kept.own.find((one) => one.id === id);
+  if (own) own.count -= 1;
+}
 
 /** 넣어 둔 기록 읽기: 모르는 모양이면 버림 */
 export function read(stored) {

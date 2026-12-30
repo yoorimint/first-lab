@@ -7,14 +7,15 @@ import { askOptions, busy, reason, setupUi, toast } from '../../pdf/js/ui.js';
 import { toFetch } from '../../translate/js/libs.js';
 import { long } from '../../video/js/long.js';
 import { linesFrom } from './captions.js';
-import { LESSONS } from './lessons.js';
+import { LESSONS, LEVELS } from './lessons.js';
 import { heardAs } from './match.js';
 import { isReady as voiceReady } from '../../voice/js/libs.js';
 import { addKorean, forgetOwn, keepOwn, loadOwn, MOST, openOwn as openSound, readOwn, speakLines, VOICE_MB } from './own.js';
 import { fromTyped, MOST_LINES, titleOf } from './typed.js';
-import { dueKeys, fresh, GOOD, keyOf, markHard, nextLesson, nextLine, nextReview, partsOf, practiced, read, reviewed, seenCount, streak, todayCount, unmark } from './plan.js';
+import { dropLine, dueKeys, fresh, GOOD, keyOf, markHard, nextLesson, nextLine, nextReview, partsOf, practiced, read, reviewed, seenCount, streak, todayCount, unmark } from './plan.js';
 import { draw } from './picture.js';
-import { EAR, hush, lessonSounds, listen, play, resample } from './sound.js';
+import { EAR, hush, lessonSounds, listen, play as playSound } from './sound.js';
+import { cutWord, hearSentence, startsOf } from './words.js';
 
 const $ = (id) => document.getElementById(id);
 const root = document.querySelector('.pt');
@@ -25,7 +26,7 @@ const SLOW = 0.7;
 const REVIEW = '오늘의 복습';
 
 let kept = fresh();
-let level = 0;
+let place = 'trip'; // 고르는 자리. own 은 내 글·영상
 /** 지금 연습하는 것 { title, id(복습이면 null), items: [{ key, en, ko, sound() }], at, done: 한 자리들, hard: 이번에 표시한 것 } */
 let run = null;
 let mine = null; // 방금 말한 소리
@@ -60,8 +61,10 @@ function home() {
   $('todaySay').textContent = [days > 1 && `${days}일째 이어서 하고 있어요`, due ? '전에 어려웠던 문장이에요' : soon && `${soon.days === 1 ? '내일' : `${soon.days}일 뒤에`} 다시 나올 문장 ${soon.count}개`].filter(Boolean).join(' · ') || HOW;
   $('go').textContent = due ? '복습하기' : `${begun && seenCount(kept, lesson.id) ? '이어서 하기' : begun ? '다음 대화 하기' : '첫 대화 시작하기'}: ${lesson.title}`;
   $('go').onclick = due ? review : () => openLesson(lesson);
-  for (const button of $('levels').children) button.setAttribute('aria-pressed', String(Number(button.dataset.level) === level));
-  $('lessons').replaceChildren(...LESSONS.filter((one) => one.level === level).map((one) => make('button', { type: 'button', onclick: () => openLesson(one) }, make('b', { textContent: one.title }), make('span', { textContent: wordFor(one.id, one.lines.length) }))));
+  for (const button of $('places').children) button.setAttribute('aria-pressed', String(button.dataset.place === place));
+  $('lessons').hidden = place === 'own';
+  $('ownBox').hidden = place !== 'own';
+  $('lessons').replaceChildren(...LESSONS.filter((one) => one.place === place).sort((a, b) => a.level - b.level).map((one) => make('button', { type: 'button', onclick: () => openLesson(one) }, make('b', { textContent: one.title }), make('span', { textContent: `${LEVELS[one.level]} · ${wordFor(one.id, one.lines.length)}` }))));
   $('ownList').hidden = !kept.own.length;
   $('ownList').replaceChildren(...kept.own.map((one) => {
     const erase = make('button', { type: 'button', textContent: '지우기', onclick: () => eraseOwn(one) });
@@ -74,13 +77,14 @@ function home() {
 /* ---------- 연습할 것 열기 ---------- */
 const itemsOf = (id, lines, sounds) => lines.map((line, i) => ({ key: keyOf(id, i), ...line, sound: async () => (await sounds())[i] }));
 function openLesson(lesson) {
+  place = lesson.place;
   begin({ title: lesson.title, id: lesson.id, items: itemsOf(lesson.id, lesson.lines, () => lessonSounds(lesson.id)), at: nextLine(kept, lesson.id, lesson.lines.length) });
 }
 const GONE = '넣어 둔 소리를 찾지 못했어요. 브라우저 기록을 지우면 같이 지워져요. 파일을 다시 넣어 주세요';
-async function openOwn(one) {
+async function openOwn(one, at = nextLine(kept, one.id, one.count)) {
   const own = await loadOwn(one.id);
   if (!own) { toast(GONE, false, 9000); return; }
-  begin({ title: one.title, id: one.id, own, items: itemsOf(one.id, own.lines, async () => own.sounds), at: nextLine(kept, one.id, one.count) });
+  begin({ title: one.title, id: one.id, own, items: itemsOf(one.id, own.lines, async () => own.sounds), at });
 }
 async function review() {
   const items = [];
@@ -123,7 +127,9 @@ function fill(at) {
   turn += 1;
   run.at = at;
   mine = null;
-  const { key, en } = item();
+  const { key, en, by } = item();
+  $('by').hidden = !by;
+  $('by').textContent = by ? `${by}의 말` : '';
   $('title').textContent = run.title;
   $('spot').textContent = `${at + 1} / ${run.items.length}`;
   $('share').value = at / run.items.length;
@@ -145,6 +151,8 @@ function stage(name) {
   $('talking').hidden = name !== 'talking';
   $('result').hidden = name !== 'done';
   $('skip').hidden = name === 'done';
+  $('see').hidden = name === 'done';
+  $('hearRow').hidden = name === 'done' && !write; // 견주는 곳에 '원래 소리'가 있음
   root.dataset.stage = name;
   look();
 }
@@ -166,11 +174,17 @@ function setWay(way) {
   for (const button of $('ways').children) button.setAttribute('aria-pressed', String(button.dataset.way === way));
 }
 
-async function hear(speed = 1) {
+/** 소리를 틀고, 나오는 동안 그 단추를 칠해 둠 */
+async function play(sound, { button, ...how } = {}) {
+  const playing = playSound(sound, how);
+  button?.classList.add('is-on');
+  try { return await playing; } finally { button?.classList.remove('is-on'); }
+}
+async function hear(speed = 1, button = $(speed === 1 ? 'hear' : 'slow')) {
   const mineTurn = turn;
   try {
     const sound = await item().sound();
-    if (mineTurn === turn) await play(sound, { speed });
+    if (mineTurn === turn) await play(sound, { speed, button });
   } catch (e) { toast(reason(e), false, 7000); console.warn(e); }
 }
 
@@ -188,7 +202,7 @@ async function speak() {
     const heard = await mic.done;
     mic = null;
     if (now !== turn) return;
-    if (!heard) { stage('ready'); toast('말소리가 들리지 않았어요. 마이크 가까이에서 다시 말해 주세요', false, 6000); return; }
+    if (!heard) { stage('ready'); toast('말소리가 들리지 않았어요. 마이크 가까이에서 다시 말해 주세요. 계속 이러면 다른 마이크가 골라져 있는지 보세요', false, 8000); return; }
     mine = heard;
     await showSpoken(sound, now);
   } catch (e) {
@@ -214,7 +228,7 @@ async function showSpoken(sound, now) {
   draw($('picture'), sound, mine);
   const ready = await earReady();
   if (now !== turn) return;
-  $('check').hidden = ready;
+  $('checkBox').hidden = ready;
   $('result').focus({ preventScroll: true });
   if (ready) await checkSpoken(now);
   if (now === turn) $('result').scrollIntoView({ block: 'nearest' });
@@ -235,17 +249,15 @@ async function checkSpoken(now = turn) {
   }
   if (now !== turn || spoken !== mine) return;
   if (!team) { $('resultSay').hidden = true; if (trouble && trouble.name !== 'AbortError') toast(reason(trouble), false, 9000); return; }
-  $('check').hidden = $('spokenSay').hidden = true;
-  const pad = new Float32Array(EAR * 0.3); // 앞뒤에 조용한 틈이 있어야 첫 낱말을 안 놓침
-  const wave = await resample(spoken, EAR);
-  const words = await team.hear(Float32Array.from([...pad, ...wave, ...pad]), 'en');
+  $('checkBox').hidden = $('spokenSay').hidden = true;
+  const words = await hearSentence(spoken);
   if (now !== turn || spoken !== mine) return;
   const { score, words: list } = heardAs(en, words.map((w) => w.text).join(' '));
-  showWords(list, score, { small: '빨간 낱말 아래는 컴퓨터가 들은 말이에요', none: '알아들은 말이 없어요. 조금 더 크고 또렷하게 말해 보세요', all: '모든 낱말을 알아들었어요', some: (n, all) => `${all}낱말 중 ${n}낱말을 알아들었어요` });
+  showWords(list, score, { small: '작은 글자는 컴퓨터가 들은 말이에요', none: '알아들은 말이 없어요. 조금 더 크고 또렷하게 말해 보세요', all: '모든 낱말을 알아들었어요', some: (n, all) => `${all}낱말 중 ${n}낱말을 알아들었어요` });
   judge(key, score);
 }
 
-/** 낱말마다 맞았는지. 틀린 것 아래에 들린(적은) 말 */
+/** 낱말마다 맞았는지. 틀린 것 아래에 들린(적은) 말, 누르면 그 낱말만 들려줌 */
 function showWords(list, score, say) {
   const right = list.filter((w) => w.ok).length;
   $('resultSay').hidden = $('words').hidden = false;
@@ -253,12 +265,24 @@ function showWords(list, score, say) {
   $('resultSay').classList.toggle('is-good', score >= GOOD);
   $('spokenSay').hidden = true;
   $('wordsSay').hidden = right === list.length;
-  $('wordsSay').textContent = say.small;
+  $('wordsSay').textContent = `빨간 낱말을 누르면 그 낱말만 천천히 들려줘요. ${say.small}`;
   $('words').replaceChildren(...list.flatMap(({ text, ok, heard }, i) => {
-    const el = ok ? make('span', { textContent: text }) : make('span', { className: 'is-off' }, make('b', { textContent: text }), make('small', { textContent: heard || '못 들음' }));
+    const el = ok ? make('span', { textContent: text }) : make('button', { type: 'button', className: 'is-off', onclick: (e) => hearWord(i, e.currentTarget) }, make('b', { textContent: text }), make('small', { textContent: heard || '못 들음' }));
     return [i ? ' ' : '', el];
   }));
   $('words').setAttribute('aria-label', list.filter((w) => !w.ok).map((w) => `${w.text}: ${heardWord(w)}`).join(', ') || say.all);
+}
+/** i 번째 낱말만 천천히. 어디인지 모르면(내 자료이고 부품이 없음) 문장을 천천히 */
+async function hearWord(i, button) {
+  const now = turn;
+  hush();
+  try {
+    const { key, en, sound } = item();
+    const { id, at } = partsOf(key);
+    const whole = await sound();
+    const starts = await startsOf(id, at, whole, en);
+    if (now === turn) await play(starts ? cutWord(whole, starts, i) : whole, { speed: SLOW, button });
+  } catch (e) { toast(reason(e), false, 7000); console.warn(e); }
 }
 const heardWord = ({ heard }) => (heard ? `${heard}로 들림` : '못 들음');
 
@@ -280,9 +304,9 @@ function checkTyped() {
   const { en, key } = item();
   finished();
   stage('done');
-  $('compare').hidden = $('check').hidden = true;
+  $('compare').hidden = true;
   const { score, words } = heardAs(en, typed);
-  showWords(words.map((w) => ({ ...w, heard: w.heard || '빠짐' })), score, { small: '빨간 낱말 아래는 내가 적은 말이에요', none: '이번에는 어려웠네요. 글을 보면서 한 번 더 들어 보세요', all: '모두 맞았어요', some: (n, all) => `${all}낱말 중 ${n}낱말 맞았어요` });
+  showWords(words.map((w) => ({ ...w, heard: w.heard || '빠짐' })), score, { small: '작은 글자는 내가 적은 말이에요', none: '이번에는 어려웠네요. 글을 보면서 한 번 더 들어 보세요', all: '모두 맞았어요', some: (n, all) => `${all}낱말 중 ${n}낱말 맞았어요` });
   $('advice').textContent = `적은 글: ${typed}`;
   judge(key, score);
   $('next').focus({ preventScroll: true });
@@ -307,13 +331,17 @@ function finish() {
   turn += 1;
   const hard = run.items.filter(({ key }) => run.hard.has(key));
   const days = streak(kept);
-  $('endTitle').textContent = run.id === null ? '복습을 끝냈어요' : `${run.title} 끝`;
+  const skipped = run.items.filter(({ key }) => !run.done.has(key) && !kept.seen[partsOf(key).id]?.includes(partsOf(key).at));
+  $('endTitle').textContent = !run.done.size ? '모두 건너뛰었어요' : run.id === null ? '복습을 끝냈어요' : `${run.title} 끝`;
   $('endSay').textContent = `이번에 ${run.done.size}문장, 오늘 모두 ${todayCount(kept)}문장${days > 1 ? `, ${days}일째 이어서` : ''}`;
   const soon = nextReview(kept);
   $('endNext').textContent = soon ? `어려웠던 문장은 ${soon.days === 1 ? '내일' : `${soon.days}일 뒤에`} 다시 나와요 (${soon.count}문장). 이 페이지를 홈 화면이나 즐겨찾기에 넣어 두세요.` : '이 페이지를 홈 화면이나 즐겨찾기에 넣어 두면 다음에 이어서 할 수 있어요.';
   $('endList').replaceChildren(...hard.map(({ en, ko }) => make('li', {}, make('b', { textContent: en, lang: 'en' }), make('span', { textContent: ko }))));
   $('hardAgain').hidden = !hard.length;
   $('hardAgain').onclick = () => begin({ title: run.title, id: run.id, own: run.own, items: hard, at: 0 });
+  $('skippedAgain').hidden = !skipped.length;
+  $('skippedAgain').textContent = `건너뛴 ${skipped.length}문장 하기`;
+  $('skippedAgain').onclick = () => begin({ title: run.title, id: run.id, own: run.own, items: skipped, at: 0 });
   const onward = nextLesson(kept, LESSONS.filter((one) => one.id !== run.id)); // 건너뛰고 끝냈어도 같은 대화를 다시 권하지 않음
   $('onward').textContent = `다음 대화 하기: ${onward.title}`;
   $('onward').onclick = () => openLesson(onward);
@@ -348,6 +376,8 @@ const CAPTION = /\.(srt|smi|sami|vtt|ass|ssa)$/i;
 const nameOf = (file) => file.name.normalize('NFC').replace(/\.\w{1,5}$/, '') || '내 파일';
 /** 고른 파일들: 영상·음성 하나와, 있으면 자막들 */
 async function take(files) {
+  const note = files.length === 1 && files.find((file) => /\.txt$/i.test(file.name)); // 글 파일은 적어 넣은 것과 같음
+  if (note) { typedText = decode(new Uint8Array(await note.arrayBuffer())); askTyped(); return; }
   const film = files.find((file) => !CAPTION.test(file.name));
   if (!files.length) return;
   if (!film) { toast('자막만 고르셨어요. 영상이나 음성 파일을 같이 골라 주세요', false, 7000); return; }
@@ -378,14 +408,13 @@ async function askTyped() {
     name: '연습할 영어 글', button: '연습 시작하기',
     hint: `면접 답변이나 발표문을 넣으면 문장마다 읽어 줘요. 우리말 뜻은 다음 줄에 적으면 같이 보여요.${ready ? '' : ` 목소리를 처음 한 번 받아요 (${VOICE_MB}MB, 와이파이를 권해요).`}`,
     fields: [
-      { name: 'text', type: 'area', label: '영어 글', start: typedText, example: 'I have worked in sales for five years.\n저는 5년 동안 영업을 했습니다.' },
+      { name: 'text', type: 'area', label: '영어 글', start: typedText, example: 'I have worked in sales for five years.\n저는 5년 동안 영업을 했습니다.', check: (text) => (fromTyped(text).lines.length ? '' : !text.trim() ? '연습할 영어 글을 적어 주세요' : '영어 문장이 없어요. 뜻만 적지 말고 영어 문장도 적어 주세요') },
       { name: 'voice', type: 'select', label: '목소리', options: [['F2', '여자'], ['M3', '남자']], start: 'F2' },
       { name: 'speed', type: 'select', label: '빠르기', options: [['0.7', '느리게'], ['0.8', '보통'], ['0.95', '빠르게']], start: '0.8' },
     ],
   }, async ({ text, voice, speed }) => {
     typedText = text;
     const { lines, more } = fromTyped(text);
-    if (!lines.length) { toast('영어 문장을 적어 주세요. 우리말만 있으면 만들 수 없어요', false, 7000); return; }
     const made = await long('목소리를 준비하는 중', (watch) => speakLines(lines, { voice, speed: Number(speed) }, watch));
     if (!made) return;
     typedText = '';
@@ -394,6 +423,7 @@ async function askTyped() {
 }
 let typedText = ''; // 만들다 그만둬도 적은 글이 남게
 async function startOwn(made, title, cut = '') {
+  place = 'own';
   const id = `own${Date.now()}`;
   const stored = await keepOwn(id, made);
   if (stored) { kept.own = [{ id, title, count: made.lines.length }, ...kept.own]; await save(); }
@@ -421,12 +451,19 @@ function undoErase() {
   save();
   home();
 }
-const storeOwn = () => keepOwn(run.id, { lines: run.own.lines, sounds: run.own.sounds.map(({ wave }) => Int16Array.from(wave, (v) => v * 32767)) });
+const storeOwn = (id = run.id) => keepOwn(id, { lines: run.own.lines, sounds: run.own.sounds.map(({ wave }) => Int16Array.from(wave, (v) => v * 32767)) });
 function fixText() {
   hush();
   const { key } = item();
-  askOptions({ name: '글 고치기', button: '고치기', hint: '이 문장의 영어와 우리말을 고쳐요.', fields: [{ name: 'en', type: 'text', label: '영어', start: item().en, need: '영어 문장을 적어 주세요' }, { name: 'ko', type: 'text', label: '우리말 뜻 (비워도 돼요)', start: item().ko }] }, ({ en, ko }) => {
-    const { at } = partsOf(key);
+  askOptions({ name: '글 고치기', button: '고치기', hint: '이 문장의 영어와 우리말을 고쳐요.', fields: [{ name: 'en', type: 'text', label: '영어', start: item().en, need: '영어 문장을 적어 주세요' }, { name: 'ko', type: 'text', label: '우리말 뜻 (비워도 돼요)', start: item().ko }, ...(run.own.lines.length > 1 ? [{ name: 'drop', type: 'check', label: '이 문장은 빼기 (잘못 나뉜 것)', start: false }] : [])] }, async ({ en, ko, drop }) => {
+    const { id, at } = partsOf(key);
+    if (drop) {
+      for (const list of [run.own.lines, run.own.sounds]) list.splice(at, 1);
+      dropLine(kept, id, at);
+      await Promise.all([storeOwn(id), save()]);
+      openOwn(kept.own.find((one) => one.id === id) ?? { id, title: run.title, count: run.own.lines.length }, Math.min(at, run.own.lines.length - 1));
+      return;
+    }
     Object.assign(run.own.lines[at], { en: en.trim(), ko: ko.trim(), machine: false });
     Object.assign(item(), run.own.lines[at]);
     storeOwn();
@@ -448,15 +485,15 @@ async function attachKorean() {
 
 /* ---------- 잇기 ---------- */
 setupUi({ undo: undoErase });
-for (const button of $('levels').children) button.addEventListener('click', () => { level = Number(button.dataset.level); home(); });
+for (const button of $('places').children) button.addEventListener('click', () => { place = button.dataset.place; home(); });
 for (const button of $('ways').children) button.addEventListener('click', () => { if (button.dataset.way === 'speak' && !canRecord()) { toast('이 브라우저는 마이크를 쓸 수 없어요. 크롬이나 사파리에서 열어 주세요', false, 7000); return; } mic?.cancel(); turn += 1; setWay(button.dataset.way); save(); stage('ready'); });
 for (const [id, key] of [['seeEn', 'en'], ['seeKo', 'ko']]) $(id).addEventListener('change', (e) => { kept.set[key] = e.target.checked; save(); look(); });
 $('hear').addEventListener('click', () => hear());
 $('slow').addEventListener('click', () => hear(SLOW));
 $('speak').addEventListener('click', speak);
 $('spoken').addEventListener('click', () => mic?.stop());
-$('hearFirst').addEventListener('click', () => hear());
-$('hearMine').addEventListener('click', () => { if (mine) play(mine); });
+$('hearFirst').addEventListener('click', () => hear(1, $('hearFirst')));
+$('hearMine').addEventListener('click', () => { if (mine) play(mine, { button: $('hearMine') }); });
 $('check').addEventListener('click', () => checkSpoken());
 $('hard').addEventListener('change', (e) => { const { key } = item(); if (e.target.checked) { markHard(kept, key); run.hard.add(key); } else { unmark(kept, key); run.hard.delete(key); } save(); });
 $('again').addEventListener('click', () => { turn += 1; $('typed').value = ''; stage('ready'); if (kept.set.way === 'speak') speak(); else { hear(); $('typed').focus({ preventScroll: true }); } });

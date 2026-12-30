@@ -38,7 +38,23 @@ export function wordsOf(text, { clock = false } = {}) {
 }
 const isSame = (a, b) => a === b || (twin.get(a) ?? a) === (twin.get(b) ?? b);
 
-/** 읽을 글과 받아쓴 말 → { words: [{ text, ok, heard }] 글의 낱말마다 들렸는지, score: 0~1, extra: 글에 없는 말 } */
+/** 글의 낱말마다 시작하는 때(초). heard: 그 소리를 받아쓴 [{ text, from }], seconds: 소리의 길이. 못 알아들은 낱말은 앞뒤 사이를 글자 수로 나눔 */
+export function wordStarts(text, heard, seconds) {
+  const { words } = heardAs(text, heard.map((w) => w.text).join(' '));
+  const starts = words.map((w, i) => (i && w.from !== undefined && heard[w.from] ? Math.max(0, heard[w.from].from) : i ? null : 0));
+  for (let i = 1; i < starts.length; i += 1) if (starts[i] !== null && starts[i] <= Math.max(...starts.slice(0, i).filter((v) => v !== null))) starts[i] = null; // 거꾸로 간 것은 버림
+  for (let i = 1; i < starts.length; i += 1) {
+    if (starts[i] !== null) continue;
+    let end = i;
+    while (end < starts.length && starts[end] === null) end += 1;
+    const sizes = words.slice(i - 1, end).map((w) => w.text.length + 1);
+    const span = ((starts[end] ?? seconds) - starts[i - 1]) / sizes.reduce((a, b) => a + b, 0);
+    for (let k = i; k < end; k += 1) starts[k] = starts[k - 1] + sizes[k - i] * span;
+  }
+  return starts.map((v) => Math.round(v * 100) / 100);
+}
+
+/** 읽을 글과 받아쓴 말 → { words: [{ text, ok, heard, from: 받아쓴 말의 몇 번째 낱말부터 }] 글의 낱말마다 들렸는지, score: 0~1, extra: 글에 없는 말 } */
 export function heardAs(text, said) {
   const [want, got] = [wordsOf(text), wordsOf(said, { clock: !/hundred|\d{3}/i.test(text) })];
   // 가장 적게 고쳐서 맞추는 길 (편집 거리)
@@ -54,6 +70,7 @@ export function heardAs(text, said) {
       i -= 1; j -= 1;
       if (isSame(want[i].word, got[j].word)) hits += 1; else words[want[i].at].ok = false;
       words[want[i].at].heard.unshift(got[j].word);
+      words[want[i].at].from = got[j].at;
     } else if (i && cost[i][j] === cost[i - 1][j] + 1) { i -= 1; words[want[i].at].ok = false; } else { j -= 1; extra.unshift(got[j].word); }
   }
   return { words: words.map((w) => ({ ...w, heard: w.heard.join(' ') })), score: want.length ? hits / Math.max(want.length, got.length) : 0, extra };

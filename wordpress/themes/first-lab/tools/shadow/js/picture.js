@@ -3,7 +3,7 @@ import { bars, melody, pitches } from './wave.js';
 
 const ROW = 74; // 한 줄 높이
 const LABEL = 20;
-const ROWS = [{ name: '원래 소리', bar: '#b9c2d3', line: '#1b2c5a' }, { name: '내 목소리', bar: '#f0c3b4', line: '#c8361c' }];
+const ROWS = [{ name: '원래 소리', bar: '#b9c2d3', line: '#1b2c5a' }, { name: '내 목소리', bar: '#bfe0d4', line: '#0f7a5a' }];
 
 export function draw(canvas, ...sounds) {
   const wide = canvas.clientWidth || 320;

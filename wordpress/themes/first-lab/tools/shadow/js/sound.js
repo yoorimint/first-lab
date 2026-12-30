@@ -86,7 +86,7 @@ export async function listen(expect, onLevel) {
         const file = await mic.stop();
         const wave = trim(await decode(await file.arrayBuffer(), EAR), EAR);
         ok(wave.length > EAR * 0.25 ? { wave: even(wave), rate: EAR } : null);
-      } catch (e) { fail(new Error('녹음한 소리를 읽지 못했어요. 다시 말해 주세요', { cause: e })); }
+      } catch (e) { if (!spoke) ok(null); else fail(new Error('녹음한 소리를 읽지 못했어요. 다시 말해 주세요. 되풀이되면 브라우저를 새로 열어 보세요', { cause: e })); }
     };
     const most = 1000 * Math.max(8, expect * 4 + 4);
     const watch = setInterval(() => {

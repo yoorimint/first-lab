@@ -6,21 +6,20 @@
       <button type="button" id="go" class="pt-main">첫 대화 시작하기</button>
     </div>
     <div class="pt-hello">
-      <p class="pt-ask" id="askJob">상황 고르기</p>
-      <div id="levels" class="sh-pick" role="group" aria-label="어려운 정도">
-        <button type="button" data-level="0" aria-pressed="true">쉬움</button><button type="button" data-level="1" aria-pressed="false">보통</button><button type="button" data-level="2" aria-pressed="false">어려움</button>
+      <p class="pt-ask" id="askJob">무엇으로 연습할까요?</p>
+      <div id="places" class="sh-pick" role="group" aria-labelledby="askJob">
+        <button type="button" data-place="trip" aria-pressed="true">여행</button><button type="button" data-place="life" aria-pressed="false">일상</button><button type="button" data-place="work" aria-pressed="false">일·발표</button><button type="button" data-place="own" aria-pressed="false">내 글·영상</button>
       </div>
-      <div id="lessons" class="pt-quick" role="group" aria-labelledby="askJob"></div>
-    </div>
-    <div class="sh-own">
-      <p class="pt-ask">내 글·내 영상으로 연습하기</p>
-      <p class="pt-hint" id="ownSay">면접 답변을 적으면 읽어 주고, 영상·음성은 한 문장씩 나눠요. 자막(SRT·SMI)이 있으면 같이 고르세요</p>
+      <div id="lessons" class="pt-quick" role="group" aria-label="대화 고르기"></div>
+      <div id="ownBox" class="sh-own" hidden>
+      <p class="pt-hint" id="ownSay">면접 답변을 적으면 문장마다 읽어 줘요. 영상·음성은 소리만 한 문장씩 나눠요. 자막(SRT·SMI)이 있으면 같이 고르세요</p>
       <ul id="ownList" hidden></ul>
       <div class="sh-row"><button type="button" id="typeOwn">영어 글 적어 넣기</button><button type="button" id="pickFile">영상·음성 파일 고르기</button></div>
+      </div>
     </div>
     <noscript><p class="pt-say">자바스크립트를 켜야 쓸 수 있어요.</p></noscript>
   </section>
-  <input type="file" id="file" multiple accept="audio/*,video/*,.mp3,.m4a,.wav,.ogg,.opus,.flac,.aac,.amr,.awb,.3ga,.3gp,.mp4,.mov,.webm,.mkv,.srt,.smi,.vtt,.ass" hidden>
+  <input type="file" id="file" multiple accept="audio/*,video/*,.mp3,.m4a,.wav,.ogg,.opus,.flac,.aac,.amr,.awb,.3ga,.3gp,.mp4,.mov,.webm,.mkv,.srt,.smi,.vtt,.ass,.txt" hidden>
 
   <section id="desk" class="sh-desk" aria-label="연습하기" hidden>
     <div class="sh-top"><button type="button" id="leave">목록으로</button><h2 class="pt-title" id="title"></h2><output id="spot"></output></div>
@@ -30,10 +29,11 @@
       <button type="button" data-way="speak" aria-pressed="true">따라 말하기</button><button type="button" data-way="write" aria-pressed="false">듣고 받아 적기</button>
     </div>
     <div class="sh-card">
+      <p id="by" class="sh-by" hidden></p>
       <p id="en" class="sh-en" lang="en"></p>
       <p id="ko" class="sh-ko"></p>
-      <p class="sh-see"><label class="pt-choice"><input type="checkbox" id="seeEn" checked><span>영어 보기</span></label> <label class="pt-choice"><input type="checkbox" id="seeKo" checked><span>우리말 보기</span></label></p>
-      <div class="sh-row"><button type="button" id="hear">듣기</button><button type="button" id="slow">천천히 듣기</button></div>
+      <p id="see" class="sh-see"><label class="pt-choice"><input type="checkbox" id="seeEn" checked><span>영어 보기</span></label> <label class="pt-choice"><input type="checkbox" id="seeKo" checked><span>우리말 보기</span></label></p>
+      <div id="hearRow" class="sh-row"><button type="button" id="hear">듣기</button><button type="button" id="slow">천천히 듣기</button></div>
     </div>
     <div id="speakBox">
       <button type="button" id="speak" class="pt-main sh-big">따라 말하기</button>
@@ -43,14 +43,14 @@
     <div id="result" class="sh-result" tabindex="-1" hidden>
       <p id="resultSay" class="sh-say" role="status"></p>
       <p id="spokenSay" class="sh-say" hidden>녹음했어요. 번갈아 들어 보세요</p>
-      <button type="button" id="check" hidden>틀린 낱말 찾기 (처음 한 번 107MB)</button>
       <p id="words" class="sh-words" lang="en"></p>
       <p id="wordsSay" class="pt-hint" hidden></p>
       <p id="advice" class="pt-hint"></p>
       <div id="compare">
-        <p class="pt-hint">두 선이 닮을수록 억양이 비슷해요</p>
         <canvas id="picture" role="img" aria-label="위는 원래 소리, 아래는 내 목소리. 막대는 크기, 선은 높낮이"></canvas>
         <div class="sh-row"><button type="button" id="hearFirst">원래 소리</button><button type="button" id="hearMine">내 목소리</button></div>
+        <p class="pt-hint">선은 목소리의 높낮이예요. 오르내리는 모양이 닮을수록 원어민 말투에 가까워요</p>
+        <div id="checkBox" class="sh-check" hidden><p class="pt-hint">낱말을 제대로 말했는지는 컴퓨터가 들어 보고 알려 줄 수 있어요. 처음 한 번 107MB를 받으니 와이파이에서 누르세요. 받지 않아도 연습은 돼요</p><button type="button" id="check">틀린 낱말 찾기</button></div>
       </div>
       <label class="pt-choice sh-hard"><input type="checkbox" id="hard"><span id="hardSay">어려워요 (내일 다시 나와요)</span></label>
       <div class="sh-row"><button type="button" id="again">다시 하기</button><button type="button" id="next" class="pt-main">다음 문장</button></div>
@@ -63,6 +63,6 @@
     <p id="endSay" class="sh-say"></p>
     <p id="endNext" class="pt-hint"></p>
     <ul id="endList" class="sh-list"></ul>
-    <div class="pt-actions"><button type="button" id="onward" class="pt-main">다음 대화 하기</button><button type="button" id="hardAgain" hidden>어려운 문장만 한 번 더</button><button type="button" id="endLeave">목록으로</button></div>
+    <div class="pt-actions"><button type="button" id="onward" class="pt-main">다음 대화 하기</button><button type="button" id="hardAgain" hidden>어려운 문장만 한 번 더</button><button type="button" id="skippedAgain" hidden></button><button type="button" id="endLeave">목록으로</button></div>
   </section>
 {ui}</div>
