@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 
 const at = (f) => new URL(`../wordpress/themes/first-lab/tools/${f}`, import.meta.url);
-const { choose, flip, guessPick, needsPick, raceGrid, readCell, readText, settle, suit, timeLike, toData } = await import(at('chart/js/data.js'));
+const { choose, columnsOf, flatOnes, flip, guessPick, needsPick, pickTitle, raceGrid, readCell, readText, settle, suit, timeLike, toData } = await import(at('chart/js/data.js'));
 const { KINDS, layout, raceOf, scaleOf, secondsOf, slicesOf, wrap } = await import(at('chart/js/shape.js'));
 const { SAMPLES } = await import(at('chart/js/sample.js'));
 const { SHAPES, SIZES } = await import(at('chart/js/theme.js'));
@@ -40,6 +40,20 @@ test('긴 장부: 쓸 칸을 묻고, 같은 이름끼리 모음', () => {
   assert.deepEqual(choose(grid, { label: 1, values: [2] }).grid, [['지점', '금액'], ['서울', '40'], ['부산', '20']]);
   assert.deepEqual(choose(grid, { label: 1, values: [2], how: 'mean' }).grid[1], ['서울', '20']);
   assert.deepEqual(choose(grid, { label: 1, values: [], how: 'count' }), { grid: [['지점', '개수'], ['서울', '2'], ['부산', '2']], merged: 2 });
+});
+
+test('고른 칸으로 제목을 짓고, 납작해질 줄을 알려 줌', () => {
+  const grid = [['날짜', '지점', '금액'], ['1일', '서울', '10'], ['2일', '부산', '20'], ['3일', '서울', '30']];
+  assert.equal(pickTitle(grid, { label: 1, values: [2] }), '지점별 금액 합계');
+  assert.equal(pickTitle(grid, { label: 1, values: [2], how: 'mean' }), '지점별 금액 평균');
+  assert.equal(pickTitle(grid, { label: 1, values: [], how: 'count' }), '지점별 개수');
+  assert.equal(pickTitle(grid, { label: 0, values: [2] }), '날짜별 금액'); // 한 줄씩이면 합계가 아님
+  assert.deepEqual(flatOnes([{ name: '매출', values: [5000, 6000] }, { name: '손님', values: [30, null] }, { name: '빈 줄', values: [0, 0] }]), ['손님']);
+});
+
+test('숫자 칸에 글자가 많이 섞여도 고를 칸이 남음', () => {
+  const mixed = [['이름', '점수'], ['가', '결석'], ['나', '80'], ['다', '미정'], ['라', '보류']];
+  assert.deepEqual(columnsOf(mixed).map((c) => c.numeric), [false, true]);
 });
 
 test('눈금은 자료를 모두 담고 0 을 지남', () => {

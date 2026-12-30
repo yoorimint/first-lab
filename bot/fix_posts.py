@@ -136,6 +136,44 @@ def unnest(content: str) -> str:
     return re.sub(r"<p>(\s*)<p>((?:(?!</p>).)*)</p>(\s*)</p>", r"<p>\2</p>", content, flags=re.S)
 
 
+def already_inserted(patches: list[dict], n: int, content: str) -> bool:
+    """n번 패치가 넣은 문단을 뒤 패치가 고쳤거나 지웠고, 그 결과가 이미 글에 있음 → 다시 넣지 않음.
+    12/30 #3465·#9469: 넣은 문단을 다음 검수에서 고치자, 배포 때마다 '아직 없다'며 또 넣고 고쳐 같은 문단이 15번 쌓임."""
+    patch = patches[n]
+    if "insert_after" not in patch:
+        return False
+    first = now = f"<p>{patch['insert_after']}</p>"
+    for later in patches[n + 1:]:
+        if str(later.get("post")) != str(patch["post"]) or later.get("tag", "p") != "p" or not later.get("find") or "insert_after" in later:
+            continue
+        changed = patch_content(now, later)
+        now = now if changed is None else changed
+    return now != first and (now.strip() == "" or inner(now, "p") in content)
+
+
+_PARA_BLOCK = re.compile(r"<!-- wp:paragraph(?: [^>]*)? -->\s*<p(?:\s[^>]*)?>(?P<text>(?:(?!</p>).)*)</p>\s*<!-- /wp:paragraph -->\s*", re.S)
+
+
+def drop_repeats(content: str) -> str:
+    """바로 붙어 되풀이되는 같은 문단은 하나만 남김 (20자 이상 — 짧은 줄은 일부러 반복했을 수 있음)."""
+    out, pos, last = [], 0, None
+    for m in _PARA_BLOCK.finditer(content):
+        same = last is not None and m.start() == last[0] and m["text"].strip() == last[1] and len(last[1]) >= 20
+        out.append(content[pos:m.start()] if same else content[pos:m.end()])
+        pos, last = m.end(), (m.end(), m["text"].strip())
+    return "".join(out) + content[pos:]
+
+
+def tidy_repeats(bulk: dict[str, dict]) -> None:
+    """같은 문단이 되풀이된 글을 바로잡고 배포 기록에 남김."""
+    for pid, post in bulk.items():
+        fixed = drop_repeats(post["content"])
+        if fixed != post["content"]:
+            wp_cli("post", "update", pid, f"--post_content={fixed}")
+            print(f"[보정] {pid} 되풀이된 문단 정리: {len(post['content'])}자 → {len(fixed)}자", flush=True)
+            post["content"] = fixed
+
+
 def apply_patches(bulk: dict[str, dict] | None = None) -> None:
     """wordpress/patches.json 의 글 수정 적용. 'find' 가 들어 있는 문단 전체를 교체 (이미 바뀌었으면 건너뜀).
     bulk: wpbulk.posts() 로 미리 읽은 글 (없으면 글마다 읽음). 고친 글은 bulk 에도 반영해 다음 패치가 이어서 본다."""
@@ -158,6 +196,8 @@ def apply_patches(bulk: dict[str, dict] | None = None) -> None:
                 content = wp_cli("post", "get", pid, "--field=post_content")
             except subprocess.CalledProcessError:
                 continue
+        if already_inserted(patches, n, content):
+            continue
         updated = patch_content(content, patch)
         if updated is None and unnest(content) != content:  # 예전 패치가 만든 이중 문단 바로잡기
             updated = unnest(content)
@@ -176,6 +216,7 @@ def apply_patches(bulk: dict[str, dict] | None = None) -> None:
         kind = "블록 추가" if "insert_after" in patch else "문단 수정"
         print(f"[보정] {pid} {kind}: {patch['why']}")
     if bulk is not None:
+        tidy_repeats(bulk)
         _backfill_upto(bulk, len(patches))
 
 

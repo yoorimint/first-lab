@@ -27,6 +27,7 @@ LOOKAHEAD_DAYS = 120   # 이 안에 시행되는 개정을 글감으로
 JUST_DAYS = 30         # 최근 이 안에 시행된 개정은 기존 글 재검증
 MAX_LAWS = 400         # 하루에 여는 법령 수 (11/5 검토: 150 이면 몇 주 안에 넘어 가나다순 뒤쪽 법령을 영영 안 봄 — 넘으면 기록에 남김)
 EARLY_DAYS = 14        # 시행 이만큼 앞서 근거 글에 표시 (12/30: 시행된 뒤에야 표시해서, 1월 1일 바뀌는 세법 글이 그날부터 틀릴 뻔함)
+EARLY_SINCE = "2026-12-30"  # 이날부터 확인 때 곧 시행될 개정도 봄 (그 전에 확인한 글은 못 봤을 수 있음)
 UPCOMING_POSTS = 10    # 시행 예정 항목마다 저장하는 글 수 (목록 크기만 줄임 — 재검증 표시는 전부, 12/28)
 UPCOMING_MAX = 150     # 저장하는 시행 예정 항목 수 (계산기 감시 bot/calc_watch 도 이 목록을 봄)
 WORKERS = 6            # 동시에 여는 수 (law.go.kr 이 끊지 않을 정도)
@@ -221,7 +222,7 @@ def api_changes(cited: dict[str, dict[str, set[str]]], name_of: dict[str, str], 
         whole = sorted(p for p in arts.get("", set()) if p)  # 조문 번호 없이 법만 근거로 쓴 글
         def item(v: dict, changed: list[str]) -> dict:
             posts = set(whole) | {p for a in changed for p in arts[a] if p}
-            return {"law": name, "url": "", "date": f"{v['date']:%Y-%m-%d}", "articles": changed,
+            return {"law": name, "url": "", "date": f"{v['date']:%Y-%m-%d}", "promulgated": str(v.get("promulgated") or ""), "articles": changed,
                     "posts": sorted(posts), "key": f"{name}|{v['date']:%Y-%m-%d}", "source": "법제처 API"}
         upcoming = []
         for v in (v for v in vers if today < v["date"] <= today + dt.timedelta(days=LOOKAHEAD_DAYS)):
@@ -273,12 +274,19 @@ def early(upcoming: list[dict], today: dt.date) -> list[dict]:
     return [u for u in upcoming if u["posts"] and u["date"] <= until]
 
 
+def seen_already(item: dict, verified: str) -> bool:
+    """이 개정이 공포되고 시행이 EARLY_DAYS 안으로 다가온 뒤에 확인한 글이면 이미 보고 확인한 것."""
+    window = f"{dt.date.fromisoformat(item['date']) - dt.timedelta(days=EARLY_DAYS):%Y-%m-%d}"
+    return bool(item.get("promulgated")) and (verified or "")[:10] >= max(window, item["promulgated"], EARLY_SINCE)
+
+
 def mark_posts(just: list[dict], post_id_of=None, wp=None, today: dt.date | None = None) -> list[str]:
     """막 시행된 개정의 근거 글에 재검증 표시 — 공개 글은 갱신(bot/refresh)이, 공개 대기 초안은 공개 직전 확인(bot/freshness)이 처리.
     12/17 #823: 공개 글에만 표시해서, 12/4 고시 개정(당류·식용유지류 시행일 1년 앞당김) 때 초안이던 GMO 글이 표시 없이
     12/16 옛 날짜 그대로 공개됨 ('막 시행' 항목은 한 번만 나오므로 그 뒤 공개돼도 다시 안 걸림).
     today 를 주면 아직 시행 전인 개정: 표시 날짜는 오늘, 시행일은 괄호에. 미리 표시한 개정은 시행된 날 다시 표시하지 않음."""
     from .changed import LIVE, META
+    from .freshness import VERIFIED_META
     from .settings import wp_meta
     post_id_of, wp = post_id_of or existing_post_id, wp or wp_cli
     marked = []
@@ -288,7 +296,7 @@ def mark_posts(just: list[dict], post_id_of=None, wp=None, today: dt.date | None
             if not post_id or wp("post", "get", post_id, "--field=post_status").strip() not in LIVE:
                 continue
             ahead = f"{item['law']} ({item['date']} 시행)"
-            if ahead in (wp_meta(post_id, META, wp) or ""):
+            if ahead in (wp_meta(post_id, META, wp) or "") or seen_already(item, wp_meta(post_id, VERIFIED_META, wp)):
                 continue
             marked += flag([post_id], f"{today:%Y-%m-%d} {ahead}" if today else f"{item['date']} {item['law']}", wp)
     return marked
@@ -340,7 +348,7 @@ def core_changes(today: dt.date, api=law_api, names=None) -> list[dict]:
             prev = after or prev
             if changed:
                 items.append({"law": name, "url": f"https://www.law.go.kr/법령/{name.replace(' ', '')}", "date": f"{v['date']:%Y-%m-%d}",
-                              "articles": changed, "posts": [], "key": f"{name}|{v['date']:%Y-%m-%d}", "source": "생활 핵심 법령"})
+                              "promulgated": str(v.get("promulgated") or ""), "articles": changed, "posts": [], "key": f"{name}|{v['date']:%Y-%m-%d}", "source": "생활 핵심 법령"})
         return items
 
     out = []
@@ -587,6 +595,11 @@ def run(today: dt.date | None = None) -> str:
             api_note += ", " + mark_promulgated(today)
         except Exception as e:  # noqa: BLE001
             api_note += f", 입법예고안 법령 확인 실패({type(e).__name__})"
+        try:
+            from . import value_watch, wpbulk
+            api_note += ", " + value_watch.run(today, wpbulk.posts())
+        except Exception as e:  # noqa: BLE001
+            api_note += f", 글 속 값 확인 실패({type(e).__name__})"
 
     state = load_state()  # 저장 때 다른 실행 기록과 합쳐짐 (bot/state.save_state)
     # 이미 글을 쓴(또는 건너뛴) 항목은 뒤로 — 60칸이 쓴 항목으로 차서 새 글감이 잘리던 일 (11/7: 60건 모두 쓴 것, 새 글감 0)

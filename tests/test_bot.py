@@ -3473,6 +3473,50 @@ class LawWatchTest(unittest.TestCase):
 class DeploySpeedTest(unittest.TestCase):
     """11/5: 배포가 10분 제한을 넘겨 계속 실패 (글마다 wp-cli 호출). 보정·사진 정리는 한 번에 읽은 글로 처리."""
 
+    def test_old_values_in_posts_are_marked(self):
+        """12/30 #885·#821(옛 최저임금만 있음), #808(확정된 고시를 '행정예고안'이라고 함)."""
+        import datetime as dt
+        from bot import value_watch as vw
+        wages = {2026: 10320, 2027: 10700}
+        old, both = "2026년 최저임금은 시급 10,320원이에요.", "2026년 10,320원, 2027년 10,700원이에요."
+        self.assertIn("2027년", vw.stale_min_wage(old, dt.date(2026, 12, 30), wages))
+        self.assertEqual(vw.stale_min_wage(old, dt.date(2026, 11, 30), wages), "")
+        self.assertEqual(vw.stale_min_wage(both, dt.date(2027, 1, 5), wages), "")
+        self.assertEqual(vw.stale_min_wage("합계 310,320원", dt.date(2027, 1, 5), wages), "")
+        self.assertEqual(vw.min_wages()[2027], 10700)
+        xml = "<r><admrul><행정규칙명>출산전후휴가 급여등 상한액 고시</행정규칙명><발령번호>2026-78</발령번호><발령일자>20261127</발령일자></admrul></r>"
+        text = "고용노동부가 2026년 11월 2일 행정예고한 금액이에요. 고용노동부 「출산전후휴가 급여등 상한액 고시」 개정안"
+        self.assertTrue(vw.issued_notices(text, dt.date(2026, 12, 30), lambda *a, **k: xml))
+        self.assertFalse(vw.issued_notices(text, dt.date(2026, 11, 20), lambda *a, **k: xml))
+        flags = []
+        posts = {"885": {"status": "publish", "title": "", "content": f"<p>{old}</p>", "meta": {}},
+                 "9": {"status": "draft", "title": "", "content": f"<p>{old}</p>", "meta": {"_firstlab_law_changed": "2026-12-16 최저임금 2027년 값(10,700원) 없음"}}}
+        with mock.patch("bot.changed.flag", side_effect=lambda ids, value, wp=None: flags.append((ids[0], value)) or list(ids)):
+            vw.run(dt.date(2026, 12, 30), posts)
+        self.assertEqual([f[0] for f in flags], ["885"])  # 이미 표시했던 글은 다시 표시하지 않음
+
+    def test_inserted_paragraph_changed_later_is_not_inserted_again(self):
+        """12/30 #3465·#9469: 넣은 문단을 다음 검수에서 고치자 배포 때마다 다시 넣어 같은 문단이 15번 쌓임."""
+        import tempfile
+        from pathlib import Path
+        from bot import fix_posts
+        base = "<!-- wp:paragraph -->\n<p>의사는 동의를 받아야 해요.</p>\n<!-- /wp:paragraph -->"
+        add = {"post": 7, "why": "넣기", "find": "의사는 동의를", "tag": "p", "insert_after": "건강보험은 한 달 2회까지 적용돼요. 넘으면 본인이 내요."}
+        change = {"post": 7, "why": "고치기", "find": "건강보험은 한 달 2회까지", "tag": "p", "replace_paragraph": "복지부 안내로는 건강보험이 한 달 2회까지예요. 넘으면 본인이 내요."}
+        remove = {"post": 7, "why": "지우기", "find": "건강보험은 한 달 2회까지", "tag": "p", "remove_element": True}
+        for later, times in ((change, 1), (remove, 0)):
+            with tempfile.TemporaryDirectory() as tmp:
+                path = Path(tmp) / "patches.json"
+                path.write_text(json.dumps([add, later], ensure_ascii=False), encoding="utf-8")
+                bulk = {"7": {"title": "", "excerpt": "", "content": base, "meta": {}, "status": "publish"}}
+                with mock.patch.object(fix_posts, "PATCHES", path), mock.patch.object(fix_posts, "wp_cli"):
+                    for _ in range(4):  # 배포 네 번
+                        fix_posts.apply_patches(bulk)
+                self.assertEqual(bulk["7"]["content"].count("한 달 2회까지"), times)
+        line = "<!-- wp:paragraph -->\n<p>보건복지부 안내로는 한 달 2회까지 적용돼요.</p>\n<!-- /wp:paragraph -->"
+        self.assertEqual(fix_posts.drop_repeats("\n\n".join([base, line, line, line, base])).strip(), "\n\n".join([base, line, base]))  # 이미 쌓인 것
+        self.assertEqual(fix_posts.drop_repeats(f"{line}\n\n{base}\n\n{line}"), f"{line}\n\n{base}\n\n{line}")  # 떨어져 있으면 그대로
+
     def test_apply_patches_uses_bulk_without_per_post_reads(self):
         from bot import fix_posts
         bulk = {"1": {"content": "<p>옛 문장</p>", "title": "t", "excerpt": "e", "name": "n", "status": "draft", "meta": {}}}
@@ -3602,6 +3646,11 @@ class LawApiTest(unittest.TestCase):
             self.assertTrue(changed.pending(meta["2085"], "2026-11-12"))
             self.assertFalse(changed.pending(meta["2085"], "2026-12-30"))   # 오늘 확인했으면 풀림
             self.assertEqual(law_watch.mark_posts([soon], post_id_of={"간이": "2085"}.get, wp=wp), [])   # 시행된 날
+        late = {"date": "2027-01-01", "promulgated": "2026-12-22"}
+        self.assertTrue(law_watch.seen_already(late, "2026-12-30"))      # 공포 뒤에 보고 확인한 글
+        self.assertFalse(law_watch.seen_already(late, "2026-12-28"))     # 미리 보기 시작하기 전
+        self.assertFalse(law_watch.seen_already({**late, "promulgated": "2026-12-31"}, "2026-12-30"))
+        self.assertFalse(law_watch.seen_already({**late, "promulgated": ""}, "2026-12-31"))
 
     def test_review_records_the_day_it_was_verified(self):
         import datetime as dt, tempfile

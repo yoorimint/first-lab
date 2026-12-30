@@ -38,7 +38,10 @@ const settled = (page) => page.waitForTimeout(450);
 const LONG = ['움직이는 영상', '움짤']; // 다 된 뒤 창을 띄우는 것. 나머지는 컴퓨터면 바로 저장
 async function save(page, name) {
   await page.click('#save');
-  const got = await download(page, async () => { await page.click(`#howList button:has(b:text-is("${name}"))`); await quiet(page); if (LONG.includes(name) || page.touch) { await page.waitForSelector('#done[open]'); await page.click('#doneSave'); } }, 240000);
+  const pick = async () => { await page.click(`#howList button:has(b:text-is("${name}"))`); await quiet(page); };
+  let got;
+  if (LONG.includes(name) || page.touch) got = await download(page, pick, 240000);
+  else { const wait = page.waitForEvent('download', { timeout: 60000 }); await pick(); got = await wait; } // 창 없이 바로 저장
   const file = at(got.suggestedFilename().normalize('NFC'));
   await got.saveAs(file);
   if (await page.isVisible('#done')) await page.click('#doneClose'); else check(`${name} 바로 저장하고 알려 줌`, /저장했어요/.test(await page.textContent('#toast')));
