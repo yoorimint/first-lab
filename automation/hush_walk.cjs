@@ -28,6 +28,7 @@ const FILES = {
   '영화.mkv': [...SOUND, ...SCREEN, ...X264, '-c:a', 'ac3'], '이름 #1 (최종).mp4': [...SOUND, ...SCREEN, ...X264, '-c:a', 'aac'],
 };
 const make = (name, args) => { if (!fs.existsSync(at(name))) ff(...args, at(name)); return at(name); };
+const OLD = ['call.amr', 'quiet.amr', 'wide.awb', 'call.3ga', 'film.3gp'].map((name) => path.join(__dirname, '../tests/fixtures/old-phone', name)); // 옛 휴대폰의 녹음. 예시를 AMR 로 담은 것
 const isMovie = (name) => /\.(mp4|mov|webm|mkv)$/.test(name);
 const turned = () => { const [from, to] = [make('동영상.mp4', FILES['동영상.mp4']), at('눕힌 동영상.mov')]; if (!fs.existsSync(to)) ff('-display_rotation', '90', '-i', from, '-c', 'copy', to); return to; };
 const late = () => { const to = at('소리가 늦게.mp4'); if (!fs.existsSync(to)) ff(...SCREEN, '-itsoffset', '1.5', ...SOUND, ...X264, '-c:a', 'aac', '-map', '0:v', '-map', '1:a', to); return to; };
@@ -62,9 +63,7 @@ const picture = (file) => run('ffmpeg', ['-v', 'error', '-i', file, '-map', '0:v
   const save = async (page, kind) => {
     await page.click('#save');
     await page.check(`#askFields input[value=${kind}]`);
-    await page.click('#askGo');
-    await page.waitForFunction(() => document.querySelector('#done').open, null, { timeout: 600000 });
-    const got = await download(page, () => page.click('#doneSave'), 60000);
+    const got = await download(page, () => page.click('#askGo'), 600000); // 만들어지는 대로 바로 저장됨
     const to = at(`나온-${Date.now()}-${got.suggestedFilename().normalize('NFC')}`);
     await got.saveAs(to);
     await page.click('#doneClose');
@@ -75,7 +74,7 @@ const picture = (file) => run('ffmpeg', ['-v', 'error', '-i', file, '-map', '0:v
     const [a, b] = [hear(from), hear(to)];
     check(`${label}: 길이가 같음`, Math.abs(a.length - b.length) / RATE < 0.2, `${a.length / RATE} ${b.length / RATE}`);
     const off = shift(a, b);
-    check(`${label}: 말하는 때가 같음`, Math.abs(off) < (/8000|11025|\.mp3|opus/.test(from + to) ? 0.16 : 0.03), String(off));
+    check(`${label}: 말하는 때가 같음`, Math.abs(off) < (/8000|11025|\.mp3|opus/.test(from + to) || OLD.some((file) => to.endsWith(`${path.basename(file).split('.')[0]}_잡음제거${path.extname(to)}`)) ? 0.16 : 0.03), String(off));
     const [x, y] = [loud(a), loud(b)];
     const [talk, rest] = [0.95, 0.12].map((share) => part(x, share) - part(y, share));
     check(`${label}: 쉬는 곳이 말보다 더 조용해짐`, rest - talk > drop && rest - talk < most, `말 ${talk.toFixed(1)} 쉬는 곳 ${rest.toFixed(1)}`);
@@ -103,6 +102,21 @@ const picture = (file) => run('ffmpeg', ['-v', 'error', '-i', file, '-map', '0:v
     }
     await page.close();
   }
+  if (wants('files')) {
+    const page = await open();
+    for (const file of OLD) {
+      const name = path.basename(file);
+      await load(page, file);
+      if (!(await page.isVisible('#work'))) { check(`${name}: 열림`, false, await page.textContent('#why')); await page.reload(); continue; }
+      check(`${name}: 이름`, (await page.textContent('#name')) === name.replace(/\.\w+$/, ''));
+      check(`${name}: 화면을 못 쓰는 영상이면 알림`, /소리만/.test(await page.textContent('#note')) === (name === 'film.3gp'));
+      await page.uncheck('#louder');
+      check(`${name}: 동영상으로 저장은 없음`, await page.click('#save').then(() => page.locator('#askFields input[value=movie]').count()) === 0);
+      await page.click('#askCancel');
+      for (const kind of ['mp3', 'm4a', 'wav']) compare(`${name} → ${kind}`, SAMPLE, await save(page, kind), { drop: 15 });
+    }
+    await page.close();
+  }
   if (wants('ways')) { // 없애는 정도 × 키우기 × 저장 종류
     const page = await open();
     const file = make('작은 소리.wav', FILES['작은 소리.wav']);
@@ -124,7 +138,7 @@ const picture = (file) => run('ffmpeg', ['-v', 'error', '-i', file, '-map', '0:v
   if (wants('steps')) { // 예시·듣기·옮기기·그만두기·다른 파일·못 여는 파일
     const page = await open();
     const put = (name, body) => { fs.writeFileSync(at(name), body); return at(name); };
-    for (const [name, file, say] of [['빈 파일', put('빈.mp3', ''), /빈 파일/], ['사진', put('사진.jpg', Buffer.from([255, 216, 255, 224, 0, 16])), /사진/], ['깨진 소리', put('깨짐.mp3', Buffer.from('ID3 이건 소리가 아님')), /[가-힣]{4}/], ['글', put('글.txt', '안녕'), /녹음이나 영상/], ['옛 통화 녹음', put('통화.amr', '#!AMR\n12345'), /AMR/], ['소리 없는 영상', make('무성.mp4', [...SCREEN, ...X264]), /소리가 없는/]]) {
+    for (const [name, file, say] of [['빈 파일', put('빈.mp3', ''), /빈 파일/], ['사진', put('사진.jpg', Buffer.from([255, 216, 255, 224, 0, 16])), /사진/], ['깨진 소리', put('깨짐.mp3', Buffer.from('ID3 이건 소리가 아님')), /[가-힣]{4}/], ['글', put('글.txt', '안녕'), /녹음이나 영상/], ['깨진 옛 통화 녹음', put('통화.amr', '#!AMR\n'), /[가-힣]{4}/], ['소리 없는 영상', make('무성.mp4', [...SCREEN, ...X264]), /소리가 없는/]]) {
       await load(page, file);
       const why = await page.textContent('#why');
       check(`${name}: 까닭을 우리말로 알림`, say.test(why) && !(await page.isVisible('#work')), why);

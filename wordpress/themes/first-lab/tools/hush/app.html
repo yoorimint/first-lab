@@ -8,7 +8,7 @@
         <button type="button" id="trySample"><b>예시로 먼저 들어 보기</b><span>시끄러운 곳에서 한 말</span></button>
       </div>
       <p class="hu-note">말소리만 남기고 바람, 차 소리, 에어컨 소리, 웅성거림을 없애요. 음악도 잡음으로 보고 없애니 노래에는 쓰지 마세요.</p>
-      <input type="file" id="file" accept="audio/*,video/*,.m4a,.mp3,.wav,.ogg,.flac,.mkv" hidden>
+      <input type="file" id="file" accept="audio/*,video/*,.m4a,.mp3,.wav,.ogg,.flac,.mkv,.amr,.awb,.3ga,.3gp" hidden>
     </div>
     <noscript><p class="pt-say">자바스크립트를 켜야 쓸 수 있어요.</p></noscript>
   </section>
@@ -28,13 +28,13 @@
       <p class="hu-legend"><span><i class="is-voice"></i>말소리</span><span><i class="is-noise"></i>잡음</span><output id="clock"></output></p>
       <button type="button" id="play" class="hu-play">깨끗한 소리 듣기</button>
       <fieldset class="hu-leaves" id="leaves"><legend>잡음을 얼마나 없앨까요?</legend>
-        <label class="pt-choice"><input type="radio" name="leave" value="all" checked><span>모두 없애기</span></label>
-        <label class="pt-choice"><input type="radio" name="leave" value="some"><span>조금 남기기 (자연스럽게)</span></label>
+        <label class="pt-choice"><input type="radio" name="leave" value="all" checked><span>모두 없애기 (말이 가장 또렷해요)</span></label>
+        <label class="pt-choice"><input type="radio" name="leave" value="some"><span>조금 남기기 (영상처럼 분위기도 살릴 때)</span></label>
         <label class="pt-choice"><input type="radio" name="leave" value="half"><span>반쯤 줄이기</span></label>
       </fieldset>
       <label class="pt-choice hu-louder"><input type="checkbox" id="louder"><span>작은 목소리 키우기 (크기를 고르게 맞춰요)</span></label>
     </div>
   </section>
 
-  <div id="bar" class="pt-bar" role="group" aria-label="저장" hidden><div><button type="button" id="other">다른 파일</button><button type="button" id="save" class="pt-main">깨끗한 소리 저장하기</button></div></div>
+  <div id="bar" class="pt-bar" role="group" aria-label="저장" hidden><div><button type="button" id="other">내 파일 고르기</button><button type="button" id="save" class="pt-main">깨끗한 소리 저장하기</button></div></div>
 {ui}</div>

@@ -57,14 +57,23 @@ function showPlaying() {
 function refresh() {
   const { before, after } = work.store;
   const wide = $('wave').clientWidth;
+  const left = isOriginal() ? 1 : LEAVE[picked('leave')]; // 남긴 만큼만 회색 막대로
   Object.assign($('wave'), { width: wide * 2, height: 220 }); // 막대가 화면의 점에 딱 맞아야 얼룩지지 않음
-  drawWave($('wave'), barsOf(before, after, Math.floor(wide / 3)), { voice: 1, music: isOriginal() ? 1 : LEAVE[picked('leave')] });
+  drawWave($('wave'), barsOf(before, after, Math.floor(wide / 3)).map(([voice, noise]) => [voice, noise * left]), { voice: 1, music: 1 });
   showPlaying();
 }
 
 /* ---------- 걷어 내기 ---------- */
 const nameOf = (file) => file.name.normalize('NFC').replace(/\.\w{1,5}$/, '') || '녹음';
 function why(message) { $('why').textContent = message; $('why').hidden = !message; }
+
+/** 못 연 까닭. 앞에 연 것이 있으면 그것이 새 파일인 줄 알지 않게 이름을 적어 남겨 둠 */
+function sorry(file, problem) {
+  if (!work) { why(problem); return; }
+  $('note').textContent = `'${file.name}' 파일은 못 열었어요. ${problem}. 아래는 앞에서 연 '${work.name}'이에요.`;
+  $('note').hidden = false;
+  $('work').scrollIntoView({ block: 'start' });
+}
 
 async function take(file) {
   if (!file) return;
@@ -73,11 +82,11 @@ async function take(file) {
   let problem = '';
   const opened = await busy('파일을 여는 중', () => open(file).catch((e) => { problem = /[가-힣]/.test(e.message) ? e.message : WHY_STOP; console.warn(e); }));
   if (opened && opened.seconds > LONGEST()) problem = `${isPhone() ? '휴대폰에서는 1시간' : '한 번에 3시간'}까지 돼요. 이 파일은 ${length(opened.seconds)}예요. ${isPhone() ? 'PC에서 하거나 ' : ''}소리 자르기 도구로 나눠서 넣어 주세요`;
-  if (!opened || problem) { if (work) toast(problem); else why(problem); return; }
+  if (!opened || problem) { sorry(file, problem); return; }
   const team = await load();
   if (!team) return;
   const store = await long('잡음을 없애는 중', (watch) => cleanAll(opened, team, watch).catch((e) => { problem = /[가-힣]/.test(e.message) ? e.message : WHY_STOP; console.warn(e); }));
-  if (!store) { if (problem && !work) why(problem); else toast(problem || '그만뒀어요'); return; }
+  if (!store) { if (problem) sorry(file, problem); else toast('그만뒀어요'); return; }
   const { before, after } = store;
   work = { name: nameOf(file), file, picture: opened.picture, store, gains: gainsOf(after) };
   at = 0;
@@ -85,7 +94,8 @@ async function take(file) {
   root.querySelector('[name=leave][value=all]').checked = true;
   $('louder').checked = isFaint(after);
   $('name').textContent = work.name;
-  $('note').textContent = noteOf(before, after);
+  $('other').textContent = file.sample ? '내 파일 고르기' : '다른 파일';
+  $('note').textContent = noteOf(before, after) || (opened.soundOnly ? '옛 휴대폰의 영상이라 소리만 꺼내 저장할 수 있어요.' : '');
   $('note').hidden = !$('note').textContent;
   $('seek').max = store.seconds;
   $('start').hidden = true;
@@ -98,7 +108,7 @@ async function take(file) {
 async function load() {
   const halt = new AbortController();
   const first = !(await isReady());
-  return busy('준비하는 중', () => cleaners((r) => progress(r, first ? `처음 한 번만 부품을 받아요 (${Math.round(WEIGHT / 1e6)}MB)\n${Math.round(r * 100)}%` : '준비하는 중'), halt.signal)
+  return busy('준비하는 중', () => cleaners((r) => progress(r, first ? `잡음을 가려내는 프로그램을 받는 중 ${Math.round(r * 100)}%\n(처음 한 번만, ${Math.round(WEIGHT / 1e6)}MB)` : '준비하는 중'), halt.signal)
     .catch((e) => { if (halt.signal.aborted) return null; throw e; }), { stop: () => halt.abort() });
 }
 
@@ -113,10 +123,10 @@ function askSave() {
   }, async ({ kind }) => {
     const way = wayOf();
     const file = await long('파일을 만드는 중', (watch) => (kind === 'movie' ? movieFile(way, watch) : soundFile(way, kind, watch)));
-    if (file) showResult([file]);
+    if (file) showResult([file], { save: true });
   });
 }
-const madeFile = (blob, end, note = '') => blob && { name: `${safeName(work.name)}_잡음제거.${end}`, blob, note: `길이 ${length(work.store.seconds)}, ${fileSize(blob.size)}${note}` };
+const madeFile = (blob, end, note = '') => blob && { name: `${safeName(work.name)}_잡음제거.${end}`, blob, note: `길이 ${clock(work.store.seconds).replace(/\.\d$/, '')}, ${fileSize(blob.size)}${note}` };
 const isMono = () => work.store.sides === 1;
 
 async function soundFile(way, kind, watch) {
@@ -134,7 +144,7 @@ setupUi({});
 $('pick').addEventListener('click', () => $('file').click());
 $('other').addEventListener('click', () => { pause(); $('file').click(); });
 $('file').addEventListener('change', (e) => { const [file] = e.target.files; e.target.value = ''; take(file); }); // 같은 파일을 또 고를 수 있게 비움
-$('trySample').addEventListener('click', async () => { const file = await sample().catch(() => { toast('예시를 받지 못했어요. 인터넷 연결을 보고 다시 눌러 주세요'); }); take(file); });
+$('trySample').addEventListener('click', async () => { const file = await sample().then((got) => Object.assign(got, { sample: true })).catch(() => { toast('예시를 받지 못했어요. 인터넷 연결을 보고 다시 눌러 주세요'); }); take(file); });
 $('play').addEventListener('click', () => { if (player.playing) pause(); else play(); });
 $('seek').addEventListener('input', () => { const on = player.playing; player.stop(); at = Number($('seek').value); if (on) play(); else showPlaying(); });
 $('ears').addEventListener('change', () => { if (player.playing) again(); else { refresh(); play(); } });

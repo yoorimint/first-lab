@@ -133,9 +133,13 @@ class ToolPagesTest(unittest.TestCase):
 
 class ToolFilesTest(unittest.TestCase):
     def test_calculation(self):
-        for name in ("test_missing_names.mjs", "test_documents_tool.mjs", "test_pdf_tool.mjs", "test_hwp_tool.mjs", "test_photo_tool.mjs", "test_font_tool.mjs", "test_video_tool.mjs", "test_chat_tool.mjs", "test_music_tool.mjs", "test_mr_tool.mjs", "test_voice_tool.mjs", "test_excel_tool.mjs", "test_dictation_tool.mjs", "test_cards_tool.mjs", "test_files_tool.mjs", "test_ledger_tool.mjs", "test_draw_tool.mjs", "test_record_tool.mjs", "test_send_tool.mjs", "test_resume_tool.mjs", "test_mark_tool.mjs", "test_typing_tool.mjs", "test_shrink_tool.mjs", "test_upscale_tool.mjs", "test_recall_tool.mjs", "test_letters_tool.mjs", "test_slides_tool.mjs", "test_film_tool.mjs", "test_sound_tool.mjs", "test_unzip_tool.mjs", "test_chart_tool.mjs", "test_translate_tool.mjs", "test_subs_tool.mjs", "test_diff_tool.mjs"):
-            run = subprocess.run(["node", "--test", str(ROOT / "tests" / name)], capture_output=True, text=True)
-            self.assertEqual(run.returncode, 0, run.stdout[-2000:] + run.stderr[-500:])
+        """12/30 이름을 하나씩 적어 두었더니 새 도구 셋의 검사가 빠져 있었음 → 폴더에 있는 것을 모두."""
+        files = sorted(path for path in (ROOT / "tests").glob("test_*.mjs") if path.name != "test_calculators.mjs")  # 계산기는 따로 돎
+        self.assertGreater(len(files), 35)
+        for path in files:
+            with self.subTest(file=path.name):
+                run = subprocess.run(["node", "--test", str(path)], capture_output=True, text=True)
+                self.assertEqual(run.returncode, 0, run.stdout[-2000:] + run.stderr[-500:])
 
     def test_shared_parts_are_imported(self):
         """12/29 암호 창을 함께 쓰는 곳으로 옮기고 PDF 쪽 import 를 빠뜨림 → 그 단추를 누를 때만 고장 나서 문법 검사로는 안 보임."""
