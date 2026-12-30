@@ -1,0 +1,49 @@
+/* 영어 쉐도잉. 나머지 모양은 PDF 도구의 tool.css 를 같이 씀 (pages.json 의 uses) */
+.sh .pt-quick{grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));min-height:0}
+.sh :is(.sh-today,.sh-own){padding:20px max(14px,4vw)}
+.sh .sh-today .pt-main{margin-top:14px;min-height:58px;padding:8px 22px;font-size:18px;text-align:left;line-height:1.35}
+.sh-own{border-top:1px solid var(--line)}
+.pt .sh-own ul{margin:12px 0;padding:0;list-style:none}
+.pt .sh-own li{display:flex;gap:8px;margin:0 0 8px}
+.pt .sh-own li button:first-child{flex:1;min-width:0;padding:10px 14px;text-align:left}
+.sh-own li b{display:block;font-size:17px;overflow-wrap:anywhere}
+.sh-own li span{font-size:15px;font-weight:400;color:var(--soft)}
+.pt .sh-own #pickFile{min-height:52px;margin-top:10px}
+.pt .sh-pick{display:flex;gap:0;margin:0 0 14px}
+.pt .sh-pick button{flex:1;min-height:48px;margin-left:-1px;border-radius:0}
+.sh-desk,.sh-end{max-width:760px;margin:0 auto;padding:0 max(14px,3vw) 24px}
+.sh-top{display:flex;gap:12px;align-items:center;padding:12px 0}
+.sh-top h2{flex:1;min-width:0;overflow-wrap:anywhere}
+.sh-top output{font-size:16px;font-weight:600;white-space:nowrap}
+.pt .sh-desk progress{height:8px;margin:0 0 14px;accent-color:var(--blue)}
+.sh-card{padding:22px 0 16px;border-top:2px solid var(--ink)}
+.pt .sh-en{margin:0;font-size:clamp(25px,6.6vw,38px);font-weight:700;line-height:1.35;overflow-wrap:anywhere}
+.pt .sh-ko{margin:8px 0 0;font-size:18px;line-height:1.5;color:var(--soft)}
+.pt .sh-see{display:flex;flex-wrap:wrap;gap:4px 18px;margin:12px 0}
+.sh-row{display:flex;gap:8px}
+.pt .sh-row button{flex:1;min-height:52px;padding:6px 10px;font-size:17px}
+.pt .sh-big{display:block;width:100%;min-height:62px;font-size:19px}
+.sh-talking p{display:flex;gap:14px;align-items:center;margin:0 0 10px;font-size:19px}
+.sh-level{flex:1;height:14px;background:#e3e6ed;overflow:hidden}
+.sh-level i{display:block;height:100%;background:var(--red);transform:scaleX(0);transform-origin:left}
+.pt #typed{min-height:56px;margin-bottom:10px;font-size:19px}
+.sh-result:focus,.sh-end:focus{outline:0}
+.sh-result{padding-top:4px;border-top:1px solid var(--line)}
+.pt .sh-say{margin:12px 0 4px;font-size:19px;font-weight:700;line-height:1.45}
+.pt .sh-say.is-good{color:#1f6f43}
+.pt .sh-words{margin:6px 0 4px;font-size:21px;line-height:1.5}
+.sh-words span{display:inline-block;vertical-align:top}
+.sh-words .is-off b{color:var(--red);text-decoration:underline;text-underline-offset:4px}
+.sh-words .is-off small{display:block;font-size:14px;line-height:1.2;color:var(--soft)}
+.sh-result canvas{display:block;width:100%;margin:8px 0}
+.pt #check{width:100%;min-height:52px;margin-top:10px}
+.pt .sh-hard{margin:14px 0}
+.sh-foot{display:flex;flex-wrap:wrap;gap:8px;margin-top:20px;padding-top:14px;border-top:1px solid var(--line)}
+.sh-end{padding-top:22px}
+.pt .sh-list{margin:14px 0;padding:0;list-style:none}
+.pt .sh-list li{margin:0;padding:10px 0;border-top:1px solid var(--line)}
+.sh-list b{display:block;font-size:18px}
+.sh-list span{font-size:16px;color:var(--soft)}
+@media (max-width:640px){
+  .pt .sh-top h2{font-size:18px;line-height:1.3}
+}

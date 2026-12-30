@@ -14,7 +14,7 @@ const box = partsBox({
 export const { isReady } = box;
 
 let team = null;
-/** 읽어 주는 이들 → { say(글, 목소리 이름, { speed, seed, dropped }) }. 한 번 열면 계속 씀. dropped() 가 참이 되면 차례가 와도 건너뛰고 null */
+/** 읽어 주는 이들 → { say(글, 목소리 이름, { speed, seed, lang, steps, dropped }) }. 한 번 열면 계속 씀. dropped() 가 참이 되면 차례가 와도 건너뛰고 null */
 export async function speakers(progress, signal) {
   if (team) return team;
   const [{ wasm, ...models }, { voices, letters }, styles] = await Promise.all([box.load(progress, signal), fetch(at(`${MODEL}/model.json`)).then((r) => r.json()), fetch(at(`${MODEL}/voices.bin`)).then((r) => r.arrayBuffer())]);
@@ -24,7 +24,7 @@ export async function speakers(progress, signal) {
   } catch (e) { crew.forEach(({ worker }) => worker.terminate()); throw e; }
   const give = lineUp(crew);
   const bytes = new Uint8Array(styles);
-  team = { say: (text, voice, { speed, seed, dropped = () => false }) => give((send) => (dropped() ? null : send({ job: 'say', text, style: styleAt(bytes, voices.indexOf(voice)), speed, seed }))) };
+  team = { say: (text, voice, { dropped = () => false, ...how }) => give((send) => (dropped() ? null : send({ job: 'say', text, style: styleAt(bytes, voices.indexOf(voice)), ...how }))) };
   return team;
 }
 
