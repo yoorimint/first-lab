@@ -1,4 +1,4 @@
-// 프롬프터 도구를 실제 브라우저로 모두 해 봄: LC_ALL=C.UTF-8 node automation/prompter_walk.cjs <주소> <결과 폴더> [voice|pace|hand|film|shape|result|look|keep|files|phone|trouble|real]
+// 프롬프터 도구를 실제 브라우저로 모두 해 봄: LC_ALL=C.UTF-8 node automation/prompter_walk.cjs <주소> <결과 폴더> [voice|again|pace|hand|film|trim|shape|result|look|keep|files|phone|trouble|real]
 // voice: 우리 '글을 목소리로' 도구로 예시 대본을 읽힌 소리를 마이크 대신 들려주고, 그때 읽는 말이 화면에 있는지 봄 (빠르기·쉼·건너뜀·딴말·되풀이·시끄러운 곳 × 목소리). 실제 시간만큼 걸림
 const { chromium, devices } = require('playwright');
 const { execFileSync } = require('node:child_process');
@@ -185,6 +185,12 @@ const parts = {
       }
       await page.context().close();
     }
+    await maker.context().close();
+  },
+  /** 멈췄다가 다시, 말 없이 */
+  async again(browser) {
+    const maker = await open(browser);
+    const all = sentences(await maker.evaluate(async (tools) => (await import(`${tools}/prompter/js/sample.js`)).SAMPLE, TOOLS));
     { // 읽다가 멈추고 처음부터 다시: 비슷한 뒤쪽 문장으로 튀지 않아야 함 (12/31 방문자)
       const page = await open(browser);
       const spoken = await speech(maker, '그대로', all, { voice: 'F1' });
@@ -288,15 +294,37 @@ const parts = {
       await page.waitForTimeout(600);
       check(`${way} 찍기: 셋을 셈`, await page.isVisible('#count'));
       await page.waitForFunction(() => document.querySelector('#desk').classList.contains('is-running'), null, { timeout: 60000 });
-      check(`${way} 찍기: 녹화 중 표시, 나가기 없음`, await page.isVisible('#rec') && !(await page.isVisible('#home')));
+      check(`${way} 찍기: 녹화 중 표시와 나가기`, await page.isVisible('#rec') && await page.isVisible('#home'));
       await page.waitForTimeout(4000);
-      if (way === 'pace') await page.keyboard.press('Escape'); else await page.click('#run'); // 잘못 나가도 영상은 남음
+      await page.click({ pace: '#home', hand: '#run', voice: '#run' }[way]); // 나가기를 눌러도 영상은 남음
       await page.waitForSelector('#done[open]', { timeout: 120000 });
       const [file] = await Promise.all([page.waitForEvent('download'), page.click('#doneSave')]);
       const to = path.join(dir, `${way}-${file.suggestedFilename()}`);
       await file.saveAs(to);
+      if (way === 'voice') check('말 없이 찍으면 0초라고 안 함', /재지 못했어요/.test(await page.textContent('#endSay')), await page.textContent('#endSay'));
       const info = JSON.parse(execFileSync('ffprobe', ['-v', 'error', '-show_streams', '-show_format', '-of', 'json', to]));
       check(`${way} 찍기: MP4 와 길이`, /\.mp4$/.test(to) && info.streams.map((s) => s.codec_name).sort().join() === 'aac,h264' && Math.abs(info.format.duration - 4.2) < 1.5, { to, streams: info.streams.map((s) => s.codec_name), 길이: info.format.duration });
+      await page.context().close();
+    }
+  },
+  /** 말하며 찍기: 첫말 앞과 끝말 뒤를 덜어 냄 */
+  async trim(browser) {
+    const maker = await open(browser);
+    const line = '안녕하세요 여러분. 오늘은 커피 내리는 법을 알려 드리겠습니다.';
+    const spoken = await speech(maker, '찍을말', [4, line, 8], { voice: 'F1' });
+    const words = spoken[0].to - spoken[0].from;
+    await maker.context().close(); // 목소리 부품이 메모리를 많이 씀
+    for (const [name, script, least, most] of [['그냥', line, words + 1, words + 3], ['몸짓', `(손 흔들며) ${line} (고개 숙임)`, words + 6, words + 10]]) {
+      const page = await open(browser);
+      await desk(page, { way: 'voice', film: true, script });
+      await page.click('#run');
+      await page.waitForFunction(() => document.querySelector('#desk').classList.contains('is-running'), null, { timeout: 300000 });
+      await page.evaluate(() => window.speak('찍을말'));
+      await page.waitForSelector('#done[open]', { timeout: 120000 });
+      const [file] = await Promise.all([page.waitForEvent('download'), page.click('#doneSave')]);
+      const to = path.join(dir, `${name}-말.mp4`);
+      await file.saveAs(to);
+      check(`${name}: 말만 남김 (말 ${words.toFixed(1)}초)`, lengthOf(to) >= least && lengthOf(to) <= most, lengthOf(to));
       await page.context().close();
     }
   },
@@ -413,6 +441,9 @@ const parts = {
     await page.fill('#script', '(안 읽는 글만)');
     await page.click('#go');
     check('읽을 글이 없으면 알림', /괄호 밖/.test(await page.textContent('#why')) && await page.$eval('#why', (el) => { const r = el.getBoundingClientRect(); return r.top >= 0 && r.bottom <= innerHeight; }), await page.textContent('#why'));
+    await page.fill('#script', '😀 !!! ???');
+    await page.click('#go');
+    check('기호뿐이면 다른 말로 알림', /읽을 글이 없어요/.test(await page.textContent('#why')), await page.textContent('#why'));
     await page.fill('#script', '다시 적은 글입니다.');
     check('다시 적으면 알림이 사라짐', !(await page.isVisible('#why')));
     // 드문 대본: 아주 긴 것, 영어, 숫자, 한 낱말, 띄어 쓰지 않은 것, 그림 글자

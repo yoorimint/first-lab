@@ -64,10 +64,13 @@ if (who !== 'serve') {
     const real = navigator.mediaDevices.getUserMedia.bind(navigator.mediaDevices);
     let words = null; // 말할 소리
     let mic = null;
+    let saying = null;
     const start = async () => {
       if (!words || !mic?.out.stream.getTracks().some((track) => track.readyState === 'live')) return; // 앞 문장에서 쓰고 끈 마이크에는 말하지 않음
       const node = new AudioBufferSourceNode(mic.context, { buffer: await mic.context.decodeAudioData(Uint8Array.from(atob(words), (c) => c.charCodeAt(0)).buffer) });
       words = null;
+      saying?.stop(); // 앞서 하던 말과 겹치지 않게 (12/31 멈춘 뒤에도 첫 소리가 이어져 두 목소리가 섞였음)
+      saying = node;
       node.connect(mic.out);
       node.start(mic.context.currentTime + 0.6);
     };

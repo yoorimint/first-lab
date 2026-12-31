@@ -29,7 +29,7 @@
 .pr-clock{flex:none;font-size:19px;font-variant-numeric:tabular-nums}
 .pr-stage{position:relative;flex:1 1 0;min-height:0;overflow-y:scroll;overscroll-behavior:contain;scrollbar-width:none;outline:none}
 .pr-stage::-webkit-scrollbar{display:none}
-.pr-stage{-webkit-mask-image:linear-gradient(#000 calc(100% - 1.6 * var(--size,44px)),transparent);mask-image:linear-gradient(#000 calc(100% - 1.6 * var(--size,44px)),transparent)} /* 맨 아래 줄이 잘려 보이지 않게 */
+.pr-stage{-webkit-mask-image:linear-gradient(transparent,#000 calc(.35 * var(--size,44px)),#000 calc(100% - 1.6 * var(--size,44px)),transparent);mask-image:linear-gradient(transparent,#000 calc(.35 * var(--size,44px)),#000 calc(100% - 1.6 * var(--size,44px)),transparent)} /* 맨 위·아래 줄이 잘려 보이지 않게 */
 .pr-sheet{position:relative;max-width:1100px;margin:0 auto;padding:0 22px;font-size:var(--size,44px);font-weight:700;line-height:1.5;letter-spacing:-.01em;word-break:keep-all;overflow-wrap:anywhere}
 .is-flipped .pr-stage{transform:scaleX(-1)}
 .pt .pr-sheet p{margin:0 0 .55em;font:inherit;line-height:inherit;color:inherit}

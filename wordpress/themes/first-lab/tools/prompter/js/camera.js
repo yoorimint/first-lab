@@ -46,11 +46,11 @@ export function cropTo({ width, height }, shape) {
   return { left: even((width - w) / 2), top: even((height - h) / 2), width: w, height: h };
 }
 
-/** 찍은 것 → 찍을 때 보이던 모양(shape)의, end 초까지의, 어디서나 열리는 MP4. 길이가 안 적힌 녹화 파일을 다시 옮겨 담음. 못 바꾸면 찍은 그대로 */
-export async function toMp4(file, { shape, end = Infinity }, watch) {
+/** 찍은 것 → 찍을 때 보이던 모양(shape)의, from~to 초의, 어디서나 열리는 MP4. 길이가 안 적힌 녹화 파일을 다시 옮겨 담음. 못 바꾸면 찍은 그대로 */
+export async function toMp4(file, { shape, from = 0, to = Infinity }, watch) {
   try {
     const movie = await openMovie(file);
-    const made = await cut(movie, { from: 0, to: Math.min(movie.seconds, end), exact: false, sound: true, crop: cropTo(movie, shape) }, watch);
+    const made = await cut(movie, { from, to: Math.min(movie.seconds, to), exact: false, sound: true, crop: cropTo(movie, shape) }, watch);
     if (made?.blob?.size) return made.blob;
   } catch (e) { if (watch.stopped?.()) throw e; console.warn(e); }
   return file;

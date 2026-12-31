@@ -87,10 +87,11 @@ export function tracker(units, start = 0) {
   let [at, rate, lost] = [start, 5, 0];
   let last = null;
   let guess = null; // 멀리 떨어진, 아직 한 번만 맞은 자리
+  let said = 0; // 소리 내어 읽은 소리 수. 다시 읽으면 또 셈, 건너뛴 곳은 안 셈
   let still = 0; // 들어도 나아가지 않은 횟수. 이어지면 딴말이거나 쉬는 중
   const read = new Uint8Array(units.length);
   return {
-    get at() { return at; }, get rate() { return rate; }, get lost() { return lost; }, get time() { return last; }, get isMoving() { return !lost && still < STILL; }, read,
+    get at() { return at; }, get said() { return said; }, get rate() { return rate; }, get lost() { return lost; }, get time() { return last; }, get isMoving() { return !lost && still < STILL; }, read,
     hear(text, time) {
       const got = locate(units, text, at) ?? (lost >= PATIENCE ? locate(units, text, at, { wide: true }) : null);
       if (!got) { if (sounds(text).length > 2) lost += 1; return false; }
@@ -101,6 +102,7 @@ export function tracker(units, start = 0) {
       }
       guess = null;
       if (last && got.at > at && got.at - at < 40 && time > last) rate += (Math.min(FASTEST, Math.max(SLOWEST, (got.at - at) / (time - last))) - rate) * 0.25;
+      said += Math.max(0, Math.min(got.at - at, last === null ? NEARBY : FASTEST * (time - last) + ONWARD));
       read.fill(1, got.from, got.at);
       still = got.at > at ? 0 : still + 1;
       [at, last, lost] = [got.at, time, 0];
@@ -115,7 +117,7 @@ const isStop = (words, i) => /[.!?…。]["'”’)\]]*$/.test(words[i].text) ||
 /** 문장마다 끝나는 자리 (소리 번호) */
 export const stops = ({ words, units }) => units.flatMap(({ word }, u) => (units[u + 1]?.word !== word && isStop(words, word) ? [u + 1] : []));
 
-/** 읽지 않고 지나간 문장들 [{ text, size: 소리 수 }]. until: 여기까지만 봄 */
+/** 읽지 않고 지나간 문장들. until: 여기까지만 봄 */
 export function skipped({ words, units }, read, until) {
   const lines = [];
   let line = { text: [], all: 0, read: 0 };
@@ -125,5 +127,5 @@ export function skipped({ words, units }, read, until) {
     for (; u < units.length && units[u].word === i; u += 1) if (u < until) { line.all += 1; line.read += read[u]; }
     if (isStop(words, i)) { lines.push(line); line = { text: [], all: 0, read: 0 }; }
   });
-  return lines.filter(({ all, read: n }) => all > 5 && n < all * 0.35).map(({ text, all }) => ({ text: text.join(' '), size: all }));
+  return lines.filter(({ all, read: n }) => all > 5 && n < all * 0.35).map(({ text }) => text.join(' '));
 }

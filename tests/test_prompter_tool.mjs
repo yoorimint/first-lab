@@ -57,6 +57,18 @@ test('비슷한 말 한 마디로 멀리 뛰지 않고, 이어서 맞으면 옮�
   track.hear('사랑하는 성도 여러분 한 주간 평안', 3);
   near(track.at, 15);
 });
+test('읽은 소리 수: 다시 읽으면 또 세고 건너뛴 곳은 안 셈', () => {
+  const track = tracker(made.units, 30);
+  track.hear('먼저 물의 온도입니다', 1);
+  const once = track.said;
+  track.hear('밥숟가락으로 가볍게 두 번 뜨면 그 정도가', 3); // 아흔 자 넘게 건너뜀
+  assert.ok(track.said - once <= 22, `${track.said - once}`);
+  const before = track.said;
+  track.hear('먼저 물의 온도입니다', 5);
+  assert.equal(track.said, before);
+  track.hear('온도입니다 끓는 물을 바로 부으면', 7);
+  assert.ok(track.said > before + 5);
+});
 test('문장이 끝나는 자리', () => {
   assert.deepEqual(stops(scriptOf('안녕하세요. 반가워요!\n(웃으며)\n시작할게요')), [5, 9, 14]);
 });
@@ -70,7 +82,7 @@ test('안 읽은 문장만 알려 줌', () => {
   const track = tracker(made.units);
   const said = SAMPLE.replace(/\([^)]*\)|\[[^\]]*\]/g, '').split(/(?<=[.])\s+/).map((s) => s.trim()).filter(Boolean);
   said.forEach((line, i) => { if (i !== 5) for (let n = 10; n < line.length + 8; n += 8) track.hear(line.slice(Math.max(0, n - 22), n), i * 5 + n / 10); });
-  assert.deepEqual(skipped(made, track.read, track.at).map(({ text }) => text), [said[5].replace(/\s+/g, ' ')]);
+  assert.deepEqual(skipped(made, track.read, track.at), [said[5].replace(/\s+/g, ' ')]);
 });
 test('빈 대본과 빈 말에도 안 멈춤', () => {
   assert.equal(scriptOf('').units.length, 0);

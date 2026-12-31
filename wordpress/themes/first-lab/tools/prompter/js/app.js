@@ -20,8 +20,8 @@ const SIZES = [24, 28, 32, 38, 44, 52, 62, 74, 88, 104];
 const PACES = [160, 190, 220, 250, 280, 300, 320, 350, 380, 420, 460, 520]; // 1분에 읽는 글자
 const USUAL = 300;
 const AHEAD = 6; // 초. 새로 알아들을 때까지 말 빠르기로 미리 가 보는 한도. 느린 휴대폰은 한 번 듣는 데 몇 초가 걸림
-const [LINGER, CUTOFF] = [5, 2]; // 초. 다 읽고 이만큼 조용하면 끝냄. 덧붙이는 말이 있을 수 있음. 찍을 때는 조금 빨리
-const TAIL = 1; // 초. 찍은 영상에서 마지막 말 뒤에 남기는 길이
+const [LINGER, CUTOFF] = [10, 2]; // 초. 다 읽고 이만큼 조용하면 끝냄. 덧붙이는 말이 있을 수 있음. 찍을 때는 조금 빨리
+const [HEAD, TAIL] = [0.7, 1]; // 초. 찍은 영상에서 첫 말 앞과 마지막 말 뒤에 남기는 길이
 const PATIENT = 2.5; // 초. 이만큼 새로 못 알아들었을 때만 다음 문장까지 미리 감
 const DEAF = 6; // 초. 이만큼 아무 소리도 없으면 마이크를 보라고 함
 const REST = 5; // 초. 이보다 오래 멈춘 것은 읽은 시간에서 뺌
@@ -124,7 +124,7 @@ let isRunning = false;
 let isFilming = false;
 let shot = null; // 찍는 중
 let shotAt = 0; // 찍기 시작한 때 (초)
-let filmEnd; // 찍은 영상에서 여기까지만 남김 (초). 없으면 끝까지
+let filmPart = {}; // 찍은 영상에서 남길 곳 { from, to } (초). 없으면 처음부터, 끝까지
 let filmed = null; // 찍은 그대로의 파일
 let filmShape = 1; // 찍기 시작할 때 보이던 모양 (가로÷세로)
 let movie = null; // 다듬은 영상
@@ -138,7 +138,7 @@ let awake = null;
 async function openDesk() {
   $('why').hidden = true;
   made = scriptOf($('script').value);
-  if (!made.units.length) { say(made.words.length ? '괄호 안의 글은 읽지 않는 글이에요. 읽을 글을 괄호 밖에 적어 주세요' : '읽을 글이 없어요. 대본을 붙여 넣거나 예시로 해 보세요'); return; }
+  if (!made.units.length) { say(made.words.length && made.words.every(({ aside }) => aside) ? '괄호 안의 글은 읽지 않는 글이에요. 읽을 글을 괄호 밖에 적어 주세요' : '읽을 글이 없어요. 대본을 붙여 넣거나 예시로 해 보세요'); return; }
   ends = stops(made);
   keepScript();
   isFilming = $('film').checked;
@@ -156,7 +156,7 @@ async function openDesk() {
   show('desk');
   showScript(made);
   drawLook();
-  setLine(isFilming ? 0.15 : 0.3);
+  setLine(isFilming ? 0.15 : 0.38); // 방금 읽은 문장도 보여야 다시 읽을 수 있음
   [filmed, movie, isSaved] = [null, null, true];
   rewind();
   $('stage').focus({ preventScroll: true });
@@ -218,19 +218,18 @@ const READY = {
 };
 /** 읽는 동안 위에 보이는 말 */
 function runningSay() {
-  if (ended) return isFilming ? '다 읽었어요. 조용하면 곧 끝나요' : '다 읽었어요';
+  if (ended) return '다 읽었어요. 조용하면 곧 끝나요';
   if (look.way !== 'voice') return '';
   if (!mic.spokeAt) return passed > DEAF ? '목소리가 안 들려요. 마이크가 켜져 있는지 보세요' : '듣고 있어요. 읽어 보세요';
   return track.lost > 2 ? '대본에 없는 말은 기다리고 있어요' : '따라가는 중';
 }
 function drawState() {
   $('desk').classList.toggle('is-running', isRunning);
-  $('run').textContent = isFilming ? (isRunning ? '끝내기' : '촬영 시작') : isRunning ? (look.way === 'hand' ? '끝내기' : '멈추기') : passed ? '이어서 읽기' : '시작';
+  $('run').textContent = isFilming ? (isRunning ? '끝내기' : '촬영 시작') : isRunning ? (look.way === 'hand' || ended ? '끝내기' : '멈추기') : passed ? '이어서 읽기' : '시작';
   $('again').hidden = !passed;
   $('top').hidden = !passed && !at;
   $('clock').textContent = clockOf(passed);
   $('rec').hidden = !shot;
-  $('home').hidden = Boolean(shot); // 찍는 중에는 '끝내기' 하나만. 잘못 눌러 영상을 잃지 않게
   const text = isRunning ? runningSay() : passed ? '멈췄어요' : READY[look.way]($('run').textContent);
   if ($('state').textContent !== text) $('state').textContent = text;
 }
@@ -246,11 +245,12 @@ async function countDown() {
 async function start() {
   if (isCounting) return;
   if (at >= made.units.length) rewind();
-  if (isFilming) { await countDown(); if ($('desk').hidden) return; filmShape = shape(); [shot, shotAt, filmEnd] = [film(stream), performance.now() / 1000, undefined]; }
+  if (isFilming) { await countDown(); if ($('desk').hidden) return; filmShape = shape(); [shot, shotAt, filmPart] = [film(stream), performance.now() / 1000, {}]; }
   isRunning = true;
   $('toast').hidden = true;
   if (mic) {
     mic.spokeAt = 0;
+    track.jump(at); // 멈춘 동안의 시간을 읽은 것으로 쳐서 앞서 가지 않게
     ear?.stop();
     ear = await follow(mic, {
       onSlow() { toast("이 기기는 말을 알아듣는 데 시간이 걸려요. 글이 늦으면 '같은 빠르기로'가 편해요", false, 8000); },
@@ -273,7 +273,7 @@ async function pause() {
 /** 다 읽어서 저절로 끝냄. 찍던 영상은 기다린 만큼을 뒤에서 덜어 냄 */
 function stop() {
   if (!isFilming) { pause(); finish(); return; }
-  filmEnd = (mic?.spokeAt ? mic.spokeAt - shotAt : passed - ended) + TAIL;
+  if (!made.words.at(-1).aside) filmPart.to = (mic?.spokeAt ? mic.spokeAt - shotAt : passed - ended) + TAIL; // '(손 흔들며)'로 끝나면 그 몸짓까지
   pause(); // 영상이 다 담기면 finish() 까지 감
 }
 let before = 0;
@@ -286,6 +286,7 @@ function tick(time) {
     if (look.way === 'pace' && !isByHand()) at = Math.min(made.units.length, at + (PACES[look.pace] / 60) * seconds);
     if (look.way === 'voice') at = Math.max(track.at, Math.min(made.units.length, at + (guess() - at) * Math.min(1, seconds * 6)));
     if (mic) countTalk(seconds);
+    if (shot && mic?.spokeAt && filmPart.from === undefined) filmPart.from = made.words[0].aside ? 0 : Math.max(0, mic.spokeAt - shotAt - HEAD);
     if (at >= made.units.length && look.way !== 'hand') {
       ended = mic?.isSpeaking ? 0.01 : ended + seconds; // 덧붙이는 말이 있으면 더 기다림
       if (ended > (isFilming ? CUTOFF : LINGER)) { stop(); return; }
@@ -323,6 +324,7 @@ const paceSay = (rate) => (rate > 400 ? '조금 빠른 편이에요. 문장 끝�
 const comparedSay = (more) => (more ? `지난번보다 ${length(Math.abs(more))} ${more > 0 ? '더 걸렸어요' : '빨라졌어요'}.` : '지난번과 같은 시간이에요.');
 /** 걸린 시간·빠르기·지난번과 견준 말 */
 function resultSay(seconds, read) {
+  if (seconds < 1) return look.way === 'voice' ? '목소리가 들리지 않아 걸린 시간은 재지 못했어요.' : '바로 멈췄어요.';
   const said = [`${length(seconds)} 동안 읽었어요.`];
   const rate = seconds > 5 ? Math.round((read / seconds) * 60) : 0;
   if (rate > 60 && rate < 900) said.push(`1분에 ${rate}자예요. ${paceSay(rate)}.`);
@@ -338,13 +340,13 @@ function resultSay(seconds, read) {
 }
 function finish() {
   const missed = look.way === 'voice' ? skipped(made, track.read, at) : [];
-  const said = resultSay(mic ? spoken : passed, Math.max(0, at - missed.reduce((n, { size }) => n + size, 0)));
+  const said = resultSay(mic ? spoken : passed - ended, look.way === 'voice' ? track.said : at);
   close();
   show('end');
   $('endTitle').textContent = filmed ? '다 찍었어요' : '수고하셨어요';
   $('endSay').textContent = filmed ? `${said} 찍을 때 화면은 거울처럼 보이지만, 영상에는 남이 보는 방향으로 담겨요.` : said;
   $('missed').hidden = !missed.length;
-  $('missedList').replaceChildren(...missed.map(({ text }) => Object.assign(document.createElement('li'), { textContent: text })));
+  $('missedList').replaceChildren(...missed.map((text) => Object.assign(document.createElement('li'), { textContent: text })));
   $('keepFilm').hidden = !filmed;
   $('retry').textContent = filmed ? '다시 찍기' : '다시 읽기';
   $('retry').classList.toggle('pt-main', !filmed);
@@ -354,7 +356,7 @@ function finish() {
   if (filmed) { isSaved = false; saveFilm(); }
 }
 async function saveFilm() {
-  movie ??= await long('영상을 다듬는 중', (watch) => toMp4(filmed, { shape: filmShape, end: filmEnd }, watch));
+  movie ??= await long('영상을 다듬는 중', (watch) => toMp4(filmed, { shape: filmShape, ...filmPart }, watch));
   if (!movie) return;
   showResult([{ name: `${safeName(shortOf(titleOf(current.text)))}.${/mp4/.test(movie.type) ? 'mp4' : 'webm'}`, blob: movie, words: { title: '다 찍었어요', save: '영상 저장하기' } }]);
 }
@@ -389,7 +391,7 @@ $('film').addEventListener('change', drawWay);
 $('filmBox').hidden = !canFilm();
 $('go').addEventListener('click', openDesk);
 $('home').addEventListener('click', leave);
-$('run').addEventListener('click', () => { if (!isRunning) start(); else if (look.way === 'hand' && !isFilming) stop(); else pause(); });
+$('run').addEventListener('click', () => { if (!isRunning) start(); else if (!isFilming && (look.way === 'hand' || ended)) stop(); else pause(); });
 $('again').addEventListener('click', finish);
 $('top').addEventListener('click', rewind);
 $('tall').addEventListener('click', () => setLook({ isTall: !look.isTall }));
