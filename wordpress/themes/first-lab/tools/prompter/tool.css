@@ -23,9 +23,13 @@
 .pr-level span{display:block;height:8px;border-radius:4px;background:#3a404b;overflow:hidden}
 .pr-level[hidden]{display:none}
 .pr-level i{display:block;width:0;height:100%;background:#4be08a}
+.pr-rec{flex:none;font-size:15px;font-weight:700;white-space:nowrap}
+.pr-rec::before{content:'';display:inline-block;width:11px;height:11px;margin-right:6px;border-radius:50%;background:#ff4b4b}
+.pr-rec[hidden]{display:none}
 .pr-clock{flex:none;font-size:19px;font-variant-numeric:tabular-nums}
 .pr-stage{position:relative;flex:1 1 0;min-height:0;overflow-y:scroll;overscroll-behavior:contain;scrollbar-width:none;outline:none}
 .pr-stage::-webkit-scrollbar{display:none}
+.pr-stage{-webkit-mask-image:linear-gradient(#000 calc(100% - 1.6 * var(--size,44px)),transparent);mask-image:linear-gradient(#000 calc(100% - 1.6 * var(--size,44px)),transparent)} /* 맨 아래 줄이 잘려 보이지 않게 */
 .pr-sheet{position:relative;max-width:1100px;margin:0 auto;padding:0 22px;font-size:var(--size,44px);font-weight:700;line-height:1.5;letter-spacing:-.01em;word-break:keep-all;overflow-wrap:anywhere}
 .is-flipped .pr-stage{transform:scaleX(-1)}
 .pt .pr-sheet p{margin:0 0 .55em;font:inherit;line-height:inherit;color:inherit}
@@ -44,7 +48,7 @@
 .pr-tune{display:flex;align-items:center;gap:6px}
 .pr-tune output{min-width:6.5em;text-align:center;font-weight:700}
 .pt .pr-bar .pt-main{min-width:150px;min-height:54px;font-size:18px}
-.is-running .pr-tune,.is-running #again{display:none}
+.is-running #again,.is-running .pr-tune>:not(#slower,#pace,#faster){display:none} /* 저절로 올라가는 동안에도 빠르기는 바꿈 */
 .is-running .pr-stage{cursor:none}
 .pr-end{max-width:760px;margin:0 auto;padding:22px 16px;outline:none}
 .pt .pr-end p,.pt .pr-end li{font-size:17px;line-height:1.6}

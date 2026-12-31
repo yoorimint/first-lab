@@ -1,7 +1,7 @@
 // 프롬프터: 들린 말로 대본의 자리를 찾는 셈 (화면은 automation/prompter_walk.cjs)
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { alike, locate, scriptOf, skipped, tracker } from '../wordpress/themes/first-lab/tools/prompter/js/follow.js';
+import { alike, locate, scriptOf, skipped, stops, tracker } from '../wordpress/themes/first-lab/tools/prompter/js/follow.js';
 import { cropTo } from '../wordpress/themes/first-lab/tools/prompter/js/camera.js';
 import { SAMPLE } from '../wordpress/themes/first-lab/tools/prompter/js/sample.js';
 
@@ -36,7 +36,7 @@ test('대본에 없는 말에는 안 움직임', () => {
   assert.equal(track.at, 62);
 });
 test('딴말이 이어지면 미리 가지 않음', () => {
-  const track = tracker(made.units, 20);
+  const track = tracker(made.units, 30);
   track.hear('먼저 물의 온도입니다', 1);
   assert.equal(track.isMoving, true);
   for (let i = 0; i < 3; i += 1) track.hear('먼저 물의 온도입니다', 2 + i);
@@ -46,6 +46,19 @@ test('건너뛴 곳은 두어 마디 듣고 따라감', () => {
   const track = tracker(made.units, 20);
   track.hear('밥숟가락으로 가볍게 두 번 뜨면 그 정도가', 1);
   near(track.at, endOf('정도가'));
+});
+test('비슷한 말 한 마디로 멀리 뛰지 않고, 이어서 맞으면 옮김', () => {
+  // 12/31 방문자: 처음부터 다시 읽자 '한 주간'이 마지막 문장 '이번 한 주는'에 붙어 끝으로 튐
+  const sermon = scriptOf('사랑하는 성도 여러분, 한 주간 평안하셨습니까.\n오늘은 이웃을 돌보는 마음에 대해 함께 생각해 보려고 합니다.\n제가 사는 아파트에는 매일 아침 엘리베이터 앞에서 인사를 건네는 어르신이 계십니다.\n돌봄은 큰일이 아니라 작은 인사에서 시작합니다.\n이번 한 주는 옆집 문을 한 번 두드려 보시기 바랍니다.');
+  const track = tracker(sermon.units, 60);
+  track.hear('이번 한 주는', 1);
+  assert.equal(track.at, 60);
+  track.hear('사랑하는 성도 여러분', 2);
+  track.hear('사랑하는 성도 여러분 한 주간 평안', 3);
+  near(track.at, 15);
+});
+test('문장이 끝나는 자리', () => {
+  assert.deepEqual(stops(scriptOf('안녕하세요. 반가워요!\n(웃으며)\n시작할게요')), [5, 9, 14]);
 });
 test('아주 멀리 가면 몇 번 놓친 뒤 대본 전체에서 찾음', () => {
   const far = scriptOf(`${SAMPLE}\n${'가운데에 끼어 있는 긴 이야기입니다. '.repeat(30)}\n이제 정말 마지막으로 드릴 말씀은 건강입니다.`);

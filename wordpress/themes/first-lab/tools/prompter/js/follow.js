@@ -41,7 +41,7 @@ export function scriptOf(text) {
 
 const [GAP, FAR, LEAST] = [-1, 0.012, 7]; // 빠지거나 더 말한 글자, 떨어진 글자마다 깎는 점수, 이만큼은 닮아야 그곳
 const [JUMP, SURE] = [22, 12]; // 이보다 멀리 뛰려면 이만큼 닮아야 함 (딴말이 우연히 비슷한 것을 막음)
-const [BACK, AHEAD] = [40, 160]; // 보통은 이 안에서만 찾음
+const [BACK, AHEAD] = [160, 160]; // 보통은 이 안에서만 찾음
 const [FADE, LATELY] = [0.8, 4.5]; // 바로 앞 몇 글자가 얼마나 닮았는지. 맞게 읽다가 딴말로 넘어간 것을 가림
 const [LONGEST, TAIL] = [36, 6]; // 견줄 말의 길이, 끝에서 못 맞춰도 되는 글자
 
@@ -79,12 +79,14 @@ export function locate(units, heardText, at, { wide = false } = {}) {
 
 const STILL = 3;
 const PATIENCE = 4; // 이만큼 이어서 못 찾으면 대본 전체에서 찾음
+const [CERTAIN, ONWARD, NEARBY] = [18, 3, 45]; // 멀리 옮기려면 아홉 자가 맞거나, 다음 말이 그 뒤로 이만큼은 이어져야 함
 const [SLOWEST, FASTEST] = [2.5, 9]; // 1초에 말하는 소리 수
 
 /** 읽는 자리를 따라감. hear(들린 말, 그 소리가 끝난 때(초)) 를 계속 불러 줌 */
 export function tracker(units, start = 0) {
   let [at, rate, lost] = [start, 5, 0];
   let last = null;
+  let guess = null; // 멀리 떨어진, 아직 한 번만 맞은 자리
   let still = 0; // 들어도 나아가지 않은 횟수. 이어지면 딴말이거나 쉬는 중
   const read = new Uint8Array(units.length);
   return {
@@ -92,15 +94,26 @@ export function tracker(units, start = 0) {
     hear(text, time) {
       const got = locate(units, text, at) ?? (lost >= PATIENCE ? locate(units, text, at, { wide: true }) : null);
       if (!got) { if (sounds(text).length > 2) lost += 1; return false; }
+      const away = Math.abs(got.at - at);
+      if (away > JUMP && got.score + away * FAR < CERTAIN) { // 비슷한 말이 대본의 다른 곳에도 있음
+        const on = guess === null ? -1 : got.at - guess;
+        if (on < ONWARD || on > NEARBY) { if (on < 0 || on > NEARBY) guess = got.at; lost += 1; return false; }
+      }
+      guess = null;
       if (last && got.at > at && got.at - at < 40 && time > last) rate += (Math.min(FASTEST, Math.max(SLOWEST, (got.at - at) / (time - last))) - rate) * 0.25;
       read.fill(1, got.from, got.at);
       still = got.at > at ? 0 : still + 1;
       [at, last, lost] = [got.at, time, 0];
       return true;
     },
-    jump(to) { [at, last, lost] = [Math.max(0, Math.min(units.length, Math.round(to))), null, 0]; still = 0; },
+    jump(to) { [at, last, lost, guess, still] = [Math.max(0, Math.min(units.length, Math.round(to))), null, 0, null, 0]; },
   };
 }
+
+/** i 번째 낱말에서 문장이 끝나는지 */
+const isStop = (words, i) => /[.!?…。]["'”’)\]]*$/.test(words[i].text) || words[i + 1]?.line !== words[i].line;
+/** 문장마다 끝나는 자리 (소리 번호) */
+export const stops = ({ words, units }) => units.flatMap(({ word }, u) => (units[u + 1]?.word !== word && isStop(words, word) ? [u + 1] : []));
 
 /** 읽지 않고 지나간 문장들 [{ text, size: 소리 수 }]. until: 여기까지만 봄 */
 export function skipped({ words, units }, read, until) {
@@ -110,7 +123,7 @@ export function skipped({ words, units }, read, until) {
   words.forEach((word, i) => {
     line.text.push(word.text);
     for (; u < units.length && units[u].word === i; u += 1) if (u < until) { line.all += 1; line.read += read[u]; }
-    if (/[.!?…。]["'”’)\]]*$/.test(word.text) || words[i + 1]?.line !== word.line) { lines.push(line); line = { text: [], all: 0, read: 0 }; }
+    if (isStop(words, i)) { lines.push(line); line = { text: [], all: 0, read: 0 }; }
   });
   return lines.filter(({ all, read: n }) => all > 5 && n < all * 0.35).map(({ text, all }) => ({ text: text.join(' '), size: all }));
 }

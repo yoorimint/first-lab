@@ -28,6 +28,7 @@ function fakeMe() {
     node.connect(out);
     await context.resume();
     node.start();
+    window.hush = () => node.stop();
     window.began = performance.now();
   };
   Object.defineProperty(navigator.mediaDevices, 'getUserMedia', { value: async (want) => {
@@ -68,6 +69,7 @@ const faint = (page, where) => page.evaluate((w) => {
 /** 가운데에서 끊긴 낱말 */
 const broken = (page) => page.$$eval('#sheet span:not(.is-aside)', (all) => all.filter((el) => el.getClientRects().length > 1).map((el) => el.textContent));
 const shapeOf = (file) => { const { width, height } = JSON.parse(execFileSync('ffprobe', ['-v', 'error', '-show_streams', '-of', 'json', file])).streams.find((v) => v.codec_type === 'video'); return width / height; };
+const lengthOf = (file) => Number(execFileSync('ffprobe', ['-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', file]));
 async function desk(page, { way, film = false, script }) {
   if (script === undefined) { if (await page.isVisible('#sample')) await page.click('#sample'); } else await page.fill('#script', script);
   await page.click(`[data-way=${way}]`);
@@ -183,6 +185,35 @@ const parts = {
       }
       await page.context().close();
     }
+    { // 읽다가 멈추고 처음부터 다시: 비슷한 뒤쪽 문장으로 튀지 않아야 함 (12/31 방문자)
+      const page = await open(browser);
+      const spoken = await speech(maker, '그대로', all, { voice: 'F1' });
+      await desk(page, { way: 'voice' });
+      await page.click('#run');
+      await page.waitForFunction(() => document.querySelector('#desk').classList.contains('is-running'), null, { timeout: 300000 });
+      await page.evaluate(() => window.speak('그대로'));
+      await page.waitForTimeout(spoken[4].to * 1000);
+      await page.evaluate(() => window.hush());
+      await page.click('#run');
+      const held = await spot(page);
+      check('멈추면 목소리 막대도 꺼짐', await page.$eval('#level', (el) => el.style.width) === '0%');
+      await page.click('#run');
+      await page.waitForFunction(() => document.querySelector('#desk').classList.contains('is-running'));
+      await page.evaluate(() => window.speak('그대로'));
+      let [far, found] = [held.at, null];
+      for (let i = 0; i < 40; i += 1) { const { at } = await spot(page); far = Math.max(far, at); if (found === null && at < held.at / 2) found = i * 0.3; await page.waitForTimeout(300); }
+      check('처음부터 다시 읽어도 뒤로 안 튐', far <= held.at + 4, { held: held.at, far });
+      check('처음부터 다시 읽는 곳을 찾음', found !== null && found < 7, found);
+      await page.context().close();
+    }
+    {
+      const page = await open(browser);
+      await desk(page, { way: 'voice' });
+      await page.click('#run');
+      await page.waitForTimeout(8000);
+      check('아무 소리도 없으면 마이크를 보라고 함', /안 들려요/.test(await page.textContent('#state')), await page.textContent('#state'));
+      await page.context().close();
+    }
     await maker.context().close();
   },
   async pace(browser) {
@@ -196,6 +227,17 @@ const parts = {
     await page.waitForTimeout(6000);
     const later = await spot(page);
     check('저절로 올라감', later.top > first.top + 20 && later.at >= 4 && later.at <= 14, later);
+    check('올라가는 동안에도 빠르기 단추', await page.isVisible('#slower') && await page.isVisible('#faster') && !(await page.isVisible('#bigger')));
+    await page.click('#faster');
+    check('올라가면서 빠르기 바꿈', await page.isEnabled('#slower') && /끝내기|멈추기/.test(await page.textContent('#run')));
+    await page.mouse.move(600, 400);
+    await page.mouse.wheel(0, -2000);
+    await page.waitForTimeout(900);
+    const back = await spot(page);
+    check('올라가는 동안 바퀴로 되감음', back.at < later.at - 3, { later, back });
+    await page.waitForTimeout(3000);
+    check('되감은 데서 이어 감', (await spot(page)).at > back.at, back);
+    await page.click('#stage', { position: { x: 5, y: 5 } });
     await page.keyboard.press(' ');
     await page.waitForTimeout(400);
     const held = await spot(page);
@@ -246,8 +288,9 @@ const parts = {
       await page.waitForTimeout(600);
       check(`${way} 찍기: 셋을 셈`, await page.isVisible('#count'));
       await page.waitForFunction(() => document.querySelector('#desk').classList.contains('is-running'), null, { timeout: 60000 });
+      check(`${way} 찍기: 녹화 중 표시, 나가기 없음`, await page.isVisible('#rec') && !(await page.isVisible('#home')));
       await page.waitForTimeout(4000);
-      await page.click('#run');
+      if (way === 'pace') await page.keyboard.press('Escape'); else await page.click('#run'); // 잘못 나가도 영상은 남음
       await page.waitForSelector('#done[open]', { timeout: 120000 });
       const [file] = await Promise.all([page.waitForEvent('download'), page.click('#doneSave')]);
       const to = path.join(dir, `${way}-${file.suggestedFilename()}`);
@@ -272,6 +315,7 @@ const parts = {
       const [file] = await Promise.all([page.waitForEvent('download'), page.click('#doneSave')]);
       const to = path.join(dir, `${name}.mp4`);
       await file.saveAs(to);
+      check(`${name}: 기다린 끝은 덜어 냄`, lengthOf(to) < 11 / (300 / 60) + 2.2, lengthOf(to)); // 읽는 데 2초 남짓 + 1초
       check(`${name}: 저장한 모양`, Math.abs(shapeOf(to) / want - 1) < 0.02, shapeOf(to));
       await page.click('#doneClose');
       await page.click('#retry');
@@ -306,7 +350,7 @@ const parts = {
     for (const again of [false, true]) {
       await page.click('#run');
       await page.waitForSelector('#end:not([hidden])', { timeout: 40000 });
-      check(again ? '지난번 기록' : '첫 기록', /지난번에는/.test(await page.textContent('#endSay')) === again && !/까지 읽었어요/.test(await page.textContent('#endSay')), await page.textContent('#endSay'));
+      check(again ? '지난번 기록' : '첫 기록', /지난번/.test(await page.textContent('#endSay')) === again && !/까지 읽었어요/.test(await page.textContent('#endSay')), await page.textContent('#endSay'));
       if (!again) await page.click('#retry');
     }
     await page.context().close();
@@ -368,7 +412,9 @@ const parts = {
     for (const name of ['빈.txt', '이상한.docx']) { await put(name); check(`${name}: 까닭을 알림`, /[가-힣]/.test(await toastText(page)), await toastText(page)); }
     await page.fill('#script', '(안 읽는 글만)');
     await page.click('#go');
-    check('읽을 글이 없으면 알림', await page.isVisible('#why'));
+    check('읽을 글이 없으면 알림', /괄호 밖/.test(await page.textContent('#why')) && await page.$eval('#why', (el) => { const r = el.getBoundingClientRect(); return r.top >= 0 && r.bottom <= innerHeight; }), await page.textContent('#why'));
+    await page.fill('#script', '다시 적은 글입니다.');
+    check('다시 적으면 알림이 사라짐', !(await page.isVisible('#why')));
     // 드문 대본: 아주 긴 것, 영어, 숫자, 한 낱말, 띄어 쓰지 않은 것, 그림 글자
     for (const [name, text] of Object.entries({ 긴것: '오늘은 날씨가 참 좋습니다. '.repeat(1500), 영어: 'Hello everyone. Welcome to my channel.', 숫자: '2026년 12월 31일 오후 3시 30분, 010-1234-5678', 한낱말: '안녕', 안띄움: '가나다라마바사'.repeat(60), 그림글자: '😀 안녕하세요 🎉🎉 반갑습니다', 꺾쇠: '<b>굵게</b> 1 < 2 & 3', 빈줄: '\n\n\n첫 줄\n\n\n\n둘째 줄\n\n' })) {
       await desk(page, { way: 'pace', script: text });
@@ -423,7 +469,7 @@ const parts = {
     await desk(page, { way: 'voice' });
     await page.click('#run');
     await page.waitForTimeout(9000);
-    check('목소리가 안 들리면 알림', /안 들려요/.test(await toastText(page)), await toastText(page));
+    check('목소리가 안 들리면 알림', /안 들려요/.test(await page.textContent('#state')), await page.textContent('#state'));
     await page.click('#run');
     await page.click('#again');
     check('바로 끝내도 됨', await page.isVisible('#end'));
