@@ -18,21 +18,27 @@ const note = (name) => ({ letter: name[0], sharp: signed(name[1]) });
 export const pitchOf = ({ letter, sharp }) => (PLACE[letter] + sharp + 12) % 12;
 export const nameOf = ({ letter, sharp }) => letter + ['b', '', '#'][sharp + 1];
 
+const TAIL = /^(?:maj|Maj|min|dim|aug|sus|add|omit|alt|no|mi|ma|[mMø°ºoΔ△j+\-(),#b\d])*$/; // 흔한 이름표에 없어도 코드로 볼 만한 꼬리
 /** 'F#m7/C#' → { root, tail: 적힌 그대로의 꼬리, bass }. 코드가 아니면 null */
 export function parse(text) {
   const found = /^([A-G][#b]?)(.*?)(?:\/([A-G][#b]?))?$/.exec(plain(text));
-  if (!found || !MEANS.has(found[2])) return null;
+  if (!found || !(MEANS.has(found[2]) || TAIL.test(found[2]))) return null;
   return { root: note(found[1]), tail: found[2], bass: found[3] ? note(found[3]) : null };
 }
-export const kindOf = (chord) => MEANS.get(chord.tail);
+/** 꼬리의 뜻. 드문 꼬리는 뒤에서부터 떼며 아는 것을 찾음: 'm7(b9,13)' → 'm7' */
+export function kindOf({ tail }) {
+  for (let n = tail.length; n > 0; n -= 1) if (MEANS.has(tail.slice(0, n))) return MEANS.get(tail.slice(0, n));
+  return '';
+}
 export const isMinor = (chord) => /^m(?!aj)/.test(kindOf(chord));
 export const textOf = (chord) => nameOf(chord.root) + chord.tail + (chord.bass ? `/${nameOf(chord.bass)}` : '');
 
-/** 키 { tonic: 0~11, minor }. signs: 올림표(+)·내림표(-) 개수. 여섯 개 넘는 키는 반대쪽으로 적음 */
-export function keyOf(tonic, minor = false) {
+/** 키 { tonic: 0~11, minor }. signs: 올림표(+)·내림표(-) 개수. 여섯 개 넘는 키는 반대쪽으로 적음 (isOther: 다섯 개가 넘으면 다른 쪽 이름으로, Db 대신 C#) */
+export function keyOf(tonic, minor = false, isOther = false) {
   const major = (tonic + (minor ? 3 : 0)) % 12;
   const signs = ((major * 7) % 12 + 12) % 12;
-  return { tonic: (tonic + 12) % 12, minor, signs: signs > 6 ? signs - 12 : signs };
+  const usual = signs > 6 ? signs - 12 : signs;
+  return { tonic: (tonic + 12) % 12, minor, signs: isOther && Math.abs(usual) >= 5 ? usual - Math.sign(usual) * 12 : usual };
 }
 export const keyName = (key) => nameOf(spell(key.tonic, key)) + (key.minor ? 'm' : '');
 /** 음을 그 키에 맞는 이름으로 (D 키에서는 Gb 가 아니라 F#) */
@@ -42,12 +48,14 @@ export function spell(pitch, { signs }) {
   while (line < signs - 5) line += 12;
   const at = line + 1;
   const sharp = Math.floor(at / 7);
-  if (Math.abs(sharp) > 1) return spell(pitch, { signs: 0 });
-  return { letter: FIFTHS[((at % 7) + 7) % 7], sharp };
+  if (Math.abs(sharp) > 1) return spell(pitch, { signs: Math.sign(signs) * 3 }); // 겹올림표는 읽기 어려움
+  const name = { letter: FIFTHS[((at % 7) + 7) % 7], sharp };
+  return ODD[nameOf(name)] ?? name;
 }
+const ODD = { Cb: { letter: 'B', sharp: 0 }, Fb: { letter: 'E', sharp: 0 }, 'E#': { letter: 'F', sharp: 0 }, 'B#': { letter: 'C', sharp: 0 } }; // 이론으로는 맞아도 악보 보는 사람이 멈칫하는 이름
 /** by 반음 옮긴 코드. to: 옮긴 뒤의 키 */
 export const move = (chord, by, to) => ({ ...chord, root: spell((pitchOf(chord.root) + by + 120) % 12, to), bass: chord.bass && spell((pitchOf(chord.bass) + by + 120) % 12, to) });
-export const moveKey = (key, by) => keyOf((key.tonic + by + 120) % 12, key.minor);
+export const moveKey = (key, by, isOther) => keyOf((key.tonic + by + 120) % 12, key.minor, isOther);
 
 const INSIDE = [[0, ''], [2, 'm'], [4, 'm'], [5, ''], [7, ''], [9, 'm'], [11, 'dim']]; // 장조에서 자주 나오는 코드
 const WEIGHT = { 0: 1.35, 5: 1.1, 7: 1.15 };

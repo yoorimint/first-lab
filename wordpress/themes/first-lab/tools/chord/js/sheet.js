@@ -1,0 +1,124 @@
+// 악보 사진 한 장 → 반듯하게 편 그림과 그 안의 코드
+import { inkOf, toGray } from '../../photo/js/image.js';
+import { guessCorners, straighten } from '../../photo/js/scan.js';
+import { findChords } from './find.js';
+
+const canvasOf = (w, h) => Object.assign(document.createElement('canvas'), { width: Math.round(w), height: Math.round(h) });
+const SMALL = 900; // 기울기를 잴 때의 폭
+const WIDTH = 1700; // 코드를 읽기 좋은 폭
+const BETTER = 1.12; // 편 그림의 오선이 이만큼은 더 또렷해야 씀
+const LEAN = 5; // 이보다 더 기운 사진은 종이 귀퉁이로 폄 (도)
+
+/** → { canvas, chords } */
+export async function readSheet(photo, progress = () => {}) {
+  const canvas = flat(photo);
+  whiten(canvas);
+  return { canvas, chords: await findChords(canvas, progress) };
+}
+
+/** 종이 귀퉁이가 보이면 펴고, 아니면 오선이 가로로 눕게 돌림. 너무 작은 그림은 키움 */
+export function flat(photo) {
+  const { kind, corners } = guessCorners(photo);
+  let paper = photo;
+  let { angle, score } = leanOf(photo);
+  if (kind !== 'none') { // 'table' 은 오선들의 네 끝: 비스듬히 찍은 사진도 그것으로 폄
+    const next = straighten(photo, corners, kind === 'table' && 'all').canvas;
+    const lean = leanOf(next);
+    if (kind === 'paper' ? lean.score > score * 0.8 : lean.score > score * BETTER) [paper, angle, score] = [next, lean.angle, lean.score];
+  }
+  paper = trimmed(paper);
+  const scale = Math.min(2.2, Math.max(1, WIDTH / paper.width));
+  if (Math.abs(angle) < 0.1 && scale === 1) return paper;
+  const canvas = canvasOf(paper.width * scale, paper.height * scale);
+  const pen = canvas.getContext('2d', { willReadFrequently: true });
+  pen.imageSmoothingQuality = 'high';
+  pen.fillStyle = '#fff';
+  pen.fillRect(0, 0, canvas.width, canvas.height);
+  pen.translate(canvas.width / 2, canvas.height / 2);
+  pen.rotate((-angle * Math.PI) / 180);
+  pen.scale(scale, scale);
+  pen.drawImage(paper, -paper.width / 2, -paper.height / 2);
+  pen.setTransform(1, 0, 0, 1, 0, 0);
+  return canvas;
+}
+
+const WHITE = 236; // 종이 바탕이 이보다 어두우면 찍은 사진
+/** 그늘지거나 누런 사진의 바탕을 하얗게: 구역마다 가장 흔한 밝은 색으로 나눔 (인쇄할 때 잉크도 덜 듦) */
+export function whiten(canvas) {
+  const pen = canvas.getContext('2d', { willReadFrequently: true });
+  const { width, height } = canvas;
+  const image = pen.getImageData(0, 0, width, height);
+  const { data } = image;
+  const side = Math.max(24, Math.round(width / 28));
+  const [cols, rows] = [Math.ceil(width / side), Math.ceil(height / side)];
+  const paper = new Float32Array(cols * rows * 3);
+  for (let r = 0; r < rows; r += 1) for (let c = 0; c < cols; c += 1) for (let k = 0; k < 3; k += 1) {
+    const seen = new Uint32Array(256);
+    let n = 0;
+    for (let y = r * side; y < Math.min(height, (r + 1) * side); y += 3) for (let x = c * side; x < Math.min(width, (c + 1) * side); x += 3) { seen[data[(y * width + x) * 4 + k]] += 1; n += 1; }
+    let [left, v] = [n * 0.3, 255]; // 밝은 쪽에서 3할째
+    while (v > 0 && left > 0) { left -= seen[v]; v -= 1; }
+    paper[(r * cols + c) * 3 + k] = v;
+  }
+  const lights = [...paper].sort((a, b) => a - b);
+  if (lights[lights.length >> 1] > WHITE) return false;
+  const near = (i, most) => Math.min(most - 1, Math.max(0, i));
+  for (let y = 0; y < height; y += 1) for (let x = 0; x < width; x += 1) {
+    const [gx, gy] = [x / side - 0.5, y / side - 0.5];
+    const [x0, y0] = [Math.floor(gx), Math.floor(gy)];
+    const [fx, fy] = [gx - x0, gy - y0];
+    const i = (y * width + x) * 4;
+    for (let k = 0; k < 3; k += 1) {
+      const spot = (c, r) => paper[(near(r, rows) * cols + near(c, cols)) * 3 + k];
+      const base = (spot(x0, y0) * (1 - fx) + spot(x0 + 1, y0) * fx) * (1 - fy) + (spot(x0, y0 + 1) * (1 - fx) + spot(x0 + 1, y0 + 1) * fx) * fy;
+      const v = data[i + k] / Math.max(40, base);
+      data[i + k] = Math.max(0, Math.min(255, ((v - 0.12) / 0.82) * 255));
+    }
+  }
+  pen.putImageData(image, 0, 0);
+  return true;
+}
+
+/** 오선이 기운 각도(도)와 또렷한 정도: 그 각도로 훑었을 때 줄마다의 잉크가 가장 잘 갈리는 쪽 */
+export function leanOf(source) {
+  const k = SMALL / source.width;
+  const small = canvasOf(SMALL, source.height * k);
+  const pen = small.getContext('2d', { willReadFrequently: true });
+  pen.drawImage(source, 0, 0, small.width, small.height);
+  const { data, width, height } = inkOf(toGray(pen.getImageData(0, 0, small.width, small.height)), 12);
+  const spots = [];
+  for (let y = 0; y < height; y += 1) for (let x = y % 2; x < width; x += 2) if (data[y * width + x]) spots.push(x, y);
+  const sharpness = (angle) => {
+    const slope = Math.tan((angle * Math.PI) / 180);
+    const rows = new Float64Array(height + width);
+    for (let i = 0; i < spots.length; i += 2) rows[Math.round(spots[i + 1] - (spots[i] - width / 2) * slope + width / 2)] += 1;
+    return rows.reduce((sum, n) => sum + n * n, 0) / (spots.length || 1);
+  };
+  const best = (from, to, step) => { let [top, at] = [-1, 0]; for (let a = from; a <= to + 1e-6; a += step) { const s = sharpness(a); if (s > top) [top, at] = [s, a]; } return at; };
+  const rough = best(-LEAN, LEAN, 0.25);
+  const angle = best(rough - 0.2, rough + 0.2, 0.05);
+  return { angle, score: sharpness(angle) };
+}
+
+const DARKER = 0.7; // 종이보다 이만큼 어두운 가장자리는 책상
+/** 종이 둘레로 보이는 책상을 잘라 냄 */
+function trimmed(source) {
+  const small = canvasOf(80, (80 * source.height) / source.width);
+  const pen = small.getContext('2d', { willReadFrequently: true });
+  pen.drawImage(source, 0, 0, small.width, small.height);
+  const { data, width, height } = toGray(pen.getImageData(0, 0, small.width, small.height));
+  const light = [...data].sort((a, b) => a - b)[Math.floor(data.length * 0.6)];
+  const isDesk = (list) => list.filter((v) => v < light * DARKER).length > list.length * 0.5;
+  const column = (x) => Array.from({ length: height }, (_, y) => data[y * width + x]);
+  const row = (y) => [...data.subarray(y * width, (y + 1) * width)];
+  let [left, right, top, bottom] = [0, width - 1, 0, height - 1];
+  while (left < width / 4 && isDesk(column(left))) left += 1;
+  while (right > width * 0.75 && isDesk(column(right))) right -= 1;
+  while (top < height / 4 && isDesk(row(top))) top += 1;
+  while (bottom > height * 0.75 && isDesk(row(bottom))) bottom -= 1;
+  if (right - left === width - 1 && bottom - top === height - 1) return source;
+  const k = source.width / width;
+  const out = canvasOf((right - left + 1) * k, (bottom - top + 1) * k);
+  out.getContext('2d', { willReadFrequently: true }).drawImage(source, -left * k, -top * k);
+  return out;
+}

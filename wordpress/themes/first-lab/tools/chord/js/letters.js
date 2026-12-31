@@ -23,7 +23,7 @@ export function distance(read, want) {
 }
 
 const memo = new Map();
-/** 글 한 토막을 코드 하나로 볼 때 가장 그럴듯한 것 → { text, cost } | null */
+/** 글 한 토막을 코드 하나로 볼 때 가장 그럴듯한 것 → { root, tail, bass, slash: 빗금 자리, cost } | null */
 export function closest(word) {
   if (memo.has(word)) return memo.get(word);
   let best = null;
@@ -36,7 +36,7 @@ export function closest(word) {
       const root = pick(word.slice(0, long), ROOTS.map((t) => ({ t, cost: 0 })), 0);
       const tail = root && pick(word.slice(long, cut), TAILS, 0);
       const cost = tail && root.cost + tail.cost + bass.cost;
-      if (tail && cost <= MOST && (!best || cost < best.cost)) best = { text: root.t + tail.t + (cut === word.length ? '' : `/${bass.t}`), cost };
+      if (tail && cost <= MOST && (!best || cost < best.cost)) best = { root: root.t, tail: tail.t, bass: cut === word.length ? null : bass.t, slash: cut, cost };
     }
   }
   memo.set(word, best);
@@ -53,7 +53,7 @@ function pick(read, list, start) {
 }
 
 const JOINED = 0.35; // 코드 하나가 늘 때마다
-/** 인식기의 글줄 { text, sure, xs: 글자마다의 자리, x, w } → 코드들 [{ text, sure, x, w }]. 코드가 아닌 글이면 빈 배열 */
+/** 인식기의 글줄 { text, sure, xs: 글자마다의 자리, x, w } → 코드들 [{ root, tail, bass, bassAt, sure, x, w }]. 코드가 아닌 글이면 빈 배열 */
 export function readChords({ text, sure, xs, x, w, ...rest }) {
   const letters = [...text].flatMap((c, i) => { const p = plain(c); return p ? [[p, xs?.[i] ?? x]] : []; });
   const word = letters.map(([c]) => c).join('');
@@ -70,5 +70,5 @@ export function readChords({ text, sure, xs, x, w, ...rest }) {
   const all = best[word.length];
   if (!all || all.cost > MOST * all.list.length) return [];
   const edge = (i) => (i === 0 ? x : i >= letters.length ? x + w : (letters[i - 1][1] + letters[i][1]) / 2);
-  return all.list.map((c) => ({ ...rest, text: c.text, read: word.slice(c.from, c.end), sure: Math.max(0, sure - c.cost * 0.5), x: edge(c.from), w: edge(c.end) - edge(c.from) }));
+  return all.list.map((c) => ({ ...rest, root: c.root, tail: c.tail, bass: c.bass, bassAt: c.bass && edge(c.from + c.slash + 1), read: word.slice(c.from, c.end), sure: Math.max(0, sure - c.cost * 0.5), x: edge(c.from), w: edge(c.end) - edge(c.from) }));
 }
