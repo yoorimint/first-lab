@@ -1,0 +1,76 @@
+/* 프롬프터 도구. 책상은 마인드맵(mm-)의 것을, 창은 PDF 도구의 것을 같이 씀 (pages.json 의 uses) */
+.pt .pr-script{display:block;font-weight:700}
+.pt .pr-script textarea{display:block;width:100%;min-height:190px;margin-top:6px;padding:12px 14px;box-sizing:border-box;border:1px solid var(--line);border-radius:3px;font:inherit;font-size:17px;font-weight:400;line-height:1.65;resize:vertical}
+.pr-row{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:8px 0 18px}
+.pr-row output{font-size:15px}
+.pt .pt-hello .pt-hint{margin-top:8px;color:#fff}
+.pr-ways{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.pt .pr-ways button{display:block;padding:11px 13px;text-align:left}
+.pr-ways b,.pr-ways span{display:block}
+.pr-ways b{font-size:17px}
+.pr-ways span{font-size:14.5px;font-weight:400;line-height:1.4}
+.pt .pr-ways [aria-pressed=true]{border-color:var(--blue);background:#eef3ff;color:var(--ink);box-shadow:inset 0 0 0 1px var(--blue)}
+.pt .pr-film{margin:14px 0}
+.pt .pr-go{width:100%;min-height:54px;font-size:18px}
+.pt .pr-desk{background:#000;color:#fff}
+.pr-me{position:absolute;inset:0;margin:auto;object-fit:cover;transform:scaleX(-1)}
+.pr-top{position:relative;flex:none;display:flex;align-items:center;gap:12px;padding:calc(6px + env(safe-area-inset-top,0px)) 10px 6px}
+.pt .pr-desk :is(.pr-top,.pr-bar) button:not(.pt-main){white-space:nowrap;min-height:46px;padding:6px 13px;border-color:#5b6270;background:#1c2027;color:#fff}
+.pt .pr-desk .pr-bar [aria-pressed=true]{background:#fff;border-color:#fff;color:#111}
+.pt .pr-state{flex:1 1 auto;margin:0;font-size:15px;line-height:1.35}
+.pr-level{flex:none;width:64px}
+.pr-level small{display:block;margin-bottom:3px;font-size:12.5px;line-height:1.2;text-align:center;white-space:nowrap}
+.pr-level span{display:block;height:8px;border-radius:4px;background:#3a404b;overflow:hidden}
+.pr-level[hidden]{display:none}
+.pr-level i{display:block;width:0;height:100%;background:#4be08a}
+.pr-rec{flex:none;font-size:15px;font-weight:700;white-space:nowrap}
+.pr-rec::before{content:'';display:inline-block;width:11px;height:11px;margin-right:6px;border-radius:50%;background:#ff4b4b}
+.pr-rec[hidden]{display:none}
+.pr-clock{flex:none;font-size:19px;font-variant-numeric:tabular-nums}
+.pr-stage{position:relative;flex:1 1 0;min-height:0;overflow-y:scroll;overscroll-behavior:contain;scrollbar-width:none;outline:none}
+.pr-stage::-webkit-scrollbar{display:none}
+.pr-stage{-webkit-mask-image:linear-gradient(transparent,#000 calc(.35 * var(--size,44px)),#000 calc(100% - 1.6 * var(--size,44px)),transparent);mask-image:linear-gradient(transparent,#000 calc(.35 * var(--size,44px)),#000 calc(100% - 1.6 * var(--size,44px)),transparent)} /* 맨 위·아래 줄이 잘려 보이지 않게 */
+.pr-sheet{position:relative;max-width:1100px;margin:0 auto;padding:0 22px;font-size:var(--size,44px);font-weight:700;line-height:1.5;letter-spacing:-.01em;word-break:keep-all;overflow-wrap:anywhere}
+.is-flipped .pr-stage{transform:scaleX(-1)}
+.pt .pr-sheet p{margin:0 0 .55em;font:inherit;line-height:inherit;color:inherit}
+.pt .pr-sheet .is-gap{height:.2em}
+.pr-sheet span{cursor:pointer}
+.pr-sheet .is-read{opacity:.42}
+.pr-sheet .is-aside{color:#ffd45e;font-size:.68em;font-weight:500}
+.pr-desk.is-filming .pr-stage{background:linear-gradient(rgba(0,0,0,.62) 62%,rgba(0,0,0,.18));text-shadow:0 1px 4px #000}
+.pr-desk.is-filming .pr-stage{flex:0 1 58%;-webkit-mask-image:linear-gradient(#000 calc(100% - 1.6 * var(--size,44px)),transparent);mask-image:linear-gradient(#000 calc(100% - 1.6 * var(--size,44px)),transparent)} /* 위 막대와의 사이가 밝게 비치지 않게 위는 안 흐림 */
+.pr-desk.is-filming .pr-sheet{max-width:min(760px,var(--film,760px))} /* 카메라에서 눈이 멀리 안 가게 */
+.pr-desk.is-filming .pr-bar{margin-top:auto}
+.pr-desk.is-filming .pr-top{background:rgba(0,0,0,.62)}
+.pr-count{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;margin:0;background:rgba(0,0,0,.45);font-size:140px;font-weight:800;pointer-events:none}
+.pr-count[hidden]{display:none}
+.pr-bar{position:relative;flex:none;display:flex;align-items:center;justify-content:center;gap:8px;padding:8px 10px calc(8px + env(safe-area-inset-bottom,0px))}
+.pr-tune{display:flex;align-items:center;gap:6px}
+.pr-tune output{min-width:6.5em;text-align:center;font-weight:700}
+.pt .pr-bar .pt-main{min-width:150px;min-height:54px;font-size:18px}
+.is-running #again,.is-running .pr-tune>:not(#slower,#pace,#faster){display:none} /* 저절로 올라가는 동안에도 빠르기는 바꿈 */
+.is-running .pr-stage{cursor:none}
+.pr-end{max-width:760px;margin:0 auto;padding:22px 16px;outline:none}
+.pt .pr-end p,.pt .pr-end li{font-size:17px;line-height:1.6}
+.pt.pr .pt-toast{z-index:99999}
+.mm-lock .pt.pr .pt-toast{top:76px;bottom:auto}
+@media (max-width:480px){ /* 안내 글은 제 줄에. 좁은 칸에서 두세 글자씩 꺾였음 */
+  .pr-top{flex-wrap:wrap;gap:4px 12px}
+  .pt .pr-state{order:9;flex-basis:100%;font-size:14.5px}
+  .pr-level{margin-left:auto}
+}
+@media (max-width:760px){
+  .pr-ways{grid-template-columns:1fr;gap:6px}
+  .pt .pr-ways button{min-height:58px;padding:8px 13px}
+  .pt .pr-script textarea{height:170px;min-height:120px}
+  .pr-sheet{padding:0 14px}
+  .pr-bar{display:grid;grid-template-columns:2fr 1fr;gap:6px;padding:6px 8px calc(6px + env(safe-area-inset-bottom,0px))}
+  .pr-tune{grid-column:1/-1;display:grid;grid-template-columns:repeat(6,1fr)}
+  .pr-tune button{grid-column:span 2}
+  .pr-tune output{grid-column:span 2;min-width:0}
+  .pt .pr-tune button{padding:4px 2px;font-size:15px;letter-spacing:-.04em}
+  .pt .pr-bar .pt-main{min-width:0}
+  .is-running .pr-bar .pt-main,.pr-bar .pt-main:has(+[hidden]){grid-column:1/-1}
+  .pt .pr-tune #full{display:none}
+  .pt .pr-tune #top{grid-column:1/-1}
+}

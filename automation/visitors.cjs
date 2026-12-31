@@ -64,20 +64,27 @@ if (who !== 'serve') {
     const real = navigator.mediaDevices.getUserMedia.bind(navigator.mediaDevices);
     let words = null; // 말할 소리
     let mic = null;
+    let saying = null;
     const start = async () => {
       if (!words || !mic?.out.stream.getTracks().some((track) => track.readyState === 'live')) return; // 앞 문장에서 쓰고 끈 마이크에는 말하지 않음
       const node = new AudioBufferSourceNode(mic.context, { buffer: await mic.context.decodeAudioData(Uint8Array.from(atob(words), (c) => c.charCodeAt(0)).buffer) });
       words = null;
+      saying?.stop(); // 앞서 하던 말과 겹치지 않게 (12/31 멈춘 뒤에도 첫 소리가 이어져 두 목소리가 섞였음)
+      saying = node;
       node.connect(mic.out);
       node.start(mic.context.currentTime + 0.6);
     };
     window.visitorSay = (data) => { words = data; start(); };
     navigator.mediaDevices.getUserMedia = async (want) => {
-      if (want?.video) return real(want);
+      if (want?.video && !want.audio) return real(want);
+      const camera = want?.video ? (await real({ video: want.video })).getVideoTracks() : [];
       const context = new AudioContext();
       mic = { context, out: context.createMediaStreamDestination() };
+      const quiet = new ConstantSourceNode(context, { offset: 0 }); // 말이 없을 때도 진짜 마이크처럼 조용한 소리가 이어지게
+      quiet.connect(mic.out);
+      quiet.start();
       start();
-      return mic.out.stream;
+      return camera.length ? new MediaStream([...mic.out.stream.getTracks(), ...camera]) : mic.out.stream;
     };
   }
 

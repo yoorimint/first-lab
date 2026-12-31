@@ -94,7 +94,7 @@ const soundPart = async (movie, keep, bits) => {
   return { codec: 'aac', ...(bits && bits < movie.sound.bits * 0.8 && { quality: new Quality({ bitrate: bits }), forceTranscode: true }) };
 };
 
-async function redraw(movie, { from, to, width, height, fps, video, audio, sound, turn = 0, over, voice }, watch) {
+async function redraw(movie, { from, to, width, height, fps, video, audio, sound, turn = 0, crop, over, voice }, watch) {
   if (!movie.readable) throw new Error(UNREADABLE);
   const { Quality } = await media();
   const size = await drawable({ width, height }, video);
@@ -103,7 +103,7 @@ async function redraw(movie, { from, to, width, height, fps, video, audio, sound
   return remake(movie, {
     from, to, type: 'video/mp4', format: await mp4(expect), audio: voice ?? await soundPart(movie, sound, audio),
     video: {
-      codec: 'avc', width: w, height: h, fit: 'contain', rotate: turn, quality: new Quality({ bitrate: video }), keyFrameInterval: 2, forceTranscode: true, allowTransformationMetadata: false,
+      codec: 'avc', width: w, height: h, fit: 'contain', rotate: turn, quality: new Quality({ bitrate: video }), keyFrameInterval: 2, forceTranscode: true, allowTransformationMetadata: false, ...(crop && { crop }),
       ...(movie.fps > fps * 1.1 && { frameRate: fps }), ...((movie.hdr || over) && { process: painter(over) }),
     },
   }, watch);
@@ -130,9 +130,10 @@ export async function cleanStart(movie, from) {
 
 export const canCopy = (movie) => ['avc', 'hevc'].includes(movie.codec);
 
-/** 자르기. exact 면 고른 순간에 딱 맞추고(새로 만듦), 아니면 화질 그대로 옮겨 담음 */
-export async function cut(movie, { from, to, exact, sound, turn = 0 }, watch) {
-  if (exact || !canCopy(movie)) return redraw(movie, { from, to, width: movie.width, height: movie.height, fps: movie.fps, video: keepBits(movie), sound, turn }, watch);
+/** 자르기. exact 면 고른 순간에 딱 맞추고(새로 만듦), 아니면 화질 그대로 옮겨 담음. crop: { left, top, width, height } 이면 화면도 그만큼만 (새로 만듦) */
+export async function cut(movie, { from, to, exact, sound, turn = 0, crop }, watch) {
+  const { width, height } = crop ?? movie;
+  if (exact || crop || !canCopy(movie)) return redraw(movie, { from, to, width, height, fps: movie.fps, video: keepBits(movie), sound, turn, crop }, watch);
   return remake(movie, {
     from, to, type: 'video/mp4', format: await mp4((movie.size * (to - from)) / movie.seconds),
     video: { rotate: turn }, audio: await soundPart(movie, sound), copy: { shiftTolerance: Infinity },
