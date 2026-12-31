@@ -20,7 +20,7 @@ const SIZES = [24, 28, 32, 38, 44, 52, 62, 74, 88, 104];
 const PACES = [160, 190, 220, 250, 280, 300, 320, 350, 380, 420, 460, 520]; // 1분에 읽는 글자
 const USUAL = 300;
 const AHEAD = 6; // 초. 새로 알아들을 때까지 말 빠르기로 미리 가 보는 한도. 느린 휴대폰은 한 번 듣는 데 몇 초가 걸림
-const [LINGER, CUTOFF] = [10, 2]; // 초. 다 읽고 이만큼 조용하면 끝냄. 덧붙이는 말이 있을 수 있음. 찍을 때는 조금 빨리
+const LINGER = 2; // 초. 찍을 때 다 읽고 이만큼 조용하면 끝냄. 찍지 않을 때는 덧붙이는 말이 있을 수 있어 누를 때까지 둠
 const [HEAD, TAIL] = [0.7, 1]; // 초. 찍은 영상에서 첫 말 앞과 마지막 말 뒤에 남기는 길이
 const PATIENT = 2.5; // 초. 이만큼 새로 못 알아들었을 때만 다음 문장까지 미리 감
 const DEAF = 6; // 초. 이만큼 아무 소리도 없으면 마이크를 보라고 함
@@ -195,8 +195,8 @@ function drawLook() {
   $('desk').classList.toggle('is-flipped', look.isFlipped);
   $('flip').setAttribute('aria-pressed', look.isFlipped);
   $('flip').hidden = isFilming;
-  $('smaller').disabled = size <= SIZES[0];
-  $('bigger').disabled = look.size === SIZES.length - 1 || size < SIZES[look.size];
+  $('sizeDown').disabled = size <= SIZES[0];
+  $('sizeUp').disabled = look.size === SIZES.length - 1 || size < SIZES[look.size];
   for (const id of ['slower', 'pace', 'faster']) $(id).hidden = look.way !== 'pace';
   $('pace').textContent = `1분에 ${PACES[look.pace]}자`;
   $('slower').disabled = look.pace === 0;
@@ -218,7 +218,7 @@ const READY = {
 };
 /** 읽는 동안 위에 보이는 말 */
 function runningSay() {
-  if (ended) return '다 읽었어요. 조용하면 곧 끝나요';
+  if (ended) return isFilming ? '다 읽었어요. 조용하면 곧 끝나요' : '다 읽었어요';
   if (look.way !== 'voice') return '';
   if (!mic.spokeAt) return passed > DEAF ? '목소리가 안 들려요. 마이크가 켜져 있는지 보세요' : '듣고 있어요. 읽어 보세요';
   return track.lost > 2 ? '대본에 없는 말은 기다리고 있어요' : '따라가는 중';
@@ -228,7 +228,7 @@ function drawState() {
   $('run').textContent = isFilming ? (isRunning ? '끝내기' : '촬영 시작') : isRunning ? (look.way === 'hand' || ended ? '끝내기' : '멈추기') : passed ? '이어서 읽기' : '시작';
   $('again').hidden = !passed;
   $('top').hidden = !passed && !at;
-  $('clock').textContent = clockOf(passed);
+  $('clock').textContent = clockOf(isFilming ? passed : passed - ended);
   $('rec').hidden = !shot;
   const text = isRunning ? runningSay() : passed ? '멈췄어요' : READY[look.way]($('run').textContent);
   if ($('state').textContent !== text) $('state').textContent = text;
@@ -289,7 +289,7 @@ function tick(time) {
     if (shot && mic?.spokeAt && filmPart.from === undefined) filmPart.from = made.words[0].aside ? 0 : Math.max(0, mic.spokeAt - shotAt - HEAD);
     if (at >= made.units.length && look.way !== 'hand') {
       ended = mic?.isSpeaking ? 0.01 : ended + seconds; // 덧붙이는 말이 있으면 더 기다림
-      if (ended > (isFilming ? CUTOFF : LINGER)) { stop(); return; }
+      if (isFilming && ended > LINGER) { stop(); return; }
     } else ended = 0;
     drawState();
   }
@@ -395,8 +395,8 @@ $('run').addEventListener('click', () => { if (!isRunning) start(); else if (!is
 $('again').addEventListener('click', finish);
 $('top').addEventListener('click', rewind);
 $('tall').addEventListener('click', () => setLook({ isTall: !look.isTall }));
-$('smaller').addEventListener('click', () => setSize(-1));
-$('bigger').addEventListener('click', () => setSize(1));
+$('sizeDown').addEventListener('click', () => setSize(-1));
+$('sizeUp').addEventListener('click', () => setSize(1));
 $('slower').addEventListener('click', () => setLook({ pace: look.pace - 1 }));
 $('faster').addEventListener('click', () => setLook({ pace: look.pace + 1 }));
 $('flip').addEventListener('click', () => setLook({ isFlipped: !look.isFlipped }));
@@ -405,6 +405,7 @@ document.addEventListener('fullscreenchange', () => { $('full').textContent = do
 $('retry').addEventListener('click', () => unlessUnsaved(openDesk));
 $('edit').addEventListener('click', () => unlessUnsaved(leave));
 $('keepFilm').addEventListener('click', saveFilm);
+addEventListener('beforeunload', (e) => { if (shot || !isSaved) e.preventDefault(); }); // 찍은 영상을 잃기 전에 브라우저가 물음
 addEventListener('resize', () => { if (!$('desk').hidden) { drawLook(); measure(); moveTo(at); } });
 const STEPS = { ArrowDown: 1, ArrowRight: 1, ArrowUp: -1, ArrowLeft: -1, PageDown: 3, PageUp: -3 }; // 발표용 리모컨은 PageUp·PageDown 을 보냄
 $('desk').addEventListener('keydown', (e) => {
@@ -416,6 +417,8 @@ $('desk').addEventListener('keydown', (e) => {
 const kept = await Promise.all([store.get('list'), store.get('look')]);
 list = kept[0] ?? [];
 Object.assign(look, kept[1] ?? {});
+// 새로고침하면 적던 대본으로
+if (list[0] && performance.getEntriesByType('navigation')[0]?.type === 'reload') { setScript(list[0].text, list[0]); root.scrollIntoView({ block: 'start' }); }
 listMine();
 drawWay();
 root.classList.add('is-ready');

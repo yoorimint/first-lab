@@ -17,7 +17,8 @@ export async function openMic(stream) {
   context.resume();
   await context.audioWorklet.addModule(realUrl(new URL('tap.js', import.meta.url).href));
   const tap = new AudioWorkletNode(context, 'fl-tap', { numberOfOutputs: 0 });
-  const low = new BiquadFilterNode(context, { type: 'lowpass', frequency: 7000 }); // 줄여 담을 때 높은 소리가 접혀 들어오지 않게
+  const low = context.createBiquadFilter(); // 줄여 담을 때 높은 소리가 접혀 들어오지 않게
+  [low.type, low.frequency.value] = ['lowpass', 7000];
   context.createMediaStreamSource(stream).connect(low).connect(tap);
   const ring = new Float32Array(LONG);
   const step = context.sampleRate / RATE;

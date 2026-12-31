@@ -585,4 +585,4 @@
 | haeun | pc | 27세 강사. 마이크 없이 같은 빠르기로 올리고, 자판·리모컨으로 넘김 |
 | junho | pc | 35세 회사원. 노트북으로 세로 쇼츠를 찍어 저장 |
 | kyungsoo | small | 45세. 일부러 틀리게: 빈 대본, 엉뚱한 파일, 숫자뿐인 글, 읽다가 나가기, 새로고침, 눕히기 |
-점수: jihoon 6, soyeon 8, myungja 8, yuri 7, minseo 8, sungmin 7, dongwoo 8, haeun 8, junho 8, kyungsoo 7. 고친 뒤 다시 온 junho 9, dongwoo 8. sungmin 이 본 '마지막 문장으로 튐'은 시험 브라우저가 앞서 튼 소리를 안 멈춰 두 목소리가 겹친 탓이었음(visitors.cjs 고침).
+점수: jihoon 6, soyeon 8, myungja 8, yuri 7, minseo 8, sungmin 7, dongwoo 8, haeun 8, junho 8, kyungsoo 7. 고친 뒤 다시 온 junho 9, dongwoo 8, sungmin 8, kyungsoo 8. sungmin 이 본 '마지막 문장으로 튐'은 시험 브라우저가 앞서 튼 소리를 안 멈춰 두 목소리가 겹친 탓이었음(visitors.cjs 고침).

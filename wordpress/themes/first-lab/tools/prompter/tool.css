@@ -38,7 +38,7 @@
 .pr-sheet .is-read{opacity:.42}
 .pr-sheet .is-aside{color:#ffd45e;font-size:.68em;font-weight:500}
 .pr-desk.is-filming .pr-stage{background:linear-gradient(rgba(0,0,0,.62) 62%,rgba(0,0,0,.18));text-shadow:0 1px 4px #000}
-.pr-desk.is-filming .pr-stage{flex:0 1 58%}
+.pr-desk.is-filming .pr-stage{flex:0 1 58%;-webkit-mask-image:linear-gradient(#000 calc(100% - 1.6 * var(--size,44px)),transparent);mask-image:linear-gradient(#000 calc(100% - 1.6 * var(--size,44px)),transparent)} /* 위 막대와의 사이가 밝게 비치지 않게 위는 안 흐림 */
 .pr-desk.is-filming .pr-sheet{max-width:min(760px,var(--film,760px))} /* 카메라에서 눈이 멀리 안 가게 */
 .pr-desk.is-filming .pr-bar{margin-top:auto}
 .pr-desk.is-filming .pr-top{background:rgba(0,0,0,.62)}
@@ -54,6 +54,11 @@
 .pt .pr-end p,.pt .pr-end li{font-size:17px;line-height:1.6}
 .pt.pr .pt-toast{z-index:99999}
 .mm-lock .pt.pr .pt-toast{top:76px;bottom:auto}
+@media (max-width:480px){ /* 안내 글은 제 줄에. 좁은 칸에서 두세 글자씩 꺾였음 */
+  .pr-top{flex-wrap:wrap;gap:4px 12px}
+  .pt .pr-state{order:9;flex-basis:100%;font-size:14.5px}
+  .pr-level{margin-left:auto}
+}
 @media (max-width:760px){
   .pr-ways{grid-template-columns:1fr;gap:6px}
   .pt .pr-ways button{min-height:58px;padding:8px 13px}
