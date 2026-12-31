@@ -12,7 +12,8 @@ export function tableOf(plan) {
   const rows = rowsOf(plan);
   const isWhole = ['month', 'quarter'].includes(unit) && rows.every(({ start, end }) => start === undefined || monthText(start, end)); // 모두 달 첫날~끝날
   const { y } = partsOf(span.start);
-  const when = ({ start, end }) => (start === undefined ? '' : isWhole ? monthText(start, end) : spanText(start, end, y));
+  const long = ({ start, end, days }) => (unit === 'day' && end > start ? ` (${days}일)` : ''); // 쉬는 날이 끼면 날짜만으로는 며칠 일인지 모름
+  const when = (row) => (row.start === undefined ? '' : isWhole ? monthText(row.start, row.end) : spanText(row.start, row.end, y) + long(row));
   const has = (key) => rows.some((row) => row.kind === 'job' && row[key]);
   const sides = [ // 막대 왼쪽의 칸들
     { id: 'name', title: '추진 내용', of: ({ name }) => name, align: 'left' },
@@ -84,7 +85,7 @@ function lay(plan, { paper, measure, isTrim = false }) {
   const page = { width: isTrim ? right + margin : Math.max(width, height * (paper.width / paper.height)), height };
   const shift = isTrim ? 0 : (page.width - (right + margin)) / 2;
   const spare = height - need;
-  const stretch = !isTrim && spare > 0 ? Math.min(1.5, 1 + spare / all) : 1; // 몇 줄 안 되면 시원하게
+  const stretch = !isTrim && spare > 0 ? Math.min(2.2, 1 + spare / all) : 1; // 몇 줄 안 되면 시원하게
   const tall = heights.map((h) => h * stretch);
 
   const pages = [];

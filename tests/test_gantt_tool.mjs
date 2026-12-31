@@ -272,3 +272,13 @@ test('파일에서 읽은 일정도 같은 길로: 길이만 있는 것은 이�
   assert.ok(spanOf({ jobs }));
   assert.ok(readFileSync(new URL('app.js', HOME), 'utf8').includes("classList.add('is-ready')"));
 });
+test('쉬는 날은 막대마다 같은 규칙으로 옅게: 쉬는 날에 시작한 일정도 가운데 주말은 옅음', () => {
+  const plan = planOf('다 1/2~1/15\n라 1/4~1/15\n마 1/9~1/10', { unit: 'day' });
+  const cells = columns.columnsOf(spanOf(plan), 'day', { isWork: true });
+  const off = (row) => cells.filter((column) => column.from >= row.start && column.from <= row.end && plans.isOff(column, row, true)).map(({ from }) => iso(from).slice(5));
+  assert.deepEqual(plan.jobs.map(off), [['01-09', '01-10'], ['01-09', '01-10'], []]);
+});
+
+test('거꾸로 적은 날짜를 알아챔 (해를 넘기는 것은 아님)', () => {
+  assert.deepEqual(['홍보 1/10~1/3', '홍보 1/3~1/10', '홍보 12/20~1/5', '홍보 2주'].map(read.isBackward), [true, false, false, false]);
+});

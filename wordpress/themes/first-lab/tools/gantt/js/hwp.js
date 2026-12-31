@@ -8,7 +8,7 @@ import { isOff, isPoint } from './plan.js';
 const MM = 283.465; // 1mm = 283.465 HWPUNIT
 const LINE = { type: 1, width: 1, color: '#7d838f' };
 const EDGES = { borderLeft: LINE, borderRight: LINE, borderTop: LINE, borderBottom: LINE };
-const SIDE_MM = { who: 17, span: 25, done: 12 };
+const SIDE_MM = { who: 17, span: 27, done: 12 };
 const [TALL, WIDE] = [170, 257]; // 여백 20mm 를 뺀 A4 세로·가로의 너비
 const NAME_MM = 42;
 const NARROW = { day: 4.2, week: 5.4, month: 7, quarter: 11 };

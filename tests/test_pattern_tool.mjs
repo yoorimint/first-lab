@@ -1,0 +1,139 @@
+// 사진 도안 도구의 셈: 색 번호표, 사진 → 칸, 색 줄이기, 줄 읽기, 모양 바꾸기, 인쇄 자리
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { readFileSync } from 'node:fs';
+
+const HOME = new URL('../wordpress/themes/first-lab/tools/pattern/js/', import.meta.url);
+const [colors, grid, plans, charts, crop, board, { PALETTES }] = await Promise.all(['color', 'grid', 'plan', 'chart', 'crop', 'board', 'palettes'].map((name) => import(new URL(`${name}.js`, HOME))));
+const { EMPTY } = grid;
+const labsOf = (set) => PALETTES[set].colors.map(({ hex }) => colors.toLab(colors.fromHex(hex)));
+const atOf = (set, code) => PALETTES[set].colors.findIndex((one) => one.code === code);
+const planOf = (rows, more = {}) => { // 'RRW.' 처럼 적은 그림
+  const at = { R: atOf('hama', 'H05'), W: atOf('hama', 'H01'), K: atOf('hama', 'H18'), '.': EMPTY };
+  return { title: '', craft: 'bead', set: 'hama', cols: rows[0].length, rows: rows.length, cells: [...rows.join('')].map((c) => at[c]), gauge: { mm: 5 }, ...more };
+};
+const drawn = ({ cells, cols }) => { const word = { [atOf('hama', 'H05')]: 'R', [atOf('hama', 'H01')]: 'W', [atOf('hama', 'H18')]: 'K', [EMPTY]: '.' }; const all = cells.map((one) => word[one]).join(''); return all.match(new RegExp(`.{${cols}}`, 'g')); };
+const measure = (text, size) => [...text].reduce((n, c) => n + (c > '\u00ff' ? 1 : 0.55), 0) * size;
+
+test('색 번호표: 번호가 겹치지 않고 색이 제대로 적힘', () => {
+  const sizes = { hama: 60, perler: 90, artkal: 150, mard: 280, nabbi: 28, dmc: 440, yarn: 30 };
+  for (const [set, least] of Object.entries(sizes)) {
+    const list = PALETTES[set].colors;
+    assert.ok(list.length >= least, set);
+    assert.equal(new Set(list.map(({ code }) => code)).size, list.length, set);
+    assert.ok(list.every(({ code, hex }) => code && /^#[0-9a-f]{6}$/.test(hex)), set);
+    assert.ok(new Set(list.map(({ hex }) => hex)).size > list.length * 0.9, `${set}: 모두 검정인 표를 걸러 냄`);
+  }
+  assert.equal(PALETTES.dmc.colors[atOf('dmc', '310')].hex, '#000000');
+  assert.equal(colors.nameOf(PALETTES.hama.colors[atOf('hama', 'H01')].hex), '흰색');
+  assert.equal(colors.nameOf(PALETTES.dmc.colors[atOf('dmc', '321')].hex), '빨강');
+});
+
+test('사진을 칸으로: 또렷한 선은 번지지 않고, 비치는 데는 빈칸', () => {
+  const [width, height] = [40, 40];
+  const data = new Uint8ClampedArray(width * height * 4);
+  for (let y = 0; y < height; y += 1) for (let x = 0; x < width; x += 1) data.set(x < 10 ? [0, 0, 0, 0] : x < 26 ? [200, 0, 20, 255] : [255, 255, 255, 255], (y * width + x) * 4);
+  const out = grid.sample({ data, width, height }, 4, 4);
+  assert.equal(out[0], null);
+  assert.deepEqual(out[1], [200, 0, 20]);
+  assert.deepEqual(out[2], [200, 0, 20], '6할이 빨강인 칸은 분홍이 아니라 빨강');
+  assert.deepEqual(out[3], [255, 255, 255]);
+  assert.equal(grid.sample({ data, width, height }, 200, 200).length, 40000, '사진보다 칸이 많아도');
+});
+
+test('색 줄이기: 정한 수 안에서, 가진 색만으로', () => {
+  const many = Array.from({ length: 900 }, (_, i) => [(i * 37) % 256, (i * 91) % 256, (i * 53) % 256]);
+  for (const set of ['hama', 'dmc', 'mard']) for (const most of [2, 7, 30]) {
+    const cells = grid.reduce(many, labsOf(set), most);
+    const n = new Set(cells).size;
+    assert.ok(n <= most && n >= Math.min(most, 2), `${set} ${most} → ${n}`);
+  }
+  const own = ['H01', 'H18', 'H05'].map((code) => atOf('hama', code));
+  assert.ok(grid.reduce(many, labsOf('hama'), 20, own).every((one) => own.includes(one)));
+  assert.deepEqual(grid.reduce([null, null], labsOf('hama'), 5), [EMPTY, EMPTY]);
+});
+
+test('바탕 비우기: 가장자리에서 이어진 바탕만, 안쪽 흰색은 그대로', () => {
+  const plan = planOf(['WWWWWW', 'WKKKKW', 'WKWWKW', 'WKKKKW', 'WWWWWW']);
+  assert.deepEqual(drawn({ ...plan, cells: grid.clearBack(plan.cells, plan.cols, plan.rows, labsOf('hama')) }), ['......', '.KKKK.', '.KWWK.', '.KKKK.', '......']);
+});
+
+test('채우기는 위아래·양옆으로만 이어짐. 줄 끝에서 다음 줄로 새지 않음', () => {
+  const plan = planOf(['RRW', 'WRW', 'RWW']);
+  assert.deepEqual([...grid.patch(plan.cells, 3, 3, 0)].sort(), [0, 1, 4]);
+  assert.deepEqual([...grid.patch(plan.cells, 3, 3, 6)], [6]);
+  assert.deepEqual([...grid.patch(plan.cells, 3, 3, 3)], [3]);
+});
+
+test('줄 읽기: 비즈는 위에서 왼쪽부터, 뜨개는 아래에서 번갈아, 원통뜨기는 늘 오른쪽부터', () => {
+  const rows = ['RRW.', 'KWWR'];
+  const name = (at) => PALETTES.hama.colors[at].code;
+  assert.equal(plans.wordsOf(planOf(rows), 1, name), 'H05 2, H01 1');
+  const knit = planOf(rows, { craft: 'knit', gauge: { stitches: 20, lines: 28, isRound: false } });
+  assert.equal(plans.wordsOf(knit, 1, name), 'H05 1, H01 2, H18 1');
+  assert.equal(plans.wordsOf(knit, 2, name), 'H05 2, H01 1, 바탕 1');
+  assert.equal(plans.wordsOf({ ...knit, gauge: { ...knit.gauge, isRound: true } }, 2, name), '바탕 1, H01 1, H05 2');
+});
+
+test('모양 바꾸기', () => {
+  const plan = planOf(['RW..', 'KW..', '....']);
+  assert.deepEqual(drawn(plans.flip(plan)), ['..WR', '..WK', '....']);
+  assert.deepEqual(drawn(plans.turn(plan)), ['.KR', '.WW', '...', '...']);
+  assert.deepEqual(drawn(plans.trim(plan)), ['RW', 'KW']);
+  assert.deepEqual(drawn(plans.grow(plan, { left: 1, right: -2, bottom: -1 })), ['.RW', '.KW']);
+  assert.deepEqual(drawn(plans.repeat(plans.trim(plan), 2, 2)), ['RWRW', 'KWKW', 'RWRW', 'KWKW']);
+});
+
+test('번호는 고치는 동안 바뀌지 않음', () => {
+  const was = planOf(['RRRWWK'], { set: 'dmc' });
+  was.order = plans.orderOf(was.cells);
+  const before = new Map(plans.legendOf(was).map(({ at, no }) => [at, no]));
+  const now = { ...was, cells: was.cells.map((one, i) => (i < 3 ? was.cells[5] : one)) }; // 빨강을 모두 검정으로
+  now.order = plans.orderOf(now.cells, was.order);
+  for (const { at, no } of plans.legendOf(now)) assert.equal(no, before.get(at));
+});
+
+test('완성 크기와 타래 수', () => {
+  assert.deepEqual(plans.sizeOf({ craft: 'bead', cols: 58, rows: 29, gauge: { mm: 5 } }), [29, 14.5]);
+  assert.equal(Math.round(plans.sizeOf({ craft: 'stitch', cols: 140, rows: 70, gauge: { count: 14 } })[0] * 10), 254);
+  assert.deepEqual(plans.sizeOf({ craft: 'knit', cols: 44, rows: 60, gauge: { stitches: 22, lines: 30 } }), [20, 20]);
+  assert.equal(plans.skeins(10, { count: 14 }), 1);
+  assert.ok(plans.skeins(3000, { count: 14 }) >= 1 && plans.skeins(6000, { count: 14 }) <= 5);
+});
+
+test('인쇄: 조각들이 모든 칸을 한 번씩 덮고, 종이 밖으로 안 나감', () => {
+  for (const craft of ['bead', 'stitch', 'knit']) for (const [cols, rows] of [[1, 1], [29, 29], [58, 39], [200, 200], [200, 3], [4, 200]]) for (const cells of Object.keys(charts.CELLS)) {
+    if (cells === 'real' && craft !== 'bead') continue;
+    const plan = { ...planOf(['R']), craft, cols, rows, gauge: plans.CRAFTS[craft].gauge, cells: Array.from({ length: cols * rows }, (_, i) => (i % 7 ? atOf('hama', 'H05') : atOf('hama', 'H18'))) };
+    const legend = plans.legendOf(plan);
+    const { page, pages, sheets } = charts.drawBook(plan, legend, { cells, measure });
+    const tag = `${craft} ${cols}x${rows} ${cells}`;
+    const nos = new Set(legend.map(({ no }) => no));
+    const chart = pages.slice(-sheets);
+    if (!(cells === 'one' && Math.max(cols, rows) > 150)) assert.equal(chart.flat().filter((o) => o.op === 'text' && nos.has(o.text)).length, cols * rows, tag);
+    for (const ops of pages) for (const o of ops) {
+      if (o.op === 'text') { assert.ok(o.x >= 0 && o.x + o.width <= page.width + 0.5 && o.y > 0 && o.y <= page.height, `${tag} 글자 '${o.text}'`); continue; }
+      const xs = o.op === 'line' ? o.points.map(([x]) => x) : [o.x, o.x + o.w];
+      const ys = o.op === 'line' ? o.points.map(([, y]) => y) : [o.y, o.y + o.h];
+      assert.ok(Math.min(...xs) >= 0 && Math.max(...xs) <= page.width && Math.min(...ys) >= 0 && Math.max(...ys) <= page.height, tag);
+    }
+  }
+});
+
+test('색이 60가지여도 목록이 모두 실림', () => {
+  const plan = { ...planOf(['R']), set: 'dmc', craft: 'stitch', gauge: { count: 14 }, cols: 60, rows: 60, cells: Array.from({ length: 3600 }, (_, i) => i % 60) };
+  const legend = plans.legendOf(plan);
+  const { pages, sheets } = charts.drawBook(plan, legend, { measure });
+  const text = pages.slice(0, -sheets).flat().filter(({ op }) => op === 'text').map((o) => o.text);
+  for (const { code, name } of legend) assert.ok(text.includes(`${code} ${name}`), code);
+});
+
+test('쓸 부분 고르기와 이어 긋기', () => {
+  const near = (got, want) => Object.entries(want).forEach(([k, v]) => assert.ok(Math.abs(got[k] - v) < 1e-9, `${k} ${got[k]} ${v}`));
+  near(crop.dragged({ x: 0, y: 0, w: 1, h: 1 }, 'nw', 0.2, 0.1), { x: 0.2, y: 0.1, w: 0.8, h: 0.9 });
+  near(crop.dragged({ x: 0.2, y: 0.2, w: 0.5, h: 0.5 }, 'move', 0.9, -0.9), { x: 0.5, y: 0, w: 0.5, h: 0.5 });
+  near(crop.dragged({ x: 0.2, y: 0.2, w: 0.5, h: 0.5 }, 'se', -5, 5), { x: 0.2, y: 0.2, w: 0.05, h: 0.8 });
+  assert.equal(board.between([0, 0], [7, 3]).length, 8);
+  assert.deepEqual(board.between([2, 2], [2, 2]), [[2, 2]]);
+  assert.ok(readFileSync(new URL('app.js', HOME), 'utf8').includes("classList.add('is-ready')"));
+});

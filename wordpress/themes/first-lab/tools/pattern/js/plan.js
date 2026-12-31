@@ -1,0 +1,78 @@
+// 도안 하나: { title, craft, set 색 번호표, cols, rows, cells, order 번호를 붙인 차례, gauge, made 사진에서 만든 설정, follow 따라 하던 곳 }. 만들기에 따라 다른 것과 셈. 화면 없음 (검사: tests/test_pattern_tool.mjs)
+import { nameOf } from './color.js';
+import { countColors, EMPTY, remap } from './grid.js';
+import { PALETTES } from './palettes.js';
+
+export const CRAFTS = {
+  bead: { name: '비즈', sets: ['hama', 'perler', 'artkal', 'mard', 'nabbi', 'yarn'], cols: 58, most: 16, unit: '알', gauge: { mm: 5 }, first: 'top' },
+  stitch: { name: '십자수', sets: ['dmc', 'yarn'], cols: 80, most: 24, unit: '땀', gauge: { count: 14 }, first: 'top' },
+  knit: { name: '뜨개', sets: ['yarn', 'dmc'], cols: 40, most: 4, unit: '코', gauge: { stitches: 22, lines: 30, isRound: false }, first: 'bottom' }, // 뜨개는 아래에서 위로 떠 올라감
+};
+export const BOARD = 29; // 네모난 비즈 판 한 장의 한 변
+/** 칸 하나의 높이 ÷ 너비. 뜨개 코는 옆으로 넓적함 */
+export const aspectOf = ({ craft, gauge }) => (craft === 'knit' ? gauge.stitches / gauge.lines : 1);
+export const colorsOf = ({ set }) => PALETTES[set].colors;
+/** 다 만들었을 때의 크기(cm) [가로, 세로] */
+export function sizeOf({ craft, cols, rows, gauge }) {
+  if (craft === 'bead') return [cols, rows].map((n) => (n * gauge.mm) / 10);
+  if (craft === 'stitch') return [cols, rows].map((n) => (n / gauge.count) * 2.54);
+  return [(cols / gauge.stitches) * 10, (rows / gauge.lines) * 10];
+}
+const round = (n) => (n < 10 ? Math.round(n * 10) / 10 : Math.round(n));
+export const sizeText = (plan) => sizeOf(plan).map(round).join(' × ') + 'cm';
+
+/** 자수실 몇 타래: 한 땀에 두 올, 한 타래는 8m 여섯 올. 매듭과 자투리로 3할을 더 봄 */
+export function skeins(n, { count }) {
+  const mm = 25.4 / count;
+  const long = 2 * Math.SQRT2 * mm + 2 * mm; // 앞의 엇갈린 두 줄과 뒤에서 건너가는 두 줄
+  return Math.max(1, Math.ceil((n * long * 1.3) / (8000 * 3)));
+}
+const SHORT = ['hama', 'artkal', 'mard', 'nabbi']; // 칸 안에 제 번호가 들어가는 것. 나머지는 1번부터 새 번호
+/** 번호를 붙일 차례: 쓰던 번호는 그대로 두고 새 색만 뒤에. 색을 고치는 동안 번호가 바뀌면 헷갈림 */
+export const orderOf = (cells, order = []) => { const used = countColors(cells).map(([at]) => at); return [...order, ...used.filter((at) => !order.includes(at))]; };
+/** 쓰인 색 [{ at 색 번호표의 몇째, no 도안에 적을 번호, code, name, hex, n 칸 수, more 준비할 양 }] */
+export function legendOf(plan) {
+  const all = colorsOf(plan);
+  const order = orderOf(plan.cells, plan.order);
+  return countColors(plan.cells).map(([at, n]) => ({ at, no: SHORT.includes(plan.set) ? all[at].code : String(order.indexOf(at) + 1), ...all[at], name: plan.set === 'yarn' ? all[at].code : nameOf(all[at].hex), n, more: plan.craft === 'stitch' && plan.set === 'dmc' ? `${skeins(n, plan.gauge)}타래` : '' }));
+}
+/** 번호표를 바꾸면 가장 가까운 색으로 */
+export function moveTo(plan, set, pick) {
+  const [from, seen] = [colorsOf(plan), new Map()];
+  return plan.cells.map((one) => { if (one === EMPTY) return one; if (!seen.has(one)) seen.set(one, pick(from[one].hex, set)); return seen.get(one); });
+}
+
+/* ---------- 따라 하기 ---------- */
+/** n째 줄(1부터)의 화면 줄과 읽는 쪽. 뜨개는 아래에서부터, 평뜨기는 줄마다 되돌아옴 */
+export function lineOf({ craft, rows, gauge }, n) {
+  if (craft !== 'knit') return { r: n - 1, isBack: false };
+  return { r: rows - n, isBack: gauge.isRound || n % 2 === 1 }; // isBack: 오른쪽에서 왼쪽으로
+}
+/** 그 줄을 이어진 색끼리 [{ at, n }] */
+export function runsOf(plan, n) {
+  const { r, isBack } = lineOf(plan, n);
+  const line = plan.cells.slice(r * plan.cols, (r + 1) * plan.cols);
+  if (isBack) line.reverse();
+  const out = [];
+  for (const at of line) if (out.at(-1)?.at === at) out.at(-1).n += 1; else out.push({ at, n: 1 });
+  while (plan.craft !== 'knit' && out.at(-1)?.at === EMPTY) out.pop(); // 비즈·십자수는 줄 끝의 빈칸을 안 셈
+  return out;
+}
+export const wordsOf = (plan, n, nameAt) => runsOf(plan, n).map(({ at, n: many }) => `${at === EMPTY ? (plan.craft === 'knit' ? '바탕' : '비움') : nameAt(at)} ${many}`).join(', ');
+
+/* ---------- 모양 바꾸기 ---------- */
+const reshape = (plan, cols, rows, from) => ({ cols, rows, cells: remap(cols, rows, (c, r) => { const [x, y] = from(c, r); return x >= 0 && y >= 0 && x < plan.cols && y < plan.rows ? plan.cells[y * plan.cols + x] : EMPTY; }) });
+/** 네 쪽으로 칸을 더하거나(+) 자름(-) */
+export const grow = (plan, { left = 0, right = 0, top = 0, bottom = 0 }) => reshape(plan, plan.cols + left + right, plan.rows + top + bottom, (c, r) => [c - left, r - top]);
+export const flip = (plan) => reshape(plan, plan.cols, plan.rows, (c, r) => [plan.cols - 1 - c, r]);
+export const turn = (plan) => reshape(plan, plan.rows, plan.cols, (c, r) => [r, plan.rows - 1 - c]);
+/** 둘레의 빈 줄을 잘라 냄 */
+export function trim(plan) {
+  const on = plan.cells.map((one, i) => [one, i]).filter(([one]) => one !== EMPTY).map(([, i]) => [i % plan.cols, Math.floor(i / plan.cols)]);
+  if (!on.length) return plan;
+  const [xs, ys] = [on.map(([x]) => x), on.map(([, y]) => y)];
+  const [x0, x1, y0, y1] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)];
+  return grow(plan, { left: -x0, right: x1 + 1 - plan.cols, top: -y0, bottom: y1 + 1 - plan.rows });
+}
+/** 옆으로 a번, 아래로 b번 되풀이 (뜨개 무늬) */
+export const repeat = (plan, a, b) => reshape(plan, plan.cols * a, plan.rows * b, (c, r) => [c % plan.cols, r % plan.rows]);

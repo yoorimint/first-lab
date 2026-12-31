@@ -96,6 +96,8 @@ export function wrongDay(text) {
   for (const [, , said, m, d] of text.matchAll(/(^|[^\d/.-])((\d{1,2})\/([0-3]?\d))(?![\d/%])/g)) if (m <= 12 && !isReal(Number(m), Number(d))) return said;
   return '';
 }
+/** 같은 달인데 끝이 시작보다 빠르게 적힌 글(1/10~1/3)인지 */
+export const isBackward = (text) => { const [, m1, d1, m2, d2] = /(\d{1,2})\/(\d{1,2})\s*[~-]\s*(\d{1,2})\/(\d{1,2})/.exec(text)?.map(Number) ?? []; return m1 !== undefined && m1 === m2 && d2 < d1; };
 /** 며칠 동안인지 → { from, to, n, unit: 'd'|'w'|'m' } */
 export function findLong(text) {
   LONG.lastIndex = 0;

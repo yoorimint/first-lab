@@ -48,7 +48,7 @@ export function moveEnd({ start, end }, to, isWork) {
 }
 
 /** 일하지 않는 날이라 색을 안 채울 칸인지. 일부러 쉬는 날에 잡은 일정(토요일 행사)은 채움 */
-export const isOff = (column, row, isWork) => Boolean(isWork && column.isRest && row.kind === 'job' && !isRest(row.start, isWork) && !isRest(row.end, isWork));
+export const isOff = ({ isRest: isClosed, from }, { kind, start, end }, isWork) => Boolean(isWork && isClosed && kind === 'job' && countDays(start, from, isWork) && countDays(from, end, isWork)); // 앞뒤로 일하는 날이 있는 쉬는 날만. 쉬는 날에 시작하거나 끝나면 그날은 하는 날
 
 /** 날 세기를 바꿈. 이어 붙은 일정들은 '3일'이 그대로 3일이게 끝을 다시 셈하고, 날짜로 정한 일정은 그 날짜 그대로 */
 export function recount(plan, isWork) {

@@ -15,7 +15,7 @@ import { HUE_NAMES } from './look.js';
 import { blankPlan, COLORS, fromOutline, fromPaste, fromText, isBehind, laterThan, LOOKS, MOST, newId, pushLater, recount, settle, shiftAll, spanOf, toJobs, toText, UNITS } from './plan.js';
 import { MAIN_SHEET, MEMO, withMemo } from './memo.js';
 import { paintedCells, withMarks } from './paint.js';
-import { readGrid, wrongDay } from './read.js';
+import { isBackward, readGrid, wrongDay } from './read.js';
 import { SAMPLES } from './samples.js';
 import { dropped, makeView } from './view.js';
 import { toIcs, toXlsx } from './write.js';
@@ -122,6 +122,7 @@ $('quick').addEventListener('submit', (e) => {
   if (!isRoom(jobs.length)) return;
   change(() => { plan.jobs.splice(spot, 0, ...jobs); chosen = jobs.at(-1).id; });
   $('line').value = '';
+  if (isBackward(text)) toast(`끝나는 날이 더 빨라서 ${spanText(here().start, here().end)}으로 넣었어요`, true);
   view.show(chosen);
   $('line').focus({ preventScroll: true });
 });
@@ -327,6 +328,7 @@ async function goHome() {
   document.documentElement.classList.remove('mm-lock');
   await saving;
   await listMine();
+  if (root.getBoundingClientRect().top < 0) root.scrollIntoView(); // 아래쪽 단추로 들어왔어도 '이어서 하기'부터 보이게
 }
 const FEW = 2;
 async function listMine(isAll = false) {
