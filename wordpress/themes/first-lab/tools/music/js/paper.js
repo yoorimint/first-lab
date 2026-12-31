@@ -10,19 +10,19 @@ const [TITLE, BETWEEN] = [42, 6]; // 제목 높이, 줄 사이 (pt)
 const SHADES = 16;
 
 /** 쪽마다 캔버스. title 은 첫 쪽 위에 크게. 짧은 곡은 한 쪽에 들어가는 가장 큰 크기로 */
-export async function pagesOf(score, { title, names }) {
+export async function pagesOf(score, { title, names, words }) {
   const long = score.staves[0].bars.length > 40;
   for (const width of WIDTHS.slice(long ? -1 : 0)) {
-    const lines = await linesOf(score, width, names);
+    const lines = await linesOf(score, { width, names, words });
     if (width === WIDTHS.at(-1) || roomOf(lines, title) <= A4.height - TOP) return layOut(lines, title);
   }
 }
 
-async function linesOf(score, width, names) {
+async function linesOf(score, { width, names, words }) {
   const box = Object.assign(document.createElement('div'), { style: `position:absolute;left:-9999px;width:${width + 8}px;color:#000` });
   document.body.append(box);
   try {
-    await draw(score, box, { width, names });
+    await draw(score, box, { width, names, words });
     return await Promise.all([...box.querySelectorAll('svg')].map(toImage));
   } finally { box.remove(); }
 }

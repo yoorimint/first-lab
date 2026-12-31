@@ -43,7 +43,7 @@ function varied(n) {
 const KIND = { 16: ['whole'], 12: ['half', 1], 8: ['half'], 6: ['quarter', 1], 4: ['quarter'], 3: ['eighth', 1], 2: ['eighth'], 1: ['16th'] };
 const esc = (s) => s.replace(/[<>&"]/g, (c) => `&#${c.charCodeAt(0)};`);
 
-export function toMusicXml(score, title) {
+export function toMusicXml(score, title, { voice = false } = {}) {
   const { staves, meter, key, size, tempo, beat, lead } = score;
   const [top, bottom] = meter.split('/');
   const note = (e, i, staff) => {
@@ -51,12 +51,13 @@ export function toMusicXml(score, title) {
     const n = e.notes[i];
     let what = '<rest/>';
     let tie = '';
+    const lyric = n?.word && !i && !e.held ? `<lyric><syllabic>single</syllabic><text>${esc(n.word)}</text></lyric>` : '';
     if (n) {
       const { letter, sharp, octave } = spell(n.pitch, key);
       what = `${i ? '<chord/>' : ''}<pitch><step>${letter}</step>${sharp ? `<alter>${sharp}</alter>` : ''}<octave>${octave}</octave></pitch>`;
       tie = `${e.held ? '<tie type="stop"/>' : ''}${e.tie ? '<tie type="start"/>' : ''}`;
     }
-    return `<note>${what}<duration>${e.len}</duration>${tie}<voice>${staff}</voice><type>${type}</type>${dot ? '<dot/>' : ''}<staff>${staff}</staff>${tie && `<notations>${tie.replace(/<tie /g, '<tied ')}</notations>`}</note>`;
+    return `<note>${what}<duration>${e.len}</duration>${tie}<voice>${staff}</voice><type>${type}</type>${dot ? '<dot/>' : ''}<staff>${staff}</staff>${tie && `<notations>${tie.replace(/<tie /g, '<tied ')}</notations>`}${lyric}</note>`;
   };
   const wholeRest = (e, staff) => `<note><rest measure="yes"/><duration>${e.len}</duration><voice>${staff}</voice><staff>${staff}</staff></note>`;
   const bars = staves[0].bars.map((_, b) => {
@@ -65,5 +66,5 @@ export function toMusicXml(score, title) {
     const parts = staves.map((s, i) => s.bars[b].map((e) => (e.notes.length ? e.notes.map((__, k) => note(e, k, i + 1)).join('') : KIND[e.len] && e.len < size ? note(e, 0, i + 1) : wholeRest(e, i + 1))).join(''));
     return `<measure number="${lead ? b : b + 1}"${lead && !b ? ' implicit="yes"' : ''}>${first}${parts.join(`<backup><duration>${length}</duration></backup>`)}</measure>`;
   });
-  return `<?xml version="1.0" encoding="UTF-8"?>\n<score-partwise version="4.0"><work><work-title>${esc(title)}</work-title></work><part-list><score-part id="P1"><part-name>Piano</part-name></score-part></part-list><part id="P1">${bars.join('')}</part></score-partwise>`;
+  return `<?xml version="1.0" encoding="UTF-8"?>\n<score-partwise version="4.0"><work><work-title>${esc(title)}</work-title></work><part-list><score-part id="P1"><part-name>${voice ? 'Voice' : 'Piano'}</part-name></score-part></part-list><part id="P1">${bars.join('')}</part></score-partwise>`;
 }

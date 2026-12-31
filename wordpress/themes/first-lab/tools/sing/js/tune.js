@@ -1,5 +1,5 @@
 // 목소리 → 부른 음 [{ pitch, start, end, power }] (초). 한 번에 한 음만 부르므로 '어느 음에서 어느 음으로 넘어갔는지'를 처음부터 끝까지 통째로 봄
-import { KEYS, LOWEST, RATE, STEP } from '../../music/js/listen.js';
+import { FINE, KEYS, LOWEST, RATE, STEP } from '../../music/js/listen.js';
 
 const [LOW, HIGH] = [40, 88]; // 사람이 부르는 높이 (음 번호)
 const COUNT = HIGH - LOW;
@@ -12,15 +12,34 @@ const SHORTEST = 0.09; // 이보다 짧으면 음이 아님 (초)
 const SLIDE = 0.22; // 이보다 짧게 아래에서 밀어 올린 소리는 다음 음의 시작 (초)
 const STEPS = 3; // 밀어 올리는 폭 (반음)
 
+/** 반주 없이 부르면 건반 사이 높이로 부르기 쉬움. 노래 전체가 건반에서 얼마나 벗어났는지 (결 칸, -1.5~1.5) */
+export function drift({ contour, frames }) {
+  const wide = KEYS * FINE;
+  let [x, y] = [0, 0];
+  for (let t = 0; t < frames; t += 1) {
+    let top = 1;
+    for (let b = 2; b < wide - 1; b += 1) if (contour[t * wide + b] > contour[t * wide + top]) top = b;
+    const [a, b, c] = [-1, 0, 1].map((d) => contour[t * wide + top + d]);
+    if (b < 0.4) continue;
+    const spot = top - 1 + (c - a) / (2 * (2 * b - a - c) || 1); // 봉우리의 진짜 자리
+    const turn = (spot / FINE) * 2 * Math.PI;
+    x += b * Math.cos(turn);
+    y += b * Math.sin(turn);
+  }
+  return (Math.atan2(y, x) / (2 * Math.PI)) * FINE;
+}
+
 /** 소리의 결 세 칸이 반음 하나. 조금 높거나 낮게 불러도 그 음으로 */
-function likeness({ contour, frames }) {
-  const wide = KEYS * 3;
+function likeness({ contour, frames }, off) {
+  const wide = KEYS * FINE;
   const out = new Float32Array(frames * COUNT);
+  const [step, part] = [Math.floor(off), off - Math.floor(off)];
+  const seen = (at) => contour[at + step] * (1 - part) + contour[at + step + 1] * part;
   for (let t = 0; t < frames; t += 1) {
     for (let k = 0; k < COUNT; k += 1) {
-      const from = t * wide + (LOW + k - LOWEST) * 3;
-      const near = Math.max(contour[from], contour[from + 1], contour[from + 2]);
-      const around = Math.max(near, contour[from - 1], contour[from + 3]);
+      const from = t * wide + (LOW + k - LOWEST) * FINE;
+      const near = Math.max(seen(from), seen(from + 1), seen(from + 2));
+      const around = Math.max(near, seen(from - 1), seen(from + 3));
       out[t * COUNT + k] = Math.log(Math.max(FAINT, near * 0.75 + around * 0.25));
     }
   }
@@ -88,7 +107,7 @@ function joinSlides(notes) {
 }
 
 export function toTune(heard) {
-  const seen = likeness(heard);
+  const seen = likeness(heard, drift(heard));
   const power = ({ pitch, start, end }) => { let sum = 0; const [a, b] = [start, end].map((s) => Math.round(s * SECOND)); for (let t = a; t < b; t += 1) sum += Math.exp(seen[t * COUNT + pitch - LOW]); return sum / (b - a); };
   return joinSlides(path(seen, begins(heard), heard.frames).filter(({ start, end }) => end - start >= SHORTEST)).map((n) => ({ ...n, power: power(n) }));
 }

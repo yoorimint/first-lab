@@ -1,0 +1,142 @@
+// 노래 → 음 찾기 → 악보 화면(music 의 sheet.js) → 가사 얹기
+import { askOptions, busy, progress, toast } from '../../pdf/js/ui.js';
+import { listener } from '../../music/js/libs.js';
+import { hear, RATE } from '../../music/js/listen.js';
+import { setupMic } from '../../music/js/mic.js';
+import { canRecord } from '../../music/js/record.js';
+import { editAll, moveKeyTo, openSheet, setupSheet, sheet } from '../../music/js/sheet.js';
+import { sample } from './libs.js';
+import { hearWords, isReady } from './lyrics.js';
+import { toTune } from './tune.js';
+import { readVoice } from './voice.js';
+import { linesOf, place, toSyllables, withTimes } from './words.js';
+
+const $ = (id) => document.getElementById(id);
+const root = document.querySelector('.pt');
+const LONGEST = 600; // 초
+const LOW = 57; // 가운데 음이 이보다 낮으면 한 옥타브 올려 적음 (보통 악보가 그럼)
+const TALK = 16000; // 가사를 듣는 소리 (초당 점)
+
+let voice = null; // readVoice() 의 결과
+let times = null; // 노래에서 들은 글자 [{ text, at }]. 한 번만 들음
+let lyric = ''; // 지금 얹은 가사 글
+
+const minutes = (sec) => (sec < 90 ? `${Math.max(1, Math.round(sec / 10)) * 10}초` : `${Math.round(sec / 60)}분`);
+
+/** 그만두기 단추가 있는 오래 걸리는 일 */
+function long(label, run) {
+  let stopped = false;
+  return busy(label, () => run(() => stopped), { stop: () => { stopped = true; $('busyText').textContent = '그만두는 중'; } });
+}
+
+/** 반주를 빼는 데 오래 걸릴 때 → 앞부분만(true)·전체(false)·그만둠(null) */
+function askLength(seconds, first) {
+  return new Promise((ok) => {
+    askOptions({
+      name: '반주가 있는 노래예요', hint: '목소리만 골라낸 뒤 악보로 옮겨요', button: '시작하기',
+      fields: [{ name: 'part', type: 'radio', label: '얼마나 할까요?', options: [['first', `처음 ${first / 60}분만 (빨리 보기)`], ['all', `전체 (약 ${minutes(seconds)})`]], start: 'first' }],
+    }, (v) => ok(v.part === 'first'));
+    $('ask').addEventListener('close', () => setTimeout(() => ok(null)), { once: true }); // 취소하면 null (먼저 답했으면 그대로)
+  });
+}
+
+async function take(file, name, { alone = false } = {}) {
+  if (!file) return;
+  const heard = await long('노래를 읽는 중', async (stopped) => {
+    const read = await readVoice(file, { alone, say: progress, ask: askLength, stopped });
+    if (!read) return null;
+    progress(0, '음을 찾는 중\n(처음 한 번은 4MB를 받아요)');
+    const run = await listener();
+    const chances = await hear(await read.as(RATE), run, { progress: (r) => progress(r, `음을 찾는 중 ${Math.round(r * 100)}%`), stopped });
+    if (!chances) return null;
+    const list = toTune(chances).map((n, id) => ({ ...n, id }));
+    if (list.length < 4) throw new Error('노랫소리를 찾지 못했어요. 휴대폰을 입 가까이 두고 다시 불러 보세요');
+    return { read, list };
+  });
+  if (!heard) return;
+  const middle = heard.list.map((n) => n.pitch).sort((a, b) => a - b)[heard.list.length >> 1];
+  const low = middle < LOW;
+  [voice, times, lyric] = [heard.read, null, ''];
+  const { seconds, whole, mixed } = voice;
+  $('cut').hidden = whole - seconds < 1;
+  $('cut').textContent = `전체 ${minutes(whole)} 중 앞의 ${minutes(seconds)}만 악보로 만들었어요.`;
+  $('how').textContent = [mixed && '반주를 빼고 목소리만 적었어요.', low && '목소리가 낮아 한 옥타브 올려 적었어요.'].filter(Boolean).join(' ');
+  $('how').hidden = !$('how').textContent;
+  await openSheet({ list: low ? heard.list.map((n) => ({ ...n, pitch: n.pitch + 12 })) : heard.list, name, file });
+}
+
+/* ---------- 가사 ---------- */
+/** 악보에 남아 있는 음을 부른 차례로 */
+function sung() {
+  const { found, edits } = sheet();
+  return found.events.filter((e) => !edits.get(e.id)?.gone).sort((a, b) => a.at - b.at);
+}
+
+async function askWords() {
+  const ready = times || await isReady();
+  askOptions({
+    name: '가사 넣기', button: '악보에 넣기',
+    hint: `가사를 알면 붙여 넣으세요. 훨씬 정확해요. 비워 두면 노래를 듣고 받아 적어요.${ready ? '' : ' 처음 한 번은 107MB를 받으니 와이파이에서 하세요.'}`,
+    fields: [{ name: 'text', type: 'area', label: '가사', start: lyric, example: '아리랑 아리랑 아라리요\n아리랑 고개로 넘어간다' }],
+  }, ({ text }) => putWords(text.trim()));
+}
+
+async function putWords(text) {
+  const notes = sung();
+  if (!times) {
+    const heard = await long('가사를 들을 준비를 하는 중', async (stopped) => hearWords(await voice.as(TALK), notes, { say: progress, stopped }));
+    if (!heard && !text) return;
+    times = heard;
+  }
+  if (!text && !times?.length) { toast('가사를 알아듣지 못했어요. 가사를 붙여 넣어 주세요'); return; }
+  const syllables = text ? withTimes(toSyllables(text), times) : linesOf(times);
+  if (!syllables.length) { toast('가사로 쓸 글자가 없어요'); return; }
+  lyric = text || syllables.map((s) => s.text + (s.ends ? '\n' : s.gap ? ' ' : '')).join('').trim();
+  const put = place(syllables, notes);
+  editAll(new Map(notes.map((n, i) => [n.id, { word: put[i] }])), text ? '가사를 넣었어요' : '가사를 받아 적었어요. 틀린 글자는 가사 넣기에서 고치세요');
+}
+
+/** 고른 음부터 끝까지 가사를 한 칸씩 밀거나(1) 당김(-1) */
+function slide(by) {
+  const { edits } = sheet();
+  const notes = sung();
+  const from = notes.findIndex((n) => n.id === chosen);
+  if (from < 0) return;
+  const words = notes.map((n) => edits.get(n.id)?.word ?? '');
+  if (by > 0) words.splice(from, 0, ''); else words.splice(from, 1);
+  if (words[notes.length]) words[notes.length - 1] += words[notes.length]; // 끝에서 넘친 글자는 버리지 않음
+  editAll(new Map(notes.slice(from).map((n, i) => [n.id, { word: words[from + i] ?? '' }])));
+}
+
+let chosen = null;
+function showChosen(note) {
+  chosen = note ? note.id : null;
+  $('word').value = note?.word ?? '';
+  for (const id of ['wordRow', 'push', 'pull']) $(id).hidden = !note;
+}
+
+/* ---------- 쉬운 조 ---------- */
+/** 올림표·내림표가 없는 조까지 가장 가까운 거리 (반음) */
+const easy = ({ tonic, minor }) => ((((minor ? 9 : 0) - tonic + 18) % 12) - 6);
+const showEasy = ({ found, choice }) => { $('easy').checked = choice.move === easy(found.key); $('easyRow').hidden = easy(found.key) === 0; };
+
+/* ---------- 잇기 ---------- */
+const nameOfFile = (file) => file.name.replace(/\.\w{1,5}$/, '');
+
+setupSheet({
+  isVoice: true, onPick: showChosen, onDraw: showEasy,
+  onOther: () => { if (canRecord()) { for (const id of ['work', 'bar']) $(id).hidden = true; $('start').hidden = false; root.scrollIntoView(); } else $('file').click(); },
+});
+setupMic({ name: '내 노래', longest: LONGEST, onDone: (file) => take(file, '내 노래', { alone: true }) });
+$('pickFile').addEventListener('click', () => $('file').click());
+$('file').addEventListener('change', async (e) => { const [file] = e.target.files; e.target.value = ''; if (file) await take(file, nameOfFile(file)); });
+$('trySample').addEventListener('click', async () => { const file = await sample().catch((e) => { toast(e.message); return null; }); take(file, '아리랑', { alone: true }); });
+$('lyrics').addEventListener('click', askWords);
+$('word').addEventListener('change', (e) => { if (chosen !== null) editAll(new Map([[chosen, { word: e.target.value.trim() }]])); });
+$('push').addEventListener('click', () => slide(1));
+$('pull').addEventListener('click', () => slide(-1));
+$('easy').addEventListener('change', (e) => moveKeyTo(e.target.checked ? easy(sheet().found.key) : 0));
+root.addEventListener('dragover', (e) => { e.preventDefault(); root.classList.add('is-over'); });
+root.addEventListener('dragleave', () => root.classList.remove('is-over'));
+root.addEventListener('drop', (e) => { e.preventDefault(); root.classList.remove('is-over'); const [file] = e.dataTransfer.files; if (file) take(file, nameOfFile(file)); });
+root.classList.add('is-ready');
