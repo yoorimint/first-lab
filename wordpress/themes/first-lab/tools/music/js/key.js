@@ -60,6 +60,12 @@ export function signOf(letter, key) {
 }
 
 export const nameOf = ({ letter, sharp }) => `${DO[letter]}${{ 1: '♯', '-1': '♭', 2: '𝄪', '-2': '𝄫' }[sharp] ?? ''}`;
+/** 음의 계이름. movable: 조의 으뜸음을 도로 (단조는 라로), 아니면 건반 자리의 이름 */
+export function callOf(pitch, key, movable = false) {
+  if (!movable) return nameOf(spell(pitch, key));
+  const home = key.minor ? 9 : 0;
+  return nameOf(spell(pitch - key.tonic + home, keyOf(home, key.minor)));
+}
 export function keyName(key) {
   const { letter, sharp } = spell(60 + key.tonic, key);
   const KO = { C: '다', D: '라', E: '마', F: '바', G: '사', A: '가', B: '나' };

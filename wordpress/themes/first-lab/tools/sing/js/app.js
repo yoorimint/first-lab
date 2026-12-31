@@ -76,7 +76,7 @@ async function askWords() {
   const ready = times || await isReady();
   askOptions({
     name: '가사 넣기', button: '악보에 넣기',
-    hint: ready ? '' : '노래를 듣는 부품 107MB를 처음 한 번 받아요. 와이파이에서 하세요.',
+    hint: ready ? '' : '두 방법 모두 노래를 들으며 글자 자리를 맞춰요. 듣는 부품 107MB를 처음 한 번 받으니 와이파이에서 하세요.',
     fields: [
       { name: 'way', type: 'radio', label: '가사를 어떻게 넣을까요?', options: [['paste', '가사 붙여 넣기 (더 정확해요)'], ['hear', '노래를 듣고 저절로 받아 적기']], start: lyric ? 'paste' : 'hear' },
       { name: 'text', type: 'area', label: '가사', start: lyric, example: '아리랑 아리랑 아라리요\n아리랑 고개로 넘어간다', when: (v) => v.way === 'paste', need: '가사를 적어 주세요' },
@@ -99,7 +99,7 @@ async function putWords(text) {
   editAll(new Map(notes.map((n, i) => [n.id, { word: put[i] }])), text ? '가사를 넣었어요' : '가사를 받아 적었어요. 틀린 글자는 가사 넣기에서 고치세요');
 }
 
-/** 고른 음부터 숨 쉬는 데까지 가사를 한 칸 밀거나(1) 당김(-1) */
+/** 고른 음의 가사를 한 칸 밀거나(1) 당김(-1) */
 function slide(by) {
   const { edits } = sheet();
   const notes = sung();
@@ -107,7 +107,7 @@ function slide(by) {
   if (from < 0) return;
   const old = notes.map((n) => edits.get(n.id)?.word ?? '');
   const words = shifted(old, notes, from, by);
-  if (words.every((w, i) => w === old[i])) { toast(by > 0 ? '이 소절에는 더 밀 자리가 없어요' : '더 당길 자리가 없어요'); return; }
+  if (words.every((w, i) => w === old[i])) { toast(by > 0 ? '옆에 빈 음표가 없어요. 글자를 직접 고쳐 주세요' : '더 당길 자리가 없어요'); return; }
   editAll(new Map(notes.map((n, i) => [n.id, { word: words[i] }])));
 }
 

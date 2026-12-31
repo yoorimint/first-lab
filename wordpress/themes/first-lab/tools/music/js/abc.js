@@ -1,14 +1,14 @@
 // 악보 → ABC 글 (그림은 abcjs 가 그림)
-import { keyCode, nameOf, signOf, spell } from './key.js';
+import { callOf, keyCode, signOf, spell } from './key.js';
 
 const SIGN = { '-2': '__', '-1': '_', 0: '=', 1: '^', 2: '^^' };
 
-/** options: { title, names: 계이름 적기, words: 가사 적기, width: 한 줄에 들어가는 만큼 } → { abc, where: 음표 차례마다의 음 } */
+/** options: { title, names: 계이름 ('fixed' 건반 자리, 'movable' 으뜸음이 도, false 안 적음), words: 가사 적기, width: 한 줄에 들어가는 만큼 } → { abc, where: 음표 차례마다의 음 } */
 export function toAbc(score, { title = '', names = false, words = false, width = 60 } = {}) {
   const { staves, meter, key, tempo, beat } = score;
   const head = ['X:1', title && `T:${title.replace(/[\n%\\]/g, ' ')}`, `M:${meter}`, 'L:1/16', `Q:${beat === 6 ? '3/8' : '1/4'}=${tempo}`, '%%stretchlast 0.7', staves.length > 1 && '%%staves {1 2}', `K:${keyCode(key)}`, ...staves.map((s, i) => `V:${i + 1} clef=${s.clef}`)];
   const lines = toLines(score, width, names || words);
-  const under = [words && lyricOf, names && ((e) => nameOf(spell(e.notes.at(-1).pitch, key)))].filter(Boolean); // 음표 밑에 적을 줄
+  const under = [words && lyricOf, names && ((e) => callOf(e.notes.at(-1).pitch, key, names === 'movable'))].filter(Boolean); // 음표 밑에 적을 줄
   const body = lines.flatMap(([from, to]) => staves.flatMap((s, i) => {
     const bars = s.bars.slice(from, to);
     const end = to === s.bars.length ? '|]' : '|';

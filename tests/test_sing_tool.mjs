@@ -86,13 +86,17 @@ test('1절만 적은 가사는 1절에. 뒤쪽 글자가 2절로 끌려가지 �
   assert.equal(place(list, both).slice(0, 9).join('|'), '숲|속|을|걸|어|요|꽃|향|기');
 });
 
-test('가사 밀기·당기기는 그 소절 안에서만, 글자는 잃지 않음', () => {
+test('가사 밀기·당기기는 붙은 글자만, 글자는 잃지 않음', () => {
   const two = [0, 0.5, 1, 1.5, 3, 3.5].map((start) => ({ start, end: start + 0.4 }));
   const move = (words, from, by) => shifted([...words].map((w) => w.trim()), two, from, by).map((w) => w || '-').join(' ');
-  assert.equal(move('가나다라마바', 1, 1), '가 - 나 다라 마 바');
-  assert.equal(move('가나 라마바', 1, 1), '가 - 나 라 마 바', '빈 음에서 멈춤');
+  assert.equal(move('가나 라마바', 0, 1), '- 가 나 라 마 바', '빈 음에서 멈춤');
+  assert.equal(move('가나다라마바', 1, 1), '가 나 다 라 마 바', '빈 음이 없으면 그대로');
   assert.equal(move('가 나다마바', 1, -1), '가 나 다 - 마 바');
+  assert.equal(move('가 나 마바', 1, -1), '가 나 - - 마 바', '이어진 글자만');
   assert.equal(move('가나다라마바', 0, -1), '가 나 다 라 마 바');
+  const crowd = (words, from) => shifted(words, two, from, 1).map((w) => w || '-').join(' ');
+  assert.equal(crowd(['가나', '다', '', '라', '마', '바'], 0), '가 나 다 라 마 바', '몰린 글자는 첫 글자를 남김');
+  assert.equal(crowd(['가나', '다', '라', '아', '마', '바'], 0), '가 나다 라 아 마 바', '자리가 없으면 옆 음에만');
   for (let from = 0; from < 6; from += 1) for (const by of [1, -1]) assert.equal(move('가나다라마바', from, by).replace(/[ -]/g, ''), '가나다라마바');
 });
 

@@ -10,7 +10,7 @@ const { RATE, hear, model } = await at('listen');
 const { fillTune, toNotes } = await at('notes');
 const { METERS, chords, findBeats } = await at('beat');
 const { arrange, cut, toScore } = await at('score');
-const { findKey, keyCode, keyName, moveKey, nameOf, spell } = await at('key');
+const { callOf, findKey, keyCode, keyName, moveKey, nameOf, spell } = await at('key');
 const { toAbc } = await at('abc');
 const { build, keyChoices, newNote, rewrite } = await at('edit');
 const { played, toMidi, toMusicXml } = await at('files');
@@ -161,6 +161,21 @@ test('고치기: 반음, 손 바꾸기, 지우기, 조옮김, 가락만. 박자�
   assert.equal(tune.staves.length, 1);
   assert.ok(tune.staves[0].bars.flat().every((e) => e.notes.length <= 1));
   assert.equal(build(found, plain, new Map(found.events.map((e) => [e.id, { gone: true }]))), null);
+});
+
+test('한 단 악보에 음을 넣어도 한 단 (12/31 방문자: 갑자기 피아노 두 단으로 바뀜)', () => {
+  const found = arrange(perform(['C5:1 D5:1 E5:1 r:1 G5:1 E5:1 C5:2'], 100));
+  assert.equal(found.twoHands, false);
+  const choice = { shift: 0, move: 0, part: 'all' };
+  assert.equal(build(found, choice, new Map([[0, { left: false }]])).staves.length, 1);
+  assert.equal(build(found, choice, new Map([[0, { left: true }]])).staves.length, 2);
+});
+
+test('계이름: 건반 자리 또는 으뜸음을 도로', () => {
+  const names = (pitches, key, movable) => pitches.map((p) => callOf(p, key, movable)).join('');
+  assert.equal(names([67, 71, 74, 66], { tonic: 7, ...moveKey({ tonic: 7, minor: false }, 0) }), '솔시레파♯');
+  assert.equal(names([67, 71, 74, 66], moveKey({ tonic: 7, minor: false }, 0), true), '도미솔시');
+  assert.equal(names([64, 67, 71], moveKey({ tonic: 4, minor: true }, 0), true), '라도미');
 });
 
 test('ABC, MIDI, MusicXML', () => {

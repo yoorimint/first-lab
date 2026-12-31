@@ -4,10 +4,11 @@ import { drawer } from './libs.js';
 
 const FONTS = { vocalfont: 'sans-serif 13', tempofont: 'serif 15', measurefont: 'serif 12', barnumbers: 0 };
 
+const MANY = 4; // 올림표·내림표가 이만큼이면 '레♭' 같은 이름이 많아 서로 붙음 → 한 줄에 덜 적음
 /** into 안에 줄마다 svg 하나씩. → 음표들 [{ entry, side, box }] (entry 는 score 의 한 칸, box 는 그림) */
 export async function draw(score, into, { width, names = false, words = false, onPick } = {}) {
   const ABCJS = await drawer();
-  const abc = toAbc(score, { names, words, width: (width - 90) / (names || words ? 11 : 9.5) });
+  const abc = toAbc(score, { names, words, width: (width - 90) / (names && names !== 'movable' && Math.abs(score.key.signs) >= MANY ? 14 : names || words ? 11 : 9.5) });
   const [tune] = ABCJS.renderAbc(into, abc, {
     staffwidth: width, paddingleft: 4, paddingright: 4, paddingtop: 4, paddingbottom: 4, add_classes: true, oneSvgPerLine: true, format: FONTS,
     ...(onPick && { clickListener: (el) => { const hit = marks.find((m) => m.el === el); if (hit) onPick(hit); }, selectTypes: ['note'], selectionColor: 'currentColor' }),

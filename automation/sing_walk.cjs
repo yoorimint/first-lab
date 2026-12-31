@@ -93,6 +93,24 @@ const parts = {
     await page.keyboard.press('Control+z');
     await page.waitForTimeout(400);
     check('되돌리면 처음과 같음', pitches(await readXml(page)).join() === TUNE.join());
+    await heads.nth(4).click({ force: true });
+    await page.click('[data-edit=drop]');
+    if (await page.isVisible('#noteClose')) await page.click('#noteClose');
+    await page.locator('#sheet .abcjs-rest').first().click({ force: true });
+    await page.click('[data-edit=add]');
+    await page.waitForTimeout(300);
+    check('쉼표에 음을 넣어도 한 단', await heads.count() >= TUNE.length && !/<staves>2/.test(await readXml(page)));
+    await page.click('#other');
+    check('저장한 악보면 묻지 않음', await page.$eval('#ask', (d) => d.open) === false);
+    if (await page.isVisible('#start')) await trySample(page);
+    await heads.nth(1).click({ force: true });
+    await page.click('[data-edit="1"]');
+    await page.click('#noteClose');
+    await page.click('#other');
+    check('  고치고 저장 안 했으면 물음', await page.$eval('#ask', (d) => d.open));
+    await page.click('#askCancel');
+    await page.keyboard.press('Control+z');
+    await page.waitForTimeout(300);
     for (const id of ['playMine', 'playSheet']) {
       const was = await page.innerText(`#${id}`);
       await page.click(`#${id}`);
@@ -163,13 +181,19 @@ const parts = {
         }
       }
     }
+    await page.click('#fix summary');
     for (const key of await page.$$eval('#key option', (all) => all.map((o) => o.value))) {
-      await page.selectOption('#key', key).catch(() => {});
+      await page.selectOption('#key', key);
       await page.waitForTimeout(100);
       count += 1;
-      if (page.errors.length || await page.locator('#sheet .abcjs-notehead').count() < 25) wrong.push(['key', key]);
+      const hidden = await linesHidden(page, [640]);
+      if (page.errors.length || hidden.length || await page.inputValue('#key') !== key || await page.locator('#sheet .abcjs-notehead').count() < 25) wrong.push(['key', key, ...hidden]);
     }
     check('모든 줄이 보임', !(await linesHidden(page)).length);
+    await page.selectOption('#nameStyle', 'movable');
+    await page.waitForTimeout(200);
+    count += 1;
+    if (!(await texts(page)).some((t) => /도$/.test(t)) || (await linesHidden(page)).length) wrong.push('으뜸음을 도로');
     check('조 25가지', await page.locator('#key option').count() === 25);
     for (const names of [true, false]) {
       await page.setChecked('#names', names);

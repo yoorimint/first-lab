@@ -10,7 +10,7 @@ export function build(found, choice, edits) {
     const fixed = { ...e, ...edits.get(e.id) };
     return { ...fixed, pitch: fixed.pitch + choice.move, at: fixed.at + choice.shift * beat };
   });
-  let twoHands = found.twoHands || [...edits.values()].some((e) => e.left !== undefined && !e.gone);
+  let twoHands = found.twoHands || [...edits.values()].some((e) => e.left && !e.gone); // 왼손으로 옮긴 음이 있을 때만 두 단
   if (choice.part !== 'all') {
     const right = events.filter((e) => !e.left);
     events = right.length ? right : events;

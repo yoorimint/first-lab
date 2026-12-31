@@ -101,20 +101,23 @@ export function place(syllables, notes) {
 }
 
 const BREATH = 0.3; // 이만큼(초) 쉬면 다음 소절
-/** from 번째 음부터 그 소절 안에서만 가사를 한 칸 밀거나(by 1) 당김(-1). 빈 음을 만나면 거기서 멈춤. 글자는 버리지 않음 */
+/**
+ * from 번째 음의 가사를 한 칸 밀거나(by 1) 당김(-1). 빈 음이나 소절 끝을 만나면 거기서 멈추고, 글자는 버리지 않음
+ * 밀기: 한 음에 몰린 글자면 첫 글자를 남기고 나머지만 옆으로. 당기기: 앞 음으로
+ */
 export function shifted(words, notes, from, by) {
-  if (by < 0 && from === 0) return words;
   const out = [...words];
-  let end = notes.findIndex((n, i) => i >= from && (i === notes.length - 1 || notes[i + 1].start - n.end > BREATH));
+  const end = notes.findIndex((n, i) => i >= from && (i === notes.length - 1 || notes[i + 1].start - n.end > BREATH));
+  const [stay, go] = HANGUL.test(out[from]) && out[from].length > 1 ? [out[from][0], out[from].slice(1)] : ['', out[from]];
   if (by > 0) {
-    const empty = out.findIndex((w, i) => i >= from && i <= end && !w);
-    const over = empty < 0 ? out[end] : '';
-    if (empty >= 0) end = empty;
-    out.splice(from, end - from + 1, '', ...out.slice(from, end));
-    if (over) out[end] += over;
-  } else {
-    if (from > 0) out[from - 1] += out[from];
-    out.splice(from, end - from + 1, ...out.slice(from + 1, end + 1), '');
+    const empty = out.findIndex((w, i) => i > from && i <= end && !w);
+    if (empty > 0) out.splice(from, empty - from + 1, stay, go, ...out.slice(from + 1, empty));
+    else if (stay && from + 1 < notes.length) [out[from], out[from + 1]] = [stay, go + out[from + 1]]; // 빈 음이 없으면 옆 음에만
+  } else if (from > 0) {
+    const next = out.findIndex((w, i) => i > from && !w);
+    const last = Math.min(end, next < 0 ? end : next - 1); // 이어진 글자들만
+    out[from - 1] += out[from];
+    out.splice(from, last - from + 1, ...out.slice(from + 1, last + 1), '');
   }
   return out;
 }
