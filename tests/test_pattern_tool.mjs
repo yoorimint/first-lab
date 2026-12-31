@@ -102,7 +102,7 @@ test('완성 크기와 타래 수', () => {
 });
 
 test('인쇄: 조각들이 모든 칸을 한 번씩 덮고, 종이 밖으로 안 나감', () => {
-  for (const craft of ['bead', 'stitch', 'knit']) for (const [cols, rows] of [[1, 1], [29, 29], [58, 39], [200, 200], [200, 3], [4, 200]]) for (const cells of Object.keys(charts.CELLS)) {
+  for (const craft of ['bead', 'stitch', 'knit']) for (const [cols, rows] of [[1, 1], [29, 29], [58, 39], [200, 200], [200, 3], [4, 200]]) for (const cells of [...Object.keys(charts.CELLS), 'real']) {
     if (cells === 'real' && craft !== 'bead') continue;
     const plan = { ...planOf(['R']), craft, cols, rows, gauge: plans.CRAFTS[craft].gauge, cells: Array.from({ length: cols * rows }, (_, i) => (i % 7 ? atOf('hama', 'H05') : atOf('hama', 'H18'))) };
     const legend = plans.legendOf(plan);
@@ -185,4 +185,35 @@ test('실물 크기: 한 칸이 정확히 5mm 이고 인쇄 안내와 자가 있
   const said = (ops) => ops.filter(({ op }) => op === 'text').map((o) => o.text).join(' ');
   assert.match(said(pages[0]), /실물 크기가 아니에요/);
   assert.match(said(pages[1]), /100%.*5cm/);
+});
+
+test('판 장수를 정하면 그 안에서 가장 크게', () => {
+  for (const tall of [0.03, 0.5, 0.67, 1, 1.36, 2, 9]) for (const most of [1, 2, 4, 6, 9]) {
+    const cols = plans.colsOnBoards(tall, most);
+    assert.ok(plans.boardsOf({ cols, rows: Math.max(1, Math.round(cols * tall)) }) <= most, `${tall} ${most} ${cols}`);
+  }
+  assert.equal(plans.colsOnBoards(1, 4), 58);
+  assert.equal(plans.colsOnBoards(2, 2), 29);
+});
+
+test('되풀이 무늬는 하나만 읽고, 뜨개 장은 뜨기 시작하는 쪽부터', () => {
+  const knit = { ...planOf(['WRRW', 'WWWW'], { craft: 'knit', gauge: plans.CRAFTS.knit.gauge }) };
+  const wide = { ...knit, ...plans.repeat(knit, 5, 1) };
+  assert.equal(plans.unitOf(wide), 4);
+  assert.equal(plans.unitOf(knit), 4);
+  assert.equal(plans.wordsOf(wide, 2, (at) => PALETTES.hama.colors[at].code, 4), 'H01 1, H05 2, H01 1');
+  const one = charts.drawBook(wide, plans.legendOf(wide), { cells: 'big', measure });
+  assert.ok(one.pages[1].some((o) => /이 무늬 4코를 옆으로 5번/.test(o.text ?? '')), '되풀이 무늬는 하나만 찍고 몇 번인지 적음');
+  const long = { ...knit, cols: 100, rows: 24, cells: Array(2400).fill(atOf('hama', 'H05')) };
+  const { pages, sheets } = charts.drawBook(long, plans.legendOf(long), { cells: 'big', measure });
+  assert.ok(sheets > 1);
+  assert.ok(pages[1].some((o) => o.op === 'text' && /가로 1~/.test(o.text)), '첫 모눈 장이 1코부터');
+});
+
+test('가진 색이 몇 안 되어도 밝고 어두운 차이가 남음', () => {
+  const own = ['H01', 'H18', 'H05', 'H06', 'H76', 'H12', 'H78', 'H04'].map((code) => atOf('hama', code));
+  const fur = Array.from({ length: 900 }, (_, i) => { const v = 90 + (i % 30) * 4; return [v, v * 0.78, v * 0.6]; }); // 갈색 털의 밝고 어두움
+  const count = grid.countColors(grid.reduce(fur, labsOf('hama'), 16, own));
+  assert.ok(count.length >= 3, `${count.length}색`);
+  assert.ok(count[0][1] < 900 * 0.55, `한 색이 ${count[0][1]}칸`);
 });

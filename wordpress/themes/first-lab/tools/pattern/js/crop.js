@@ -14,6 +14,7 @@ export function dragged({ x, y, w, h }, grab, dx, dy) {
 
 export function cropOn(view) {
   let photo = null;
+  let last = null; // 같은 사진을 다시 자를 때는 하던 네모에서
   let box = { x: 0, y: 0, w: 1, h: 1 };
   let live = null;
   const spot = () => { // 화면에서 사진이 놓인 자리
@@ -62,7 +63,7 @@ export function cropOn(view) {
   for (const kind of ['pointerup', 'pointercancel']) view.addEventListener(kind, () => { live = null; });
   new ResizeObserver(draw).observe(view);
   return {
-    open(canvas) { photo = canvas; box = { x: 0, y: 0, w: 1, h: 1 }; draw(); },
+    open(canvas) { photo = canvas; if (last !== canvas) box = { x: 0, y: 0, w: 1, h: 1 }; last = canvas; draw(); },
     /** 고른 네모 (사진 픽셀) */
     get part() { return { x: box.x * photo.width, y: box.y * photo.height, w: box.w * photo.width, h: box.h * photo.height }; },
     get photo() { return photo; },

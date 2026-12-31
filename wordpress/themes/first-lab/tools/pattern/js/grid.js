@@ -65,9 +65,19 @@ export function toned(rgb, tone) {
   return rgb.map((v) => 255 * (Math.min(255, Math.max(0, gray + (v - gray) * rich)) / 255) ** light);
 }
 
+/** 사진의 밝고 어두운 폭을 쓸 수 있는 색들의 폭에 맞춤: 가진 색이 몇 안 되면 온통 한 색이 되므로 */
+function fitLight(list, among) {
+  const light = list.filter(Boolean).map(([l]) => l).sort((a, b) => a - b);
+  if (!light.length) return list;
+  const [low, high] = [light[Math.floor(light.length * 0.03)], light[Math.floor(light.length * 0.97)]]; // 튀는 점 몇 개는 빼고
+  const [dark, bright] = [Math.min(...among.map(([l]) => l)), Math.max(...among.map(([l]) => l))];
+  if (high - low < 0.05) return list;
+  return list.map((lab) => lab && [lab[0] + 0.7 * (dark + Math.min(1, Math.max(0, (lab[0] - low) / (high - low))) * (bright - dark) - lab[0]), lab[1], lab[2]]);
+}
 /** 대표색들을 색 번호표의 색 most 가지 안으로 → cells. usable: 써도 되는 색들 (가진 색만 쓰기) */
 export function reduce(colors, labs, most, usable = [...labs.keys()]) {
-  const own = colors.map((rgb) => rgb && toLab(rgb));
+  const plainLabs = colors.map((rgb) => rgb && toLab(rgb));
+  const own = usable.length < labs.length ? fitLight(plainLabs, usable.map((i) => labs[i])) : plainLabs;
   const seen = new Map();
   const near = (lab, i, among) => { const key = colors[i].map((v) => v >> 2).join(); if (!seen.has(key)) seen.set(key, nearest(lab, labs, among)); return seen.get(key); };
   let cells = own.map((lab, i) => (lab ? near(lab, i, usable) : EMPTY));

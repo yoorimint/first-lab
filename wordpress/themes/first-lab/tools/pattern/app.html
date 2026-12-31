@@ -36,6 +36,7 @@
       <button type="button" id="redo" disabled>다시 하기</button>
       <button type="button" id="size">크기·색 수</button>
       <button type="button" id="shape">뒤집기·반복</button>
+      <button type="button" id="again" hidden>다시 자르기</button>
       <button type="button" id="follow">따라 만들기</button>
       <button type="button" id="save" class="pt-main">저장하기</button>
     </div>
@@ -53,8 +54,8 @@
     </div>
     <div id="sizes" class="pn-sizes" role="group" aria-label="크기와 색 수" hidden>
       <label class="pn-slide" id="colsBox">가로 칸 <input type="number" id="colsNow" min="8" max="200" aria-label="가로 칸 수" inputmode="numeric"><input type="range" aria-label="가로 칸 막대" id="cols" min="8" max="200"></label>
-      <label class="pn-slide" id="mostBox">색 수 <output id="mostNow"></output><input type="range" id="most" min="2" max="60"></label>
-      <label id="setBox">색 번호표<select id="set"></select></label>
+      <label class="pn-slide" id="mostBox">색 수(최대) <output id="mostNow"></output><input type="range" id="most" min="2" max="60"></label>
+      <label id="setBox">번호표<select id="set"></select></label>
       <label id="toneBox">색감<select id="tone"></select></label>
       <label class="pn-check" id="backBox"><input type="checkbox" id="back">바탕 비우기</label>
       <button type="button" id="own">가진 색만 쓰기</button>
@@ -63,7 +64,7 @@
       <button type="button" id="sizesOk" class="mm-key">다 골랐어요</button>
     </div>
     <div id="guide" class="pn-guide" role="group" aria-label="따라 만들기" hidden>
-      <div class="pn-guide-top"><button type="button" id="byRow">줄마다</button><button type="button" id="byColor">색마다</button><b id="guideWhere" role="status"></b><button type="button" id="guideEnd">그만 보기</button></div>
+      <div class="pn-guide-top"><button type="button" id="byRow">줄마다</button><button type="button" id="byColor">색마다</button><button type="button" id="guideZoom">크게 보기</button><b id="guideWhere" role="status"></b><button type="button" id="guideEnd">그만 보기</button></div>
       <p id="guideRuns" class="pn-runs"></p>
       <div class="pn-guide-go"><button type="button" id="guideBack">앞으로</button><button type="button" id="guideNext" class="pt-main">다음</button></div>
     </div>
@@ -72,7 +73,7 @@
   <dialog id="shades" class="pn-shades" aria-labelledby="shadesTitle">
     <h2 class="pt-title" id="shadesTitle">색 고르기</h2>
     <p class="pt-hint" id="shadesHint"></p>
-    <input id="shadesFind" type="search" aria-label="색 찾기" placeholder="번호나 색 이름으로 찾기 (예: 310, 분홍)" autocomplete="off">
+    <input id="shadesFind" type="search" aria-label="색 찾기" placeholder="번호나 이름 (310, 분홍)" autocomplete="off">
     <div id="shadesList" class="pn-list"></div>
     <div class="pt-actions"><button type="button" id="shadesAll" hidden>모두 고르기</button><button type="button" id="shadesNone" hidden>모두 빼기</button><button type="button" id="shadesClose">취소</button><button type="button" id="shadesGo" class="pt-main" hidden>이대로 쓰기</button></div>
   </dialog>

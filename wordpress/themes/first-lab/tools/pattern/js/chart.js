@@ -1,7 +1,7 @@
 // 인쇄할 도안: 표지(완성 모습·색 목록)와 나눈 모눈. drawPage 가 그릴 네모·선·글자의 자리만 셈. 화면 없음 (검사: tests/test_pattern_tool.mjs)
 import { inkOn } from './color.js';
 import { EMPTY } from './grid.js';
-import { aspectOf, BOARD, CRAFTS, shopOf, SIGNS, sizeText } from './plan.js';
+import { aspectOf, BOARD, CRAFTS, shopOf, SIGNS, sizeText, unitPlan } from './plan.js';
 
 const INK = '#16181d';
 const SOFT = '#5b606b';
@@ -10,9 +10,9 @@ const EDGE = 28;
 const SIDE = 20; // 줄 번호 자리
 const HEAD = 44; // 쪽 머리
 export const A4 = { width: 595, height: 842 };
-/** 칸 크기 (칸 너비 pt). one: 모두 한 장에 */
-export const CELLS = { normal: '보통 (칸 4mm)', big: '큰 글씨 (칸 6mm)', one: '한 장에 다 넣기', real: '실물 크기 5mm (투명 판 밑에 깔기)' };
-const WIDE = { normal: 4 * MM, big: 6 * MM };
+/** 칸 크기 (칸 너비 pt). one: 모두 한 장에. 이 밖에 real: 비즈의 실물 크기 */
+export const CELLS = { normal: '보통 (칸 4mm)', big: '큰 글씨 (칸 8mm)', one: '한 장에 다 넣기' };
+const WIDE = { normal: 4 * MM, big: 8 * MM };
 export const canBeReal = ({ craft, gauge }) => craft === 'bead' && gauge.mm === 5;
 
 const text = (x, y, words, size = 10, more = {}) => ({ op: 'text', x, y, text: words, size, color: INK, ...more });
@@ -45,7 +45,7 @@ function gridOf(plan, legend, spot, part, { measure, isMono, step, isReal }) {
   const byAt = new Map(legend.map((one) => [one.at, one]));
   const ops = isMono ? [] : fills(plan, new Map(legend.map(({ at, hex }) => [at, hex])), spot, part);
   const longest = Math.max(1, ...legend.map(({ no }) => no.length));
-  const size = Math.min(h * 0.6, (w * 1.55) / longest);
+  const size = Math.min(h * 0.68, (w * 1.55) / longest);
   if (size >= 2.2) for (let r = r0; r < r1; r += 1) for (let c = c0; c < c1; c += 1) {
     const one = byAt.get(plan.cells[r * plan.cols + c]);
     if (one) ops.push(centered(measure, x + (c - c0 + 0.5) * w, y + (r - r0 + 0.5) * h + size * 0.35, one.no, size, { color: isMono ? INK : inkOn(one.hex) }));
@@ -59,15 +59,16 @@ function gridOf(plan, legend, spot, part, { measure, isMono, step, isReal }) {
     const red = '#c4281c';
     const tip = Math.max(4, w * 0.6);
     const [mx, my] = [plan.cols / 2, plan.rows / 2];
-    if (mx >= c0 && mx <= c1) { const at = x + (mx - c0) * w; ops.push(line([[at, y], [at, bottom]], thick, red)); if (r0 === 0) ops.push(line([[at - tip / 2, y - tip - 12], [at + tip / 2, y - tip - 12], [at, y - 12], [at - tip / 2, y - tip - 12]], 1.2, red)); }
-    if (my >= r0 && my <= r1) { const at = y + (my - r0) * h; ops.push(line([[x, at], [right, at]], thick, red)); if (c1 === plan.cols) ops.push(line([[right + 3 + tip, at - tip / 2], [right + 3 + tip, at + tip / 2], [right + 3, at], [right + 3 + tip, at - tip / 2]], 1.2, red)); }
+    if (mx >= c0 && mx <= c1) { const at = x + (mx - c0) * w; ops.push(line([[at, y], [at, bottom]], thick, red)); if (r0 === 0 && (mx > c0 || !c0)) ops.push(line([[at - tip / 2, y - tip - 12], [at + tip / 2, y - tip - 12], [at, y - 12], [at - tip / 2, y - tip - 12]], 1.2, red)); }
+    if (my >= r0 && my <= r1) { const at = y + (my - r0) * h; ops.push(line([[x, at], [right, at]], thick, red)); if (c1 === plan.cols && (my > r0 || !r0)) ops.push(line([[right + 3 + tip, at - tip / 2], [right + 3 + tip, at + tip / 2], [right + 3, at], [right + 3 + tip, at - tip / 2]], 1.2, red)); }
   }
   const small = Math.max(5, Math.min(9, w * 0.75));
   const colNo = (c) => (isUp ? plan.cols - c : c + 1);
   const rowNo = (r) => (isUp ? plan.rows - r : r + 1);
   const isMarked = (n, isFirst) => n % (step === BOARD ? 10 : 5) === 0 || isFirst;
+  const isRoomy = isUp && h >= 14; // 큰 글씨 뜨개 도안에는 단마다
   for (let c = c0; c < c1; c += 1) if (isMarked(colNo(c), c === c0)) ops.push(centered(measure, x + (c - c0 + 0.5) * w, y - 4, String(colNo(c)), small, { color: SOFT }));
-  for (let r = r0; r < r1; r += 1) if (isMarked(rowNo(r), r === r0)) { const words = String(rowNo(r)); ops.push(text(x - 4 - measure(words, small), y + (r - r0 + 0.5) * h + small * 0.35, words, small, { color: SOFT })); }
+  for (let r = r0; r < r1; r += 1) if (isRoomy || isMarked(rowNo(r), r === r0)) { const words = String(rowNo(r)); for (const at of isUp ? [x - 4 - measure(words, small), right + 4] : [x - 4 - measure(words, small)]) ops.push(text(at, y + (r - r0 + 0.5) * h + small * 0.35, words, small, { color: SOFT })); } // 뜨개는 오른쪽에서 시작하는 단이 있어 양쪽에
   return ops;
 }
 /** 색 목록 한 줄 */
@@ -96,7 +97,7 @@ export const factsOf = (plan, legend) => {
 function cut(plan, cells) {
   const k = aspectOf(plan);
   const isReal = cells === 'real';
-  const fitOf = (paper) => ({ w: paper.width - EDGE * 2 - SIDE - (plan.craft === 'stitch' ? 12 : 0), h: paper.height - EDGE * 2 - HEAD - (isReal ? 34 : 14) });
+  const fitOf = (paper) => ({ w: paper.width - EDGE * 2 - SIDE - ({ stitch: 12, knit: SIDE }[plan.craft] ?? 0), h: paper.height - EDGE * 2 - HEAD - (isReal ? 34 : 14) });
   const papers = [A4, { width: A4.height, height: A4.width }];
   const plans = papers.map((page) => {
     const room = fitOf(page);
@@ -122,7 +123,8 @@ function partsOf(all, each, isUp) {
 export function drawBook(plan, list, { cells = 'normal', isMono = false, measure }) {
   const legend = isMono && plan.craft === 'stitch' && list.length <= SIGNS.length ? list.map((one, i) => ({ ...one, no: SIGNS[i] })) : list;
   const isReal = cells === 'real';
-  const { page, w, h, across, down, step } = cut(plan, cells);
+  const { one, wide: unitWide, times } = unitPlan(plan); // 되풀이 무늬는 하나만 크게
+  const { page, w, h, across, down, step } = cut(one, cells);
   const { unit, name, first } = CRAFTS[plan.craft];
   const title = plan.title || `${name} 도안`;
   const inner = page.width - EDGE * 2;
@@ -135,26 +137,28 @@ export function drawBook(plan, list, { cells = 'normal', isMono = false, measure
   const small = Math.min(picRoom.w / plan.cols, picRoom.h / (plan.rows * k));
   const [picW, picH] = [plan.cols * small, plan.rows * small * k];
   const at = { x: EDGE + (picRoom.w - picW) / 2, y: EDGE + 66, w: small, h: small * k };
-  const cover = [text(EDGE, EDGE + 18, title, 19, { bold: true }), text(EDGE, EDGE + 37, factsOf(plan, legend).join(' · '), 10.5, { color: SOFT }), text(EDGE, EDGE + 53, `${shopOf(plan, legend)}${isReal ? ' · 아래 그림은 완성 모습이고 실물 크기가 아니에요' : ''}`, NOTE + 1, { color: SOFT }), box(at.x, at.y, picW, picH, '#ffffff', { stroke: '#8b909c' }), ...fills(plan, new Map(legend.map((one) => [one.at, one.hex])), at, whole)];
+  const cover = [text(EDGE, EDGE + 18, title, 19, { bold: true }), text(EDGE, EDGE + 37, factsOf(plan, legend).join(' · '), 12), text(EDGE, EDGE + 53, `${shopOf(plan, legend)}${isReal ? ' · 아래 그림은 완성 모습이고 실물 크기가 아니에요' : ''}`, 11), box(at.x, at.y, picW, picH, '#ffffff', { stroke: '#8b909c' }), ...fills(plan, new Map(legend.map((one) => [one.at, one.hex])), at, whole)];
   const spot = isWide ? { x: EDGE + picRoom.w + 24, y: at.y, w: inner - picRoom.w - 24 } : { x: EDGE, y: at.y + picH + 18, w: inner };
-  let block = legendBlock(legend, unit, { ...spot, h: page.height - EDGE - spot.y }, measure);
-  const pages = [[...cover, ...block.ops]];
+  const by = legend.length <= 8 ? 1.5 : 1; // 색이 몇 안 되면 크게
+  let block = legendBlock(legend, unit, { x: 0, y: 0, w: spot.w / by, h: (page.height - EDGE - spot.y) / by }, measure);
+  const pages = [[...cover, ...scaled(block.ops, by, [spot.x, spot.y])]];
   while (block.rest.length) {
     block = legendBlock(block.rest, unit, { x: EDGE, y: EDGE + 34, w: inner, h: page.height - EDGE * 2 - 34 }, measure);
     pages.push([text(EDGE, EDGE + 16, `${title} · 색 목록`, 13, { bold: true }), ...block.ops]);
   }
   /* 모눈 */
-  const [xs, ys] = [partsOf(plan.cols, across, isUp), partsOf(plan.rows, down, isUp)];
+  const [xs, ys] = [partsOf(one.cols, across, isUp), partsOf(one.rows, down, isUp)];
   const parts = ys.flatMap(([r0, r1], j) => xs.map(([c0, c1], i) => ({ c0, c1, r0, r1, i, j })));
+  if (isUp) parts.reverse(); // 뜨기 시작하는 오른쪽 아래 장부터
   parts.forEach((part, n) => {
     const { c0, c1, r0, r1, i, j } = part;
     const said = (a, b, all) => (isUp ? `${all - b + 1}~${all - a}` : `${a + 1}~${b}`);
     const wide = (c1 - c0) * w;
-    const left = EDGE + SIDE + Math.max(0, (inner - SIDE - wide) / 2);
+    const left = EDGE + SIDE + Math.max(0, (inner - SIDE * (isUp ? 2 : 1) - wide) / 2);
     const top = EDGE + HEAD;
-    const ops = [text(EDGE, EDGE + 14, parts.length > 1 ? `${title} · ${n + 1}/${parts.length}` : title, 12, { bold: true })];
+    const ops = [text(EDGE, EDGE + 14, [title, parts.length > 1 ? `${n + 1}/${parts.length}` : '', times > 1 ? `이 무늬 ${unitWide}코를 옆으로 ${times}번` : ''].filter(Boolean).join(' · '), 12, { bold: true })];
     if (parts.length > 1) {
-      ops.push(text(EDGE, EDGE + 28, `가로 ${said(c0, c1, plan.cols)}칸, 세로 ${said(r0, r1, plan.rows)}칸`, 9, { color: SOFT }));
+      ops.push(text(EDGE, EDGE + 28, `가로 ${said(c0, c1, one.cols)}칸, 세로 ${said(r0, r1, plan.rows)}칸`, 9, { color: SOFT }));
       const mini = Math.min(9, 26 / ys.length, 80 / xs.length); // 어느 조각인지 작은 그림으로
       for (let b = 0; b < ys.length; b += 1) for (let a = 0; a < xs.length; a += 1) ops.push(box(page.width - EDGE - (xs.length - a) * mini, EDGE + b * mini, mini, mini, a === i && b === j ? '#c4281c' : '#ffffff', { stroke: '#5b606b' }));
     }
@@ -164,19 +168,23 @@ export function drawBook(plan, list, { cells = 'normal', isMono = false, measure
       ops.push(text(EDGE, low, '이 장을 100%(실제 크기)로 인쇄해 투명한 판 밑에 까세요. 한 칸이 5mm예요', NOTE));
       ops.push(line([[page.width - EDGE - ruler, low - 3], [page.width - EDGE, low - 3]], 1, INK), ...[0, 1, 2, 3, 4, 5].map((n) => line([[page.width - EDGE - ruler + n * 10 * MM, low - 8], [page.width - EDGE - ruler + n * 10 * MM, low - 3]], 1, INK)), text(page.width - EDGE - ruler, low - 11, '자로 쟀을 때 5cm', 8, { color: SOFT }));
     }
-    pages.push([...ops, ...gridOf(plan, legend, { x: left, y: top, w, h }, part, { measure, isMono, step, isReal })]);
+    pages.push([...ops, ...gridOf(one, legend, { x: left, y: top, w, h }, part, { measure, isMono, step, isReal })]);
   });
   return { page, pages: pages.map((ops) => widen(ops, measure)), cell: w, sheets: parts.length };
 }
 
+const scaled = (ops, by, [x, y]) => ops.map((o) => ({ ...o, x: x + o.x * by, y: y + o.y * by, ...(o.op === 'text' ? { size: o.size * by } : { w: o.w * by, h: o.h * by }) }));
 /** 그림 한 장: 모눈과 그 아래 색 목록. 칸 하나를 20으로 → { page, ops } */
 export function drawSheet(plan, legend, { measure }) {
   const w = 20;
   const h = w * aspectOf(plan);
   const wide = Math.max(plan.cols * w, 500);
-  const [x, y] = [34 + (wide - plan.cols * w) / 2, 70];
-  const block = legendBlock(legend, CRAFTS[plan.craft].unit, { x: 34, y: y + plan.rows * h + 20, w: wide, h: 1e6 }, measure);
-  const page = { width: wide + 54, height: block.bottom + 16 };
-  const ops = [text(34, 26, plan.title || `${CRAFTS[plan.craft].name} 도안`, 19, { bold: true }), text(34, 45, [...factsOf(plan, legend), shopOf(plan, legend)].join(' · '), 11, { color: SOFT }), ...gridOf(plan, legend, { x, y, w, h }, { c0: 0, c1: plan.cols, r0: 0, r1: plan.rows }, { measure, step: 10 }), ...block.ops];
+  const by = Math.min(3, Math.max(1, wide / 900)); // 칸이 많으면 그림이 커서 글자도 같이 키워야 읽힘
+  const [x, y] = [34 + (wide - plan.cols * w) / 2, 50 * by + 20];
+  const low = y + plan.rows * h + 20;
+  const block = legendBlock(legend, CRAFTS[plan.craft].unit, { x: 0, y: 0, w: wide / by, h: 1e6 }, measure);
+  const page = { width: wide + (CRAFTS[plan.craft].first === 'bottom' ? 68 : 54), height: low + block.bottom * by + 16 };
+  const head = [text(0, 18, plan.title || `${CRAFTS[plan.craft].name} 도안`, 19, { bold: true }), text(0, 33, factsOf(plan, legend).join(' · '), 11, { color: SOFT }), text(0, 47, shopOf(plan, legend), 11, { color: SOFT })];
+  const ops = [...scaled(head, by, [34, 6]), ...gridOf(plan, legend, { x, y, w, h }, { c0: 0, c1: plan.cols, r0: 0, r1: plan.rows }, { measure, step: 10 }), ...scaled(block.ops, by, [34, low])];
   return { page, ops: widen(ops, measure) };
 }

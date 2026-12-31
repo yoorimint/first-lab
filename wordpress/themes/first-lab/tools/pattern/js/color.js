@@ -26,11 +26,11 @@ export function nearest(lab, labs, among = labs.keys()) {
 export const inkOn = (hex) => (toLab(fromHex(hex))[0] > 0.62 ? '#16181d' : '#ffffff');
 
 /** 이름에만 쓰는 색: 실·비즈에는 탁한 색이 많아 '회색'·'연갈색'만으로는 헷갈림 */
-const MUTED = '보랏빛 회색 8f8496,연보랏빛 회색 b9aebf,분홍빛 갈색 a07a72,분홍빛 회색 b8a3a0,연분홍빛 회색 d9c7c3,푸른 회색 8496a6,연한 푸른 회색 b9c7d3,진한 푸른 회색 4a5a6b,초록빛 회색 8a968a,연한 초록빛 회색 b9c4b5,카키 7a7355,연한 카키 b5ad86,팥색 6e3338,연한 분홍 fbdde2,연한 하늘 d3e7f3,연한 민트 d3ece0,연한 노랑 fff7c8,진한 베이지 b89b78,황토 b5752e,밤색 5c3a2e,탁한 분홍 c98a90,탁한 청록 5f8a8b,진청록 17575c,진한 하늘 5aa9dc,밝은 파랑 3f8fe0,진파랑 1b4a9c,연한 살구 fbdcc2,진한 주황 d85a16,형광 연두 a6e22e,밝은 초록 35c25a,쑥색 6f8060'
+const MUTED = '고동색 594937,진회색 444444,진한 회색 5e5f60,보랏빛 회색 8f8496,연보랏빛 회색 b9aebf,분홍빛 갈색 a07a72,분홍빛 회색 b8a3a0,연분홍빛 회색 d9c7c3,푸른 회색 8496a6,연한 푸른 회색 b9c7d3,진한 푸른 회색 4a5a6b,초록빛 회색 8a968a,연한 초록빛 회색 b9c4b5,카키 7a7355,연한 카키 b5ad86,팥색 6e3338,연한 분홍 fbdde2,연한 하늘 d3e7f3,연한 민트 d3ece0,연한 노랑 fff7c8,진한 베이지 b89b78,황토 b5752e,밤색 5c3a2e,탁한 분홍 c98a90,탁한 청록 5f8a8b,진청록 17575c,진한 하늘 5aa9dc,밝은 파랑 3f8fe0,진파랑 1b4a9c,연한 살구 fbdcc2,진한 주황 d85a16,형광 연두 a6e22e,밝은 초록 35c25a,쑥색 6f8060'
   .split(',').map((one) => ({ code: one.slice(0, -7), hex: `#${one.slice(-6)}` }));
 const names = [...PALETTES.yarn.colors, ...MUTED];
 const nameLabs = names.map(({ hex }) => toLab(fromHex(hex)));
-/** 한 도안 안에서 이름이 겹치면 밝기로 가름: 재료를 이름으로 찾으므로 */
+/** 한 도안 안에서 이름이 겹치면 밝은 것부터 가름: 재료를 이름으로 찾으므로 */
 export function namesOf(hexes) {
   const list = hexes.map(nameOf);
   return list.map((name, i) => {
@@ -38,7 +38,7 @@ export function namesOf(hexes) {
     const at = same.indexOf(i);
     if (same.length === 1) return name;
     if (same.length === 2) return `${name}(${['밝은 쪽', '어두운 쪽'][at]})`;
-    return same.length === 3 ? `${name}(${['밝은 쪽', '중간', '어두운 쪽'][at]})` : `${name}(밝은 순 ${at + 1})`;
+    return same.length === 3 ? `${name}(${['밝은 쪽', '중간', '어두운 쪽'][at]})` : `${name}-${at + 1}`;
   });
 }
 /** 색 번호에 붙일 우리말 이름 */

@@ -1,4 +1,4 @@
-// 사진 도안 도구를 실제 브라우저로 모두 눌러 봄: LC_ALL=C.UTF-8 node automation/pattern_walk.cjs <주소> <사진 폴더> <결과 폴더> [look|edit|sizes|shape|follow|own|phone|files|keep|save]
+// 사진 도안 도구를 실제 브라우저로 모두 눌러 봄: LC_ALL=C.UTF-8 node automation/pattern_walk.cjs <주소> <사진 폴더> <결과 폴더> [look|edit|sizes|shape|follow|own|phone|files|keep|save|mixed]
 // files: 폴더에 든 드문 사진을 모두 넣어 봄. save: 만들 것 × 번호표 × 종류 × 칸 크기 × 흑백을 모두 저장하고 열어 봄
 const { chromium, devices } = require('playwright');
 const { execFileSync } = require('node:child_process');
@@ -85,7 +85,7 @@ const PARTS = {
     await page.click('#redo');
     check('다시 하기', (await numbers(page)).n === was.n - 1);
     await page.click('#undo');
-    await page.click('#colors button:nth-child(2)');
+    await page.click('#colors [data-at] >> nth=1');
     const [x0, y0] = await spot(page, 0, 0);
     const [x1, y1] = await spot(page, 9, 0);
     await page.mouse.move(x0, y0); await page.mouse.down(); await page.mouse.move(x1, y1); await page.mouse.up();
@@ -96,13 +96,15 @@ const PARTS = {
     await page.mouse.click(x0, y0);
     const poured = await numbers(page);
     check('이어진 빈칸을 한 번에 채움', poured.n > was.n + 50, poured);
+    await page.click('#colors [data-at] >> nth=0');
+    check('색을 바꿔도 채우기 그대로', await page.getAttribute('#tools [data-tool=pour]', 'aria-pressed') === 'true');
     await page.click('#undo');
     await page.click('#swap');
     await page.fill('#shadesFind', '파랑');
     await page.click('#shadesList button:not([hidden])');
     const after = await numbers(page);
     check('색 통째로 바꾸기', after.n === was.n && /H/.test(await toastText(page)), await toastText(page));
-    await page.click('#colors button:last-child');
+    await page.click('#colors button:not([data-at]) >> nth=1');
     await page.screenshot({ path: path.join(dir, 'pc-shades.png') });
     await page.click('#shadesClose');
     await page.close();
@@ -151,7 +153,7 @@ const PARTS = {
     await photo(page, 'knit', 'chelsea.jpg');
     await page.tap('#follow');
     check('1단은 오른쪽부터', /^1단 .*오른쪽부터/.test(await page.textContent('#guideWhere')), await page.textContent('#guideWhere'));
-    const sum = () => page.evaluate(() => [...document.querySelectorAll('#guideRuns span')].reduce((n, el) => n + Number(el.lastChild.textContent), 0));
+    const sum = () => page.evaluate(() => [...document.querySelectorAll('#guideRuns span')].reduce((n, el) => n + Number.parseInt(el.lastChild.textContent, 10), 0));
     const { cols } = await numbers(page);
     check('한 단의 코를 모두 더하면 가로 칸', await sum() === cols, await sum());
     await page.tap('#guideNext');
@@ -166,7 +168,7 @@ const PARTS = {
     await page.waitForTimeout(900);
     await page.reload();
     await page.waitForSelector('#mine:not([hidden])');
-    check('어디까지 했는지 적혀 있음', /2단까지/.test(await page.textContent('#mineList')), await page.textContent('#mineList'));
+    check('어디까지 했는지 적혀 있음', /2단째/.test(await page.textContent('#mineList')), await page.textContent('#mineList'));
     await page.tap('#mineList li button');
     await page.tap('#follow');
     check('이어서 2단', /^2단/.test(await page.textContent('#guideWhere')));
@@ -183,6 +185,12 @@ const PARTS = {
     await page.click('#shadesGo');
     const codes = await page.evaluate(() => [...document.querySelectorAll('#colors [data-at] span')].map((el) => el.textContent));
     check('가진 색으로만', codes.length > 1 && codes.every((one) => ['H01', 'H18', 'H12', 'H21', 'H05'].includes(one)), codes);
+    const kept = await facts(page);
+    await page.click('#undo');
+    if (await page.isHidden('#sizes')) await page.click('#size');
+    check('되돌리면 가진 색도 되돌아감', await facts(page) !== kept && await page.textContent('#own') === '가진 색만 쓰기', [kept, await facts(page), await page.textContent('#own')]);
+    await page.click('#redo');
+    check('다시 하면 가진 색도 다시', await facts(page) === kept, await facts(page));
     await page.click('#home');
     await page.reload();
     await photo(page, 'bead', 'coffee.jpg');
@@ -280,7 +288,7 @@ const PARTS = {
           } else check(`${tag} ${kind}`, statSync(file).size > 900 && readFileSync(file).subarray(1, 4).toString() === 'PNG', statSync(file).size);
         }
         for (const cells of ['normal', 'big', 'one', ...(craft === 'bead' ? ['real'] : [])]) for (const isMono of [false, true]) {
-          const { file, info } = await save(page, { kind: 'pdf', cells, isMono, title: `${tag}-${cells}${isMono ? '-흑백' : ''}` });
+          const { file, info } = await save(page, { ...(cells === 'real' ? { kind: 'real' } : { kind: 'pdf', cells }), isMono, title: `${tag}-${cells}${isMono ? '-흑백' : ''}` });
           const said = Number(/^(\d+)쪽/.exec(info)?.[1]);
           const pages = Number(/Pages:\s+(\d+)/.exec(execFileSync('pdfinfo', [file], { encoding: 'utf8' }))[1]);
           check(`${tag} ${cells}${isMono ? ' 흑백' : ''} ${pages}쪽`, said === pages && pages > 1 && (cells !== 'one' || pages <= 3), info);
@@ -288,6 +296,65 @@ const PARTS = {
           check(`${tag} ${cells} 색 목록`, words.includes(`${colors}색`) && words.includes(n.toLocaleString()), words.slice(0, 200));
         }
       }
+      await page.click('#home');
+    }
+    await page.close();
+  },
+  /** 크기 정하는 방법 × 다시 자르기 × 되풀이 × 되돌리기 */
+  async mixed(browser) {
+    const page = await open(browser);
+    for (const craft of ['bead', 'stitch', 'knit']) for (const file of ['chelsea.jpg', 'astronaut.jpg']) {
+      await photo(page, craft, file);
+      await page.click('#size');
+      if (craft === 'bead') for (const most of [1, 2, 4, 6, 9]) {
+        await page.click('#fitTo');
+        const pick = page.locator(`#askForm [name=most][value="${most}"]`);
+        if (!(await pick.count())) { await page.click('#askCancel'); continue; }
+        await pick.check();
+        await page.click('#askGo');
+        const used = Number(/네모 판 (\d+)장/.exec(await facts(page))?.[1]);
+        check(`${file} 판 ${most}장까지`, used >= 1 && used <= most, await facts(page));
+      } else for (const cm of [10, 25]) {
+        await page.click('#fitTo');
+        await page.fill('#askForm [name=cm]', String(cm));
+        await page.click('#askGo');
+        const made = Number(/완성 ([\d.]+)/.exec(await facts(page))[1]);
+        check(`${craft} ${file} ${cm}cm`, Math.abs(made - cm) <= 0.6, await facts(page));
+      }
+      for (const [typed, isOk] of [['0', false], ['9999', false], ['', false], ['30', true]]) {
+        await page.fill('#colsNow', typed);
+        await page.press('#colsNow', 'Tab');
+        const { cols } = await numbers(page);
+        check(`${craft} 가로 칸에 '${typed}'`, (isOk ? cols === 30 : cols >= 8 && cols <= 200) && Number(await page.inputValue('#colsNow')) === cols, [cols, await page.inputValue('#colsNow')]);
+      }
+      const was = await facts(page);
+      await page.click('#again');
+      await page.click('#pickNo');
+      check(`${craft} 다시 자르기를 그만두면 그대로`, await facts(page) === was, [was, await facts(page)]);
+      await page.click('#again');
+      const box = await page.locator('#cropView').boundingBox();
+      await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+      await page.click('#pickGo');
+      await page.click('#shape');
+      await page.check('#askForm [name=how][value=repeat]');
+      await page.fill('#askForm [name=across]', '2');
+      await page.fill('#askForm [name=down]', '2');
+      await page.fill('#askForm [name=between]', '3');
+      const { cols, rows } = await numbers(page);
+      await page.click('#askGo');
+      const now = await numbers(page);
+      check(`${craft} 되풀이와 띄우기`, now.cols === cols * 2 && now.rows === rows * 2 + 3 && now.n === now.cols * now.rows, now);
+      const { file: txt } = await save(page, { kind: 'txt', title: `${craft} 되풀이` });
+      check(`${craft} 되풀이 글`, /번 되풀이/.test(readFileSync(txt, 'utf8')) === (craft === 'knit'), readFileSync(txt, 'utf8').slice(0, 300));
+      const { file: pdf } = await save(page, { kind: 'pdf', cells: 'big', title: `${craft} 되풀이` });
+      check(`${craft} 되풀이 PDF`, statSync(pdf).size > 5000);
+      await page.click('#follow');
+      check(`${craft} 따라 만들기`, !/NaN|undefined/.test(await page.textContent('#guide')), await page.textContent('#guide'));
+      await page.click('#guideZoom');
+      await page.click('#guideZoom');
+      await page.click('#guideEnd');
+      for (let i = 0; i < 40 && await page.isEnabled('#undo'); i += 1) await page.click('#undo');
+      check(`${craft} 끝까지 되돌리기`, (await numbers(page)).n > 0 && !(await page.textContent('#colors')).includes('고른 색'), await facts(page));
       await page.click('#home');
     }
     await page.close();

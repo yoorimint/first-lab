@@ -59,6 +59,7 @@ export function boardOn(view, on) {
     const [r0, r1] = [Math.max(0, Math.floor(top / aspect)), Math.min(rows, Math.ceil((top + h / s) / aspect))];
     const tall = s * aspect;
     const { isUp } = now;
+    const far = [10, 20, 50, 100].find((n) => n * s >= 24) ?? 100; // 번호끼리 붙지 않게
     const isTen = (at, all) => (isUp ? all - at : at) % 10 === 0;
     if (s >= 5) {
       ctx.beginPath();
@@ -90,8 +91,9 @@ export function boardOn(view, on) {
     }
     ctx.font = '600 11px sans-serif'; // 열 칸마다 번호. 크게 봐서 칸 위에 놓이면 바탕을 깜
     const mark = (n, x, y, isOver) => { if (isOver) { ctx.fillStyle = 'rgb(255 255 255/.88)'; ctx.fillRect(x - 11, y - 8, 22, 16); } ctx.fillStyle = '#30343d'; ctx.fillText(n, x, y + 0.5); };
-    for (let n = 10; n <= cols; n += 10) mark(n, xOf(isUp ? cols - n + 0.5 : n - 0.5), Math.max(9, yOf(0) - 9), yOf(0) < 16);
-    for (let n = 10; n <= rows; n += 10) mark(n, Math.max(12, xOf(0) - 12), yOf(isUp ? rows - n + 0.5 : n - 0.5), xOf(0) < 22);
+    const edge = isUp && xOf(cols) < w - 16 ? xOf(cols) + 12 : Math.max(12, xOf(0) - 12); // 뜨개를 크게 보면 오른쪽 끝이 보이므로 그 바깥에
+    for (let n = far; n <= cols; n += far) mark(n, xOf(isUp ? cols - n + 0.5 : n - 0.5), Math.max(9, yOf(0) - 9), yOf(0) < 16);
+    for (let n = far; n <= rows; n += far) mark(n, edge, yOf(isUp ? rows - n + 0.5 : n - 0.5), edge > xOf(0) - 10 && edge < xOf(cols));
   }
   function show(given) {
     now = given;
@@ -162,11 +164,15 @@ export function boardOn(view, on) {
   return {
     show, draw,
     get zoom() { return zoom; },
+    /** 화면에 보이는 칸 너비(px) */
+    get cell() { return scale(); },
     get tool() { return tool; },
     set tool(name) { tool = name; view.dataset.tool = name; },
     fit() { zoom = 1; draw(); on.moved(); },
     /** 가운데를 붙잡고 배율을 곱함 */
     scaleBy(by) { const box = view.getBoundingClientRect(); zoomTo(zoom * by, box.left + box.width / 2, box.top + box.height / 2); },
+    /** 따라 할 때: 칸을 셀 수 있게 키우고 줄이 시작하는 쪽부터 보임 */
+    close(r, isBack) { zoom = Math.max(1, Math.min(MOST, 18) / fitted()); left = isBack ? now.cols : 0; top = r * now.aspect - room().h / scale() / 2; draw(); on.moved(); },
     /** 그 줄이 보이게 */
     toRow(r) { const { h } = room(); const [y, part] = [r * now.aspect, h / scale()]; if (y < top || y + now.aspect * 2 > top + part) top = y - part / 2; draw(); },
   };
