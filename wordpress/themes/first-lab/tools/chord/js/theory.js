@@ -13,12 +13,12 @@ const MEANS = new Map(KINDS.flatMap((k) => [k, ...SAME[k]].map((w) => [w, k])));
 export const SPELLINGS = [...MEANS.keys()];
 
 const signed = (t) => (t === '#' ? 1 : t === 'b' ? -1 : 0);
-export const plain = (text) => text.replace(/[♯＃]/g, '#').replace(/[♭]/g, 'b').replace(/\s+/g, '').replace(/[（]/g, '(').replace(/[）]/g, ')');
+export const plain = (text) => text.replace(/[♯＃]/g, '#').replace(/♭/g, 'b').replace(/[−–‐]/g, '-').replace(/\s+/g, '').replace(/[（]/g, '(').replace(/[）]/g, ')');
 const note = (name) => ({ letter: name[0], sharp: signed(name[1]) });
 export const pitchOf = ({ letter, sharp }) => (PLACE[letter] + sharp + 12) % 12;
 export const nameOf = ({ letter, sharp }) => letter + ['b', '', '#'][sharp + 1];
 
-const TAIL = /^(?:maj|Maj|min|dim|aug|sus|add|omit|alt|no|mi|ma|[mMø°ºoΔ△j+\-(),#b\d])*$/; // 흔한 이름표에 없어도 코드로 볼 만한 꼬리
+const TAIL = /^(?![#b](?!\d))(?:maj|Maj|min|dim|aug|sus|add|omit|alt|no|mi|ma|[mMø°ºoΔ△j+\-(),#b\d])*$/; // 흔한 이름표에 없어도 코드로 볼 만한 꼬리
 /** 'F#m7/C#' → { root, tail: 적힌 그대로의 꼬리, bass }. 코드가 아니면 null */
 export function parse(text) {
   const found = /^([A-G][#b]?)(.*?)(?:\/([A-G][#b]?))?$/.exec(plain(text));

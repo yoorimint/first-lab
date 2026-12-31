@@ -9,11 +9,54 @@ const WIDTH = 1700; // 코드를 읽기 좋은 폭
 const BETTER = 1.12; // 편 그림의 오선이 이만큼은 더 또렷해야 씀
 const LEAN = 5; // 이보다 더 기운 사진은 종이 귀퉁이로 폄 (도)
 
-/** → { canvas, chords } */
+/** → { canvas, chords }. 옆으로 눕거나 거꾸로 찍힌 사진은 돌려서 다시 읽음 */
 export async function readSheet(photo, progress = () => {}) {
+  lighten(photo);
+  const start = isSideways(photo) ? turned(photo, 1) : photo;
+  const first = await read(start, progress);
+  if (sureOf(first) >= ENOUGH) return first;
+  const other = await read(turned(start, 2), progress);
+  return sureOf(other) > sureOf(first) * 1.5 ? other : first;
+}
+/** 옆으로 누운 악보인지: 한가운데 정사각형만(책상 모서리를 피함) 바로 두고 잰 것과 돌려서 잰 것을 견줌 */
+export function isSideways(photo) {
+  const side = Math.round(Math.min(photo.width, photo.height) * MIDDLE);
+  const middle = canvasOf(side, side);
+  middle.getContext('2d', { willReadFrequently: true }).drawImage(photo, (side - photo.width) / 2, (side - photo.height) / 2);
+  return leanOf(turned(middle, 1)).score > leanOf(middle).score * SIDEWAYS;
+}
+const MIDDLE = 0.6;
+const SIDEWAYS = 1.25;
+const ENOUGH = 3; // 자신 있게 읽은 코드가 이만큼 있으면 바로 선 악보
+const sureOf = ({ chords }) => chords.reduce((sum, c) => sum + (c.sure > 0.6 ? c.sure : 0), 0);
+async function read(photo, progress) {
   const canvas = flat(photo);
   whiten(canvas);
   return { canvas, chords: await findChords(canvas, progress) };
+}
+/** 어두운 화면에 밝은 글씨인 그림(밤 화면 갈무리)은 뒤집음 */
+export function lighten(canvas) {
+  const pen = canvas.getContext('2d', { willReadFrequently: true });
+  const image = pen.getImageData(0, 0, canvas.width, canvas.height);
+  const { data } = image;
+  const seen = new Uint32Array(256);
+  let n = 0;
+  for (let i = 0; i < data.length; i += 4 * 37) { seen[(data[i] * 77 + data[i + 1] * 150 + data[i + 2] * 29) >> 8] += 1; n += 1; }
+  const at = (part) => { let left = n * part; let v = 0; while (v < 255 && (left -= seen[v]) > 0) v += 1; return v; };
+  const middle = at(0.5);
+  if (middle > DARK || at(0.99) - middle < 90 || at(0.75) - middle > 25) return; // 바탕이 고르게 어둡고 글씨만 밝을 때만
+  for (let i = 0; i < data.length; i += 4) for (let k = 0; k < 3; k += 1) data[i + k] = 255 - data[i + k];
+  pen.putImageData(image, 0, 0);
+}
+const DARK = 70;
+function turned(source, times) {
+  const out = times % 2 ? canvasOf(source.height, source.width) : canvasOf(source.width, source.height);
+  const pen = out.getContext('2d', { willReadFrequently: true });
+  pen.translate(out.width / 2, out.height / 2);
+  pen.rotate((times * Math.PI) / 2);
+  pen.drawImage(source, -source.width / 2, -source.height / 2);
+  pen.setTransform(1, 0, 0, 1, 0, 0);
+  return out;
 }
 
 /** 종이 귀퉁이가 보이면 펴고, 아니면 오선이 가로로 눕게 돌림. 너무 작은 그림은 키움 */

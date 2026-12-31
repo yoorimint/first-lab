@@ -1,6 +1,6 @@
 // 운지: 코드 → 기타·우쿨렐레에서 누를 곳, 피아노 건반. 쉬운 정도와 카포 자리 고르기
 import { SHAPES } from './shapes-data.js';
-import { kindOf, keyName, move, moveKey, pitchOf } from './theory.js';
+import { kindOf, keyName, move, moveKey, pitchOf, textOf } from './theory.js';
 
 export const PLAYERS = { guitar: '기타', ukulele: '우쿨렐레', piano: '피아노' };
 /** 자료에 없는 꼬리는 비슷한 것으로 */
@@ -16,7 +16,7 @@ export function shapeOf(chord, player) {
   const found = low ?? plain[kind]?.[root] ?? plain[NEAR[kind]]?.[root];
   if (!found) return null;
   const [base, frets, fingers, bar] = found.split(':');
-  return { base: Number(base), frets: [...frets].map((f) => (f === 'x' ? -1 : Number(f))), fingers: [...fingers].map(Number), bar: Number(bar), isNear: !low && !plain[kind], noBass: Boolean(chord.bass) && !low };
+  return { base: Number(base), frets: [...frets].map((f) => (f === 'x' ? -1 : Number(f))), fingers: [...fingers].map(Number), bar: Number(bar), isNear: !low && !plain[kind]?.[root], noBass: Boolean(chord.bass) && !low };
 }
 /** 피아노에서 누를 건반 0~23 (낮은음이 있으면 맨 왼쪽) */
 export function pianoOf(chord) {
@@ -43,8 +43,7 @@ export function capoPlans(chords, key, by, player) {
   return Array.from({ length: MOST_CAPO + 1 }, (_, capo) => {
     const to = moveKey(key, by - capo);
     const now = chords.map((c) => move(c, by - capo, to));
-    const hard = [...new Set(now.filter((c) => isHard(c, player)).map((c) => keyless(c)))];
+    const hard = [...new Set(now.filter((c) => isHard(c, player)).map(textOf))];
     return { capo, key: keyName(to), hard, score: now.reduce((sum, c) => sum + hardness(c, player), 0) / (now.length || 1) + capo * 0.06 };
   }).sort((a, b) => a.score - b.score);
 }
-const keyless = (c) => `${c.root.letter}${['b', '', '#'][c.root.sharp + 1]}${c.tail}`;
