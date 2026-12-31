@@ -49,6 +49,7 @@ async function putWords(page, text) {
   if (text) await page.fill('#ask textarea', text);
   await page.click('#askGo');
   await page.waitForFunction(() => !document.querySelector('#busy').open && !document.querySelector('#toast').hidden, null, { timeout: 200000 });
+  if (!text) { check('받아 적은 글을 줄글로 보여 줌', await page.$eval('#ask', (d) => d.open) && (await page.inputValue('#ask textarea')).length > 5); await page.click('#askGo'); }
   await page.waitForTimeout(400);
 }
 const texts = (page) => page.$$eval('#sheet .abcjs-lyric', (all) => all.map((el) => [...el.querySelectorAll('tspan')].map((t) => t.textContent).filter(Boolean).join('/') || el.textContent));
@@ -147,6 +148,15 @@ const parts = {
     check('한 글자 고치기', (await lyric())[1] === '이', (await lyric()).slice(0, 4));
     await page.keyboard.press('Escape');
     await page.click('#noteClose').catch(() => {});
+    await page.locator('#sheet .abcjs-notehead').nth(0).click({ force: true });
+    await page.fill('#word', '아이');
+    await page.press('#word', 'Enter');
+    await page.waitForTimeout(300);
+    const many = pitches(await readXml(page)).length;
+    await page.locator('#sheet .abcjs-notehead').nth(0).click({ force: true });
+    await page.click('[data-edit=split]');
+    await page.waitForTimeout(300);
+    check('음 나누기: 음이 하나 늘고 글자도 하나씩', pitches(await readXml(page)).length === many + 1 && (await lyric()).slice(0, 2).join() === '아,이', (await lyric()).slice(0, 4));
     await page.click('#lyrics');
     check('다시 열면 넣은 가사가 그대로', await page.inputValue('#ask textarea') === WORDS);
     await page.click('#askCancel');

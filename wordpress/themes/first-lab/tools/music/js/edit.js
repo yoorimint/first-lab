@@ -30,6 +30,14 @@ export function newNote(found, { id, pitch, at, left }) {
   return { id, pitch, at, left, ring: beat, start, end: start + beat * cell, power: 0.5, added: true };
 }
 
+/** 한 음을 같은 높이의 둘로. 이어 부른 같은 음이 하나로 잡혔을 때 → { first, second } 또는 너무 짧으면 null */
+export function splitNote(event, id) {
+  const half = Math.round(event.ring / 2);
+  if (event.ring < 2) return null;
+  const middle = event.start + ((event.end - event.start) * half) / event.ring;
+  return { first: { ...event, ring: half, end: middle }, second: { ...event, id, at: event.at + half, ring: event.ring - half, start: middle } };
+}
+
 /** 고른 박자표·음표 길이로 다시 적음. 두 배는 칸만 늘리면 되고, 절반은 16분음표가 겹치지 않게 다시 셈 */
 export function rewrite(notes, { meter, speed }) {
   const plain = arrange(notes, { meter });

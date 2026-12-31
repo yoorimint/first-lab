@@ -72,16 +72,26 @@ function sung() {
   return found.events.filter((e) => !edits.get(e.id)?.gone).sort((a, b) => a.at - b.at);
 }
 
+const EXAMPLE = '아리랑 아리랑 아라리요\n아리랑 고개로 넘어간다';
+
 async function askWords() {
   const ready = times || await isReady();
   askOptions({
     name: '가사 넣기', button: '악보에 넣기',
-    hint: ready ? '' : '두 방법 모두 노래를 들으며 글자 자리를 맞춰요. 듣는 부품 107MB를 처음 한 번 받으니 와이파이에서 하세요.',
+    hint: ready ? '' : '두 방법 모두 노래를 들으며 글자 자리를 맞춰요. 노래를 알아듣는 부품(107MB)을 처음 한 번 받으니 와이파이에서 하세요.',
     fields: [
       { name: 'way', type: 'radio', label: '가사를 어떻게 넣을까요?', options: [['paste', '가사 붙여 넣기 (더 정확해요)'], ['hear', '노래를 듣고 저절로 받아 적기']], start: lyric ? 'paste' : 'hear' },
-      { name: 'text', type: 'area', label: '가사', start: lyric, example: '아리랑 아리랑 아라리요\n아리랑 고개로 넘어간다', when: (v) => v.way === 'paste', need: '가사를 적어 주세요' },
+      { name: 'text', type: 'area', label: '가사', start: lyric, example: EXAMPLE, when: (v) => v.way === 'paste', need: '가사를 적어 주세요' },
     ],
   }, ({ way, text }) => putWords(way === 'paste' ? text.trim() : ''));
+}
+
+/** 받아 적은 가사는 틀린 글자가 많아, 줄글로 한 번에 고치게 바로 보여 줌 */
+function askFix() {
+  askOptions({
+    name: '이렇게 들었어요', button: '악보에 넣기', hint: '틀린 글자를 고쳐 주세요. 노래는 말보다 알아듣기 어려워요.',
+    fields: [{ name: 'text', type: 'area', label: '받아 적은 가사', start: lyric, example: EXAMPLE, need: '가사를 적어 주세요' }],
+  }, ({ text }) => { if (text.trim() !== lyric) putWords(text.trim()); });
 }
 
 async function putWords(text) {
@@ -96,7 +106,8 @@ async function putWords(text) {
   if (!syllables.length) { toast('가사로 쓸 글자가 없어요'); return; }
   lyric = text || syllables.map((s) => s.text + (s.ends ? '\n' : s.gap ? ' ' : '')).join('').trim();
   const put = place(syllables, notes);
-  editAll(new Map(notes.map((n, i) => [n.id, { word: put[i] }])), text ? '가사를 넣었어요' : '가사를 받아 적었어요. 틀린 글자는 가사 넣기에서 고치세요');
+  editAll(new Map(notes.map((n, i) => [n.id, { word: put[i] }])), '가사를 넣었어요');
+  if (!text) askFix();
 }
 
 /** 고른 음의 가사를 한 칸 밀거나(1) 당김(-1) */
@@ -130,7 +141,7 @@ function showEasy({ found, choice }) {
   const by = easy(found);
   $('easyRow').hidden = by === 0;
   $('easy').checked = choice.move === by;
-  $('easyText').textContent = by === 12 ? '한 옥타브 올려 적기' : '쉬운 조로 옮기기';
+  $('easyText').textContent = by === 12 ? '한 옥타브 올려 적기' : '쉬운 조로 (♯♭ 적게)';
 }
 
 /* ---------- 잇기 ---------- */

@@ -602,3 +602,4 @@
 | hyejin | pc | 45세 피아노 학원 원장. 저장한 악보의 표기와 마디 수를 하나씩 셈 |
 | yeonho | small | 71세 하모니카. 무엇을 하는 곳인지 모름. 저장한 그림의 도레미가 읽히는지 |
 | nari | phone | 27세 유튜버. 반주 섞인 곡, 가사 받아 적기, 몰린 글자 밀기 |
+점수: jihu 3, sunja 3, minkyung 5, dohyun 8, eunji 3, kisoo 6, taeyang 7, hyejin 7, yeonho 7, nari 6. 낮은 셋은 악보 한 줄이 통째로 비던 결함(피아노 악보에도 있었음). 고친 뒤 다시 온 jihu 8, sunja 7, minkyung 8, eunji 6, taeyang 7. 그 뒤에 음 나누기, 받아 적은 가사를 줄글로 고치기, 마디를 넘는 긴 음, 짧은 노래는 그림 한 장을 더 고침.

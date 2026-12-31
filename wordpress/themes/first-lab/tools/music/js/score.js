@@ -65,6 +65,7 @@ function clefOf(own, side) {
   return middle < 55 ? 'bass' : 'treble';
 }
 
+const FULL = 0.8; // 다음 음까지의 이만큼을 울렸으면 이어 부른 음
 /** 한 손의 음을 자리마다 묶고 길이를 정함. 다음 음까지 거의 이어지면 꽉 채우고, 많이 비면 쉼표를 둠 */
 function lengths(own, from, size, beat, end) {
   const spots = [...new Set(own.map((e) => e.at))].sort((a, b) => a - b);
@@ -79,7 +80,7 @@ function lengths(own, from, size, beat, end) {
       len = stop - inBar;
     }
     const barEnd = from + (Math.floor((at - from) / size) + 1) * size;
-    if (at + len > barEnd && ring < barEnd - at + beat * 0.75) len = barEnd - at; // 살짝 넘친 울림은 마디 안에서 끝냄
+    if (at + len > barEnd && ring < room * FULL && ring < barEnd - at + 3) len = barEnd - at; // 살짝 넘친 울림은 마디 안에서 끝냄. 다음 음까지 이어진 음은 붙임줄로
     return { at, len: Math.min(len, room), notes };
   });
 }

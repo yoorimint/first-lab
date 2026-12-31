@@ -2,7 +2,7 @@
 import { safeName } from '../../pdf/js/output.js';
 import { askOptions, busy, setupUi, showResult, toast } from '../../pdf/js/ui.js';
 import { draw } from './draw.js';
-import { build, keyChoices, newNote, rewrite } from './edit.js';
+import { build, keyChoices, newNote, rewrite, splitNote } from './edit.js';
 import { played, secondsPerCell, toMidi, toMusicXml } from './files.js';
 import { callOf } from './key.js';
 import { pagesOf, toPdf, toPng, trim } from './paper.js';
@@ -44,6 +44,7 @@ export async function openSheet({ list, name, file }) {
   past = [];
   kept = null;
   picked = null;
+  $('toast').hidden = true; // 앞 악보의 '되돌리기'
   $('fix').open = false;
   $('start').hidden = true;
   for (const id of ['work', 'bar']) $(id).hidden = false;
@@ -152,11 +153,30 @@ function nameButton(n) {
 
 function edit(kind) {
   if (kind === 'add') { addNote(); return; }
+  if (kind === 'split') { splitPicked(); return; }
   const { id } = picked;
   const base = { ...found.events.find((e) => e.id === id), ...edits.get(id) };
   const by = Number(kind);
   const fixed = by ? { pitch: Math.min(108, Math.max(21, base.pitch + by)) } : kind === 'hand' ? { left: !base.left } : { gone: true };
   change(() => { edits = new Map(edits).set(id, { ...edits.get(id), ...fixed }); }, kind === 'drop' ? '음표를 지웠어요' : null);
+}
+
+const nextId = () => Math.max(...notes.map((n) => n.id)) + 1;
+
+/** 고른 음을 둘로. 가사가 두 글자 넘게 몰려 있으면 첫 글자만 남기고 뒤 음으로 */
+function splitPicked() {
+  const { id } = picked;
+  const parts = splitNote(found.events.find((e) => e.id === id), nextId());
+  if (!parts) { toast('너무 짧아서 나눌 수 없어요'); return; }
+  const { first, second } = parts;
+  const fixed = edits.get(id) ?? {};
+  const [head = '', ...rest] = fixed.word ?? '';
+  change(() => {
+    const swap = (list) => list.flatMap((n) => (n.id === id ? [{ ...n, ...first }, { ...n, ...second }] : [n]));
+    notes = swap(notes);
+    found = { ...found, events: swap(found.events) };
+    edits = new Map(edits).set(id, { ...fixed, word: head }).set(second.id, { ...fixed, word: rest.join('') });
+  }, '음을 둘로 나눴어요');
 }
 
 /** 쉼표 자리에는 바로 앞 음과 같은 높이로, 음표 자리에는 고른 음보다 3도 위에 */
@@ -166,7 +186,7 @@ function addNote() {
   const before = row.filter((m) => m.entry.at < picked.at && m.entry.notes.length).at(-1) ?? row.find((m) => m.entry.notes.length);
   const pitch = (here ? here.pitch + 4 : before?.entry.notes.at(-1).pitch ?? (picked.side ? 48 : 72)) - choice.move;
   const at = picked.at - choice.shift * score.beat;
-  const added = newNote(found, { id: Math.max(...notes.map((n) => n.id)) + 1, pitch, at, left: picked.side === 1 });
+  const added = newNote(found, { id: nextId(), pitch, at, left: picked.side === 1 });
   change(() => {
     notes = [...notes, added];
     found = { ...found, events: [...found.events, added] };

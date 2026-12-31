@@ -3,10 +3,10 @@ import { pdfLib } from '../../pdf/js/libs.js';
 import { draw } from './draw.js';
 
 const A4 = { width: 595.28, height: 841.89 };
-// 종이마다 크기·옆 여백 (pt), 1pt 를 몇 점으로, 악보 한 줄의 너비 후보 (그림 단위, 작을수록 음표가 큼), 쪽이 이보다 적으면 그 너비로
+// 종이마다 크기·옆 여백 (pt), 1pt 를 몇 점으로, 악보 한 줄의 너비 후보 (그림 단위, 작을수록 음표가 큼), 쪽이 이보다 적으면 그 너비로. even: 장마다 고르게
 const PAPERS = {
   print: { ...A4, side: 36, dots: 250 / 72, widths: [640, 760, 900], most: 1 },
-  phone: { width: A4.width, height: A4.width * 1.9, side: 20, dots: 150 / 72, widths: [400, 520, 680], most: 6 }, // 휴대폰 화면만 한 그림
+  phone: { width: A4.width, height: A4.width * 1.9, side: 20, dots: 150 / 72, widths: [400, 520, 680], most: 6, even: true }, // 휴대폰 화면만 한 그림
 };
 const TOP = 40; // 위아래 여백 (pt)
 const [TITLE, BETWEEN] = [42, 6]; // 제목 높이, 줄 사이 (pt)
@@ -48,9 +48,18 @@ function toImage(svg) {
   });
 }
 
+/** 마지막 장에 한두 줄만 남지 않게, 장마다 비슷한 만큼 들어가는 높이 */
+function evenHeight(lines, title, paper) {
+  const room = roomOf(lines, title, paper);
+  const pages = Math.ceil(room / ((paper.height - TOP * 2) * 1.2));
+  const tallest = Math.max(...lines.map((l) => l.height)) * scaleOf(lines, paper) + BETWEEN;
+  return room / pages + (pages > 1 ? tallest : 0) + TOP * 2;
+}
+
 function layOut(lines, title, paper) {
-  const { width: across, height: down, side, dots } = paper;
+  const { width: across, side, dots } = paper;
   const scale = scaleOf(lines, paper);
+  const down = paper.even ? evenHeight(lines, title, paper) : paper.height;
   const pages = [];
   let ctx;
   let y;

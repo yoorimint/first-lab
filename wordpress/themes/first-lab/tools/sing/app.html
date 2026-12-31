@@ -19,7 +19,7 @@
       <button type="button" id="playSheet">악보 소리 듣기</button>
       <button type="button" id="lyrics">가사 넣기</button>
       <label class="pt-choice"><input type="checkbox" id="names" checked>계이름 적기</label>
-      <label class="pt-choice" id="easyRow"><input type="checkbox" id="easy"><span id="easyText">쉬운 조로 옮기기</span></label>
+      <label class="pt-choice" id="easyRow"><input type="checkbox" id="easy"><span id="easyText">쉬운 조로 (♯♭ 적게)</span></label>
     </div>
     <details class="mu-fix" id="fix"><summary>박자·조 바꾸기</summary>
       <p>음은 맞는데 읽기 어려우면 박자와 음표 길이부터 바꿔 보세요. 되돌리기로 언제든 돌아와요.</p>
@@ -31,7 +31,7 @@
         <label class="pt-field mu-wide">조옮김 (음 높이도 바뀜)<select id="key"></select></label>
       </div>
     </details>
-    <p class="mu-tip" id="tip">틀린 음표는 눌러서 고쳐요. 빠진 음은 쉼표를 눌러 넣어요.</p>
+    <p class="mu-tip" id="tip">틀린 음표나 가사는 눌러서 고쳐요. 빠진 음은 쉼표를 눌러 넣어요.</p>
     <p class="mu-tip" id="how" hidden></p>
     <p class="pt-cut" id="cut" role="status" hidden></p>
     <div id="sheet" class="mu-sheet"></div>
@@ -39,8 +39,8 @@
 
   <div id="bar" class="pt-bar" role="group" aria-label="악보" hidden>
     <div id="noteBar" class="mu-one" role="group" aria-label="고른 음표" hidden>
-      <div class="mu-names"><span id="noteNames"></span><button type="button" id="noteClose">닫기</button></div>
-      <button type="button" data-edit="1">반음 ↑</button><button type="button" data-edit="-1">반음 ↓</button><button type="button" data-edit="add">여기에 음 넣기</button><button type="button" data-edit="drop">지우기</button><button type="button" data-undo hidden>되돌리기</button>
+      <div class="mu-names"><span id="noteNames"></span><button type="button" data-undo hidden>되돌리기</button><button type="button" id="noteClose">닫기</button></div>
+      <button type="button" data-edit="1">반음 ↑</button><button type="button" data-edit="-1">반음 ↓</button><button type="button" data-edit="add">여기에 음 넣기</button><button type="button" data-edit="split">음 나누기</button><button type="button" data-edit="drop">지우기</button>
       <label class="sg-word" id="wordRow">가사<input type="text" id="word" maxlength="12" autocomplete="off"></label><button type="button" id="push">가사 밀기</button><button type="button" id="pull">가사 당기기</button>
     </div>
     <div id="mainBar"><output id="info"></output><button type="button" data-undo hidden>되돌리기</button><button type="button" id="other">다른 노래</button><button type="button" id="save" class="pt-main">악보 저장하기</button></div>
