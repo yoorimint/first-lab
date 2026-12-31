@@ -73,7 +73,8 @@ async function refresh() {
   if (!next) { undo(); toast('마지막 음은 지울 수 없어요'); return; }
   score = next;
   fillChoices();
-  const width = Math.min(940, $('sheet').clientWidth - 16);
+  const { paddingLeft, paddingRight } = getComputedStyle($('sheet'));
+  const width = Math.min(940, $('sheet').clientWidth - parseFloat(paddingLeft) - parseFloat(paddingRight) - 8); // 8: draw() 가 그림에 더하는 여백
   marks = await draw(score, $('sheet'), { width, names: $('names').checked, words: hasWords(), onPick: pick });
   $('info').textContent = `${score.staves[0].bars.length}마디`;
   for (const b of root.querySelectorAll('[data-undo]')) b.hidden = !past.length;

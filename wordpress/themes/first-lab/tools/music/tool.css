@@ -32,3 +32,4 @@
   .mu-names{grid-column:1/-1;justify-content:space-between}
   .pt .mu-one .mu-names button{padding:8px 14px}
 }
+.mu:has(.mu-one:not([hidden])) .pt-toast{top:16px;bottom:auto} /* 고치는 단추를 가리지 않게 */
