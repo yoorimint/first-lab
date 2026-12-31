@@ -94,7 +94,7 @@ const PARTS = {
     await page.click('#shift'); await page.fill('#ask [name=start]', '2027-02-01'); await page.click('#askGo');
     check('날짜 한꺼번에 옮기기', (await outline(page)).startsWith('철거 / 2027-02-01~2027-02-11'), await outline(page)); // 설 연휴 뺌
     await page.click('#home'); await paste(page, '철거 1/4~1/8\n목공 2일');
-    await page.click('#shape'); await page.locator('#looks button', { hasText: '쉬는 날 빼고' }).click(); await page.locator('#looks button', { hasText: '다 골랐어요' }).click();
+    await page.click('#shape'); await page.locator('#looks button', { hasText: '쉬는 날 없이' }).click(); await page.locator('#looks button', { hasText: '다 골랐어요' }).click();
     check('쉬는 날을 안 빼면 붙은 일정이 바로 다음 날부터', /목공 \/ 2027-01-09~2027-01-10/.test(await outline(page)), await outline(page));
     await page.click('#outline'); await page.fill('#text', '[공사]\n철거 2/1~2/3\n목공 / 2027-02-04~2027-02-08 / 앞: 철거\n새 일 2/10'); await page.click('#writeGo');
     same('글로 고치기', await outline(page), '[공사]\n철거 / 2027-02-01~2027-02-03\n목공 / 2027-02-04~2027-02-08 / 앞: 철거\n새 일 / 2027-02-10');
@@ -170,11 +170,11 @@ const PARTS = {
   },
   async keep(browser) {
     const { page, close } = await open(browser);
-    await page.click('[data-sample=site]'); const text = await outline(page);
+    await page.click('[data-sample=site]'); await page.click('#home'); check('열어만 본 예시는 안 남음', !(await page.locator('#mineList li').count())); await page.click('[data-sample=site]'); await add(page, '첫 일 1/4'); const text = await outline(page);
     await page.clock.runFor(1000); await page.reload(); await page.waitForSelector('#mineList li');
     await page.locator('#mineList li button').first().click(); same('새로고침해도 남음', await outline(page), text);
     await add(page, '더한 일 1/4'); await page.click('#home'); await page.locator('#mineList li button').first().click(); check('처음으로 갔다 와도 남음', /더한 일/.test(await outline(page)));
-    await page.click('#home'); await page.click('[data-sample=study]'); await page.click('#home'); check('둘 다 있음', await page.waitForFunction(() => document.querySelectorAll('#mineList li').length === 2, null, { timeout: 5000 }).then(() => true, () => false));
+    await page.click('#home'); await page.click('[data-sample=study]'); await add(page, '다른 일 1/5'); await page.click('#home'); check('둘 다 있음', await page.waitForFunction(() => document.querySelectorAll('#mineList li').length === 2, null, { timeout: 5000 }).then(() => true, () => false));
     await page.locator('#mineList li').first().locator('button', { hasText: '지우기' }).click(); await page.click('#askGo'); await page.waitForFunction(() => document.querySelectorAll('#mineList li').length === 1); check('지우기', true);
     await close();
   },

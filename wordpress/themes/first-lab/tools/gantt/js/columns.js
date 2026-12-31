@@ -18,15 +18,15 @@ const FIRST = { day: (day) => day, week: mondayOf, month: monthStart, quarter: q
 const NEXT = { day: (day) => day + 1, week: (day) => day + 7, month: (day) => addMonths(day, 1), quarter: (day) => addMonths(day, 3) };
 /** 그 주가 든 달과 몇째 주인지 (목요일이 든 달) */
 export function weekNo(monday) { const { y, m, d } = partsOf(monday + 3); return { y, m, n: Math.ceil(d / 7) }; }
-/** 칸들 [{ from, to, label 칸 이름, sub 작은 글, group 윗줄 이름, isRest, holiday }]. more: 뒤에 더 붙일 칸 수 */
-export function columnsOf({ start, end }, unit, more = 0) {
+/** 칸들 [{ from, to, label 칸 이름, sub 작은 글, group 윗줄 이름, isRest, holiday }]. more: 뒤에 더 붙일 칸 수, isWork: 날 세기 (dates.js isRest) */
+export function columnsOf({ start, end }, unit, { more = 0, isWork = true } = {}) {
   const out = [];
   let left = more;
   for (let from = FIRST[unit](start); from <= end || left > 0; from = NEXT[unit](from)) {
     if (from > end) left -= 1;
     const to = NEXT[unit](from) - 1;
     const { y, m, d, week } = partsOf(from);
-    if (unit === 'day') out.push({ from, to, label: String(d), sub: WEEK[week], group: `${y}년 ${m}월`, isRest: isRest(from), holiday: holidayOf(from) });
+    if (unit === 'day') out.push({ from, to, label: String(d), sub: WEEK[week], group: `${y}년 ${m}월`, isRest: isRest(from, isWork || true), holiday: holidayOf(from) });
     else if (unit === 'week') { const one = weekNo(from); out.push({ from, to, label: `${one.n}주`, sub: `${m}/${d}`, group: `${one.y}년 ${one.m}월` }); }
     else if (unit === 'month') out.push({ from, to, label: `${m}월`, sub: '', group: `${y}년` });
     else out.push({ from, to, label: `${(m + 2) / 3}분기`, sub: '', group: `${y}년` });

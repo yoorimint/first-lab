@@ -39,6 +39,8 @@ export async function toXlsx(plan) {
   const rests = []; // 다음 해까지: 엑셀에서 일정을 뒤로 밀 수 있게
   for (let day = dayNo(y1, 1, 1); day <= dayNo(y2 + 1, 12, 31); day += 1) if (holidayOf(day)) rests.push([day, holidayOf(day)]);
   const holidays = `'${HOLIDAYS}'!$A$2:$A$${rests.length + 1}`;
+  const isSix = plan.isWork === 'six'; // 11: 일요일만 쉼
+  const [workday, networkdays] = isSix ? [(a, n) => `WORKDAY.INTL(${a},${n},11,${holidays})`, (a, b) => `NETWORKDAYS.INTL(${a},${b},11,${holidays})`] : [(a, n) => `WORKDAY(${a},${n},${holidays})`, (a, b) => `NETWORKDAYS(${a},${b},${holidays})`];
   const cell = (c, r, key, inner = '', type = '') => `<c r="${letter(c)}${r}" s="${styleOf(key)}"${type}${inner ? `>${inner}</c>` : '/>'}`;
   const text = (c, r, key, value) => cell(c, r, key, value ? `<is><t xml:space="preserve">${esc(value)}</t></is>` : '', value ? ' t="inlineStr"' : '');
   const number = (c, r, key, value, formula = '') => cell(c, r, key, `${formula ? `<f>${esc(formula)}</f>` : ''}<v>${value}</v>`);
@@ -51,10 +53,10 @@ export async function toXlsx(plan) {
     const kind = (key) => (isHead ? `group${key}` : key);
     const front = place.get(row.after);
     const range = (c) => `${letter(c)}${kids[0]}:${letter(c)}${kids[1]}`;
-    const start = kids ? `MIN(${range(FROM)})` : front ? (plan.isWork ? `WORKDAY(${letter(TO)}${front},1,${holidays})` : `${letter(TO)}${front}+1`) : '';
+    const start = kids ? `MIN(${range(FROM)})` : front ? (plan.isWork ? workday(`${letter(TO)}${front}`, 1) : `${letter(TO)}${front}+1`) : '';
     const n = row.days ?? 0;
-    const end = kids ? `MAX(${range(TO)})` : front ? (plan.isWork ? `WORKDAY(${letter(FROM)}${r}-1,${n},${holidays})` : `${letter(FROM)}${r}+${n - 1}`) : '';
-    const days = plan.isWork ? `MAX(1,NETWORKDAYS(${letter(FROM)}${r},${letter(TO)}${r},${holidays}))` : `${letter(TO)}${r}-${letter(FROM)}${r}+1`;
+    const end = kids ? `MAX(${range(TO)})` : front ? (plan.isWork ? workday(`${letter(FROM)}${r}-1`, n) : `${letter(FROM)}${r}+${n - 1}`) : '';
+    const days = plan.isWork ? `MAX(1,${networkdays(`${letter(FROM)}${r}`, `${letter(TO)}${r}`)})` : `${letter(TO)}${r}-${letter(FROM)}${r}+1`;
     const long = `(${range(TO)}-${range(FROM)}+1)`;
     return [
       text(0, r, kind('name'), row.name), text(WHO, r, kind('text'), row.who ?? ''),
@@ -77,21 +79,19 @@ export async function toXlsx(plan) {
     return [`<conditionalFormatting sqref="${letter(FIRST)}${r}:${last}${r}">${isHead ? '' : say(`AND(${done}>0,${a}<=${to},${a}+(${b}-${a}+1)*${done}-1>=${from})`, deep, i * 2 + 1)}${say(`AND(${a}<=${to},${b}>=${from})`, isHead ? deep : bar, i * 2 + 2)}</conditionalFormatting>`];
   });
   const heads = ['추진 내용', '담당', '시작', '끝', plan.isWork ? '근무일' : '일수', '진행'];
-  const note = TOP + rows.length + 1;
   const lines = [
     line(1, [text(0, 1, 'title', plan.title || '추진일정표')], 32),
     line(2, [...heads.map((name, c) => text(c, 2, 'head', name)), ...columns.map((_, k) => text(FIRST + k, 2, 'head', groups.find(({ at }) => at === k)?.label ?? ''))], 20),
     line(3, [...heads.map((_, c) => cell(c, 3, 'head')), ...columns.map(({ label, isRest }, k) => text(FIRST + k, 3, isRest ? 'rest' : 'head', label))], 20),
-    line(4, columns.map(({ from: day }, k) => number(FIRST + k, 4, 'small', day - START)), 15, ' hidden="1"'),
+    line(4, columns.map(({ from: day }, k) => number(FIRST + k, 4, 'small', day - START)), 15, unit === 'week' ? '' : ' hidden="1"'),
     line(5, columns.map(({ to: day }, k) => number(FIRST + k, 5, 'small', day - START)), 15, ' hidden="1"'),
     ...rows.map((row, i) => line(TOP + i, rowCells(row, i), 22)),
-    line(note, [text(0, note, 'note', '시작·끝·진행을 고치면 막대가 따라 움직여요')], 18),
   ];
-  const merge = [`A1:${last}1`, ...heads.map((_, c) => `${letter(c)}2:${letter(c)}3`), ...groups.filter(({ count }) => count > 1).map(({ at, count }) => `${letter(FIRST + at)}2:${letter(FIRST + at + count - 1)}2`), `A${note}:${last}${note}`];
+  const merge = [`A1:${last}1`, ...heads.map((_, c) => `${letter(c)}2:${letter(c)}3`), ...groups.filter(({ count }) => count > 1).map(({ at, count }) => `${letter(FIRST + at)}2:${letter(FIRST + at + count - 1)}2`)];
   const wide = { day: 3.6, week: 4.6, month: 5.6, quarter: 8 }[unit];
   const nameWide = Math.min(46, Math.max(16, ...rows.map(({ name }) => [...name].reduce((n, ch) => n + (ch > '\u00ff' ? 2.1 : 1.1), 2))));
   const col = (c, width, to2 = c) => `<col min="${c + 1}" max="${to2 + 1}" width="${width}" customWidth="1"/>`;
-  const sheet = `${XML}<worksheet xmlns="${MAIN}"><sheetPr><pageSetUpPr fitToPage="1"/></sheetPr><sheetViews><sheetView workbookViewId="0" showGridLines="0"><pane xSplit="1" ySplit="5" topLeftCell="B6" activePane="bottomRight" state="frozen"/></sheetView></sheetViews><cols>${col(0, nameWide)}${col(WHO, 11)}${col(FROM, 11.5, TO)}${col(DAYS, 8)}${col(DONE, 7)}${col(FIRST, wide, FIRST + columns.length - 1)}</cols><sheetData>${lines.join('')}</sheetData><mergeCells count="${merge.length}">${merge.map((at) => `<mergeCell ref="${at}"/>`).join('')}</mergeCells>${rules.join('')}<pageMargins left="0.4" right="0.4" top="0.5" bottom="0.4" header="0.2" footer="0.2"/><pageSetup paperSize="9" orientation="landscape" fitToWidth="1" fitToHeight="0"/></worksheet>`;
+  const sheet = `${XML}<worksheet xmlns="${MAIN}"><sheetPr><pageSetUpPr fitToPage="1"/></sheetPr><sheetViews><sheetView workbookViewId="0" showGridLines="0"><pane xSplit="1" ySplit="5" topLeftCell="B6" activePane="bottomRight" state="frozen"/></sheetView></sheetViews><cols>${col(0, nameWide)}${col(WHO, 11)}${col(FROM, 11.5, TO)}${col(DAYS, 8)}${col(DONE, 7).replace('/>', plan.shows.done ? '/>' : ' hidden="1"/>')}${col(FIRST, wide, FIRST + columns.length - 1)}</cols><sheetData>${lines.join('')}</sheetData><mergeCells count="${merge.length}">${merge.map((at) => `<mergeCell ref="${at}"/>`).join('')}</mergeCells>${rules.join('')}<pageMargins left="0.4" right="0.4" top="0.5" bottom="0.4" header="0.2" footer="0.2"/><pageSetup paperSize="9" orientation="landscape" fitToWidth="1" fitToHeight="0"/></worksheet>`;
   const second = `${XML}<worksheet xmlns="${MAIN}"><cols>${col(0, 13)}${col(1, 26)}</cols><sheetData>${line(1, [text(0, 1, 'head', '날짜'), text(1, 1, 'head', '이름')], 20)}${rests.map(([day, name], i) => line(i + 2, [number(0, i + 2, 'date', day - START), text(1, i + 2, 'name', name)], 18)).join('')}</sheetData></worksheet>`;
   const third = `${XML}<worksheet xmlns="${MAIN}"><sheetData>${memoRows(plan).map((row, i) => line(i + 1, row.map((words, c) => text(c, i + 1, 'name', words)), 18)).join('')}</sheetData></worksheet>`;
   const kind = (path, type) => `<Override PartName="/${path}" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.${type}+xml"/>`;

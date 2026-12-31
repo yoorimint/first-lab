@@ -8,7 +8,7 @@ import { isOff, isPoint, rowsOf, spanOf } from './plan.js';
 export function tableOf(plan) {
   const span = spanOf(plan);
   const unit = unitFor(plan.unit, span);
-  const columns = columnsOf(span, unit);
+  const columns = columnsOf(span, unit, { isWork: plan.isWork });
   const rows = rowsOf(plan);
   const isWhole = ['month', 'quarter'].includes(unit) && rows.every(({ start, end }) => start === undefined || monthText(start, end)); // 모두 달 첫날~끝날
   const { y } = partsOf(span.start);
@@ -27,7 +27,7 @@ const SIZE = 10;
 const PAD = 6;
 const NARROW = { day: 13, week: 21, month: 25, quarter: 34 };
 /** 칸 너비에 맞게 줄을 나눔. 띄어쓰기에서, 한 낱말이 길면 글자에서 */
-export function wrap(text, width, size, measure, isBold = false, most = 3) {
+export function wrap(text, width, size, measure, isBold = false, most = 6) {
   const lines = [''];
   for (const word of text.match(/\s*\S+\s*/g) ?? [text]) {
     if (measure((lines.at(-1) + word).trimEnd(), size, isBold) <= width) { lines[lines.length - 1] += word; continue; }

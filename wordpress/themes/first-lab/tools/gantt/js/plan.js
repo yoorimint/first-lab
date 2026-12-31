@@ -48,17 +48,32 @@ export function moveEnd({ start, end }, to, isWork) {
 }
 
 /** 일하지 않는 날이라 색을 안 채울 칸인지. 일부러 쉬는 날에 잡은 일정(토요일 행사)은 채움 */
-export const isOff = (column, row, isWork) => Boolean(isWork && column.isRest && row.kind === 'job' && !isRest(row.start) && !isRest(row.end));
+export const isOff = (column, row, isWork) => Boolean(isWork && column.isRest && row.kind === 'job' && !isRest(row.start, isWork) && !isRest(row.end, isWork));
 
-/** 첫 일정을 to 로 옮기고 나머지도 같은 간격으로. 쉬는 날을 빼고 세는 표는 일하는 날 수로 재서, 옮겨도 서로 겹치지 않게 */
+/** 날 세기를 바꿈. 이어 붙은 일정들은 '3일'이 그대로 3일이게 끝을 다시 셈하고, 날짜로 정한 일정은 그 날짜 그대로 */
+export function recount(plan, isWork) {
+  const fronts = new Set(plan.jobs.map(({ after }) => after));
+  const long = plan.jobs.filter(({ kind, id, after }) => kind === 'job' && (after || fronts.has(id))).map((job) => [job, Math.max(1, countDays(job.start, job.end, plan.isWork))]);
+  plan.isWork = isWork;
+  settle(plan);
+  for (const [job, n] of long) { job.end = endAfter(job.start, n, isWork); settle(plan); }
+}
+/** 첫 일정을 to 로 옮기고 나머지도 같은 간격으로: 몇 주를 옮기면 요일 그대로, 아니면 일하는 날 수로 재서 서로 겹치지 않게 */
 export function shiftAll(plan, to) {
   const { isWork } = plan;
   const jobs = plan.jobs.filter(({ kind }) => kind === 'job');
   const { start: from } = spanOf(plan);
   const [a, b] = [partsOf(from), partsOf(to)];
   const months = a.d === 1 && b.d === 1 && jobs.every(({ start }) => partsOf(start).d === 1) ? (b.y - a.y) * 12 + b.m - a.m : null; // 달 단위로 꽉 찬 표
+  const by = to - from;
   for (const job of jobs) {
-    const start = months !== null ? addMonths(job.start, months) : isWork && !isRest(job.start) ? endAfter(to, countDays(from, job.start, true), true) : job.start + to - from;
+    if (months === null && by % 7 === 0 && !job.after) {
+      const isOpen = isWork && !isRest(job.start, isWork);
+      [job.start, job.end] = [openDay(job.start + by, isOpen && isWork), job.end + by];
+      job.end = Math.max(job.start, job.end);
+      continue;
+    }
+    const start = months !== null ? addMonths(job.start, months) : isWork && !isRest(job.start, isWork) ? endAfter(to, countDays(from, job.start, isWork), isWork) : job.start + by;
     [job.start, job.end] = [start, moveEnd(job, start, isWork)];
   }
 }
@@ -89,10 +104,11 @@ export function toJobs(found, { today, isWork, front = null, first = today }) {
 }
 export const fromText = (text, { today, isWork = true, front = null, base = null, near = front?.start ?? null, first }) => toJobs(readText(text, { today, isWork, near, base }), { today, isWork, front, first });
 
-/** 통째로 붙인 글 → 일정표에 넣을 것 { title, isWork, jobs } */
+/** 통째로 붙인 글 → 일정표에 넣을 것 { title, isWork, jobs, isDated 언제인지 적힌 줄이 셋에 하나는 되는지 } */
 export function fromPaste(text, { today }) {
   const { title, isWork = true, found } = readPaste(text, { today, isWork: true });
-  return { title, isWork, jobs: toJobs(found, { today, isWork }) };
+  const own = found.filter(({ kind }) => kind === 'job');
+  return { title, isWork, jobs: toJobs(found, { today, isWork }), isDated: own.filter(({ start, long }) => start !== undefined || long).length * 3 >= own.length };
 }
 
 /** 화면과 종이에 나갈 줄: 묶음에는 아래 일정들을 합친 기간이 붙음. hue: 몇째 묶음인지 */

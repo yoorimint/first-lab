@@ -89,6 +89,13 @@ export function findSpan(text) {
   }
   return null;
 }
+/** 달력에 없는 날(13월 40일, 2/30)이 적혔으면 그 글자, 없으면 '' */
+export function wrongDay(text) {
+  const isReal = (m, d) => m >= 1 && m <= 12 && d >= 1 && d <= partsOf(monthEnd(2028, m)).d; // 2028: 윤년이라 2월 29일까지
+  for (const [said, m, d] of text.matchAll(/(\d{1,2})월\s*(\d{1,2})일/g)) if (!isReal(Number(m), Number(d))) return said;
+  for (const [, , said, m, d] of text.matchAll(/(^|[^\d/.-])((\d{1,2})\/([0-3]?\d))(?![\d/%])/g)) if (m <= 12 && !isReal(Number(m), Number(d))) return said;
+  return '';
+}
 /** 며칠 동안인지 → { from, to, n, unit: 'd'|'w'|'m' } */
 export function findLong(text) {
   LONG.lastIndex = 0;
@@ -120,9 +127,9 @@ function daysOf(spot, { near, base, first = null, dday = near }) {
     return [dayNo(y, spot.m, 1), monthEnd(y, spot.m)];
   };
   if (spot.y) return inYear(spot.y < 100 ? 2000 + spot.y : spot.y);
+  if (first !== null) { const { y } = partsOf(first); return [y, y + 1].map(inYear).find(([day]) => day >= monthOf(first)) ?? inYear(y + 1); }
   const { y } = partsOf(near);
   const all = [y - 1, y, y + 1, y + 2].map(inYear);
-  if (first !== null) return all.find(([day]) => day >= monthOf(first));
   return all.sort((p, q) => Math.abs(p[0] - near) - Math.abs(q[0] - near))[0];
 }
 
@@ -134,7 +141,7 @@ function whenOf(span, long, where) {
   let [, end] = daysOf(span.b, { ...where, first: start });
   return end < start ? { start: end, end: start } : { start, end };
 }
-export const endOf = (start, { n, unit }, isWork) => (unit === 'm' ? addMonths(start, n) - 1 : unit === 'w' ? start + n * 7 - (isWork && partsOf(start).week === 1 ? 3 : 1) : endAfter(start, n, isWork));
+export const endOf = (start, { n, unit }, isWork) => (unit === 'm' ? addMonths(start, n) - 1 : unit === 'w' ? start + n * 7 - (isWork && partsOf(start).week === 1 ? (isWork === 'six' ? 2 : 3) : 1) : endAfter(start, n, isWork));
 
 const PERCENT = /(?:^|[\s(])(\d{1,3})\s*%\)?/;
 const clean = (text) => text.replace(/[\s:,·|(\-–~/]+$/, '').replace(/^([^()]*)\)$/, '$1').replace(/^[\s:,·|)\-–~/]+/, '').replace(/\(\s*\)/g, '').replace(/\s{2,}/g, ' ').trim();

@@ -231,6 +231,32 @@ test('예시와 이름이 같은 일정을 새로 적어도 이어 붙음이 남
   assert.deepEqual(late.jobs.map(say).map((one) => one.split('|')[1]), ['2027-01-04', '2027-01-07', '2027-01-08']);
 });
 
+test('어떤 날짜를 어떤 차례로 적어도 멎지 않고, 해를 적은 뒤의 달은 그 해로', () => {
+  const said = ['2027년 1월~4월', '2029년 7월~12월', '2029년 12월', '1/4~1/15', '3월 2주~4월 1주', '상반기', '2030년 4분기', '1~3개월차', '1주차', 'Day 5', 'D-30', '2/30', '13월 40일', '12월 말~1월 초', '99년 1월', '2주', '', '2050.1.1~2050.12.31', '1/4~'];
+  for (const a of said) for (const b of said) for (const c of ['', '3년 2월', '5월~2월']) for (const isWork of [true, 'six', false]) for (const read of [(text) => fromPaste(text, { today: NOW }).jobs, (text) => fromText(text, { today: NOW, isWork })]) {
+    for (const { kind, start, end } of read(`가 ${a}\n나 ${b}\n다 ${c}`)) if (kind === 'job') assert.ok(Number.isInteger(start) && end >= start, `${a} | ${b} | ${c}`);
+  }
+  assert.equal(fromPaste('본 실험 2028년 1월~12월\n자료 분석 2029년 1월~6월', { today: NOW }).jobs.map(say)[1], '자료 분석|2029-01-01|2029-06-30||');
+  for (const [text, wrong] of [['답례품 13월 40일', '13월 40일'], ['회의 2/30', '2/30'], ['24/7 점검', ''], ['27/1/4~27/1/8', ''], ['2월 29일', ''], ['1/4~1/15', ''], ['12개월 30일', '']]) assert.equal(read.wrongDay(text), wrong, text);
+});
+
+test('토요일은 일하는 날로: 일요일과 공휴일만 빼고 셈, 몇 주를 옮기면 요일 그대로', async () => {
+  const jobs = fromText('터파기 2/1 4일\n철근 3일\n거푸집 3일\n타설 1일\n양생 5일\n해체 2일', { today: NOW, isWork: 'six' });
+  const plan = { ...blankPlan(), isWork: 'six', jobs };
+  settle(plan);
+  assert.deepEqual(plan.jobs.map(say).map((one) => one.split('|').slice(1, 3).map((day) => day.slice(5)).join('~')), ['02-01~02-04', '02-05~02-11', '02-12~02-15', '02-16~02-16', '02-17~02-22', '02-23~02-24'], '2월 6~9일은 설 연휴');
+  const { recount } = await import(new URL('plan.js', HOME));
+  const same = planOf('터파기 2/1 4일\n철근 3일\n거푸집 3일\n타설 1일\n양생 5일\n해체 2일');
+  recount(same, 'six');
+  assert.deepEqual(same.jobs.map(say), plan.jobs.map(say), '나중에 바꿔도 적은 일수는 그대로');
+  const sheet = Buffer.from(await writes.toXlsx(plan));
+  assert.ok(sheet.length > 1000);
+  const { shiftAll } = await import(new URL('plan.js', HOME));
+  const loose = planOf('장소 예약 3/1~3/12\n초대장 3/15~3/26\n꾸미기 4/5~4/16');
+  shiftAll(loose, loose.jobs[0].start + 7);
+  assert.deepEqual(loose.jobs.map(say).map((one) => one.split('|').slice(1, 3).map((day) => day.slice(5)).join('~')), ['03-08~03-19', '03-22~04-02', '04-12~04-23']);
+});
+
 test('달력 파일: 끝나는 날의 다음 날까지, 한 줄은 75바이트 안', () => {
   const ics = writes.toIcs({ ...planOf(`${'긴 이름, 쉼표; '.repeat(12)} 1/4~1/15 김민수\n보고 3/5`), title: '일정' });
   assert.match(ics, /DTSTART;VALUE=DATE:20270104\r\nDTEND;VALUE=DATE:20270116/);

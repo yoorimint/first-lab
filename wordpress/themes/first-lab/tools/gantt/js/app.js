@@ -12,10 +12,10 @@ import { countDays, endAfter, fromIso, iso, mondayOf, openDay, spanText, todayNo
 import { toHwp } from './hwp.js';
 import { drawTable, toShapes } from './layout.js';
 import { HUE_NAMES } from './look.js';
-import { blankPlan, COLORS, fromOutline, fromPaste, fromText, isBehind, laterThan, LOOKS, MOST, newId, pushLater, settle, shiftAll, spanOf, toJobs, toText, UNITS } from './plan.js';
+import { blankPlan, COLORS, fromOutline, fromPaste, fromText, isBehind, laterThan, LOOKS, MOST, newId, pushLater, recount, settle, shiftAll, spanOf, toJobs, toText, UNITS } from './plan.js';
 import { MAIN_SHEET, MEMO, withMemo } from './memo.js';
 import { paintedCells, withMarks } from './paint.js';
-import { readGrid } from './read.js';
+import { readGrid, wrongDay } from './read.js';
 import { SAMPLES } from './samples.js';
 import { dropped, makeView } from './view.js';
 import { toIcs, toXlsx } from './write.js';
@@ -82,6 +82,7 @@ const PAST = 200;
 const shot = () => { const { id, ...rest } = plan; return JSON.stringify(rest); };
 function change(act) {
   const before = { text: shot(), chosen };
+  $('toast').hidden = true; // 앞의 일을 알리던 말
   act();
   settle(plan);
   if (shot() !== before.text) { past = [...past, before].slice(-PAST); next = []; isSample = false; keep(); }
@@ -113,6 +114,8 @@ $('quick').addEventListener('submit', (e) => {
   e.preventDefault();
   const text = $('line').value.trim();
   if (!text) { toast("'시장조사 2주'처럼 적어 주세요"); $('line').focus(); return; }
+  const wrong = wrongDay(text);
+  if (wrong) { toast(`'${wrong}'은 달력에 없는 날이에요`); $('line').focus(); return; }
   const spot = spotFor();
   const front = plan.jobs.slice(0, spot).findLast(({ kind }) => kind === 'job') ?? null;
   const jobs = fromText(text, { today, isWork: plan.isWork, front, near: spanOf(plan)?.start ?? null });
@@ -176,16 +179,15 @@ function edit() {
     { name: 'name', label: '추진 내용', type: 'text', start: job.name, need: '추진 내용을 적어 주세요' },
     ...(fronts.length ? [{ name: 'after', label: '시작', type: 'select', start: job.after ?? '', options: [['', '날짜로 정하기'], ...fronts.map(({ id, name }) => [id, `'${name.slice(0, 18)}'이(가) 끝나면 바로`])] }] : []),
     { name: 'start', label: '시작하는 날', type: 'date', start: iso(job.start), check: (v) => (day(v) === null ? '시작하는 날을 골라 주세요' : ''), when: (v) => !v.after },
-    { name: 'end', label: '끝나는 날', type: 'date', start: iso(job.end), check: (v) => (day(v) === null ? '끝나는 날을 골라 주세요' : ''), when: (v) => !v.after },
+    { name: 'end', label: '끝나는 날', type: 'date', start: iso(job.end), check: (v) => (day(v) === null ? '끝나는 날을 골라 주세요' : v < $('askForm').elements.start.value ? '끝나는 날이 시작하는 날보다 빨라요' : ''), when: (v) => !v.after },
     { name: 'days', label: isWork ? '일수 (쉬는 날 빼고)' : '일수', type: 'number', start: Math.max(1, countDays(job.start, job.end, isWork)), min: 1, max: 3000 },
     ...(more ? [{ name: 'later', label: '뒤에 시작하는 일정', type: 'select', start: '', options: [['', '그대로 두기'], ['push', `${more}개도 같이 밀기`]], when: (v) => v.end !== iso(was) && !v.after }] : []),
     { name: 'who', label: '담당', type: 'text', start: job.who ?? '' },
     { name: 'done', label: '진행 (%)', type: 'number', start: job.done ?? 0, min: 0, max: 100 },
     COLOR(job),
   ] }, ({ name, after = '', start, end, days, later, who, done, color }) => {
-    let [a, b] = [day(start), day(end)];
-    if (after) { a = openDay(plan.jobs[at(after)].end + 1, isWork); b = endAfter(a, days, isWork); }
-    if (b < a) [a, b] = [b, a];
+    const a = after ? openDay(plan.jobs[at(after)].end + 1, isWork) : day(start);
+    const b = after ? endAfter(a, days, isWork) : day(end);
     change(() => {
       Object.assign(job, { name: name.trim(), start: a, end: b, who: who.trim(), done });
       if (after) job.after = after; else delete job.after;
@@ -234,6 +236,7 @@ document.addEventListener('keydown', (e) => {
   if (key === 'z') { e.preventDefault(); if (e.shiftKey) step(next, past); else step(past, next); } else if (key === 'y') { e.preventDefault(); step(next, past); }
 });
 
+const COUNTS = [[true, '주말·공휴일 빼고'], ['six', '토요일은 일해요'], [false, '쉬는 날 없이']];
 /* ---------- 모양: 누르는 대로 바로 바뀜 ---------- */
 function drawLooks() {
   const pick = (words, isOn, more) => button(words, () => change(() => Object.assign(plan, more)), { ariaPressed: String(Boolean(isOn)) });
@@ -243,7 +246,7 @@ function drawLooks() {
     make('b', { textContent: '막대' }), ...Object.entries(LOOKS).map(([id, name]) => pick(name, plan.look === id, { look: id })),
     make('b', { textContent: '색' }), ...Object.entries(COLORS).map(([id, name]) => pick(name, plan.color === id, { color: id })),
     make('b', { textContent: '보일 것' }), show('담당', 'who'), show('기간', 'span'), show('진행률', 'done'),
-    make('b', { textContent: '날 세기' }), pick('쉬는 날 빼고 세기', plan.isWork, { isWork: !plan.isWork }),
+    make('b', { textContent: '날 세기' }), ...COUNTS.map(([isWork, name]) => button(name, () => change(() => recount(plan, isWork)), { ariaPressed: String(plan.isWork === isWork) })),
     button('다 골랐어요', () => style(false), { className: 'mm-key' }),
   );
   $('tip').textContent = '누르면 바로 바뀌어요. 담당·기간 칸은 저장한 파일에 나와요';
@@ -271,13 +274,12 @@ const openPaste = () => openWrite({
 });
 const openOutline = () => openWrite({
   title: '글로 보고 한꺼번에 고치기', go: '이대로 바꾸기', text: toText(plan), hint: '한 줄이 일정 하나, [ ]로 싼 줄은 단계예요. 줄을 옮기거나 지우고, 새로 적어도 돼요.',
-  run: (text) => { const jobs = fromOutline(text, plan, today); change(() => { plan.jobs = cut(jobs); if (at() < 0) chosen = jobs[0]?.id ?? null; }); },
+  run: (text) => { const jobs = fromOutline(text, plan, today); const isNew = jobs.every(({ id }) => plan.jobs.every((job) => job.id !== id)); change(() => { plan.jobs = cut(jobs); if (isNew) plan.unit = 'auto'; if (at() < 0) chosen = jobs[0]?.id ?? null; }); },
 });
 $('text').placeholder = EXAMPLE;
 $('writeGo').addEventListener('click', () => {
   if (!$('text').value.trim()) { toast('글을 적거나 붙여넣어 주세요'); $('text').focus(); return; }
-  $('write').close();
-  writing($('text').value);
+  try { const wrong = wrongDay($('text').value); writing($('text').value); $('write').close(); if (wrong) toast(`'${wrong}'은 달력에 없는 날이라 그달 안에서 맞췄어요. 확인해 보세요`, false, 8000); } catch (e) { toast('이 글은 읽지 못했어요. 날짜를 1/4~1/15처럼 적어 보세요', false, 7000); throw e; } // 적은 글은 창에 그대로
 });
 function cut(jobs) {
   if (jobs.length <= MOST) return jobs;
@@ -287,7 +289,7 @@ function cut(jobs) {
 }
 
 /* ---------- 열기, 간직하기 ---------- */
-function open(given, isTry = false) {
+function open({ isDated, ...given }, isTry = false) {
   $('why').hidden = $('cut').hidden = true;
   plan = settle({ ...blankPlan(), id: newId(), ...given });
   plan.jobs = cut(plan.jobs);
@@ -345,7 +347,9 @@ async function openFile(file) {
   $('why').hidden = true;
   if (/\.(?:txt|md)$/i.test(file.name)) {
     const given = fromPaste(decode(new Uint8Array(await file.arrayBuffer())) ?? '', { today });
-    if (given.jobs.length) open(given); else tellWhy(`'${file.name}'에 적힌 글이 없어요.`);
+    if (!given.jobs.length) tellWhy(`'${file.name}'에 적힌 글이 없어요.`);
+    else if (!given.isDated) tellWhy(`'${file.name}'에는 날짜가 적힌 줄이 거의 없어요. 일정표가 맞으면 글을 복사해 '글·표 붙여넣기'에 넣어 주세요.`);
+    else open(given);
     return;
   }
   let isStopped = false;
@@ -365,7 +369,7 @@ async function openFile(file) {
   let found = readAll(sheets);
   if (!found.length && book.kind === 'xlsx') { const painted = await paintedIn(book.bytes); found = readAll(sheets.map(({ name, rows }) => ({ name, rows: withMarks(rows, painted.get(name) ?? []) }))); }
   if (!found.length) { tellWhy(`'${file.name}'에서 일정을 찾지 못했어요. 작업 이름과 시작·끝 날짜(또는 월마다 표시한 칸)가 있는 표여야 해요.`); return; }
-  const show = ({ jobs, title }) => { open({ title, jobs: toJobs(jobs, { today, isWork: true }) }); toast(`일정 ${jobs.filter(({ kind }) => kind === 'job').length}개를 가져왔어요`); };
+  const show = ({ jobs, title }) => { open({ title: title || file.name.replace(/\.[^.]+$/, '').replace(/_/g, ' ').slice(0, 60), jobs: toJobs(jobs, { today, isWork: true }) }); toast(`일정 ${jobs.filter(({ kind }) => kind === 'job').length}개를 가져왔어요`); };
   if (found.length === 1) { show(found[0]); return; }
   askOptions({ name: '어느 시트를 열까요?', button: '열기', fields: [{ name: 'at', label: '시트', type: found.length > 5 ? 'select' : 'radio', start: '0', options: found.map(({ name, jobs }, i) => [String(i), `${name} (${jobs.length}줄)`]) }] }, ({ at: i }) => show(found[Number(i)]));
 }
@@ -400,7 +404,7 @@ function saveAs() {
   });
 }
 async function fileOf({ kind, end, paper }) {
-  const name = safeName(nameOf(plan));
+  const name = safeName(plan.title || '추진일정표');
   const file = (ext, type, bytes, more) => ({ name: `${name}.${ext}`, blob: new Blob([bytes], { type }), ...more });
   const lookAt = async () => { const { page, pages } = drawTable(plan, { paper: PAPERS.a4, measure, isTrim: true }); return firstLook(pages, page, 1.6); };
   if (kind === 'ics') return file('ics', 'text/calendar', toIcs(plan), { note: '이 파일을 누르면 달력에 넣을지 물어봐요. 구글 달력은 컴퓨터에서 설정 > 가져오기' });

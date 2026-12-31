@@ -19,7 +19,7 @@ export function dropped(job, part, by, { unit, isWork }) {
   if (part === 'end') return { start: job.start, end: Math.max(job.start, isBig ? nearEnd(job.end + by) : job.end + by) };
   if (!by) return { start: job.start, end: job.end };
   if (job.start === job.end) return { start: job.start + by, end: job.end + by };
-  const start = isBig ? nearStart(job.start + by) : openDay(job.start + by, isWork && !isRest(job.start));
+  const start = isBig ? nearStart(job.start + by) : openDay(job.start + by, !isRest(job.start, isWork) && isWork);
   return { start, end: moveEnd(job, start, isWork) };
 }
 
@@ -31,7 +31,7 @@ export function makeView({ board, on }) {
   function draw(plan, { chosen, today }) {
     const span = spanOf(plan) ?? { start: today, end: today + 27 };
     const unit = unitFor(plan.unit, span, true);
-    const columns = columnsOf(span, unit, MORE[unit]);
+    const columns = columnsOf(span, unit, { more: MORE[unit], isWork: plan.isWork });
     const from = columns[0].from;
     const days = columns.at(-1).to - from + 1;
     const nameWide = Math.round(Math.min(300, Math.max(138, board.clientWidth * (board.clientWidth < 700 ? 0.38 : 0.26))));
@@ -76,7 +76,7 @@ export function makeView({ board, on }) {
       lane.addEventListener('click', () => { if (!moved) on.choose(row.id); });
       return el;
     });
-    const head = make('div', { className: 'gt-head' }, make('div', { className: 'gt-corner' }, '추진 내용', ...(plan.jobs.length ? [make('span', { textContent: `${dayName(span.end)}에 끝` })] : [])), make('div', { className: 'gt-times' }, ...groups, ...labels));
+    const head = make('div', { className: 'gt-head' }, make('div', { className: 'gt-corner' }, '추진 내용', ...(plan.jobs.length ? [make('span', { textContent: `${partsOf(span.end).y === y ? '' : `${partsOf(span.end).y}. `}${dayName(span.end)}에 끝` })] : [])), make('div', { className: 'gt-times' }, ...groups, ...labels));
     head.lastChild.style.width = `${wide}px`;
     const { scrollLeft, scrollTop } = board;
     const hadFocus = board.contains(document.activeElement);

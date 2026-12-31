@@ -2,7 +2,7 @@
 import { blankHwp, newHwpFile } from '../../hwp/js/engine.js';
 import { cellsOf } from './columns.js';
 import { tableOf } from './layout.js';
-import { colorsOf } from './look.js';
+import { colorsOf, REST_BACK } from './look.js';
 import { isOff, isPoint } from './plan.js';
 
 const MM = 283.465; // 1mm = 283.465 HWPUNIT
@@ -73,7 +73,7 @@ export async function toHwp(plan, end, { load, rest = async () => {} } = {}) {
       const isMark = isPoint(row, unit);
       columns.forEach((column, k) => {
         const isOn = k >= spot.from && k <= spot.to && !isOff(column, row, plan.isWork);
-        put(r, sides.length + k, isOn && isMark ? '◆' : '', { color: deep, back: isOn && !isMark ? (isHead ? deep : bar) : '' });
+        put(r, sides.length + k, isOn && isMark ? '◆' : '', { color: deep, back: isOn && !isMark ? (isHead ? deep : bar) : column.isRest ? REST_BACK : '' });
       });
       if (i % 8 === 7) await rest(i / rows.length);
     }
