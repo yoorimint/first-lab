@@ -41,25 +41,66 @@ export function scriptOf(text) {
 
 const [GAP, FAR, LEAST] = [-1, 0.012, 7]; // 빠지거나 더 말한 글자, 떨어진 글자마다 깎는 점수, 이만큼은 닮아야 그곳
 const [BACK, AHEAD] = [40, 160]; // 보통은 이 안에서만 찾음
+const [LONGEST, TAIL] = [36, 6]; // 견줄 말의 길이, 끝에서 못 맞춰도 되는 글자
 
-/** 들린 말의 끝이 대본의 몇 번째 소리인지. at: 지금 자리. 못 찾으면 null → { at, score }. wide: 대본 전체에서 찾음 */
+/** 들린 말의 끝이 대본의 몇 번째 소리인지. at: 지금 자리, wide: 대본 전체에서 찾음 → { from: 맞은 첫 소리, at: 끝, score }, 못 찾으면 null */
 export function locate(units, heardText, at, { wide = false } = {}) {
-  const heard = sounds(heardText).slice(-36);
+  const heard = sounds(heardText).slice(-LONGEST);
   if (heard.length < 3) return null;
-  const from = wide ? 0 : Math.max(0, at - BACK);
-  const to = wide ? units.length : Math.min(units.length, at + AHEAD);
-  let before = new Float32Array(to - from + 1);
+  const first = wide ? 0 : Math.max(0, at - BACK);
+  const size = (wide ? units.length : Math.min(units.length, at + AHEAD)) - first;
+  let before = { score: new Float32Array(size + 1), from: new Int32Array(size + 1) };
   let best = null;
   for (let h = 1; h <= heard.length; h += 1) {
-    const row = new Float32Array(to - from + 1);
-    for (let s = 1; s <= to - from; s += 1) {
-      row[s] = Math.max(0, before[s - 1] + alike(heard[h - 1], units[from + s - 1].c), before[s] + GAP, row[s - 1] + GAP);
-      const left = heard.length - h; // 뒤에 못 맞춘 말
-      if (left > 6 || row[s] <= 0) continue;
-      const score = row[s] - left * 0.7 - Math.abs(from + s - at) * FAR;
-      if (!best || score > best.score) best = { at: from + s, score, left };
+    const row = { score: new Float32Array(size + 1), from: new Int32Array(size + 1) };
+    const left = heard.length - h;
+    for (let s = 1; s <= size; s += 1) {
+      const pair = before.score[s - 1] + alike(heard[h - 1], units[first + s - 1].c);
+      const [extra, missed] = [before.score[s] + GAP, row.score[s - 1] + GAP];
+      const top = Math.max(0, pair, extra, missed);
+      row.score[s] = top;
+      row.from[s] = !top ? s : top === pair ? (before.score[s - 1] ? before.from[s - 1] : s - 1) : top === extra ? before.from[s] : row.from[s - 1];
+      if (left > TAIL || !top) continue;
+      const score = top - left * 0.7 - Math.abs(first + s - at) * FAR;
+      if (!best || score > best.score) best = { from: first + row.from[s], at: first + s, score, left };
     }
     before = row;
   }
-  return best && best.score >= (wide ? LEAST * 2 : LEAST) ? { at: Math.min(units.length, best.at + Math.min(2, best.left)), score: best.score } : null;
+  if (!best || best.score < (wide ? LEAST * 2 : LEAST)) return null;
+  return { from: best.from, at: Math.min(units.length, best.at + Math.min(2, best.left)), score: best.score };
+}
+
+const PATIENCE = 4; // 이만큼 이어서 못 찾으면 대본 전체에서 찾음
+const [SLOWEST, FASTEST] = [2.5, 9]; // 1초에 말하는 소리 수
+
+/** 읽는 자리를 따라감. hear(들린 말, 그 소리가 끝난 때(초)) 를 계속 불러 줌 */
+export function tracker(units, start = 0) {
+  let [at, rate, lost] = [start, 5, 0];
+  let last = null;
+  const read = new Uint8Array(units.length);
+  return {
+    get at() { return at; }, get rate() { return rate; }, get lost() { return lost; }, get time() { return last; }, read,
+    hear(text, time) {
+      const got = locate(units, text, at) ?? (lost >= PATIENCE ? locate(units, text, at, { wide: true }) : null);
+      if (!got) { if (sounds(text).length > 2) lost += 1; return false; }
+      if (last && got.at > at && got.at - at < 40 && time > last) rate += (Math.min(FASTEST, Math.max(SLOWEST, (got.at - at) / (time - last))) - rate) * 0.25;
+      read.fill(1, got.from, got.at);
+      [at, last, lost] = [got.at, time, 0];
+      return true;
+    },
+    jump(to) { [at, last, lost] = [Math.max(0, Math.min(units.length, Math.round(to))), null, 0]; },
+  };
+}
+
+/** 읽지 않고 지나간 문장들. until: 여기까지만 봄 */
+export function skipped({ words, units }, read, until) {
+  const lines = [];
+  let line = { text: [], all: 0, read: 0 };
+  let u = 0;
+  words.forEach((word, i) => {
+    line.text.push(word.text);
+    for (; u < units.length && units[u].word === i; u += 1) if (u < until) { line.all += 1; line.read += read[u]; }
+    if (/[.!?…。]["'”’)\]]*$/.test(word.text) || words[i + 1]?.line !== word.line) { lines.push(line); line = { text: [], all: 0, read: 0 }; }
+  });
+  return lines.filter(({ all, read: n }) => all > 5 && n < all * 0.35).map(({ text }) => text.join(' '));
 }

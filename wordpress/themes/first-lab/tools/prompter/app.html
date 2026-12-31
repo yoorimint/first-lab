@@ -1,0 +1,53 @@
+<div class="pt pr alignfull" data-task="{type}">
+  <section id="start" class="pt-start" aria-label="대본 넣기">
+    <div class="pt-hello">
+      <div id="mine" class="mm-mine" hidden>
+        <h2 class="pt-title">내 대본</h2>
+        <ul id="mineList"></ul>
+        <button type="button" id="mineAll" hidden>모두 보기</button>
+      </div>
+      <label class="pt-field pr-script">읽을 대본<textarea id="script" rows="9" placeholder="여기에 대본을 붙여 넣으세요. (웃으며)처럼 괄호 안에 적은 글은 읽지 않아도 돼요" spellcheck="false"></textarea></label>
+      <div class="pr-row"><button type="button" id="openFile">파일에서 가져오기</button><button type="button" id="sample">예시로 해 보기</button><button type="button" id="fresh" hidden>새로 적기</button><output id="facts"></output></div>
+      <p class="pt-ask" id="askWay">어떻게 넘길까요?</p>
+      <div id="ways" class="pr-ways" role="group" aria-labelledby="askWay">
+        <button type="button" data-way="voice" aria-pressed="true"><b>말하는 대로</b><span>읽으면 따라오고 멈추면 기다려요</span></button>
+        <button type="button" data-way="pace" aria-pressed="false"><b>같은 빠르기로</b><span>마이크 없이 저절로 올라가요</span></button>
+        <button type="button" data-way="hand" aria-pressed="false"><b>내가 넘기기</b><span>손가락·방향키·발표용 리모컨</span></button>
+      </div>
+      <label class="pt-choice pr-film" id="filmBox"><input type="checkbox" id="film"><span>내 얼굴도 찍기 (대본은 영상에 안 나와요)</span></label>
+      <button type="button" id="go" class="pt-main pr-go">대본 띄우기</button>
+      <p class="pt-hint" id="load" hidden></p>
+      <p class="pt-cut" id="why" role="alert" hidden></p>
+    </div>
+    <noscript><p class="pt-say">자바스크립트를 켜야 쓸 수 있어요.</p></noscript>
+  </section>
+  <input type="file" id="file" hidden>
+
+  <section id="desk" class="mm-desk pr-desk" aria-label="프롬프터" hidden>
+    <video id="me" class="pr-me" muted playsinline hidden></video>
+    <div class="pr-top">
+      <button type="button" id="home">나가기</button>
+      <p id="state" class="pr-state" role="status"></p>
+      <span class="pr-level" id="levelBox" aria-hidden="true"><i id="level"></i></span>
+      <b id="clock" class="pr-clock">0:00</b>
+    </div>
+    <div id="stage" class="pr-stage" tabindex="0" aria-label="대본"><div id="sheet" class="pr-sheet"></div></div>
+    <p id="count" class="pr-count" aria-live="assertive" hidden></p>
+    <div class="pr-bar">
+      <div id="tune" class="pr-tune">
+        <button type="button" id="smaller">글자 작게</button><button type="button" id="bigger">글자 크게</button>
+        <button type="button" id="slower">느리게</button><output id="pace"></output><button type="button" id="faster">빠르게</button>
+        <button type="button" id="flip" aria-pressed="false">좌우 뒤집기</button><button type="button" id="full">전체 화면</button>
+      </div>
+      <button type="button" id="run" class="pt-main">시작</button>
+      <button type="button" id="again">처음부터</button>
+    </div>
+  </section>
+
+  <section id="end" class="pr-end" aria-label="다 읽은 뒤" tabindex="-1" hidden>
+    <h2 class="pt-title" id="endTitle"></h2>
+    <p id="endSay"></p>
+    <div id="missed" hidden><h2 class="pt-title">읽지 않고 지나간 문장</h2><ul id="missedList"></ul></div>
+    <div class="pr-row"><button type="button" id="retry" class="pt-main">다시 읽기</button><button type="button" id="keepFilm" hidden>찍은 영상 저장</button><button type="button" id="edit">대본 고치기</button></div>
+  </section>
+{ui}</div>
