@@ -137,3 +137,52 @@ test('쓸 부분 고르기와 이어 긋기', () => {
   assert.deepEqual(board.between([2, 2], [2, 2]), [[2, 2]]);
   assert.ok(readFileSync(new URL('app.js', HOME), 'utf8').includes("classList.add('is-ready')"));
 });
+
+/* ---------- 방문자가 찾은 것 ---------- */
+const pictureOf = (width, height, colorAt) => { const data = new Uint8ClampedArray(width * height * 4); for (let y = 0; y < height; y += 1) for (let x = 0; x < width; x += 1) data.set([...colorAt(x, y), 255], (y * width + x) * 4); return { data, width, height }; };
+const isHeart = (x, y) => (x * x + y * y - 1) ** 3 - x * x * y ** 3 < 0;
+
+test('좌우가 같은 그림은 도안도 좌우가 같음', () => {
+  const heart = pictureOf(910, 910, (x, y) => (isHeart((x - 454.5) / 350, (430 - y) / 350) ? [210, 30, 45] : [255, 255, 255]));
+  for (const cols of [29, 40, 57, 80]) {
+    const cells = grid.reduce(grid.sample(heart, cols, cols), labsOf('yarn'), 2);
+    for (let r = 0; r < cols; r += 1) { const row = cells.slice(r * cols, (r + 1) * cols); assert.deepEqual(row, [...row].reverse(), `${cols}칸의 ${r + 1}째 줄`); }
+  }
+});
+
+test('그림의 검은 테두리는 칸보다 가늘어도 안 끊김', () => {
+  const face = pictureOf(580, 580, (x, y) => { const far = Math.hypot(x - 290, y - 290); return far > 200 ? [255, 255, 255] : far > 188 ? [20, 20, 20] : [255, 212, 59]; });
+  const cols = 29;
+  const cells = grid.reduce(grid.sample(face, cols, cols), labsOf('hama'), 8);
+  const dark = cells.map((one) => (one !== EMPTY && colors.toLab(colors.fromHex(PALETTES.hama.colors[one].hex))[0] < 0.45 ? 1 : 0));
+  assert.ok(dark.filter(Boolean).length >= 50, `테두리 ${dark.filter(Boolean).length}칸`);
+});
+
+test('빨강이 벽돌색으로, 하늘색이 보라로 가지 않음', () => {
+  const pick = (hex) => colors.nameOf(PALETTES.hama.colors[colors.nearest(colors.toLab(colors.fromHex(hex)), labsOf('hama'))].hex);
+  assert.equal(pick('#e03131'), '빨강');
+  assert.equal(pick('#c92a2a'), '빨강');
+  assert.doesNotMatch(pick('#a5d8ff'), /보라/);
+});
+
+test('한 도안 안에서 색 이름이 겹치지 않음', () => {
+  for (const set of ['hama', 'perler', 'dmc', 'mard']) {
+    const names = colors.namesOf(PALETTES[set].colors.map(({ hex }) => hex));
+    assert.equal(new Set(names).size, names.length, set);
+  }
+  assert.deepEqual(colors.namesOf(['#d3222f', '#ffffff']), ['빨강', '흰색']);
+});
+
+test('되풀이 사이에 띄운 줄은 둘레의 바탕색', () => {
+  const plan = planOf(['WWW', 'WRW', 'WWW']);
+  assert.deepEqual(drawn(plans.repeat(plan, 1, 2, 1)), ['WWW', 'WRW', 'WWW', 'WWW', 'WWW', 'WRW', 'WWW']);
+});
+
+test('실물 크기: 한 칸이 정확히 5mm 이고 인쇄 안내와 자가 있음', () => {
+  const plan = planOf(Array(29).fill('R'.repeat(29)));
+  const { pages, cell } = charts.drawBook(plan, plans.legendOf(plan), { cells: 'real', measure });
+  assert.ok(Math.abs((cell / 72) * 25.4 - 5) < 1e-6);
+  const said = (ops) => ops.filter(({ op }) => op === 'text').map((o) => o.text).join(' ');
+  assert.match(said(pages[0]), /실물 크기가 아니에요/);
+  assert.match(said(pages[1]), /100%.*5cm/);
+});

@@ -10,7 +10,7 @@ import { fromHex, inkOn, nameOf, nearest, toLab } from './color.js';
 import { cropOn } from './crop.js';
 import { clearBack, countColors, EMPTY, MOST_SIDE, patch, reduce, sample, tidy, TONES, toned } from './grid.js';
 import { PALETTES } from './palettes.js';
-import { aspectOf, BOARD, colorsOf, CRAFTS, flip, grow, legendOf, lineOf, moveTo, orderOf, repeat, runsOf, sizeText, trim, turn, wordsOf } from './plan.js';
+import { aspectOf, BOARD, boardsOf, colorsOf, colsFor, CRAFTS, flip, grow, legendOf, lineOf, moveTo, orderOf, repeat, runsOf, sizeOf, sizeText, trim, turn, wordsOf } from './plan.js';
 import { samplePicture } from './sample.js';
 
 const $ = (id) => document.getElementById(id);
@@ -24,6 +24,7 @@ const LEAST_SIDE = 8;
 
 let plan = null; // plan.js 의 도안 + { id, isTouched 손으로 고침 }
 let photo = null; // 도안을 만든 사진 { data, width, height } (빈 모눈이면 null)
+let source = null; // 자르기 전 사진 (이번에 연 것만)
 let craft = 'bead'; // 사진을 고르는 동안
 let brush = EMPTY; // 칠할 색
 let mode = ''; // 아래쪽 판: ''·'size'·'follow'
@@ -38,12 +39,13 @@ const labsOf = (set) => { labCache[set] ??= PALETTES[set].colors.map(({ hex }) =
 const usable = (set) => { const all = [...PALETTES[set].colors.keys()]; const own = owned[set]; return own?.length ? all.filter((i) => own.includes(PALETTES[set].colors[i].code)) : all; };
 const pickIn = (hex, set) => nearest(toLab(fromHex(hex)), labsOf(set), usable(set));
 const dyed = (el, hex) => { el.style.setProperty('--dye', hex); el.style.setProperty('--word', inkOn(hex)); return el; };
-const wordOf = (at) => { const { code, hex } = colorsOf(plan)[at]; const name = nameOf(hex); return code === name ? name : `${code} ${name}`; };
+const wordOf = (at) => { const { code, hex } = colorsOf(plan)[at]; const name = legend.find((one) => one.at === at)?.name ?? nameOf(hex); return code === name ? name : `${code} ${name}`; };
 
 /* ---------- 그리기 ---------- */
 const board = boardOn($('board'), {
   stroke, moved: () => { $('whole').disabled = board.zoom <= 1; },
   end: () => { if (mode === 'follow') return; draw(); keep(); },
+  tap: (i) => { if (mode === 'follow') jumpTo(i); },
   cancel: () => { if (mode !== 'follow' && past.length && lastKind === 'stroke') { put(past.pop()); lastKind = null; draw(); } },
 });
 let legend = [];
@@ -70,15 +72,17 @@ function showBoard() {
 }
 function drawFacts() {
   const [cells, size, , n] = factsOf(plan, legend);
-  const boards = plan.craft === 'bead' && plan.gauge.mm === 5 && Math.max(plan.cols, plan.rows) > BOARD ? `네모 판 ${Math.ceil(plan.cols / BOARD) * Math.ceil(plan.rows / BOARD)}장` : '';
+  const boards = plan.craft === 'bead' && plan.gauge.mm === 5 ? `네모 판 ${boardsOf(plan)}장` : plan.craft === 'stitch' ? `${plan.gauge.count}카운트` : '';
   $('facts').textContent = [cells, `완성 ${size}`, `${legend.length}색`, n, boards].filter(Boolean).join(' · ');
 }
 function drawColors() {
   const { unit } = CRAFTS[plan.craft];
   const kept = $('colors').scrollLeft;
   const chip = ({ at }) => dyed(button('', () => { brush = at; if (['rub', 'move'].includes(board.tool)) use('pen'); drawColors(); }, { ariaPressed: String(brush === at), title: wordOf(at) }), colorsOf(plan)[at].hex);
-  const list = legend.some(({ at }) => at === brush) || brush === EMPTY ? legend : [{ ...colorsOf(plan)[brush], at: brush, no: '새 색', n: 0 }, ...legend];
-  $('colors').replaceChildren(...list.map((one) => { const el = chip(one); el.dataset.at = one.at; el.append(make('span', { textContent: plan.set === 'yarn' ? one.code : one.no }), make('small', { textContent: one.n ? `${one.n.toLocaleString()}${unit}` : '아직 없음' })); return el; }), button('+ 다른 색', () => chooseColor('칠할 색 고르기', (at) => { brush = at; use('pen'); drawColors(); $('colors').scrollLeft = 0; })));
+  const placed = plan.order.map((at) => legend.find((one) => one.at === at)).filter(Boolean); // 칠하는 동안 자리가 안 바뀌게 처음 차례대로
+  const list = brush === EMPTY || placed.some(({ at }) => at === brush) ? placed : [...placed, { ...colorsOf(plan)[brush], at: brush, no: '새 색', n: 0 }];
+  const blank = button('빈칸', () => { brush = EMPTY; if (['rub', 'move'].includes(board.tool)) use('pen'); drawColors(); }, { ariaPressed: String(brush === EMPTY), title: '채우기로 바탕을 비울 때' });
+  $('colors').replaceChildren(blank, ...list.map((one) => { const el = chip(one); el.dataset.at = one.at; el.append(make('span', { textContent: plan.set === 'yarn' ? one.code : one.no }), make('small', { textContent: [plan.set === 'yarn' ? '' : nameOf(one.hex), one.n ? `${one.n.toLocaleString()}${unit}` : '아직 없음'].filter(Boolean).join(' ') })); return el; }), button('+ 다른 색', () => chooseColor('칠할 색 고르기', (at) => { brush = at; use('pen'); drawColors(); $('colors').scrollLeft = 1e6; }), { className: 'pn-more' }));
   $('colors').scrollLeft = kept;
 }
 function use(name) {
@@ -88,8 +92,8 @@ function use(name) {
 
 /* ---------- 바꾸기와 되돌리기 ---------- */
 const PAST = 60;
-const shot = () => { const { cols, rows, cells, set, order, gauge, made, isTouched } = plan; return { cols, rows, cells, set, order, gauge, made, isTouched }; };
-function put(was) { Object.assign(plan, was); if (brush !== EMPTY && !colorsOf(plan)[brush]) brush = EMPTY; }
+const shot = () => { const { cols, rows, cells, set, order, gauge, made, isTouched } = plan; return { of: photo, cols, rows, cells, set, order, gauge, made, isTouched }; };
+function put({ of, ...was }) { if (of !== photo) keepPhoto(of); Object.assign(plan, was); if (brush !== EMPTY && !colorsOf(plan)[brush]) brush = EMPTY; }
 /** kind 가 같은 일(막대 끌기)이 이어지면 되돌릴 때 한 번으로 */
 function change(run, kind = null) {
   const was = shot();
@@ -116,12 +120,11 @@ function stroke(list, isFirst) {
   const { tool } = board;
   if (tool === 'pour' && !isFirst) return;
   const want = tool === 'rub' ? EMPTY : brush;
-  if (tool !== 'rub' && brush === EMPTY) { toast('아래에서 칠할 색을 먼저 골라 주세요'); return; }
   if (isFirst) { past = [...past, shot()].slice(-PAST); next = []; lastKind = 'stroke'; isSample = false; plan.isTouched = true; plan.cells = [...plan.cells]; }
   const spots = tool === 'pour' ? patch(plan.cells, plan.cols, plan.rows, list[0]) : list;
   for (const i of spots) plan.cells[i] = want;
   plan.order = orderOf(plan.cells, plan.order);
-  if (isFirst && !legend.some(({ at }) => at === want)) legend = legendOf(plan);
+  if (isFirst && want !== EMPTY && !legend.some(({ at }) => at === want)) legend = legendOf(plan);
   showBoard();
 }
 function swap() {
@@ -166,13 +169,13 @@ function openShades({ title, hint, list, many = null, run }) {
   $('shadesList').scrollTop = 0;
   if (isTouch) $('shadesList').querySelector('button')?.focus({ preventScroll: true });
 }
-const count = () => { $('shadesGo').textContent = picking.many.size === $('shadesList').children.length ? '모든 색 쓰기' : `${picking.many.size}색만 쓰기`; };
+const count = () => { $('shadesGo').textContent = { [$('shadesList').children.length]: '모든 색 쓰기', 0: '색을 골라 주세요' }[picking.many.size] ?? `${picking.many.size}색만 쓰기`; };
 const chooseColor = (title, run) => openShades({ title, hint: `${PALETTES[plan.set].name}. 화면의 색은 실물과 조금 다를 수 있어요.`, list: sorted(plan.set).filter((i) => usable(plan.set).includes(i)), run });
 const setAll = (isOn) => { for (const el of $('shadesList').children) { if (el.hidden) continue; const i = Number(el.dataset.at); if (isOn) picking.many.add(i); else picking.many.delete(i); el.setAttribute('aria-pressed', isOn); } count(); };
 function chooseOwn() {
   const { set } = plan;
   openShades({
-    title: '가진 색만 쓰기', hint: '집에 있는 색만 진하게 남겨 주세요. 다음에 와도 기억해요.', list: sorted(set), many: new Set(usable(set)),
+    title: '가진 색만 쓰기', hint: '집에 있는 색을 모두 눌러 주세요. 다음에 와도 기억해요.', list: sorted(set), many: new Set(owned[set]?.length ? usable(set) : []),
     run: (many) => {
       const all = colorsOf(plan);
       owned = { ...owned, [set]: many.size === all.length ? null : [...many].map((i) => all[i].code) };
@@ -197,15 +200,15 @@ function remake() {
   brush = plan.order[0] ?? EMPTY;
   if (isLost) toast('사진에서 다시 만들어서 손으로 고친 것은 없어졌어요', true, 7000);
 }
+const keepPhoto = (one) => { photo = one; store.put({ [`${plan.id}-photo`]: one }); };
+const pointsOf = (canvas) => { const { data, width, height } = canvas.getContext('2d').getImageData(0, 0, canvas.width, canvas.height); return { data, width, height }; };
 const newId = () => `p${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
 const blankPlan = (kind) => { const { sets: [set], cols, most, gauge } = CRAFTS[kind]; return { id: newId(), title: '', craft: kind, set, cols, rows: cols, cells: [], order: [], gauge, made: { cols, most, tone: 'plain', isClear: false }, follow: null, isTouched: false }; };
 function fromPicture(canvas, kind, more = {}) {
-  const { data, width, height } = canvas.getContext('2d').getImageData(0, 0, canvas.width, canvas.height);
   plan = blankPlan(kind);
   Object.assign(plan.made, more);
-  photo = { data, width, height };
+  keepPhoto(pointsOf(canvas));
   remake();
-  store.put({ [`${plan.id}-photo`]: photo });
   open(isSample ? '' : 'size'); // 사진을 넣고 처음 할 일은 크기와 색 수 정하기
 }
 function open(first = '') {
@@ -226,9 +229,14 @@ function drawSizes() {
   const { cols, most, tone, isClear } = plan.made;
   for (const id of ['colsBox', 'mostBox', 'toneBox', 'backBox']) $(id).hidden = !photo;
   if (document.activeElement !== $('cols')) $('cols').value = cols;
-  $('colsNow').textContent = plan.cols;
+  if (document.activeElement !== $('colsNow')) $('colsNow').value = plan.cols;
+  const all = Math.min(60, usable(plan.set).length);
+  $('most').max = all;
   if (document.activeElement !== $('most')) $('most').value = most;
-  $('mostNow').textContent = most;
+  $('mostNow').textContent = Math.min(most, all);
+  $('fitTo').hidden = !photo;
+  $('fitTo').textContent = plan.craft === 'bead' ? '판에 맞추기' : 'cm로 맞추기';
+  $('gauge').textContent = { bead: '비즈 크기', stitch: '천 카운트', knit: '게이지' }[plan.craft];
   $('set').replaceChildren(...CRAFTS[plan.craft].sets.map((value) => make('option', { value, textContent: PALETTES[value].name, selected: value === plan.set })));
   $('tone').value = tone;
   $('back').checked = isClear;
@@ -243,7 +251,13 @@ $('most').addEventListener('input', () => soon(() => remade({ most: Number($('mo
 for (const id of ['cols', 'most']) $(id).addEventListener('change', () => { lastKind = null; });
 $('tone').replaceChildren(...Object.entries(TONES).map(([value, textContent]) => make('option', { value, textContent })));
 $('tone').addEventListener('change', () => remade({ tone: $('tone').value }));
-$('back').addEventListener('change', () => remade({ isClear: $('back').checked }));
+$('back').addEventListener('change', () => {
+  const isClear = $('back').checked;
+  const was = plan.cells.length;
+  remade({ isClear });
+  const gone = was - plan.cells.filter((at) => at !== EMPTY).length;
+  if (isClear) toast(gone ? `가장자리와 이어진 비슷한 색 ${gone.toLocaleString()}칸을 비웠어요` : '비울 바탕을 찾지 못했어요. 지우개로 지워 주세요', Boolean(gone));
+});
 $('set').addEventListener('change', () => {
   const set = $('set').value;
   change(() => {
@@ -253,6 +267,17 @@ $('set').addEventListener('change', () => {
     brush = plan.order[0] ?? pickIn('#d3222f', set);
   });
 });
+$('colsNow').addEventListener('change', () => { const n = Math.round(Number($('colsNow').value)); if (n >= LEAST_SIDE && n <= MOST_SIDE) remade({ cols: n }); else toast(`${LEAST_SIDE}에서 ${MOST_SIDE} 사이로 적어 주세요`); $('colsNow').value = plan.cols; });
+$('colsNow').addEventListener('wheel', () => $('colsNow').blur(), { passive: true });
+/** 판 수나 cm 로 가로 칸을 정함 */
+function askFit() {
+  const tall = photo.height / photo.width / aspectOf(plan);
+  if (plan.craft === 'bead') {
+    askOptions({ name: '판에 맞추기', button: '맞추기', hint: `네모난 판 한 장은 ${BOARD}×${BOARD}칸이에요. 긴 쪽을 판에 꽉 차게 맞춰요.`, fields: [{ name: 'side', label: '긴 쪽에 놓을 판', type: 'radio', start: '1', options: [['1', '한 장'], ['2', '두 장'], ['3', '세 장'], ['4', '네 장']] }] }, ({ side }) => { const long = BOARD * Number(side); remade({ cols: Math.max(LEAST_SIDE, tall > 1 ? Math.floor(long / tall) : long) }); });
+    return;
+  }
+  askOptions({ name: '완성 크기로 맞추기', button: '맞추기', hint: `지금은 ${sizeText(plan)}예요.`, fields: [{ name: 'cm', label: '가로 몇 cm', type: 'number', start: Math.round(sizeOf(plan)[0]), min: 1, max: 300, check: (v) => { const n = colsFor(plan, v); return n >= LEAST_SIDE && n <= MOST_SIDE ? '' : n > MOST_SIDE ? `${MOST_SIDE}칸이 넘어요. 더 작게 적어 주세요` : '너무 작아요. 더 크게 적어 주세요'; } }] }, ({ cm }) => remade({ cols: colsFor(plan, cm) }));
+}
 function askGauge() {
   const { gauge } = plan;
   const hint = `지금은 ${sizeText(plan)}예요.`;
@@ -271,14 +296,17 @@ function reshape() {
   const isIn = (all) => (v) => (all + v > MOST_SIDE ? `한쪽은 ${MOST_SIDE}칸까지예요` : all + v < 1 ? '남는 칸이 없어요' : '');
   const sides = [['left', '왼쪽'], ['right', '오른쪽'], ['top', '위쪽'], ['bottom', '아래쪽']];
   askOptions({ name: '도안 모양 바꾸기', button: '바꾸기', fields: [
-    { name: 'how', label: '무엇을 할까요', type: 'radio', start: 'flip', options: [['flip', '좌우 뒤집기'], ['turn', '옆으로 돌리기'], ['trim', '둘레의 빈칸 잘라 내기'], ['grow', '둘레에 칸 더하기·빼기'], ['repeat', '무늬 되풀이하기']] },
+    { name: 'how', label: '무엇을 할까요', type: 'radio', start: plan.craft === 'knit' ? 'repeat' : 'flip', options: [['flip', '좌우 뒤집기'], ['turn', '옆으로 돌리기'], ['trim', '둘레의 빈칸 잘라 내기'], ['grow', '둘레에 칸 더하기·빼기'], ['repeat', '무늬 되풀이하기'], ...(source ? [['crop', '사진 다시 자르기']] : [])] },
     ...sides.map(([name, word]) => ({ name, label: `${word} (빼려면 -3처럼)`, type: 'number', start: 0, min: -MOST_SIDE, max: MOST_SIDE, check: isIn(['left', 'right'].includes(name) ? plan.cols : plan.rows), when: (v) => v.how === 'grow' })),
-    { name: 'across', label: '옆으로 몇 번', type: 'number', start: 2, min: 1, max: 20, check: (v) => (v >= 1 && v * plan.cols <= MOST_SIDE ? '' : `한쪽은 ${MOST_SIDE}칸까지예요`), when: (v) => v.how === 'repeat' },
-    { name: 'down', label: '아래로 몇 번', type: 'number', start: 1, min: 1, max: 20, check: (v) => (v >= 1 && v * plan.rows <= MOST_SIDE ? '' : `한쪽은 ${MOST_SIDE}칸까지예요`), when: (v) => v.how === 'repeat' },
-  ] }, ({ how, left, right, top, bottom, across, down }) => {
+    { name: 'across', label: '옆으로 몇 번', type: 'number', start: plan.craft === 'knit' ? 1 : 2, min: 1, max: 20, check: (v) => (v >= 1 && v * plan.cols <= MOST_SIDE ? '' : `한쪽은 ${MOST_SIDE}칸까지예요`), when: (v) => v.how === 'repeat' },
+    { name: 'down', label: plan.craft === 'knit' ? '위로 몇 번' : '아래로 몇 번', type: 'number', start: plan.craft === 'knit' && plan.rows * 2 <= MOST_SIDE ? 2 : 1, min: 1, max: 20, check: (v) => (v >= 1 && v * plan.rows <= MOST_SIDE ? '' : `한쪽은 ${MOST_SIDE}칸까지예요`), when: (v) => v.how === 'repeat' },
+    { name: 'between', label: `사이에 띄울 ${lineWord()}`, type: 'number', start: 0, min: 0, max: 50, check: (v) => (v >= 0 ? '' : '0부터 적어 주세요'), when: (v) => v.how === 'repeat' && v.down > 1 },
+  ] }, ({ how, left, right, top, bottom, across, down, between }) => {
+    if (how === 'crop') { showCrop(); return; }
     const [cols, rows] = [plan.cols + left + right, plan.rows + top + bottom];
     if (how === 'grow' && (cols < 1 || rows < 1 || cols > MOST_SIDE || rows > MOST_SIDE)) { toast(`한쪽은 1칸에서 ${MOST_SIDE}칸까지예요`); return; }
-    const made = { flip: () => flip(plan), turn: () => turn(plan), trim: () => trim(plan), grow: () => grow(plan, { left, right, top, bottom }), repeat: () => repeat(plan, Math.round(across), Math.round(down)) }[how]();
+    if (how === 'repeat' && (plan.rows + between) * down - between > MOST_SIDE) { toast(`띄운 ${lineWord()}까지 더해 한쪽은 ${MOST_SIDE}칸까지예요`); return; }
+    const made = { flip: () => flip(plan), turn: () => turn(plan), trim: () => trim(plan), grow: () => grow(plan, { left, right, top, bottom }), repeat: () => repeat(plan, Math.round(across), Math.round(down), Math.round(between)) }[how]();
     if (made === plan || (how === 'trim' && made.cols === plan.cols && made.rows === plan.rows)) { toast('둘레에 잘라 낼 빈칸이 없어요'); return; }
     change(() => { Object.assign(plan, { cols: made.cols, rows: made.rows, cells: made.cells, follow: null, isTouched: true }); });
     board.fit();
@@ -362,7 +390,7 @@ async function goHome() {
   const saving = saveNow();
   if (mode === 'follow') startGuide(false);
   await saving;
-  plan = photo = null;
+  plan = photo = source = null;
   $('desk').hidden = $('pick').hidden = true;
   $('start').hidden = false;
   $('toast').hidden = true;
@@ -380,7 +408,7 @@ async function listMine(isAll = false) {
     const go = button('', async () => {
       const [kept, picture] = [await store.get(one.id), await store.get(`${one.id}-photo`)];
       if (!kept) { toast('이 도안을 찾지 못했어요'); return; }
-      [plan, photo, isSample] = [kept, picture ?? null, false];
+      [plan, photo, source, isSample] = [kept, picture ?? null, null, false];
       open();
     });
     go.append(make('b', { textContent: one.name }), make('span', { textContent: `${one.info} · ${dayOf(one.at)}에 고침` }));
@@ -396,16 +424,25 @@ async function take(file) {
   $('why').hidden = true;
   const got = await busy('사진을 여는 중', () => openPhoto(file));
   if (!got) return;
+  source = got.canvas;
+  showCrop();
+}
+/** 만들던 도안이 있으면 그 설정 그대로 사진만 다시 자름 */
+function showCrop() {
   $('start').hidden = $('desk').hidden = true;
   $('pick').hidden = false;
+  $('pickNo').textContent = plan ? '그만두기' : '다른 사진';
   document.documentElement.classList.add('mm-lock');
-  crop.open(got.canvas);
+  crop.open(source);
 }
+function hideCrop() { crop.close(); $('pick').hidden = true; $('desk').hidden = false; draw(); board.fit(); }
 function fromCrop() {
   const { part, photo: from } = crop;
   const s = Math.min(1, PHOTO / Math.max(part.w, part.h));
+  const canvas = redraw(from, part.w * s, part.h * s, { part });
+  if (plan) { change(() => { keepPhoto(pointsOf(canvas)); remake(); }); hideCrop(); return; }
   isSample = false;
-  fromPicture(redraw(from, part.w * s, part.h * s, { part }), craft);
+  fromPicture(canvas, craft);
   crop.close();
 }
 const askCraft = (run) => askOptions({ name: '무엇을 만드세요?', button: '도안 만들기', fields: [{ name: 'kind', label: '만들 것', type: 'radio', start: craft, options: Object.entries(CRAFTS).map(([id, { name }]) => [id, name]) }] }, run);
@@ -415,7 +452,7 @@ function startBlank() {
   askOptions({ name: '빈 모눈에 그리기', button: '그리기', fields: [{ name: 'kind', label: '만들 것', type: 'radio', start: craft, options: Object.entries(CRAFTS).map(([id, { name }]) => [id, name]) }, side('cols', '가로 칸', BOARD), side('rows', '세로 칸', BOARD)] }, ({ kind, cols, rows }) => {
     plan = { ...blankPlan(kind), cols: Math.round(cols), rows: Math.round(rows) };
     plan.cells = Array(plan.cols * plan.rows).fill(EMPTY);
-    [photo, isSample] = [null, false];
+    [photo, source, isSample] = [null, null, false];
     open();
     toast('색을 고르고 칸을 누르면 칠해져요');
   });
@@ -433,7 +470,7 @@ function saveAs() {
     { name: 'title', label: '도안 이름', type: 'text', start: plan.title, placeholder: titleOf(plan) },
     { name: 'kind', label: '종류', type: 'radio', start: start.kind, options: KINDS },
     { name: 'cells', label: '칸 크기', type: 'select', start: cells.some(([id]) => id === start.cells) ? start.cells : 'normal', options: cells, when: (v) => v.kind === 'pdf' },
-    { name: 'isMono', label: '색 없이 번호만 (흑백 인쇄)', type: 'check', start: start.isMono, when: (v) => v.kind === 'pdf' },
+    { name: 'isMono', label: plan.craft === 'stitch' ? '색 없이 기호로 (흑백 인쇄)' : '색 없이 번호만 (흑백 인쇄)', type: 'check', start: start.isMono, when: (v) => v.kind === 'pdf' },
   ] }, async (v) => {
     lastSave = v;
     if (v.title.trim() !== plan.title) { plan.title = v.title.trim(); isSample = false; keep(); }
@@ -470,7 +507,7 @@ async function fileOf({ kind, cells, isMono }) {
   }
   const { page, pages, cell, sheets } = drawBook(plan, legend, { cells, isMono, measure });
   const blob = await makePdf(pages, titleOf(plan), (i) => { progress(i / pages.length, `${i + 1}쪽을 만드는 중 (${pages.length}쪽)`); return true; }, { page });
-  return { name: `${name}.pdf`, blob, look: await firstLook(pages, page, 1.2), note: `${pages.length}쪽 (모눈 ${sheets}장)${cells === 'real' ? ". 인쇄할 때 '실제 크기(100%)'로 고르세요" : cell < 7 ? '. 칸이 작아요. 번호가 안 보이면 칸 크기를 보통으로 해 보세요' : ''}` };
+  return { name: `${name}${isMono ? '_흑백' : ''}.pdf`, blob, look: await firstLook(pages, page, 1.2), note: `${pages.length}쪽 (모눈 ${sheets}장)${cells === 'real' ? ". 인쇄할 때 '실제 크기(100%)'로 고르세요" : cell < 7 ? '. 칸이 작아요. 번호가 안 보이면 칸 크기를 보통으로 해 보세요' : ''}` };
 }
 
 /* ---------- 단추 잇기 ---------- */
@@ -479,7 +516,7 @@ for (const el of root.querySelectorAll('[data-craft]')) el.addEventListener('cli
 $('file').addEventListener('change', () => { take($('file').files[0]); $('file').value = ''; });
 $('blank').addEventListener('click', startBlank);
 $('sample').addEventListener('click', () => { isSample = true; fromPicture(samplePicture(), 'bead', { cols: 40, isClear: true }); });
-$('pickNo').addEventListener('click', () => $('file').click());
+$('pickNo').addEventListener('click', () => { if (plan) hideCrop(); else $('file').click(); });
 $('pickGo').addEventListener('click', fromCrop);
 $('home').addEventListener('click', goHome);
 $('undo').addEventListener('click', () => step(past, next));
@@ -488,6 +525,7 @@ $('size').addEventListener('click', () => { if (mode === 'follow') startGuide(fa
 $('sizesOk').addEventListener('click', () => { mode = ''; draw(); });
 $('own').addEventListener('click', chooseOwn);
 $('gauge').addEventListener('click', askGauge);
+$('fitTo').addEventListener('click', askFit);
 $('shape').addEventListener('click', reshape);
 $('follow').addEventListener('click', () => startGuide(mode !== 'follow'));
 $('guideEnd').addEventListener('click', () => startGuide(false));

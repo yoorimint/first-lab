@@ -3,31 +3,57 @@ import { gap, nearest, toLab } from './color.js';
 
 export const EMPTY = -1;
 export const MOST_SIDE = 200;
+const POWER = 0.2; // 둘레와 다른 점을 얼마나 무겁게
+const EDGY = 1.35; // 둘레와의 차이를 얼마나 키움: 칸이 적을수록 흐려 보이는 것을 메움
 
-/** 칸마다 대표색 하나 [[r,g,b] | null]. 칸 안에서 가장 많은 색을 쓰고(그림의 또렷한 선), 고르게 섞였으면 평균(사진) */
+/** 칸이 맡는 점들. 끝을 넉넉히 잡아 왼쪽과 오른쪽이 똑같음: 하트가 한쪽만 이지러지던 것 */
+const boxOf = (at, all, size) => [Math.floor((at * size) / all), Math.ceil(((at + 1) * size) / all - 1e-9)];
+/** 칸마다 대표색 하나 [[r,g,b] | null]. 그림처럼 색이 또렷한 칸은 가장 많은 색을,
+    사진은 둘레와 다른 점에 무게를 둔 평균을 씀: 그냥 평균을 내면 작은 도안에서 눈·코가 뭉개짐 (Weber 등, 2016) */
 export function sample({ data, width, height }, cols, rows) {
-  const out = [];
+  const spots = [];
   for (let r = 0; r < rows; r += 1) for (let c = 0; c < cols; c += 1) {
-    const [x0, x1] = [Math.floor((c * width) / cols), Math.max(Math.floor((c * width) / cols) + 1, Math.floor(((c + 1) * width) / cols))];
-    const [y0, y1] = [Math.floor((r * height) / rows), Math.max(Math.floor((r * height) / rows) + 1, Math.floor(((r + 1) * height) / rows))];
+    const [[x0, x1], [y0, y1]] = [boxOf(c, cols, width), boxOf(r, rows, height)];
     const bins = new Map();
     const all = [0, 0, 0, 0];
-    let seen = 0;
     for (let y = y0; y < y1; y += 1) for (let x = x0; x < x1; x += 1) {
       const at = (y * width + x) * 4;
-      seen += 1;
       if (data[at + 3] < 128) continue;
       const key = ((data[at] >> 5) << 6) | ((data[at + 1] >> 5) << 3) | (data[at + 2] >> 5);
       const bin = bins.get(key) ?? [0, 0, 0, 0];
       for (const sum of [bin, all]) { for (let k = 0; k < 3; k += 1) sum[k] += data[at + k]; sum[3] += 1; }
       bins.set(key, bin);
     }
-    if (all[3] * 2 < seen) { out.push(null); continue; }
-    const top = [...bins.values()].reduce((a, b) => (b[3] > a[3] ? b : a));
-    const sum = top[3] * 2 > all[3] ? top : all;
-    out.push(sum.slice(0, 3).map((v) => v / sum[3]));
+    spots.push(all[3] * 2 < (x1 - x0) * (y1 - y0) ? null : { box: [x0, x1, y0, y1], mean: all.slice(0, 3).map((v) => v / all[3]), drawn: drawnOf([...bins.values()], all[3]) });
   }
-  return out;
+  return spots.map((spot, i) => (spot ? spot.drawn ?? standOut(data, width, spot, nearMean(spots, i, cols, rows)) : null));
+}
+const plain = (bin) => bin.slice(0, 3).map((v) => v / bin[3]);
+/** 한두 색뿐인 칸(그림)의 색. 사진이면 null */
+function drawnOf(bins, n) {
+  const [top, second] = bins.sort((a, b) => b[3] - a[3]);
+  if (top[3] > n * 0.9) return plain(top);
+  if (!second || top[3] + second[3] < n * 0.8) return null;
+  const light = ([r, g, b, k]) => (r + g + b) / k;
+  const isLine = second[3] > n * 0.3 && light(second) < 240 && light(top) - light(second) > 200; // 검은 테두리가 끊기지 않게
+  return plain(isLine ? second : top);
+}
+/** 둘레 칸들까지의 평균 */
+function nearMean(spots, i, cols, rows) {
+  const list = [i, ...around(i, cols, rows)].map((at) => spots[at]?.mean).filter(Boolean);
+  return [0, 1, 2].map((k) => list.reduce((sum, mean) => sum + mean[k], 0) / list.length);
+}
+/** 둘레 평균과 많이 다른 점일수록 무겁게 섞음 */
+function standOut(data, width, { box: [x0, x1, y0, y1] }, near) {
+  const sum = [0, 0, 0, 0];
+  for (let y = y0; y < y1; y += 1) for (let x = x0; x < x1; x += 1) {
+    const at = (y * width + x) * 4;
+    if (data[at + 3] < 128) continue;
+    const far = 1 + POWER * Math.hypot(data[at] - near[0], data[at + 1] - near[1], data[at + 2] - near[2]);
+    for (let k = 0; k < 3; k += 1) sum[k] += data[at + k] * far;
+    sum[3] += far;
+  }
+  return plain(sum).map((v, k) => Math.min(255, Math.max(0, near[k] + (v - near[k]) * EDGY)));
 }
 
 /** 색감: 사진은 실·비즈로 옮기면 탁해 보여서 */
@@ -51,7 +77,7 @@ export function reduce(colors, labs, most, usable = [...labs.keys()]) {
     let [gone, into, least] = [-1, -1, Infinity];
     for (const [one, n] of count) {
       const next = nearest(labs[one], labs, [...count.keys()].filter((other) => other !== one));
-      const cost = n * gap(labs[one], labs[next]);
+      const cost = n ** 0.6 * gap(labs[one], labs[next]); // 칸이 적어도 뚜렷이 다른 색(초록 눈)은 남김
       if (cost < least) [gone, into, least] = [one, next, cost];
     }
     count.set(into, count.get(into) + count.get(gone));

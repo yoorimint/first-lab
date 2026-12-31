@@ -1,5 +1,5 @@
 // 도안 하나: { title, craft, set 색 번호표, cols, rows, cells, order 번호를 붙인 차례, gauge, made 사진에서 만든 설정, follow 따라 하던 곳 }. 만들기에 따라 다른 것과 셈. 화면 없음 (검사: tests/test_pattern_tool.mjs)
-import { nameOf } from './color.js';
+import { namesOf } from './color.js';
 import { countColors, EMPTY, remap } from './grid.js';
 import { PALETTES } from './palettes.js';
 
@@ -21,6 +21,19 @@ export function sizeOf({ craft, cols, rows, gauge }) {
 const round = (n) => (n < 10 ? Math.round(n * 10) / 10 : Math.round(n));
 export const sizeText = (plan) => sizeOf(plan).map(round).join(' × ') + 'cm';
 
+/** 네모난 비즈 판 몇 장 */
+export const boardsOf = ({ cols, rows }) => Math.ceil(cols / BOARD) * Math.ceil(rows / BOARD);
+/** 둘레에 남길 천(cm). 한쪽에 5cm 씩 */
+const SPARE = 10;
+/** 재료를 살 때 볼 한 줄 */
+export function shopOf(plan, legend) {
+  const { craft, set, gauge } = plan;
+  if (craft === 'bead') return gauge.mm === 5 ? `${BOARD}칸 네모 판 ${boardsOf(plan)}장` : `한 알 ${gauge.mm}mm`;
+  if (craft === 'knit') return `10cm에 ${gauge.stitches}코 ${gauge.lines}단 기준 · 맨 아래 오른쪽부터, ${gauge.isRound ? '모든 단을 오른쪽에서 왼쪽으로' : '홀수 단은 ←, 짝수 단은 →'}`;
+  const cloth = sizeOf(plan).map((n) => Math.ceil(n + SPARE)).join('×');
+  return `${gauge.count}카운트, 두 올 기준 · 천 ${cloth}cm (둘레 5cm씩 남김)${set === 'dmc' ? ` · 실 모두 ${legend.reduce((sum, { n }) => sum + skeins(n, gauge), 0)}타래` : ''}`;
+}
+
 /** 자수실 몇 타래: 한 땀에 두 올, 한 타래는 8m 여섯 올. 매듭과 자투리로 3할을 더 봄 */
 export function skeins(n, { count }) {
   const mm = 25.4 / count;
@@ -30,17 +43,24 @@ export function skeins(n, { count }) {
 const SHORT = ['hama', 'artkal', 'mard', 'nabbi']; // 칸 안에 제 번호가 들어가는 것. 나머지는 1번부터 새 번호
 /** 번호를 붙일 차례: 쓰던 번호는 그대로 두고 새 색만 뒤에. 색을 고치는 동안 번호가 바뀌면 헷갈림 */
 export const orderOf = (cells, order = []) => { const used = countColors(cells).map(([at]) => at); return [...order, ...used.filter((at) => !order.includes(at))]; };
+/** 흑백 십자수 도안의 기호. 숫자가 빽빽하면 같은 색 덩어리가 안 보임 */
+export const SIGNS = [...'●○■□▲△▼▽◆◇★☆♥♡♣♠+×÷=/\\|<>◐◑▣◎#%&@$?!ABCDEFGHJKLMNPQRSTUVWXYZ23456789'];
 /** 쓰인 색 [{ at 색 번호표의 몇째, no 도안에 적을 번호, code, name, hex, n 칸 수, more 준비할 양 }] */
 export function legendOf(plan) {
   const all = colorsOf(plan);
   const order = orderOf(plan.cells, plan.order);
-  return countColors(plan.cells).map(([at, n]) => ({ at, no: SHORT.includes(plan.set) ? all[at].code : String(order.indexOf(at) + 1), ...all[at], name: plan.set === 'yarn' ? all[at].code : nameOf(all[at].hex), n, more: plan.craft === 'stitch' && plan.set === 'dmc' ? `${skeins(n, plan.gauge)}타래` : '' }));
+  const used = countColors(plan.cells);
+  const names = namesOf(used.map(([at]) => all[at].hex));
+  return used.map(([at, n], i) => ({ at, no: SHORT.includes(plan.set) ? all[at].code : String(order.indexOf(at) + 1), ...all[at], name: plan.set === 'yarn' ? all[at].code : names[i], n, more: plan.craft === 'stitch' && plan.set === 'dmc' ? `${skeins(n, plan.gauge)}타래` : '' }));
 }
 /** 번호표를 바꾸면 가장 가까운 색으로 */
 export function moveTo(plan, set, pick) {
   const [from, seen] = [colorsOf(plan), new Map()];
   return plan.cells.map((one) => { if (one === EMPTY) return one; if (!seen.has(one)) seen.set(one, pick(from[one].hex, set)); return seen.get(one); });
 }
+
+/** 가로를 cm 로 정하면 몇 칸 */
+export const colsFor = ({ craft, gauge }, cm) => Math.round(craft === 'bead' ? (cm * 10) / gauge.mm : craft === 'stitch' ? (cm / 2.54) * gauge.count : (cm / 10) * gauge.stitches);
 
 /* ---------- 따라 하기 ---------- */
 /** n째 줄(1부터)의 화면 줄과 읽는 쪽. 뜨개는 아래에서부터, 평뜨기는 줄마다 되돌아옴 */
@@ -74,5 +94,10 @@ export function trim(plan) {
   const [x0, x1, y0, y1] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)];
   return grow(plan, { left: -x0, right: x1 + 1 - plan.cols, top: -y0, bottom: y1 + 1 - plan.rows });
 }
-/** 옆으로 a번, 아래로 b번 되풀이 (뜨개 무늬) */
-export const repeat = (plan, a, b) => reshape(plan, plan.cols * a, plan.rows * b, (c, r) => [c % plan.cols, r % plan.rows]);
+/** 옆으로 a번, 아래로 b번 되풀이. gap: 되풀이 사이에 띄울 줄, 둘레에 가장 많은 색으로 (목도리처럼 길게) */
+export function repeat(plan, a, b, gap = 0) {
+  const { cols, rows, cells } = plan;
+  const [[fill] = [EMPTY]] = countColors([...cells.slice(0, cols), ...cells.slice(-cols)]);
+  const each = rows + gap;
+  return { cols: cols * a, rows: each * b - gap, cells: remap(cols * a, each * b - gap, (c, r) => (r % each < rows ? cells[(r % each) * cols + (c % cols)] : fill)) };
+}

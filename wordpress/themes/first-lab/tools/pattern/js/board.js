@@ -11,7 +11,7 @@ export function between([c0, r0], [c1, r1]) {
   return Array.from({ length: n + 1 }, (_, k) => [Math.round(c0 + ((c1 - c0) * k) / (n || 1)), Math.round(r0 + ((r1 - r0) * k) / (n || 1))]);
 }
 
-/** on: { stroke([몇째 칸], isFirst), end(), cancel(), moved() } */
+/** on: { stroke([몇째 칸], isFirst), end(), cancel(), moved(), tap(몇째 칸) 옮기기 도구로 톡 누름 } */
 export function boardOn(view, on) {
   let now = null; // { cols, rows, cells, hexOf(i), wordOf(i), longest: 가장 긴 번호의 글자 수, aspect 칸의 높이÷너비, spot: (i) => 또렷이 보일 칸인지, line: 테두리를 두를 줄 (없으면 null), isUp: 아래·오른쪽에서부터 셈 (뜨개) }
   let picture = null; // 칸 하나가 점 하나인 그림
@@ -129,7 +129,7 @@ export function boardOn(view, on) {
     fingers.set(e.pointerId, [e.clientX, e.clientY]);
     if (fingers.size === 2) { if (live?.kind === 'draw') on.cancel(); live = null; pinch = grip(); return; } // 두 번째 손가락이 닿으면 방금 칠한 것은 없던 일로
     if (fingers.size > 2) return;
-    if (tool === 'move' || e.button === 1) { live = { kind: 'move' }; return; }
+    if (tool === 'move' || e.button === 1) { live = { kind: 'move', from: [e.clientX, e.clientY], at: cellOf(e) }; return; }
     live = { kind: 'draw', at: cellOf(e) };
     touch([live.at], true);
   });
@@ -143,12 +143,13 @@ export function boardOn(view, on) {
       top -= (next.y - pinch.y) / scale();
       zoomTo((zoom * next.far) / pinch.far, next.x, next.y);
       pinch = next;
-    } else if (live?.kind === 'move') { left -= (e.clientX - was[0]) / scale(); top -= (e.clientY - was[1]) / scale(); draw(); } else if (live) {
+    } else if (live?.kind === 'move') { live.isFar ||= Math.hypot(e.clientX - live.from[0], e.clientY - live.from[1]) > 8; left -= (e.clientX - was[0]) / scale(); top -= (e.clientY - was[1]) / scale(); draw(); } else if (live) {
       for (const one of e.getCoalescedEvents?.() ?? [e]) { const at = cellOf(one); if (at[0] === live.at[0] && at[1] === live.at[1]) continue; touch(between(live.at, at).slice(1), false); live.at = at; }
     }
   });
   const up = (e) => {
     if (!fingers.delete(e.pointerId)) return;
+    if (live?.kind === 'move' && e.type === 'pointerup' && !live.isFar && isIn(live.at)) on.tap(live.at[1] * now.cols + live.at[0]);
     if (live?.kind === 'draw') { if (e.type === 'pointerup') on.end(); else on.cancel(); }
     live = null;
     if (fingers.size < 2) pinch = null;

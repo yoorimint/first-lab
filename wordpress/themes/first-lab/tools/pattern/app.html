@@ -35,7 +35,7 @@
       <button type="button" id="undo" disabled>되돌리기</button>
       <button type="button" id="redo" disabled>다시 하기</button>
       <button type="button" id="size">크기·색 수</button>
-      <button type="button" id="shape">뒤집기·자르기</button>
+      <button type="button" id="shape">뒤집기·반복</button>
       <button type="button" id="follow">따라 만들기</button>
       <button type="button" id="save" class="pt-main">저장하기</button>
     </div>
@@ -52,12 +52,13 @@
       <button type="button" id="swap">색 통째로 바꾸기</button>
     </div>
     <div id="sizes" class="pn-sizes" role="group" aria-label="크기와 색 수" hidden>
-      <label class="pn-slide" id="colsBox">가로 칸 <output id="colsNow"></output><input type="range" id="cols" min="8" max="200"></label>
+      <label class="pn-slide" id="colsBox">가로 칸 <input type="number" id="colsNow" min="8" max="200" aria-label="가로 칸 수" inputmode="numeric"><input type="range" aria-label="가로 칸 막대" id="cols" min="8" max="200"></label>
       <label class="pn-slide" id="mostBox">색 수 <output id="mostNow"></output><input type="range" id="most" min="2" max="60"></label>
       <label id="setBox">색 번호표<select id="set"></select></label>
       <label id="toneBox">색감<select id="tone"></select></label>
       <label class="pn-check" id="backBox"><input type="checkbox" id="back">바탕 비우기</label>
       <button type="button" id="own">가진 색만 쓰기</button>
+      <button type="button" id="fitTo">크기 맞추기</button>
       <button type="button" id="gauge">실제 크기</button>
       <button type="button" id="sizesOk" class="mm-key">다 골랐어요</button>
     </div>
