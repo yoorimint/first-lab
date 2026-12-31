@@ -586,3 +586,20 @@
 | junho | pc | 35세 회사원. 노트북으로 세로 쇼츠를 찍어 저장 |
 | kyungsoo | small | 45세. 일부러 틀리게: 빈 대본, 엉뚱한 파일, 숫자뿐인 글, 읽다가 나가기, 새로고침, 눕히기 |
 점수: jihoon 6, soyeon 8, myungja 8, yuri 7, minseo 8, sungmin 7, dongwoo 8, haeun 8, junho 8, kyungsoo 7. 고친 뒤 다시 온 junho 9, dongwoo 8, sungmin 8, kyungsoo 8. sungmin 이 본 '마지막 문장으로 튐'은 시험 브라우저가 앞서 튼 소리를 안 멈춰 두 목소리가 겹친 탓이었음(visitors.cjs 고침).
+
+## 노래를 악보로 (song-to-sheet)
+가진 파일: '글을 목소리로' 도구의 목소리로 지어 부른 나비야(여자·낮은 남자·영상)와 아리랑, 반주가 있는 노래와 없는 노래(안에서만 쓰는 시험 자료), 사진, 글. 부르는 것은 `speak` 로 대신함
+
+| 이름 | 화면 | 사람과 하려는 일 |
+|---|---|---|
+| jihu | phone | 24세. 흥얼거린 낮은 목소리 녹음을 PDF 악보로. 제목을 짓고 이상한 음을 고침 |
+| sunja | small | 67세 오카리나. 도레미가 적힌 악보를 샵·플랫 없이 카톡으로 보낼 그림으로 |
+| minkyung | pc | 38세 초등 교사. 아이 노래에 가사를 붙여 넣고 리코더로 불기 쉬운 조로 바꿔 인쇄. 어긋난 가사를 고침 |
+| dohyun | pc | 29세 작곡 지망생. 반주 섞인 곡에서 가락을 뽑아 MusicXML 과 MIDI 로 |
+| eunji | phone | 33세 엄마. 아이 영상을 넣고 가사까지 저절로 적힌 그림을 단톡방에 |
+| kisoo | phone | 58세 성가대 총무. 휴대폰에 대고 직접 부르고 가사를 넣어 인쇄 |
+| taeyang | phone | 16세. 일부러 틀리게: 사진·글 넣기, 도중에 그만두기, 모든 단추, 다른 노래로 바꾸기 |
+| hyejin | pc | 45세 피아노 학원 원장. 저장한 악보의 표기와 마디 수를 하나씩 셈 |
+| yeonho | small | 71세 하모니카. 무엇을 하는 곳인지 모름. 저장한 그림의 도레미가 읽히는지 |
+| nari | phone | 27세 유튜버. 반주 섞인 곡, 가사 받아 적기, 몰린 글자 밀기 |
+점수: jihu 3, sunja 3, minkyung 5, dohyun 8, eunji 3, kisoo 6, taeyang 7, hyejin 7, yeonho 7, nari 6. 낮은 셋은 악보 한 줄이 통째로 비던 결함(피아노 악보에도 있었음). 고친 뒤 다시 온 jihu 8, sunja 7, minkyung 8, eunji 6, taeyang 7. 그 뒤에 음 나누기, 받아 적은 가사를 줄글로 고치기, 마디를 넘는 긴 음, 짧은 노래는 그림 한 장을 더 고침.

@@ -22,6 +22,7 @@
 .mu-level i{display:block;width:100%;height:100%;background:var(--blue);transform:scaleX(0);transform-origin:left}
 .mu #donePic{max-height:38vh;background:#fff}
 @media (max-width:640px){
+  .mu .is-extra{display:none}
   .mu .pt-quick{grid-template-columns:1fr}
   .pt.mu .pt-quick button{min-height:70px}
   .mu-fix>div{display:grid;grid-template-columns:1fr 1fr;gap:12px}
@@ -32,3 +33,4 @@
   .mu-names{grid-column:1/-1;justify-content:space-between}
   .pt .mu-one .mu-names button{padding:8px 14px}
 }
+.mu:has(.mu-one:not([hidden])) .pt-toast{top:16px;bottom:auto} /* 고치는 단추를 가리지 않게 */

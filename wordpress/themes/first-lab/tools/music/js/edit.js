@@ -10,7 +10,7 @@ export function build(found, choice, edits) {
     const fixed = { ...e, ...edits.get(e.id) };
     return { ...fixed, pitch: fixed.pitch + choice.move, at: fixed.at + choice.shift * beat };
   });
-  let twoHands = found.twoHands || [...edits.values()].some((e) => e.left !== undefined && !e.gone);
+  let twoHands = found.twoHands || [...edits.values()].some((e) => e.left && !e.gone); // 왼손으로 옮긴 음이 있을 때만 두 단
   if (choice.part !== 'all') {
     const right = events.filter((e) => !e.left);
     events = right.length ? right : events;
@@ -30,6 +30,14 @@ export function newNote(found, { id, pitch, at, left }) {
   return { id, pitch, at, left, ring: beat, start, end: start + beat * cell, power: 0.5, added: true };
 }
 
+/** 한 음을 같은 높이의 둘로. 이어 부른 같은 음이 하나로 잡혔을 때 → { first, second } 또는 너무 짧으면 null */
+export function splitNote(event, id) {
+  const half = Math.round(event.ring / 2);
+  if (event.ring < 2) return null;
+  const middle = event.start + ((event.end - event.start) * half) / event.ring;
+  return { first: { ...event, ring: half, end: middle }, second: { ...event, id, at: event.at + half, ring: event.ring - half, start: middle } };
+}
+
 /** 고른 박자표·음표 길이로 다시 적음. 두 배는 칸만 늘리면 되고, 절반은 16분음표가 겹치지 않게 다시 셈 */
 export function rewrite(notes, { meter, speed }) {
   const plain = arrange(notes, { meter });
@@ -37,5 +45,7 @@ export function rewrite(notes, { meter, speed }) {
   return speed === 1 ? plain : arrange(notes, { meter: plain.meter, around: plain.tempo * speed });
 }
 
+const MOVES = [0, ...Array.from({ length: 12 }, (_, i) => i + 1), ...Array.from({ length: 12 }, (_, i) => i - 12)];
+const howFar = (by) => (by ? `${Math.abs(by) === 12 ? '한 옥타브' : `반음 ${Math.abs(by)}개`} ${by > 0 ? '위로' : '아래로'}` : '원래');
 /** 고를 수 있는 조 [[옮길 반음, 이름]]. 원래 조가 맨 앞 */
-export const keyChoices = (key) => [0, 1, 2, 3, 4, 5, 6, -5, -4, -3, -2, -1].map((by) => [by, `${keyName(moveKey(key, by))} ${by ? `${by > 0 ? '↑' : '↓'}${Math.abs(by)}` : '(원래)'}`]);
+export const keyChoices = (key) => MOVES.map((by) => [by, `${keyName(moveKey(key, by))} (${howFar(by)})`]);

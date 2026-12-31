@@ -1,0 +1,56 @@
+<div class="pt mu sg alignfull" data-task="{type}">
+  <section id="start" class="pt-start" aria-label="노래 넣기">
+    <div class="pt-hello">
+      <p class="pt-ask" id="askJob">부른 노래를 악보로 바꿔요</p>
+      <div class="pt-quick" role="group" aria-labelledby="askJob">
+        <button type="button" id="openMic" hidden><b>지금 부르기</b><span>흥얼거려도 돼요</span></button>
+        <button type="button" id="pickFile"><b>노래 파일 고르기</b><span>휴대폰 녹음, MP3, 동영상</span></button>
+        <button type="button" id="trySample"><b>예시로 먼저 해 보기</b><span>아리랑 한 소절</span></button>
+      </div>
+      <p class="mu-note">한 사람이 부른 노래가 잘 돼요. 반주가 있으면 먼저 빼고 적어요.</p>
+      <input type="file" id="file" accept="audio/*,video/*,.m4a,.mp3,.wav,.ogg,.flac,.amr,.awb,.3ga,.3gp" hidden>
+    </div>
+    <noscript><p class="pt-say">자바스크립트를 켜야 쓸 수 있어요.</p></noscript>
+  </section>
+
+  <section id="work" class="pt-work" aria-label="악보" hidden>
+    <div class="mu-top">
+      <button type="button" id="playMine">내 노래 듣기</button>
+      <button type="button" id="playSheet">악보 소리 듣기</button>
+      <button type="button" id="lyrics">가사 넣기</button>
+      <label class="pt-choice"><input type="checkbox" id="names" checked>계이름 적기</label>
+      <label class="pt-choice" id="easyRow"><input type="checkbox" id="easy"><span id="easyText">쉬운 조로 (♯♭ 적게)</span></label>
+    </div>
+    <details class="mu-fix" id="fix"><summary>박자·조 바꾸기</summary>
+      <p>음은 맞는데 읽기 어려우면 박자와 음표 길이부터 바꿔 보세요. 되돌리기로 언제든 돌아와요.</p>
+      <div>
+        <label class="pt-field">박자<select id="meter"><option>4/4</option><option>3/4</option><option>6/8</option></select></label>
+        <label class="pt-field">음표 길이<select id="speed"><option value="1">그대로</option><option value="2">두 배로 길게</option><option value="0.5">절반으로 짧게</option></select></label>
+        <label class="pt-field">마디 시작<select id="shift"><option value="0">그대로</option><option value="1">한 박 앞으로</option><option value="2">두 박 앞으로</option><option value="-1">한 박 뒤로</option></select></label>
+        <label class="pt-field">계이름<select id="nameStyle"><option value="fixed">건반 자리대로</option><option value="movable">으뜸음을 도로</option></select></label>
+        <label class="pt-field mu-wide">조옮김 (음 높이도 바뀜)<select id="key"></select></label>
+      </div>
+    </details>
+    <p class="mu-tip" id="tip">틀린 음표나 가사는 눌러서 고쳐요. 빠진 음은 쉼표를 눌러 넣어요.</p>
+    <p class="mu-tip" id="how" hidden></p>
+    <p class="pt-cut" id="cut" role="status" hidden></p>
+    <div id="sheet" class="mu-sheet"></div>
+  </section>
+
+  <div id="bar" class="pt-bar" role="group" aria-label="악보" hidden>
+    <div id="noteBar" class="mu-one" role="group" aria-label="고른 음표" hidden>
+      <div class="mu-names"><span id="noteNames"></span><button type="button" data-undo hidden>되돌리기</button><button type="button" id="noteClose">닫기</button></div>
+      <button type="button" data-edit="1">반음 ↑</button><button type="button" data-edit="-1">반음 ↓</button><button type="button" data-edit="add">여기에 음 넣기</button><button type="button" data-edit="split">음 나누기</button><button type="button" data-edit="drop">지우기</button>
+      <label class="sg-word" id="wordRow">가사<input type="text" id="word" maxlength="12" autocomplete="off"></label><button type="button" id="push">가사 밀기</button><button type="button" id="pull">가사 당기기</button>
+    </div>
+    <div id="mainBar"><output id="info"></output><button type="button" data-undo hidden>되돌리기</button><button type="button" id="other">다른 노래</button><button type="button" id="save" class="pt-main">악보 저장하기</button></div>
+  </div>
+
+  <dialog id="mic" aria-labelledby="micTitle">
+    <h2 class="pt-title" id="micTitle">듣고 있어요. 불러 보세요</h2>
+    <p class="mu-time" id="micTime" role="timer">0:00</p>
+    <div class="mu-level" aria-hidden="true"><i id="micLevel"></i></div>
+    <p class="pt-hint" id="micTip">가사로 불러도, '라라라'로 불러도 돼요. 반주는 이어폰으로 들으세요.</p>
+    <div class="pt-actions"><button type="button" id="micDone" class="pt-main">다 불렀어요, 악보 만들기</button><button type="button" id="micCancel">취소</button></div>
+  </dialog>
+{ui}</div>

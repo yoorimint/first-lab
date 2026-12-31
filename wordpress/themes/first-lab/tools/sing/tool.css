@@ -1,0 +1,12 @@
+/* 노래 악보 도구. 나머지 모양은 피아노 악보(music)·PDF 도구의 tool.css 를 같이 씀 */
+.sg .sg-word{display:flex;gap:8px;align-items:center;font-weight:600}
+.sg .sg-word input{width:110px;min-height:44px;padding:6px 10px;font-size:17px}
+.sg .sg-word[hidden]{display:none}
+@media (max-width:640px){
+  .sg .sg-word{grid-column:span 2}
+  .sg .sg-word input{flex:1;width:0}
+  .sg .mu-top{display:grid;grid-template-columns:repeat(6,1fr);gap:8px}
+  .sg .mu-top button{grid-column:span 2;padding:8px 4px;font-size:15px}
+  .sg .mu-top .pt-choice{grid-column:span 3;font-size:15px}
+  .sg .mu-top .pt-choice[hidden]{display:none}
+}
