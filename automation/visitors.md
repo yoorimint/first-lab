@@ -568,3 +568,4 @@
 | sangho | pc | 45세 예배 담당. 발라드악보.png, 둘째곡.png, 셋째곡.jpg 를 저마다 다른 키로 맞춘 다음 한 PDF 로 묶어 콘티를 만듦 |
 | boram | phone | 26세 기타 처음 배움. 예시로 해 보기부터. 키가 무엇인지 카포가 무엇인지 잘 모름. 코드를 누르며 운지를 익히려 함 |
 | dongsik | small | 40세. 일부러 틀리게: 메모.txt 넣기, 코드없는악보.png, 옆으로찍힌악보.jpg, 엉뚱한 자리에 코드 넣기, 되돌리기 여러 번, 새로고침, 다 지우기 |
+점수: eunchan 7, myungsoo 8, hyejin 7, doyoon 8, sunja 7, jaewon 8, minji 7, sangho 9, boram 7, dongsik 7. 고친 뒤 다시 온 다섯은 eunchan 9, hyejin 8, sunja 9, minji 9, dongsik 8. 바뀐 코드는 열 명이 센 것 모두 맞았고, 틀린 것은 원래 키 표시·빗금 낮은음 이름(B7/Eb)·우쿨렐레 Dm7 막대였음. 남은 바람: 음표까지 옮긴 악보(eunchan, doyoon), 두 번째 곡에도 같은 반음 수를 바로 적용(hyejin).

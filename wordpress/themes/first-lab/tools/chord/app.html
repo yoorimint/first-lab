@@ -22,6 +22,7 @@
   <section id="desk" class="mm-desk" aria-label="악보" hidden>
     <div class="mm-top">
       <button type="button" id="home">처음으로</button>
+      <button type="button" id="nextSong" hidden>다음 곡</button>
       <button type="button" id="undo" disabled>되돌리기</button>
       <button type="button" id="redo" disabled>다시 하기</button>
       <button type="button" id="play">연주하며 보기</button>
@@ -85,7 +86,8 @@
     <h2 class="pt-title" id="chartTitle">이 악보의 코드 운지</h2>
     <div id="chartWho" class="cd-chips" role="group" aria-label="악기"></div>
     <div id="chartList" class="cd-shapes"></div>
-    <div class="pt-actions"><button type="button" id="chartClose" class="pt-main">닫기</button></div>
+    <p class="pt-hint" id="chartHow"></p>
+    <div class="pt-actions"><button type="button" id="chartClose">닫기</button><button type="button" id="chartSave" class="pt-main">악보에 붙여 저장</button></div>
   </dialog>
 
   <dialog id="capos" class="cd-capos" aria-labelledby="caposTitle">

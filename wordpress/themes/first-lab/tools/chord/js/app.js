@@ -2,18 +2,18 @@
 import { safeName } from '../../pdf/js/output.js';
 import { dayOf, shelf } from '../../pdf/js/shelf.js';
 import { askOptions, busy, progress, setupUi, showResult, toast } from '../../pdf/js/ui.js';
-import { drawShape, SIZE } from './diagram.js';
+import { drawShape, howTo, SIZE } from './diagram.js';
 import { readAt } from './find.js';
 import { fixerOn } from './fix.js';
 import { MOST, openFiles, readText } from './open.js';
 import { COLORS, SIZES } from './paint.js';
 import { SAMPLE } from './sample.js';
-import { keyLine, pdfOf, picturesOf, toBlob } from './save.js';
+import { keyLine, keyTail, pagesOf, pdfOf, picturesOf, toBlob } from './save.js';
 import { openScore } from './score.js';
 import { capoPlans, isHard, PLAYERS } from './shapes.js';
 import { readSheet } from './sheet.js';
-import { chordsIn, doubtsOf, heardKey, inOrder, isDoubt, isMoved, keyList, keyValue, namesOf, newSong, nowOf, stepTo } from './song.js';
-import { closeStand, openStand, setupStand } from './stand.js';
+import { byText, chordsIn, doubtsOf, heardKey, inOrder, isDoubt, isMoved, keyList, keyValue, namesOf, newSong, nowOf, splitByKey, stepTo } from './song.js';
+import { openStand, setStand, setupStand } from './stand.js';
 import { guessKey, keyName, keyOf, parse } from './theory.js';
 import { readWords, writeWords } from './words.js';
 
@@ -56,9 +56,13 @@ function draw({ isLaid = false } = {}) {
   drawOne();
   const doubts = doubtsOf(song);
   const n = song.chords.length;
-  $('facts').textContent = isAdding ? '빠진 코드가 있는 자리를 눌러 주세요' : isWas ? '원래 악보예요' : [n ? `코드 ${n}개` : '코드를 못 찾았어요. 빠진 코드 넣기로 적어 주세요', doubts.length ? `노란 ${doubts.length}개는 확인해 주세요` : '', isMoved(song) || song.capo ? keyLine(song) : ''].filter(Boolean).join(' · ');
+  $('facts').textContent = isAdding ? '빠진 코드가 있는 자리를 눌러 주세요' : isWas ? '원래 악보예요' : factsOf(n, doubts.length);
   $('undo').disabled = !past.length;
   $('redo').disabled = !next.length;
+  $('save').classList.toggle('pt-main', n > 0);
+  $('add').classList.toggle('mm-key', !n);
+  $('nextSong').hidden = !song.set;
+  if (song.set) { const at1 = song.set.indexOf(song.id) + 1; $('nextSong').textContent = `${at1 === song.set.length ? '첫 곡으로' : '다음 곡'} (${at1}/${song.set.length})`; }
   $('check').hidden = !doubts.length;
   $('check').textContent = `코드 확인하기 (${doubts.length}개)`;
   $('add').hidden = $('was').hidden = song.kind !== 'sheet';
@@ -68,6 +72,12 @@ function draw({ isLaid = false } = {}) {
   $('was').textContent = isWas ? '바꾼 악보 보기' : '원래 악보 보기';
   $('was').setAttribute('aria-pressed', isWas);
   $('zoom').textContent = isBig ? '작게 보기' : '크게 보기';
+}
+function factsOf(n, doubts) {
+  if (!n) return '코드를 못 찾았어요. 빠진 코드 넣기로 적어 주세요';
+  const ask = doubts ? `노란 ${doubts}개는 확인해 주세요` : '';
+  const now = isMoved(song) || song.capo ? [keyLine(song), byText(song.by), song.kind === 'sheet' && isMoved(song) ? '음표와 조표는 원래대로' : ''] : [`코드 ${n}개`];
+  return [ask, ...now].filter(Boolean).join(' · ');
 }
 function drawMarks() {
   score.pages.forEach(({ canvas, spots }, p) => {
@@ -85,7 +95,7 @@ function drawMarks() {
 }
 const options = (el, list, value) => { el.replaceChildren(...list.map(([v, text]) => make('option', { value: v, textContent: text }))); el.value = value; };
 function drawKeys() {
-  options($('from'), [...keyList(false), ...keyList(true)].map(([v, text]) => [`${v}${text.endsWith('m') ? 'm' : ''}`, text]).filter(([v]) => !v.includes('o')), `${song.key.tonic}${song.key.minor ? 'm' : ''}`);
+  options($('from'), [...keyList(false), ...keyList(true)].map(([v, text]) => [`${v}${text.endsWith('m') ? 'm' : ''}`, text]), `${keyValue(song.key, keyName(song.key) !== keyName(keyOf(song.key.tonic, song.key.minor)))}${song.key.minor ? 'm' : ''}`);
   options($('to'), keyList(song.key.minor), keyValue(heardKey(song), song.isOther));
   options($('capo'), [['0', '없음'], ...Array.from({ length: MOST_CAPO }, (_, i) => [String(i + 1), `${i + 1}칸`])], String(song.capo));
 }
@@ -177,7 +187,9 @@ async function addAt(p, x, y) {
   score.showWas();
   const found = await busy('그 자리의 코드를 읽는 중', () => readAt(score.pages[p].canvas, x, y, tall));
   if (!found) { draw({ isLaid: true }); return; }
-  const isBlank = !found.sure && found.w <= tall * 0.6 + 1;
+  const isBlank = !parse(found.text) && (found.w <= tall * 0.6 + 1 || /[가-힣]/.test(found.raw ?? '')); // 빈 자리나 가사·제목 위
+  if (isBlank) Object.assign(found, { x: x - tall * 0.3, y: y - tall / 2, w: tall * 0.6, h: tall, mid: y });
+  delete found.raw;
   const chord = { ...found, page: p, id: `n${Date.now()}`, isSeen: true, isBlank };
   isAdding = false;
   draw({ isLaid: true });
@@ -197,7 +209,7 @@ function fixPicked() {
   const chord = picked;
   fixer.open({ chord, song, title: '코드 고치기', isNew: false, show: (el) => cropAt(el, chord) }, (text) => {
     const wasAsk = isDoubt(song, chord);
-    change(() => { song.chords = song.chords.map((c) => (c.id === chord.id ? { ...c, text, isSeen: true } : c)); });
+    change(() => { song.chords = song.chords.map((c) => (c.id === chord.id ? { ...c, text, isSeen: true, isFixed: c.isFixed || c.text !== text } : c)); });
     if (wasAsk && doubtsOf(song).length) nextDoubt();
   });
 }
@@ -213,19 +225,20 @@ function dropPicked() {
 const setBy = (by) => change(() => stepTo(song, by));
 function takeKey() {
   const value = $('to').value;
-  change(() => { song.isOther = value.endsWith('o'); stepTo(song, parseInt(value, 10) - song.key.tonic); });
+  change(() => { stepTo(song, parseInt(value, 10) - song.key.tonic); song.isOther = value.endsWith('o'); });
 }
 const chordsNow = () => song.chords.map((c) => parse(c.text)).filter(Boolean);
 const who = (box, list, redo) => $(box).replaceChildren(...list.map((id) => button(PLAYERS[id], () => { player = id; store.put({ player }); redo(); }, { ariaPressed: String(player === id) })));
 function showCapos() {
   if (!song.chords.length) { toast('먼저 코드를 넣어 주세요'); return; }
   const strings = player === 'piano' ? 'guitar' : player;
+  const plans = capoPlans(chordsNow(), song.key, song.by, strings).slice(0, 4);
   who('caposWho', ['guitar', 'ukulele'], showCapos);
   for (const el of $('caposWho').children) el.setAttribute('aria-pressed', el.textContent === PLAYERS[strings]);
-  $('caposHint').textContent = `소리는 ${keyName(heardKey(song))} 키 그대로 두고, 카포를 끼워 잡기 쉬운 모양을 찾았어요. 한 손가락으로 여러 줄을 눌러야 하는 코드를 어려운 코드로 셉니다.`;
-  $('caposList').replaceChildren(...capoPlans(chordsNow(), song.key, song.by, strings).slice(0, 4).map((plan, i) => {
+  $('caposHint').textContent = `소리는 ${keyName(heardKey(song))} 키 그대로 두고, 카포를 끼워 잡기 쉬운 모양을 찾았어요. 한 손가락으로 여러 줄을 눌러야 하는 코드를 어려운 코드로 셉니다.${plans[0].capo === song.capo ? ' 지금이 가장 쉬운 모양이에요.' : ''}`;
+  $('caposList').replaceChildren(...plans.map((plan, i) => {
     const row = button('', () => { $('capos').close(); change(() => { song.capo = plan.capo; }); toast(plan.capo ? `카포를 ${plan.capo}칸에 끼우고 ${plan.key} 모양으로 잡으세요` : '카포 없이 잡아요'); }, { ariaPressed: String(plan.capo === song.capo) });
-    row.append(make('b', { textContent: `${plan.capo ? `카포 ${plan.capo}칸` : '카포 없이'} · ${plan.key} 모양${i === 0 ? ' (가장 쉬움)' : ''}` }), make('span', { textContent: plan.hard.length ? `어려운 코드 ${plan.hard.length}개: ${plan.hard.slice(0, 6).join(', ')}` : '어려운 코드가 없어요' }));
+    row.append(make('b', { textContent: `${plan.capo ? `카포 ${plan.capo}칸` : '카포 없이'} · ${plan.key} 모양${i === 0 ? ' (가장 쉬움)' : ''}${plan.capo === song.capo ? ' · 지금' : ''}` }), make('span', { textContent: plan.hard.length ? `어려운 코드 ${plan.hard.length}개: ${plan.hard.slice(0, 6).join(', ')}` : '어려운 코드가 없어요' }));
     return row;
   }));
   if (!$('capos').open) $('capos').showModal();
@@ -235,6 +248,7 @@ function showChart() {
   if (!names.length) { toast('먼저 코드를 넣어 주세요'); return; }
   who('chartWho', Object.keys(PLAYERS), showChart);
   $('chartTitle').textContent = `이 악보의 코드 ${names.length}가지${song.capo ? ` (카포 ${song.capo})` : ''}`;
+  $('chartHow').textContent = howTo(player, song.capo);
   $('chartList').replaceChildren(...names.map((name) => {
     const canvas = make('canvas', { width: SIZE.width * 2, height: SIZE.height * 2, className: 'cd-shape' });
     canvas.setAttribute('role', 'img');
@@ -270,18 +284,17 @@ async function take(files) {
   $('why').hidden = true;
   if (files.every(isWriting)) { openWords(false); $('wordsText').value = (await Promise.all(files.map(readText))).join('\n\n'); return; }
   const got = await busy('악보를 여는 중', async () => {
-    const { pictures, isCut, title } = await openFiles(files);
-    const [pages, chords] = [[], []];
+    const { pictures, titles, isCut } = await openFiles(files);
+    const pages = [];
     for (const [i, picture] of pictures.entries()) {
       const where = pictures.length > 1 ? ` (${pictures.length}장 가운데 ${i + 1}장째)` : '';
-      const { canvas, chords: found } = await readSheet(picture, (r) => progress((i + r) / pictures.length, `코드를 찾는 중${where}`));
-      pages.push({ blob: await toBlob(canvas, 'image/jpeg', 0.92) });
-      chords.push(...found.map((c) => ({ ...c, page: i })));
+      const { canvas, chords, signs } = await readSheet(picture, (r) => progress((i + r) / pictures.length, `코드를 찾는 중${where}`));
+      pages.push({ blob: await toBlob(canvas, 'image/jpeg', 0.92), chords, signs, title: titles[i] });
     }
-    return { pages, chords, title, isCut };
+    return { pages, isCut };
   });
   if (!got) { $('why').textContent = $('toast').textContent; $('why').hidden = false; return; }
-  song = newSong('sheet', { title: got.title, pages: got.pages, chords: got.chords });
+  const rest = await songsOf(got.pages);
   isSample = false;
   await open();
   keep();
@@ -289,7 +302,36 @@ async function take(files) {
   $('cut').textContent = `한 번에 ${MOST}쪽까지 읽어요. 나머지 쪽은 따로 넣어 주세요`;
   $('cut').hidden = !got.isCut;
   if (!song.chords.length) toast('코드를 찾지 못했어요. 코드가 적힌 악보인지 봐 주세요', false, 8000);
-  else toast(`코드 ${song.chords.length}개를 찾았어요. ${doubts ? `노란 ${doubts}개만 확인해 주세요` : '이제 키를 골라 보세요'}`, false, 6000);
+  else toast(`코드 ${song.chords.length}개를 찾았어요. ${doubts ? `노란 ${doubts}개만 확인해 주세요` : '이제 키를 골라 보세요'}${rest ? `. 곡이 ${rest + 1}개예요. 이 곡을 맞춘 다음 위의 '다음 곡'을 누르세요` : ''}`, false, 6000);
+}
+/** 읽은 쪽들 → 지금 열 곡(song). 쪽마다 키가 다르면 다른 곡인지 묻고, 나머지는 내 악보에 넣어 둠. → 넣어 둔 곡 수 */
+async function songsOf(pages) {
+  const joined = (list, title) => newSong('sheet', { title, pages: list.map(({ blob }) => ({ blob })), chords: list.flatMap(({ chords }, page) => chords.map((c) => ({ ...c, page }))), signs: list.find(({ signs }) => signs !== null)?.signs ?? null });
+  song = joined(pages, pages[0].title);
+  const groups = splitByKey(pages);
+  if (groups.length < 2 || !(await askSplit(groups.length))) return 0;
+  const songs = groups.map((group, n) => { const { title } = pages[group[0]]; const isSame = groups.some((other) => other !== group && pages[other[0]].title === title); return joined(group.map((p) => pages[p]), isSame ? `${title || '악보'} ${n + 1}` : title); });
+  const set = songs.map(({ id }) => id);
+  for (const one of songs) one.set = set;
+  for (const one of songs.slice(1).reverse()) if (!(await shelve(one))) return 0; // 남겨 둘 수 없는 브라우저면 한 묶음으로 엶
+  [song] = songs;
+  return songs.length - 1;
+}
+const askSplit = (n) => new Promise((ok) => {
+  askOptions({ name: '쪽마다 다른 곡인가요?', hint: '조표를 보니 쪽마다 키가 달라요. 다른 곡이면 따로 열어야 키가 바르게 적혀요.', button: '이대로 열기', fields: [
+    { name: 'how', label: '이 악보는', type: 'radio', start: 'many', options: [['many', `서로 다른 곡이에요 (${n}곡으로 나누기)`], ['one', '한 곡이에요 (중간에 키가 바뀜)']] },
+  ] }, ({ how }) => ok(how === 'many'));
+  $('ask').addEventListener('close', () => setTimeout(() => ok(false)), { once: true });
+});
+/** 한꺼번에 넣은 곡들 가운데 다음 곡 */
+async function goNext() {
+  await saveNow();
+  const { set, id } = song;
+  for (let i = 1; i < set.length; i += 1) {
+    const one = await store.get(set[(set.indexOf(id) + i) % set.length]);
+    if (one) { song = one; await open(); return; }
+  }
+  toast('다른 곡은 내 악보에서 지워졌어요');
 }
 async function openSample() {
   const blob = await busy('예시를 여는 중', async () => (await fetch(at(SAMPLE.picture))).blob());
@@ -338,10 +380,11 @@ async function saveNow() {
   clearTimeout(timer);
   if (!song || !isDirty || isSample) return;
   isDirty = false;
-  const one = { ...song };
+  if (!(await shelve({ ...song })) && !saveNow.isTold) { saveNow.isTold = true; toast('이 브라우저에는 남겨 둘 수 없어요. 나가기 전에 저장해 주세요', false, 9000); }
+}
+async function shelve(one) {
   const list = ((await store.get('list')) ?? []).filter(({ id }) => id !== one.id);
-  const isKept = await store.put({ list: [{ id: one.id, name: titleOf(one), at: Date.now(), info: `${keyLine(one)} · 코드 ${one.chords.length}개` }, ...list], [one.id]: one });
-  if (!isKept && !saveNow.isTold) { saveNow.isTold = true; toast('이 브라우저에는 남겨 둘 수 없어요. 나가기 전에 저장해 주세요', false, 9000); }
+  return store.put({ list: [{ id: one.id, name: titleOf(one), at: Date.now(), info: `${keyLine(one)} · 코드 ${one.chords.length}개` }, ...list], [one.id]: one });
 }
 async function goHome() {
   await saveNow();
@@ -393,18 +436,19 @@ async function packed(run) {
   $('pack').close();
   const songs = [];
   for (const id of order) { const one = await store.get(id); if (one) songs.push(one); }
-  const pictures = await busy('곡을 펴는 중', async () => { const all = []; for (const [i, one] of songs.entries()) { progress(i / songs.length, `${titleOf(one)} (${songs.length}곡 가운데 ${i + 1}곡째)`); all.push(...await picturesOf(one)); } return all; });
-  if (pictures) await run(pictures, songs);
+  const pages = await busy('곡을 펴는 중', async () => { const all = []; for (const [i, one] of songs.entries()) { progress(i / songs.length, `${titleOf(one)} (${songs.length}곡 가운데 ${i + 1}곡째)`); all.push(...await pagesOf(one, { no: i + 1 })); } return all; });
+  if (pages) await run(pages, songs);
 }
 
 /* ---------- 저장 ---------- */
 let lastSave = {};
-function saveAs() {
-  const start = { kind: isTouch ? 'png' : 'pdf', hasKey: true, shapes: '', ...lastSave };
+function saveAs(more = {}) {
+  const start = { kind: isTouch ? 'png' : 'pdf', hasKey: true, shapes: '', ...lastSave, ...more };
   const kinds = [['pdf', 'PDF (A4 인쇄용)'], ['png', '그림 (카톡으로 보내기)'], ...(song.kind === 'words' ? [['txt', '글 (가사 위에 코드)']] : [])];
-  askOptions({ name: '무엇으로 저장할까요?', button: '저장하기', fields: [
+  askOptions({ name: '무엇으로 저장할까요?', button: '저장하기', hint: song.kind === 'sheet' && isMoved(song) ? `코드만 ${song.capo ? '카포에 맞춰 ' : `${keyName(heardKey(song))} 키로 `}바뀌어요. 음표와 조표는 원래 키 그대로예요.` : '', fields: [
     { name: 'title', label: '곡 이름', type: 'text', start: song.title, placeholder: titleOf(song) },
     { name: 'kind', label: '종류', type: 'radio', start: kinds.some(([id]) => id === start.kind) ? start.kind : 'pdf', options: kinds },
+    ...(song.set ? [{ name: 'isAll', label: `함께 넣은 ${song.set.length}곡 모두 넣기 (지금 맞춰 둔 키 그대로)`, type: 'check', start: true, when: (v) => v.kind !== 'txt' }] : []),
     { name: 'hasKey', label: '맨 위에 바꾼 키와 카포 적기', type: 'check', start: start.hasKey, when: (v) => v.kind !== 'txt' },
     { name: 'shapes', label: '운지표 붙이기', type: 'select', start: start.shapes, options: [['', '안 붙임'], ...Object.entries(PLAYERS)], when: (v) => v.kind !== 'txt' },
   ] }, async (v) => {
@@ -414,12 +458,22 @@ function saveAs() {
     if (files) showResult(files, { save: true });
   });
 }
-async function filesOf({ kind, hasKey, shapes }) {
-  const name = `${safeName(titleOf(song))}_${safeName(keyName(heardKey(song)).replace('#', '샵'))}키`;
+/** 함께 넣은 곡들 (지워진 것은 빼고) */
+async function songsIn(ids) {
+  await saveNow();
+  const all = [];
+  for (const id of ids) { const one = id === song.id ? song : await store.get(id); if (one) all.push(one); }
+  return all;
+}
+async function filesOf({ kind, hasKey, shapes, isAll }) {
+  let name = `${safeName(titleOf(song))}${keyTail(song)}`;
   if (kind === 'txt') { const text = writeWords(song, (i) => nowOf(song, song.chords[i])); return [{ name: `${name}.txt`, blob: new Blob([`\ufeff${text.replaceAll('\n', '\r\n')}`], { type: 'text/plain' }), text }]; }
-  const pictures = await picturesOf(song, { hasKey, player: shapes });
+  const songs = isAll ? await songsIn(song.set) : [song];
+  const pictures = [];
+  for (const [i, one] of songs.entries()) pictures.push(...await picturesOf(one, { hasKey, player: shapes, no: songs.length > 1 ? i + 1 : 0 }));
+  if (songs.length > 1) name = `${safeName(titleOf(songs[0]))}_등_${songs.length}곡`;
   const look = pictures[0];
-  if (kind === 'pdf') return [{ name: `${name}.pdf`, blob: await pdfOf(pictures, titleOf(song)), look: await toBlob(look, 'image/jpeg', 0.85), note: `${pictures.length}쪽 · ${keyLine(song)}` }];
+  if (kind === 'pdf') return [{ name: `${name}.pdf`, blob: await pdfOf(pictures, titleOf(song)), look: await toBlob(look, 'image/jpeg', 0.85), note: songs.length > 1 ? `${songs.length}곡 ${pictures.length}쪽` : `${pictures.length}쪽 · ${keyLine(song)}` }];
   const files = [];
   for (const [i, one] of pictures.entries()) files.push({ name: `${name}${pictures.length > 1 ? `_${i + 1}` : ''}.png`, blob: await toBlob(one) });
   return files;
@@ -427,7 +481,8 @@ async function filesOf({ kind, hasKey, shapes }) {
 
 /* ---------- 단추 잇기 ---------- */
 setupUi({ undo: () => step(past, next) });
-setupStand();
+setupStand((stand) => store.put({ stand }));
+store.get('stand').then((kept) => { if (kept) setStand(kept); });
 $('open').addEventListener('click', () => $('file').click());
 $('file').addEventListener('change', () => { const files = [...$('file').files]; $('file').value = ''; take(files); });
 $('write').addEventListener('click', () => openWords(false));
@@ -435,9 +490,10 @@ $('sample').addEventListener('click', openSample);
 $('mineAll').addEventListener('click', () => listMine(true));
 $('mineSet').addEventListener('click', openPack);
 $('home').addEventListener('click', goHome);
+$('nextSong').addEventListener('click', goNext);
 $('undo').addEventListener('click', () => step(past, next));
 $('redo').addEventListener('click', () => step(next, past));
-$('from').addEventListener('change', () => { const v = $('from').value; change(() => { song.key = keyOf(parseInt(v, 10), v.endsWith('m')); }); });
+$('from').addEventListener('change', () => { const v = $('from').value; change(() => { song.key = keyOf(parseInt(v, 10), v.endsWith('m'), v.includes('o')); stepTo(song, song.by); }); });
 $('to').addEventListener('change', takeKey);
 $('down').addEventListener('click', () => { setBy(song.by - 1); });
 $('up').addEventListener('click', () => { setBy(song.by + 1); });
@@ -452,17 +508,18 @@ $('was').addEventListener('click', () => { isWas = !isWas; isAdding = false; dra
 $('zoom').addEventListener('click', () => { const box = $('sheets'); const spot = box.scrollTop / box.scrollHeight; isBig = !isBig; draw({ isLaid: true }); box.scrollTop = spot * box.scrollHeight; });
 $('edit').addEventListener('click', () => openWords(true));
 $('check').addEventListener('click', nextDoubt);
-$('oneOk').addEventListener('click', () => { const { id } = picked; change(() => { song.chords = song.chords.map((c) => (c.id === id ? { ...c, isSeen: true } : c)); }); if (doubtsOf(song).length) nextDoubt(); else { pick(null); toast('다 확인했어요. 이제 키를 골라 보세요'); } });
+$('oneOk').addEventListener('click', () => { const { id } = picked; change(() => { song.chords = song.chords.map((c) => (c.id === id ? { ...c, isSeen: true } : c)); }); if (doubtsOf(song).length) nextDoubt(); else { pick(null); toast(isMoved(song) ? '다 확인했어요. 저장하기를 누르면 돼요' : '다 확인했어요. 이제 키를 골라 보세요'); } });
 $('oneFix').addEventListener('click', fixPicked);
 $('oneDrop').addEventListener('click', dropPicked);
 $('oneClose').addEventListener('click', () => pick(null));
 $('wordsClose').addEventListener('click', () => $('words').close());
 $('wordsGo').addEventListener('click', takeWords);
-$('save').addEventListener('click', saveAs);
+$('save').addEventListener('click', () => saveAs());
+$('chartSave').addEventListener('click', () => { $('chart').close(); drawOne(); saveAs({ shapes: player, ...(lastSave.kind === 'txt' ? { kind: 'pdf' } : {}) }); });
 $('play').addEventListener('click', async () => { const pictures = await busy('악보를 펴는 중', async () => (await openScore(song, isSmall() ? 'phone' : 'page')).pages); if (pictures) { $('desk').hidden = true; openStand(pictures, () => { $('desk').hidden = false; }); } });
 $('packClose').addEventListener('click', () => $('pack').close());
-$('packGo').addEventListener('click', () => packed(async (pictures, songs) => { const blob = await busy('PDF 를 만드는 중', () => pdfOf(pictures, '콘티')); if (blob) showResult([{ name: `콘티_${songs.length}곡.pdf`, blob, look: await toBlob(pictures[0], 'image/jpeg', 0.85), note: `${songs.length}곡 ${pictures.length}쪽` }], { save: true }); }));
-$('packPlay').addEventListener('click', () => packed((pictures) => { $('start').hidden = true; openStand(pictures.map((canvas) => ({ canvas })), () => { $('start').hidden = false; document.documentElement.classList.remove('mm-lock'); }); }));
+$('packGo').addEventListener('click', () => packed(async (pages, songs) => { const pictures = pages.map(({ canvas }) => canvas); const blob = await busy('PDF 를 만드는 중', () => pdfOf(pictures, '콘티')); if (blob) showResult([{ name: `콘티_${songs.length}곡.pdf`, blob, look: await toBlob(pictures[0], 'image/jpeg', 0.85), note: `${songs.length}곡 ${pictures.length}쪽` }], { save: true }); }));
+$('packPlay').addEventListener('click', () => packed((pages) => { $('start').hidden = true; openStand(pages, () => { $('start').hidden = false; document.documentElement.classList.remove('mm-lock'); }); }));
 document.addEventListener('keydown', (e) => {
   if (!song || document.querySelector('dialog[open]') || !$('stand').hidden) return;
   if (e.ctrlKey || e.metaKey) {

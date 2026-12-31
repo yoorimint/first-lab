@@ -10,33 +10,45 @@ const A4 = { width: 595.28, height: 841.89 };
 const EDGE = 17; // 프린터가 못 찍는 가장자리
 const canvasOf = (width, height) => Object.assign(document.createElement('canvas'), { width: Math.round(width), height: Math.round(height) });
 
-/** 'A 키 (원래 G) · 카포 2, G 모양으로' */
-export function keyLine(song) {
-  if (!isMoved(song) && !song.capo) return `${keyName(song.key)} 키`;
-  return `${keyName(heardKey(song))} 키${song.by ? ` (원래 ${keyName(song.key)})` : ''}${song.capo ? ` · 카포 ${song.capo}, ${keyName(handKey(song))} 모양으로` : ''}`;
-}
-/** 그림 위에 키를 적은 띠를 붙인 사본 */
-function withKey(canvas, text) {
-  const tall = Math.round(canvas.width * 0.034);
+/** 'A 키 (원래 G)' */
+const keyText = (song) => `${keyName(heardKey(song))} 키${song.by ? ` (원래 ${keyName(song.key)})` : ''}`;
+/** 'A 키 (원래 G) · 카포 2칸, G 모양' */
+export const keyLine = (song) => `${keyText(song)}${song.capo ? ` · 카포 ${song.capo}칸, ${keyName(handKey(song))} 모양` : ''}`;
+/** 파일 이름에 붙일 '_A키_카포2' */
+export const keyTail = (song) => `_${keyName(heardKey(song)).replace('#', '샵')}키${song.capo ? `_카포${song.capo}` : ''}`;
+/** 그림 위에 키와 카포를 적은 띠를 붙인 사본. 카포를 모르고 치면 소리가 달라지므로 크게 */
+function withKey(canvas, song, no) {
+  const tall = Math.round(canvas.width * 0.042);
   const out = canvasOf(canvas.width, canvas.height + tall);
   const pen = out.getContext('2d');
   pen.fillStyle = '#fff';
   pen.fillRect(0, 0, out.width, out.height);
   pen.drawImage(canvas, 0, tall);
-  pen.fillStyle = '#5b606b';
-  pen.font = `600 ${Math.round(tall * 0.58)}px ${FAMILY}`;
-  pen.textAlign = 'right';
-  pen.fillText(text, out.width - tall * 0.8, tall * 0.85);
+  const [y, edge] = [tall * 0.8, tall * 0.7];
+  pen.fillStyle = '#17191e';
+  pen.font = `700 ${Math.round(tall * 0.62)}px ${FAMILY}`;
+  pen.fillText(`${no ? `${no}. ` : ''}${song.capo ? `카포 ${song.capo}칸, ${keyName(handKey(song))} 모양 · 소리는 ${keyText(song)}` : keyText(song)}`, edge, y);
+  if (song.kind === 'sheet' && isMoved(song)) {
+    pen.fillStyle = '#5b606b';
+    pen.font = `400 ${Math.round(tall * 0.42)}px ${FAMILY}`;
+    pen.textAlign = 'right';
+    pen.fillText(`코드만 바꾼 악보 (음표와 조표는 ${keyName(song.key)} 키)`, out.width - edge, y);
+  }
   return out;
 }
 
-/** 곡 하나의 그림들. hasKey: 첫 장에 키를 적음, player: 운지표도 붙일 악기 */
-export async function picturesOf(song, { hasKey = true, player = '' } = {}) {
+/** 곡 하나의 쪽들 [{ canvas, spots: 코드 자리 }]. hasKey: 첫 장에 키를 적음, no: 묶을 때의 차례, player: 운지표도 붙일 악기 */
+export async function pagesOf(song, { hasKey = true, no = 0, player = '' } = {}) {
   const { pages } = await openScore(song);
-  const all = pages.map(({ canvas }, i) => (hasKey && i === 0 ? withKey(canvas, keyLine(song)) : canvas));
+  const all = pages.map(({ canvas, spots }, i) => {
+    if (!hasKey || i) return { canvas, spots };
+    const out = withKey(canvas, song, no);
+    return { canvas: out, spots: spots.map((s) => ({ ...s, y: s.y + out.height - canvas.height })) };
+  });
   const names = namesOf(song);
-  return player && names.length ? [...all, ...shapeSheets(names, player, { width: 1240, height: 1754 })] : all;
+  return player && names.length ? [...all, ...shapeSheets(names, player, { width: 1240, height: 1754, capo: song.capo }).map((canvas) => ({ canvas, spots: [] }))] : all;
 }
+export const picturesOf = async (song, set) => (await pagesOf(song, set)).map(({ canvas }) => canvas);
 
 export async function pdfOf(pictures, title) {
   const { PDFDocument } = await pdfLib();

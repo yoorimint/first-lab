@@ -1,6 +1,6 @@
-// 악보 코드 도구를 실제 브라우저로 모두 눌러 봄: LC_ALL=C.UTF-8 node automation/chord_walk.cjs <주소> <악보 폴더> <결과 폴더> [read|keys|look|save|words|edit|files|phone|keep|stand]
+// 악보 코드 도구를 실제 브라우저로 모두 눌러 봄: LC_ALL=C.UTF-8 node automation/chord_walk.cjs <주소> <악보 폴더> <결과 폴더> [read|split|keys|look|save|words|edit|files|phone|keep|chart|stand]
 // read: 폴더의 truth.json({이름: {key, chords}})과 그림(이름+a.png 깨끗한 것, b.jpg 작은 것, c.jpg 찍은 것)으로 읽기 점수를 냄 (악보 만들기: automation/chord_net/README.md)
-// keys: 바꿔 쓴 악보를 도로 읽어 봄. files: 폴더의 odd/ 에 든 드문 파일을 모두 넣어 봄 (파일 이름 = '이름,기대.확장자', 기대: 숫자 이상의 코드 | none | bad | cut)
+// split: 키가 다른 여러 곡을 한꺼번에 넣음. keys: 바꿔 쓴 악보를 도로 읽어 봄. files: 폴더의 odd/ 에 든 드문 파일을 모두 넣어 봄 (파일 이름 = '이름,기대.확장자', 기대: 숫자 이상의 코드 | none | bad | cut)
 const { chromium, devices } = require('playwright');
 const { execFileSync } = require('node:child_process');
 const { existsSync, mkdirSync, readdirSync, readFileSync, statSync } = require('node:fs');
@@ -22,6 +22,7 @@ async function open(browser, look = { viewport: { width: 1280, height: 860 } }) 
 }
 const facts = (page) => page.textContent('#facts');
 const toastText = (page) => page.evaluate(() => (document.querySelector('#toast').hidden ? '' : document.querySelector('#toast').textContent));
+const keyOf = (page) => page.$eval('#from', (e) => e.selectedOptions[0].textContent);
 const isOpen = (page) => page.waitForSelector('#desk:not([hidden])', { timeout: 300000 });
 async function sample(page) { await page.click('#sample'); await isOpen(page); await page.waitForTimeout(200); }
 async function put(page, files) { const chooser = page.waitForEvent('filechooser'); await page.click('#open'); await (await chooser).setFiles(files); }
@@ -86,20 +87,55 @@ const PARTS = {
     const plain = (t) => t.replace('M7', 'maj7');
     const page = await open(browser);
     for (const [kind, least] of [['a.png', 0.99], ['b.jpg', 0.97], ['c.jpg', 0.97]]) {
-      let [hit, all] = [0, 0];
-      for (const [name, { chords }] of Object.entries(truth)) {
+      let [hit, all, keys, sheets] = [0, 0, 0, 0];
+      for (const [name, { key, chords }] of Object.entries(truth)) {
         const file = path.join(from, name + kind);
         if (!existsSync(file)) continue;
         await put(page, file);
         await isOpen(page);
         const got = (await kept(page)).chords.map((c) => plain(c.text));
         const n = matched(chords.map(plain), got);
+        sheets += 1;
+        if (await keyOf(page) === key) keys += 1; else console.log(`  ${name}${kind}: 키 ${key} 를 ${await keyOf(page)} 로`);
         hit += n; all += Math.max(chords.length, got.length);
         if (n < chords.length) console.log(`  ${name}${kind}: ${n}/${chords.length}`, await facts(page));
+        const edge = await page.evaluate(() => { const c = document.querySelector('#sheets canvas'); const g = c.getContext('2d'); const m = Math.round(c.width * 0.008); let n = 0; for (const [x, y, w, h] of [[0, 0, m, c.height], [c.width - m, 0, m, c.height], [0, 0, c.width, m], [0, c.height - m, c.width, m]]) { const { data } = g.getImageData(x, y, w, h); for (let i = 0; i < data.length; i += 4) if (data[i] + data[i + 1] + data[i + 2] < 420) n += 1; } return n / ((c.width + c.height) * 2 * m); });
+        if (edge > 0.004) check(`${name}${kind}: 가장자리에 책상이 안 남음`, false, edge);
         await page.click('#home');
       }
       check(`읽기 ${kind}: ${hit}/${all}`, hit / all >= least, hit / all);
+      check(`원래 키 ${kind}: ${keys}/${sheets}`, keys === sheets);
     }
+  },
+  async split(browser) {
+    const files = ['k1a.png', 'k1b.jpg', 'k3a.png', 'k8b.jpg'].map((name) => path.join(from, name));
+    for (const how of ['many', 'one', 'cancel']) {
+      const page = await open(browser);
+      await put(page, files);
+      await page.waitForSelector('#ask[open]', { timeout: 300000 });
+      await page.screenshot({ path: path.join(dir, 'split.png') });
+      if (how === 'cancel') await page.click('#askCancel'); else { await page.check(`#askForm [name=how][value=${how}]`); await page.click('#askGo'); }
+      await isOpen(page);
+      const count = await page.locator('#sheets canvas').count();
+      check(`나누기 ${how}: 연 곡`, count === (how === 'many' ? 2 : 4) && await keyOf(page) === 'G', [count, await keyOf(page), await facts(page)]);
+      if (how === 'many') {
+        check('곡이 몇인지 알려 줌', /곡이 3개/.test(await toastText(page)), await toastText(page));
+        const all = await save(page, { kind: 'pdf' });
+        check('함께 넣은 곡 모두 저장', pdf(all.files[0]).pages === 4 && /3곡/.test(all.files[0]), all);
+        for (const key of ['A', 'Eb', 'G']) { await page.click('#nextSong'); await page.waitForTimeout(1200); check(`다음 곡 ${key}`, await keyOf(page) === key, await keyOf(page)); }
+        await page.click('#home');
+        await page.waitForSelector('#mineList li');
+        const list = await page.$$eval('#mineList li b', (all) => all.map((b) => b.textContent));
+        check('세 곡으로 남음', list.length === 3, list);
+        for (const [i, key] of [[1, 'A'], [2, 'Eb']]) { await page.click(`#mineList li >> nth=${i} >> button >> nth=0`); await isOpen(page); check(`나뉜 곡 ${key}`, await keyOf(page) === key, await keyOf(page)); await page.click('#home'); await page.waitForSelector('#start:not([hidden])'); }
+      }
+      await page.close();
+    }
+    const page = await open(browser);
+    await put(page, files.slice(0, 2));
+    await isOpen(page);
+    check('키가 같으면 안 물어봄', await page.locator('#sheets canvas').count() === 2 && !(await page.isVisible('#ask')));
+    await page.close();
   },
   async keys(browser) {
     const page = await open(browser);
@@ -184,6 +220,14 @@ const PARTS = {
     const page = await open(browser);
     await page.click('#write');
     await page.click('#wordsGo');
+    await page.fill('#wordsText', '비 온 뒤 골목길\n\n[1절]\nEb        Bb/D     Cm7\n젖은 골목에 가로등 켜지면\nAb        Bb7sus4  Bb7   Eb\n그날의 우리를 기억해');
+    await page.click('#wordsGo');
+    await isOpen(page);
+    check('맨 윗줄은 곡 이름', (await kept(page)).title === '비 온 뒤 골목길', (await kept(page)).title);
+    await page.screenshot({ path: path.join(dir, 'words-title.png') });
+    await page.click('#home');
+    await page.click('#write');
+    await page.click('#wordsGo');
     check('빈 글', /적어/.test(await toastText(page)));
     await page.click('#wordsClose');
     await put(page, { name: '가사.txt', mimeType: 'text/plain', buffer: Buffer.from([0x47, 0x20, 0x43, 0x0a, 0xb0, 0xa1, 0xbb, 0xe7]) });
@@ -222,9 +266,10 @@ const PARTS = {
     await page.click('#redo');
     check('다시 하기', /Gm7b5\/D/.test(await page.textContent('#oneName')));
     await page.click('#oneDrop');
-    check('코드 아님', /코드 23개/.test(await facts(page)), await facts(page));
+    const count = async () => (await kept(page)).chords.length;
+    check('코드 아님', await count() === 23, await count());
     await page.click('#toast button');
-    check('알림의 되돌리기', /코드 24개/.test(await facts(page)), await facts(page));
+    check('알림의 되돌리기', await count() === 24, await count());
     await page.click('#redo');
     check('뺀 자리는 원래대로', (await reread(page)).includes('Em7'));
     await page.click('#undo');
@@ -234,13 +279,41 @@ const PARTS = {
     await page.waitForSelector('#fix[open]');
     await page.fill('#fixText', 'A7');
     await page.click('#fixGo');
-    check('빠진 코드 넣기', /코드 25개/.test(await facts(page)) && /A7 → Bb7/.test(await page.textContent('#oneName')), [await facts(page), await page.textContent('#oneName')]);
+    check('빠진 코드 넣기', await count() === 25 && /A7 → Bb7/.test(await page.textContent('#oneName')), [await facts(page), await page.textContent('#oneName')]);
     await page.click('#oneClose');
+    const titleInk = () => page.evaluate(() => { const c = document.querySelector('#sheets canvas'); const { data } = c.getContext('2d').getImageData(700, 60, 300, 80); let n = 0; for (let i = 0; i < data.length; i += 4) if (data[i] < 128) n += 1; return n; });
+    const inked = await titleInk();
+    await page.click('#add');
+    await page.mouse.click(...at(850, 100));
+    await page.waitForSelector('#fix[open]');
+    await page.fill('#fixText', 'G');
+    await page.click('#fixGo');
+    check('제목 위에 넣어도 제목이 안 지워짐', await titleInk() >= inked, [inked, await titleInk()]);
+    await page.click('#undo');
+    await page.keyboard.press('Escape');
     check('넣은 코드가 악보에 적힘', (await reread(page)).includes('Bb7'), (await reread(page)).join(' '));
     for (let i = 0; i < 4; i += 1) await page.click('#down');
     check('넣은 코드도 같이 옮겨짐', (await names(page)).includes('Gb7') || (await names(page)).includes('F#7'), await names(page));
     await page.selectOption('#to', '7');
     check('원래 키에서도 넣은 코드가 보임', (await reread(page)).includes('A7'), (await reread(page)).join(' '));
+    await page.mouse.click(...at(600, 265));
+    await page.click('#oneFix');
+    await page.fill('#fixText', 'E7');
+    await page.click('#fixGo');
+    check('원래 키에서도 고친 코드가 보임', (await reread(page)).includes('E7'), (await reread(page)).join(' '));
+    await page.click('#home');
+    await put(page, path.join(from, 'k1c.jpg'));
+    await isOpen(page);
+    const [canvas, view] = [page.locator('#sheets canvas').first(), await page.locator('#sheets canvas').first().boundingBox()];
+    const darkest = () => canvas.evaluate((c) => { const { data } = c.getContext('2d').getImageData(c.width * 0.35, c.height * 0.03, c.width * 0.3, c.height * 0.06); let n = 0; for (let i = 0; i < data.length; i += 4) if (data[i] < 128) n += 1; return n; });
+    const before = await darkest();
+    await page.click('#add');
+    await page.mouse.click(view.x + view.width * 0.5, view.y + view.height * 0.055);
+    await page.waitForSelector('#fix[open]');
+    await page.fill('#fixText', 'G');
+    await page.click('#fixGo');
+    for (let i = 0; i < 2; i += 1) { await page.keyboard.press('Escape'); await page.click('#up'); }
+    check('찍은 사진의 제목 위에 넣어도 제목이 안 지워짐', await darkest() >= before, [before, await darkest()]);
     await page.close();
   },
   async save(browser) {
@@ -267,7 +340,7 @@ const PARTS = {
       await put(page, path.join(folder, file));
       const isLocked = /locked/.test(file);
       if (isLocked) { await page.waitForSelector('#pw[open], #ask[open]'); await page.fill('dialog[open] input', '1234'); await page.keyboard.press('Enter'); }
-      await page.waitForFunction(() => !document.querySelector('#desk').hidden || !document.querySelector('#why').hidden, null, { timeout: 400000 });
+      await page.waitForFunction(() => { const one = document.querySelector('#ask[open] [value=one]'); if (one) { one.click(); document.querySelector('#askGo').click(); } return !document.querySelector('#desk').hidden || !document.querySelector('#why').hidden; }, null, { timeout: 400000 });
       const why = await page.evaluate(() => (document.querySelector('#why').hidden ? '' : document.querySelector('#why').textContent));
       const n = Number(/코드 (\d+)개/.exec(await facts(page))?.[1] ?? 0);
       const isCut = await page.isVisible('#cut');
@@ -301,11 +374,28 @@ const PARTS = {
       await page.tap('#play');
       await page.waitForSelector('#stand:not([hidden])');
       check(`${label} 연주 화면 넘침 없음`, !(await spills(page, '#stand')).length, await spills(page, '#stand'));
+      await page.tap('#standRun');
+      await page.waitForTimeout(400);
+      const isWhole = await page.$eval('#standSheets', (e) => e.scrollHeight <= e.clientHeight + 4);
+      check(`${label} 다 보이면 내릴 것이 없다고 알림`, !isWhole || /한 화면에/.test(await toastText(page)), await toastText(page));
+      if (!isWhole) await page.tap('#standRun');
       await page.tap('#standZoom');
+      await page.waitForTimeout(300);
+      const box3 = await page.$eval('#standSheets', (e) => [e.scrollWidth - e.clientWidth, e.scrollHeight / e.clientHeight, e.querySelector('canvas').width]);
+      check(`${label} 크게 보면 옆으로 안 넘침`, label === '눕힌 폰' || (box3[0] <= 1 && box3[1] > 1 && box3[2] < 1200), box3);
       await shot(4);
       await page.tap('#standEnd');
       const { files } = await save(page, { kind: 'png' });
       check(`${label} 그림 저장`, files.length === 1, files);
+      await page.tap('#home');
+      await put(page, ['k3b.jpg', 'k1b.jpg'].map((name) => path.join(from, name)));
+      await page.waitForSelector('#ask[open]', { timeout: 300000 });
+      await page.tap('#askGo');
+      await isOpen(page);
+      check(`${label} 두 곡 책상 넘침 없음`, !(await spills(page)).length && await page.isVisible('#nextSong'), await spills(page));
+      await page.tap('#check');
+      check(`${label} 확인 칸 넘침 없음`, !(await spills(page, '#one')).length && await page.isVisible('#oneOk'), await spills(page, '#one'));
+      await shot(5);
       await page.close();
     }
   },
@@ -358,6 +448,19 @@ const PARTS = {
     check('지우기', /셋째|둘째|첫/.test(await page.textContent('#mineList li >> nth=0')), await page.textContent('#mineList'));
     await page.close();
   },
+  async chart(browser) { // 운지표에서 바로 저장
+    const page = await open(browser);
+    await sample(page);
+    await page.selectOption('#capo', '3');
+    await page.click('#table');
+    await page.click('#chartWho button:text-is("우쿨렐레")');
+    check('운지 보는 법', /4번 줄.*카포\(3칸\)/.test(await page.textContent('#chartHow')), await page.textContent('#chartHow'));
+    await page.click('#chartSave');
+    check('고른 악기가 채워짐', await page.inputValue('#askForm [name=shapes]') === 'ukulele');
+    const { files } = await download(page, '#askGo');
+    check('이름에 키와 카포', files.length && /G키_카포3/.test(files[0].normalize('NFC')), files);
+    await page.close();
+  },
   async stand(browser) {
     const page = await open(browser, { viewport: { width: 1000, height: 560 } });
     await sample(page);
@@ -384,6 +487,15 @@ const PARTS = {
     check('크게 보기', await page.$eval('#standSheets', (e) => e.scrollHeight > 1500));
     await page.keyboard.press('Escape');
     check('Esc 로 나감', await page.isVisible('#desk'));
+    const pace = await page.textContent('#standPace');
+    await page.reload();
+    await page.waitForSelector('.pt.is-ready');
+    await page.waitForTimeout(300);
+    await sample(page);
+    await page.click('#play');
+    await page.waitForSelector('#stand:not([hidden])');
+    check('크기를 기억함', /작게/.test(await page.textContent('#standZoom')));
+    check('빠르기를 기억함', await page.textContent('#standPace') === pace, [pace, await page.textContent('#standPace')]);
     await page.close();
   },
 };

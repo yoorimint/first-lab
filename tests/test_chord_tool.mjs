@@ -5,7 +5,7 @@ import { test } from 'node:test';
 import { gunzipSync } from 'node:zlib';
 
 const HOME = new URL('../wordpress/themes/first-lab/tools/chord/js/', import.meta.url);
-const [theory, letters, words, shapes, song, sign, { SAMPLE }] = await Promise.all(['theory', 'letters', 'words', 'shapes', 'song', 'sign', 'sample'].map((name) => import(new URL(`${name}.js`, HOME))));
+const [theory, letters, words, shapes, song, sign, staff, { SAMPLE }] = await Promise.all(['theory', 'letters', 'words', 'shapes', 'song', 'sign', 'staff', 'sample'].map((name) => import(new URL(`${name}.js`, HOME))));
 const { guessKey, keyName, keyOf, move, moveKey, parse, pitchOf, textOf } = theory;
 const moved = (text, from, to) => { const [a, b] = [parse(from), parse(to)]; const by = pitchOf(b.root) - pitchOf(a.root); return text.split(' ').map((c) => textOf(move(parse(c), by, moveKey(keyOf(pitchOf(a.root), from.endsWith('m')), by)))).join(' '); };
 
@@ -112,4 +112,60 @@ test('가사 앉히기: 코드끼리 겹치지 않고 종이 안에 들어감', 
   assert.equal(placed.length, chords.length);
   for (const a of items) assert.ok(a.x >= 34 && a.x + measure(a.text, a.size) <= 780 - 20, a.text);
   placed.forEach((a, i) => placed.slice(i + 1).forEach((b) => { if (a.y === b.y) assert.ok(Math.max(a.x, b.x) >= Math.min(a.x, b.x) + measure((a.x < b.x ? a : b).text, a.size), `${a.text} ${b.text}`); }));
+});
+
+test('조표: 오선 앞머리 그림에서 #·b 을 셈', () => {
+  const samples = JSON.parse(readFileSync(new URL('./fixtures/chord_keys.json', import.meta.url)));
+  const hits = samples.filter(([signs, data]) => { const seen = staff.judgeSigns(Float32Array.from([...Buffer.from(data, 'base64')].flatMap((v) => [v >> 4, v & 15]), (v) => v / 15)); return seen.indexOf(Math.max(...seen)) - 7 === signs; });
+  assert.ok(hits.length >= samples.length - 1, `${hits.length}/${samples.length}`);
+});
+test('원래 키: E 코드로 시작하고 끝나도 조표가 # 셋이면 A 키', () => {
+  const chords = 'Esus4 E A F#m7 Bm7 E7 A/E E7'.split(' ').map(parse);
+  assert.equal(keyName(guessKey(chords, 3)), 'A');
+  assert.equal(keyName(guessKey('F#m Bm C#7 F#m D E F#m'.split(' ').map(parse), 3)), 'F#m');
+  assert.equal(keyName(guessKey('Gsus4 C C6 E7 F E7 A7 F Em Bm7b5 G7 C C/G Em F/A E7 C F Am/C F C/E Caug E7'.split(' ').map(parse), 0)), 'C');
+  for (let signs = -7; signs <= 7; signs += 1) assert.equal(guessKey(chords, signs).signs, signs);
+});
+test('Gb 악보는 Gb 로 보이고, 옮기면 흔한 이름으로', () => {
+  const one = song.newSong('sheet', { chords: 'Gb Cb Db7 Gb'.split(' ').map((text) => ({ text, sure: 1, page: 0 })), signs: -6 });
+  assert.equal(keyName(song.heardKey(one)), 'Gb');
+  assert.ok(!song.isMoved(one));
+  song.stepTo(one, 5);
+  assert.equal(keyName(song.heardKey(one)), 'B');
+  song.stepTo(one, 0);
+  assert.equal(song.nowOf(one, one.chords[1]), 'Cb');
+});
+test('쪽마다 키가 다르면 곡을 나누고, 모르는 쪽은 앞 쪽에 붙임', () => {
+  const page = (signs, text = 'C') => ({ signs, chords: text.split(' ').map((t) => ({ text: t })) });
+  assert.deepEqual(song.splitByKey([page(1), page(1), page(null), page(3)]), [[0, 1, 2], [3]]);
+  assert.deepEqual(song.splitByKey([page(null, 'G D Em C G D7 G C G'), page(null, 'Eb Bb Cm Ab Eb Bb7 Eb Ab')]), [[0], [1]]);
+  assert.deepEqual(song.splitByKey([page(null), page(2), page(null, 'D')]), [[0, 1, 2]]);
+});
+test('운지: 막대가 그 안쪽의 더 낮은 줄을 덮지 않음', async () => {
+  const { SHAPES } = await import(new URL('shapes-data.js', HOME));
+  const wrong = Object.values(SHAPES).flatMap(({ plain, slash }) => [...Object.values(plain), ...Object.values(slash)].flatMap((roots) => Object.values(roots))).filter((one) => {
+    if (!one) return false;
+    const [, frets, , bar] = one.split(':');
+    const list = [...frets].map((f) => (f === 'x' ? -1 : Number(f)));
+    const under = list.flatMap((f, i) => (f >= Number(bar) ? [i] : []));
+    return Number(bar) > 0 && list.slice(under[0], under.at(-1) + 1).some((f) => f >= 0 && f < Number(bar));
+  });
+  assert.deepEqual(wrong, []);
+  const dm7 = shapes.shapeOf(parse('Dm7'), 'ukulele');
+  assert.deepEqual(dm7.fingers, [2, 3, 1, 4]);
+  assert.ok(!dm7.bar, JSON.stringify(dm7));
+});
+test('빗금 뒤 낮은음은 그 코드의 구성음 이름으로 (B7 의 3음은 Eb 이 아니라 D#)', () => {
+  assert.equal(moved('G7/B Eb/G Bb/D Ebmaj7/D Cm/Bb', 'Eb', 'G'), 'B7/D# G/B D/F# Gmaj7/F# Em/D');
+  assert.equal(moved('E/G# D/F# A/G', 'D', 'C'), 'D/F# C/E G/F');
+  assert.equal(moved('G/B', 'G', 'Ab'), 'Ab/C');
+});
+test('가사 글: 맨 윗줄이 떨어져 있으면 곡 이름, 가사는 코드가 넓을 때만 벌어짐', () => {
+  const read = words.readWords('비 온 뒤 골목길\n\n[1절]\nAb        Bb7sus4  Bb7   Eb\n그날의 우리를 기억해');
+  assert.equal(read.title, '비 온 뒤 골목길');
+  assert.equal(words.readWords('그냥 첫 줄\n둘째 줄\nG\n가사').title, '');
+  const measure = (text, size) => [...text].reduce((n, c) => n + (c > '\u00ff' ? 1 : 0.5), 0) * size;
+  const [{ items }] = words.placeWords(read, (i) => ['C', 'D7sus4', 'D7', 'G'][i], measure, { width: 1240, height: 1754, margin: 96, size: 36 });
+  const lyric = items.filter((i) => i.kind === 'words' && i.text.trim()).sort((a, b) => a.x - b.x);
+  for (let i = 1; i < lyric.length; i += 1) assert.ok(lyric[i].x - lyric[i - 1].x - measure(lyric[i - 1].text, 36) < 36 * 2.2, `${lyric[i - 1].text}|${lyric[i].text}`);
 });

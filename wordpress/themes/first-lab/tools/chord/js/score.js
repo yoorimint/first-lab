@@ -1,6 +1,6 @@
 // 곡 → 화면에 놓을 그림들. 악보 그림은 코드 자리만 바꿔 쓰고, 가사 글은 새로 앉힘
 import { FAMILY } from '../../chat/js/paper.js';
-import { lift, looksBold, putBack, write } from './paint.js';
+import { lift, looksBold, putBack, writeAll } from './paint.js';
 import { isMoved, nowOf } from './song.js';
 import { placeWords } from './words.js';
 
@@ -9,7 +9,8 @@ const ruler = canvasOf(1, 1).getContext('2d');
 const fontOf = (size, isBold) => `${isBold ? 700 : 400} ${size}px ${FAMILY}`;
 const measure = (text, size, isBold) => { ruler.font = fontOf(size, isBold); return ruler.measureText(text).width; };
 
-export const PAPERS = { page: { width: 1240, height: 1754, margin: 96, sizes: [36, 33, 30, 27, 24] }, phone: { width: 780, height: 2200, margin: 34, sizes: [38] } };
+export const PAPERS = { page: { width: 1240, height: 1754, margin: 96, sizes: [52, 46, 41, 36, 33, 30, 27, 24], plain: 36 }, phone: { width: 780, height: 2200, margin: 34, sizes: [38], plain: 38 } };
+// sizes 의 plain 보다 큰 글씨는 줄이 안 넘어갈 때만 (짧은 곡을 종이에 꽉 차게)
 
 /** → { pages: [{ canvas, spots: [{ chord, x, y, w, h }] }], repaint(), refresh(): 코드 목록이 바뀐 뒤, showWas(): 원래 그림으로 } */
 export async function openScore(song, paper = 'page') {
@@ -41,10 +42,9 @@ async function sheetScore(song) {
   function repaint() {
     const isPlain = !isMoved(song) && song.look.size === 1 && song.look.color === 'ink';
     pages.forEach((page, p) => {
-      for (const c of mineOn(p)) {
-        const one = page.lifts.get(c.id);
-        if (isPlain && !c.isBlank) putBack(page.canvas, one); else write(page.canvas, c, one, nowOf(song, c), song.look, page.isBold);
-      }
+      const mine = mineOn(p).map((chord) => ({ chord, lifted: page.lifts.get(chord.id), text: nowOf(song, chord) }));
+      for (const { lifted } of mine) putBack(page.canvas, lifted);
+      writeAll(page.canvas, isPlain ? mine.filter(({ chord }) => chord.isBlank || chord.isFixed) : mine, song.look, page.isBold);
     });
   }
   pages.forEach(relift);
@@ -52,12 +52,12 @@ async function sheetScore(song) {
   return { pages, repaint, refresh, showWas() { for (const page of pages) for (const one of page.lifts.values()) putBack(page.canvas, one); } };
 }
 
-function wordScore(song, { width, height, margin, sizes }) {
+function wordScore(song, { width, height, margin, sizes, plain }) {
   const pages = [];
   function repaint() {
     const nameAt = (i) => (song.chords[i] ? nowOf(song, song.chords[i]) : '');
     let placed;
-    for (const size of sizes) { placed = placeWords(song, nameAt, measure, { width, height, margin, size: size * (song.look.size > 1 ? 1.12 : 1) }); if (placed.length === 1) break; } // 한 장에 들어가는 가장 큰 글씨
+    for (const size of sizes) { placed = placeWords(song, nameAt, measure, { width, height, margin, size: size * (song.look.size > 1 ? 1.12 : 1) }); if (placed.length === 1 && (size <= plain || !placed[0].isWrapped)) break; } // 한 장에 들어가는 가장 큰 글씨
     pages.length = 0;
     for (const { items } of placed) {
       const isLast = pages.length === placed.length - 1;

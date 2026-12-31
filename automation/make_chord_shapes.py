@@ -104,8 +104,19 @@ def slashed(strings, root, kind, bass):
 
 
 def packed(position):
+    bar = (position['barres'] or [0])[0]
+    under = [i for i, f in enumerate(position['frets']) if bar and f >= bar]
+    if under and any(0 <= f < bar for f in position['frets'][under[0]:under[-1] + 1]):
+        bar = 0  # 막대 안쪽에 더 낮은 플랫이나 그냥 치는 줄이 있으면 막대가 아님 (우쿨렐레 Dm7)
     frets = ''.join('x' if f < 0 else str(f) for f in position['frets'])
-    return f"{position['baseFret']}:{frets}:{''.join(map(str, position['fingers']))}:{(position['barres'] or [0])[0]}"
+    fingers = position['fingers']
+    down = sorted((f, i) for i, f in enumerate(position['frets']) if f > 0)
+    used = [fingers[i] for _, i in down]
+    if not bar and len(set(used)) < len(used) <= 4:  # 막대가 아닌데 한 손가락이 두 번이면 낮은 칸부터 한 손가락씩
+        fingers = [0] * len(fingers)
+        for n, (_, i) in enumerate(down, 1):
+            fingers[i] = n
+    return f"{position['baseFret']}:{frets}:{''.join(map(str, fingers))}:{bar}"
 
 
 def table(source, strings):

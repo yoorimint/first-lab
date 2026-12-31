@@ -37,6 +37,8 @@ export function readWords(source) {
   }
   while (lines.length && isBlank(lines[0])) lines.shift();
   while (lines.length && isBlank(lines.at(-1))) lines.pop();
+  const [first, second] = lines;
+  if (!title && first?.parts?.length === 1 && !first.parts[0].chord && first.parts[0].text.length <= 40 && second && (second.label !== undefined || isBlank(second))) { title = first.parts[0].text; lines.shift(); if (isBlank(lines[0])) lines.shift(); } // 맨 윗줄만 떨어져 있으면 곡 이름
   return { title, lines: lines.filter((l, i) => !(isBlank(l) && isBlank(lines[i - 1] ?? {}))) };
 }
 const isBlank = ({ parts }) => parts?.length === 0;
@@ -92,11 +94,11 @@ export function writeWords({ title, lines }, nameAt, style = 'over') {
 
 const GAP = 0.45; // 코드와 다음 코드 사이 (글자 크기의 몇 배)
 /** 쪽마다 놓을 것 → [{ title?, items: [{ x, y, text, kind: 'chord'|'words'|'label'|'note'|'title', i }] }], y 는 글자의 밑줄.
-    size: 가사 글자 크기, measure(글, 크기, 굵게) → 폭 */
+    첫 쪽의 isWrapped: 한 줄에 안 들어가 넘긴 줄이 있음. size: 가사 글자 크기, measure(글, 크기, 굵게) → 폭 */
 export function placeWords({ title, lines }, nameAt, measure, { width, height, margin, size }) {
   const pages = [{ items: [] }];
   const [chordSize, room] = [size * 0.92, width - margin * 2];
-  let [y, n] = [margin, 0];
+  let [y, n, isWrapped] = [margin, 0, false];
   const need = (tall) => { if (y + tall > height - margin && pages.at(-1).items.length) { pages.push({ items: [] }); y = margin; } };
   const add = (item) => pages.at(-1).items.push(item);
   if (title) { for (const text of wrap(title, room, (t) => measure(t, size * 1.35, true))) { y += size * 1.6; add({ x: margin, y, text, kind: 'title', size: size * 1.35 }); } y += size * 0.7; }
@@ -111,10 +113,9 @@ export function placeWords({ title, lines }, nameAt, measure, { width, height, m
       const top = name ? measure(name, chordSize, true) + size * GAP : 0;
       const bits = p.text.match(/\s*\S+\s*|\s+/g) ?? [''];
       bits.forEach((bit, k) => {
-        const wide = Math.max(measure(bit, size, false), k ? 0 : Math.min(top, measure(p.text, size, false) || top));
-        if (x && x + Math.max(measure(bit.trimEnd(), size, false), k ? 0 : top - size * GAP) > room) { rows.push([]); x = 0; }
+        if (x && x + Math.max(measure(bit.trimEnd(), size, false), k ? 0 : top - size * GAP) > room) { rows.push([]); x = 0; isWrapped = true; }
         rows.at(-1).push({ x, bit: x ? bit : bit.trimStart(), name: k ? '' : name, i: p.chord && !k ? n : -1 });
-        x += wide;
+        x += measure(bit, size, false);
       });
       const [last] = rows.at(-1).filter((r) => r.name).slice(-1);
       if (last && x < last.x + top) x = last.x + top;
@@ -130,6 +131,7 @@ export function placeWords({ title, lines }, nameAt, measure, { width, height, m
       y += size * 0.35;
     }
   }
+  pages[0].isWrapped = isWrapped;
   return pages;
 }
 function wrap(text, room, measure) {

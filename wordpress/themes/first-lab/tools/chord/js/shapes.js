@@ -45,5 +45,5 @@ export function capoPlans(chords, key, by, player) {
     const now = chords.map((c) => move(c, by - capo, to));
     const hard = [...new Set(now.filter((c) => isHard(c, player)).map(textOf))];
     return { capo, key: keyName(to), hard, score: now.reduce((sum, c) => sum + hardness(c, player), 0) / (now.length || 1) + capo * 0.06 };
-  }).sort((a, b) => a.score - b.score);
+  }).sort((a, b) => a.hard.length + a.score * 2 - b.hard.length - b.score * 2);
 }

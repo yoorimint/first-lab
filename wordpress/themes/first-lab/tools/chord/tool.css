@@ -19,7 +19,7 @@
 .pt .cd-one[hidden]{display:none}
 .cd-one-name{flex:1 1 auto;min-width:0;display:flex;align-items:center;gap:8px 16px}
 .cd-one #oneWas{flex:none;height:70px;width:auto;max-width:55%;border:1px solid var(--line)}
-.cd-one #oneShape{flex:none;height:126px;width:auto}
+.cd-one #oneShape{flex:none;height:150px;width:auto}
 .pt .cd-one #oneName{flex:1 1 auto;margin:0;font-size:17px;line-height:1.35}
 .cd-one #oneName b{font-size:22px}
 .cd-one-go{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
@@ -51,6 +51,7 @@
 .mm-lock .pt.cd .pt-toast{top:auto;bottom:86px}
 @media (max-width:760px){
   .cd .mm-top button,.cd .mm-top button:nth-child(n+5){grid-column:span 4}
+  .cd .mm-top #nextSong{grid-column:1/-1;order:9;border:2px solid var(--blue);font-size:16px;font-weight:700}
   .pt .cd-key{display:grid;grid-template-columns:repeat(6,1fr);gap:5px;padding:6px}
   .pt .cd-key label{flex-direction:column;align-items:stretch;gap:1px;font-size:13px;line-height:1.2;text-align:center}
   .pt .cd-key select{width:100%;min-width:0;padding:4px}
@@ -63,9 +64,9 @@
   .cd-one-name{flex:1 1 0;display:block}
   .cd-one #oneWas{height:54px;max-width:100%}
   .pt .cd-one #oneName{margin-top:4px}
-  .cd-one #oneShape{height:104px}
-  .cd-one-go{flex:1 0 100%;display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:4px}
-  .pt .cd-one-go button{padding:4px 2px;font-size:15px;letter-spacing:-.04em}
+  .cd-one #oneShape{height:128px}
+  .cd-one-go{flex:1 0 100%;display:flex;flex-wrap:nowrap;gap:4px}
+  .pt .cd-one-go button{flex:1 1 auto;padding:4px 6px;font-size:15px;letter-spacing:-.05em}
   .pt.cd .mm-tools{grid-template-columns:repeat(4,minmax(0,1fr))}
   .pt.cd .mm-tools #check{grid-column:1/-1}
   .pt .cd-chips button{min-width:40px;padding:4px 8px}

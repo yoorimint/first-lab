@@ -8,15 +8,16 @@ const WIDTH = 1700;
 const LONGEST = 2700;
 const isPdf = (file) => /pdf$/i.test(file.type) || /\.pdf$/i.test(file.name);
 
-/** → { pictures: [canvas], isCut: 뒤가 더 있었음, title } */
+/** → { pictures: [canvas], titles: 그림마다 온 파일의 이름, isCut: 뒤가 더 있었음 } */
 export async function openFiles(files) {
-  const pictures = [];
+  const [pictures, titles] = [[], []];
   let isCut = false;
   for (const file of files) {
     if (pictures.length >= MOST) { isCut = true; break; }
     if (isPdf(file)) isCut = (await addPages(file, pictures)) || isCut; else pictures.push(shrunk((await openPhoto(file)).canvas));
+    while (titles.length < pictures.length) titles.push(titleOf(file.name));
   }
-  return { pictures, isCut, title: titleOf(files[0].name) };
+  return { pictures, titles, isCut };
 }
 /** 휴대폰이 붙인 이름(IMG_1234)은 곡 이름으로 안 씀 */
 const titleOf = (name) => { const plain = name.normalize('NFC').replace(/\.[^.]+$/, '').replace(/_/g, ' ').trim(); return /^(?:img|dsc|image|photo|screenshot|kakaotalk|스크린샷|사진|scan|received)?[\s\d()\-.:]*$/i.test(plain) || /^[\da-f-]{16,}$/i.test(plain) ? '' : plain.slice(0, 40); };

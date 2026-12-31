@@ -29,6 +29,7 @@ export function lift(canvas, chord, all) {
   const { left, top, width, height } = room;
   const pen = penOf(canvas);
   const was = pen.getImageData(left, top, width, height);
+  if (chord.isBlank) return { ...room, was, clean: was, color: '#111', weight: 0 }; // 코드가 없던 자리: 밑의 그림을 안 지움
   const { tall } = chord;
   // 잉크는 둘레까지 넓게 보고 가림 (그늘진 사진)
   const m = Math.round(tall);
@@ -37,14 +38,14 @@ export function lift(canvas, chord, all) {
   const ink = inkOf(toGray(wide), Math.max(6, Math.round(tall * 1.1)));
   const box = { left: chord.x - ox - tall * 0.12, right: chord.x + chord.w - ox + tall * 0.12, top: chord.y - oy - tall * 0.12, bottom: chord.y + chord.h - oy + tall * 0.12 };
   const gone = new Uint8Array(wide.width * wide.height);
-  let [sum, count] = [[0, 0, 0], 0];
+  let [sum, count, weight] = [[0, 0, 0], 0, 0]; // 색은 진한 점일수록 크게 침 (흐린 테두리 때문에 회색이 되지 않게)
   for (const b of blobs(ink, 2)) {
     const inside = b.left >= box.left - tall * 0.1 && b.right <= box.right + tall * 0.1 && b.top >= box.top - tall * 0.1 && b.bottom <= box.bottom + tall * 0.1;
     if (!inside) continue; // 음표 기둥이나 이음줄처럼 밖에서 들어온 것은 둠
-    for (const i of b.pixels) { gone[i] = 1; if (wide.data[i * 4] + wide.data[i * 4 + 1] + wide.data[i * 4 + 2] < 600) { for (let c = 0; c < 3; c += 1) sum[c] += wide.data[i * 4 + c]; count += 1; } }
+    for (const i of b.pixels) { gone[i] = 1; if (wide.data[i * 4] + wide.data[i * 4 + 1] + wide.data[i * 4 + 2] < 600) { const w = (765 - wide.data[i * 4] - wide.data[i * 4 + 1] - wide.data[i * 4 + 2]) ** 4; for (let c = 0; c < 3; c += 1) sum[c] += wide.data[i * 4 + c] * w; count += 1; weight += w; } }
   }
   const clean = filled(wide, grown(gone, wide.width, wide.height, Math.max(2, Math.round(tall * 0.07))), ink.data, Math.max(3, Math.round(tall * 0.35)), { x: left - ox, y: top - oy, width, height });
-  const color = count ? `rgb(${sum.map((v) => Math.round((v / count) * 0.75)).join(',')})` : '#111';
+  const color = count ? `rgb(${sum.map((v) => Math.round((v / weight) * 0.7)).join(',')})` : '#111';
   return { ...room, was, clean, color, weight: count / Math.max(1, chord.w * chord.h) };
 }
 
@@ -82,23 +83,33 @@ function filled({ data, width, height }, gone, ink, reach, part) {
 }
 
 export const putBack = (canvas, { was, left, top }) => penOf(canvas).putImageData(was, left, top);
-/** 지운 자리에 text 를 적음. look: { size, color } */
-export function write(canvas, chord, lifted, text, look, isBold) {
+const TIGHT = 0.88; // 키운 글씨가 옆 코드에 닿으면, 이보다 홀쭉해지기 전에 그 줄 전체의 크기를 줄임
+/** 코드들을 지우고 새로 적음. items: [{ chord, lifted, text }], look: { size, color } */
+export function writeAll(canvas, items, look, isBold) {
   const pen = penOf(canvas);
-  pen.putImageData(lifted.clean, lifted.left, lifted.top);
-  const size = (chord.tall / CAP) * look.size;
-  pen.font = `${isBold ? 700 : 400} ${size}px ${FONT}`;
-  const wide = pen.measureText(text).width;
-  const room = lifted.left + lifted.width - chord.x;
-  const squeeze = clamp(room / wide, NARROW, 1);
-  const smaller = Math.min(1, room / (wide * squeeze)); // 홀쭉해도 넘치면 크기도 줄임
-  pen.save();
-  pen.fillStyle = look.color === 'ink' ? lifted.color : look.color;
-  pen.textBaseline = 'alphabetic';
-  pen.translate(chord.x, chord.mid + chord.tall / 2); // 밑줄은 그대로 두고 위로 커짐
-  pen.scale(squeeze * smaller, smaller);
-  pen.fillText(text, 0, 0);
-  pen.restore();
+  for (const { lifted } of items) pen.putImageData(lifted.clean, lifted.left, lifted.top); // 모두 지운 뒤에 적어야 옆 코드의 끝이 안 잘림
+  const rows = [];
+  for (const { chord, lifted, text } of items) {
+    pen.font = `${isBold ? 700 : 400} ${(chord.tall / CAP) * look.size}px ${FONT}`;
+    const one = { chord, lifted, text, font: pen.font, fit: (lifted.left + lifted.width - chord.x - chord.tall * 0.3) / pen.measureText(text).width };
+    const row = rows.find(([first]) => Math.abs(first.chord.mid - chord.mid) < chord.tall * 1.2);
+    if (row) row.push(one); else rows.push([one]);
+  }
+  for (const row of rows) {
+    const scale = clamp(Math.min(...row.map(({ fit }) => fit)) / TIGHT, Math.min(1, 1 / look.size), 1);
+    for (const { chord, lifted, text, font, fit } of row) {
+      const squeeze = clamp(fit / scale, NARROW, 1);
+      const smaller = Math.min(1, fit / scale / squeeze); // 홀쭉해도 넘치면 크기도 줄임
+      pen.save();
+      pen.font = font;
+      pen.fillStyle = look.color === 'ink' ? lifted.color : look.color;
+      pen.textBaseline = 'alphabetic';
+      pen.translate(chord.x, chord.mid + chord.tall / 2); // 밑줄은 그대로 두고 위로 커짐
+      pen.scale(scale * smaller * squeeze, scale * smaller);
+      pen.fillText(text, 0, 0);
+      pen.restore();
+    }
+  }
 }
 /** 원래 코드가 굵은 글씨였는지: 글자 자리에 찬 잉크로 짐작 */
 export const looksBold = (lifted) => { const all = lifted.map((l) => l.weight).sort((a, b) => a - b); return (all[all.length >> 1] ?? 0) > 0.3; };

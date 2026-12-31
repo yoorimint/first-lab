@@ -53,27 +53,42 @@ export function spell(pitch, { signs }) {
   return ODD[nameOf(name)] ?? name;
 }
 const ODD = { Cb: { letter: 'B', sharp: 0 }, Fb: { letter: 'E', sharp: 0 }, 'E#': { letter: 'F', sharp: 0 }, 'B#': { letter: 'C', sharp: 0 } }; // 이론으로는 맞아도 악보 보는 사람이 멈칫하는 이름
+const LETTERS = 'CDEFGAB';
+const STEPS = [0, 1, 1, 2, 2, 3, 4, 4, 4, 5, 6, 6]; // 뿌리에서 몇 반음 위 → 몇째 글자 위 (4반음은 3음: B 의 3음은 Eb 이 아니라 D#)
+/** 빗금 뒤 낮은음의 이름: 그 코드 안에서 읽히는 이름으로 */
+function spellBass(pitch, root, to) {
+  const letter = LETTERS[(LETTERS.indexOf(root.letter) + STEPS[(pitch - pitchOf(root) + 12) % 12]) % 7];
+  const sharp = ((pitch - PLACE[letter] + 18) % 12) - 6;
+  return Math.abs(sharp) > 1 ? spell(pitch, to) : ODD[nameOf({ letter, sharp })] ?? { letter, sharp };
+}
 /** by 반음 옮긴 코드. to: 옮긴 뒤의 키 */
-export const move = (chord, by, to) => ({ ...chord, root: spell((pitchOf(chord.root) + by + 120) % 12, to), bass: chord.bass && spell((pitchOf(chord.bass) + by + 120) % 12, to) });
+export function move(chord, by, to) {
+  const root = spell((pitchOf(chord.root) + by + 120) % 12, to);
+  return { ...chord, root, bass: chord.bass && spellBass((pitchOf(chord.bass) + by + 120) % 12, root, to) };
+}
 export const moveKey = (key, by, isOther) => keyOf((key.tonic + by + 120) % 12, key.minor, isOther);
 
 const INSIDE = [[0, ''], [2, 'm'], [4, 'm'], [5, ''], [7, ''], [9, 'm'], [11, 'dim']]; // 장조에서 자주 나오는 코드
 const WEIGHT = { 0: 1.35, 5: 1.1, 7: 1.15 };
-/** 코드들에 가장 어울리는 키 (처음과 끝 코드는 으뜸 코드일 때가 많음) */
-export function guessKey(chords) {
+/** 코드들에 가장 어울리는 키 (처음과 끝 코드는 으뜸 코드일 때가 많음). signs: 악보에서 읽은 조표가 있으면 그 조표의 장조·단조 가운데 */
+export function guessKey(chords, signs = null) {
   let best = { score: -Infinity };
+  const named = (tonic, minor) => [keyOf(tonic, minor), keyOf(tonic, minor, true)].find((key) => signs === null || key.signs === signs);
   for (let tonic = 0; tonic < 12; tonic += 1) {
+    if (!named(tonic, false)) continue;
     const fit = (c, home, minor) => {
       const third = isMinor(c) ? 'm' : /dim|b5/.test(kindOf(c)) ? 'dim' : '';
       const step = (pitchOf(c.root) - tonic + 12) % 12;
       const inside = INSIDE.some(([s, t]) => s === step && (t === third || (s === 4 && minor && !third)));
       return (inside ? WEIGHT[(step - home + 12) % 12] ?? 1 : -0.6);
     };
+    const count = (home, minor) => chords.filter((c) => (pitchOf(c.root) - tonic + 12) % 12 === home && isMinor(c) === minor).length;
+    const isRare = count(9, true) * 2 < count(0, false); // 단조의 으뜸 코드가 드물면 장조로 봄
     for (const minor of [false, true]) {
       const home = minor ? 9 : 0;
       const isHome = (c) => c && (pitchOf(c.root) - tonic + 12) % 12 === home && isMinor(c) === minor;
-      const score = chords.reduce((sum, c) => sum + fit(c, home, minor), 0) / (chords.length || 1) + (isHome(chords[0]) ? 0.12 : 0) + (isHome(chords.at(-1)) ? 0.3 : 0) - (minor ? 0.1 : 0);
-      if (score > best.score) best = { score, key: keyOf((tonic + home) % 12, minor) };
+      const score = chords.reduce((sum, c) => sum + fit(c, home, minor), 0) / (chords.length || 1) + (isHome(chords[0]) ? 0.12 : 0) + (isHome(chords.at(-1)) ? 0.3 : 0) - (minor ? 0.1 + (isRare ? 0.3 : 0) : 0);
+      if (score > best.score) best = { score, key: named((tonic + home) % 12, minor) };
     }
   }
   return best.key;

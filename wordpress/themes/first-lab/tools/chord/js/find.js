@@ -61,7 +61,7 @@ export async function readAt(canvas, x, y, tall) {
   const [read] = await readText(part, [roomy({ ...near, tall })]);
   const [found] = readChords({ ...read, ...near }).map((c) => signed(c, part, ink, patchPen(), tall));
   const mid = middleAt(ink, near.x, near, tall);
-  return { sure: 0, text: '', ...found, x: near.x + left, y: near.y + top, w: near.w, h: near.h, mid: mid + top, tall };
+  return { sure: 0, text: '', ...found, raw: read.text, x: near.x + left, y: near.y + top, w: near.w, h: near.h, mid: mid + top, tall };
 }
 
 /** 글자 하나의 가운데 높이 */
