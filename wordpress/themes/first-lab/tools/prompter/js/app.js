@@ -19,6 +19,7 @@ const [MOST, FEW] = [60, 4]; // 두는 대본 수, 처음에 보이는 수
 const SIZES = [24, 28, 32, 38, 44, 52, 62, 74, 88, 104];
 const PACES = [160, 190, 220, 250, 280, 300, 320, 350, 380, 420, 460, 520]; // 1분에 읽는 글자
 const USUAL = 300;
+const AHEAD = 6; // 초. 새로 알아들을 때까지 말 빠르기로 미리 가 보는 한도. 느린 휴대폰은 한 번 듣는 데 몇 초가 걸림
 const isPhone = matchMedia('(pointer: coarse)').matches;
 const clockOf = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s) % 60).padStart(2, '0')}`;
 const show = (id) => { for (const name of ['start', 'desk', 'end']) $(name).hidden = name !== id; document.documentElement.classList.toggle('mm-lock', id === 'desk'); };
@@ -136,7 +137,7 @@ async function openDesk() {
   show('desk');
   drawLook();
   showScript(made);
-  setLine(isFilming ? 0.24 : 0.3);
+  setLine(isFilming ? 0.15 : 0.3);
   filmed = null;
   rewind();
   $('stage').focus({ preventScroll: true });
@@ -204,6 +205,7 @@ async function start() {
     mic.spokeAt = 0;
     ear?.stop();
     ear = await follow(mic, {
+      onSlow() { toast("이 기기는 말을 알아듣는 데 시간이 걸려요. 글이 늦으면 '같은 빠르기로'가 편해요", false, 8000); },
       onHeard(text, time) { if (!isRunning || isByHand()) return; track.hear(text, time); },
       onTrouble(e) { console.warn(e); toast('말을 알아듣는 일이 멈췄어요. 손으로 밀어 넘기거나, 나갔다가 다시 띄워 주세요', false, 9000); },
     });
@@ -242,7 +244,7 @@ function tick(time) {
 function guess() {
   if (!track.time) return track.at;
   const since = performance.now() / 1000 - track.time;
-  return track.at + (mic.isSpeaking && !track.lost ? track.rate * Math.min(since, 1.2) : 0);
+  return track.at + (mic.isSpeaking && !track.lost ? track.rate * Math.min(since, AHEAD) : 0);
 }
 function jump(to) {
   at = Math.max(0, Math.min(made.units.length, to));
@@ -259,7 +261,7 @@ function finish() {
   close();
   show('end');
   $('endTitle').textContent = filmed ? '다 찍었어요' : '수고하셨어요';
-  $('endSay').textContent = [`${length(passed)} 동안 읽었어요.`, rate > 60 && rate < 900 ? `1분에 ${rate}자예요. ${rate > 380 ? '조금 빠른 편이에요. 문장 끝에서 한 번씩 쉬어 보세요' : rate < 230 ? '천천히 읽는 편이에요' : '듣기 편한 빠르기예요'}` : ''].filter(Boolean).join(' ');
+  $('endSay').textContent = [`${length(passed)} 동안 읽었어요.`, rate > 60 && rate < 900 ? `1분에 ${rate}자예요. ${rate > 400 ? '조금 빠른 편이에요. 문장 끝에서 한 번씩 쉬어 보세요' : rate < 230 ? '천천히 읽는 편이에요' : '듣기 편한 빠르기예요'}` : ''].filter(Boolean).join(' ');
   const missed = look.way === 'voice' ? skipped(made, track.read, at) : [];
   $('missed').hidden = !missed.length;
   $('missedList').replaceChildren(...missed.map((text) => Object.assign(document.createElement('li'), { textContent: text })));
@@ -274,7 +276,7 @@ async function saveFilm() {
   const blob = await long('영상을 다듬는 중', (watch) => toMp4(filmed, watch));
   if (!blob) return;
   const isMp4 = /mp4/.test(blob.type);
-  showResult([{ name: `${safeName(titleOf(current.text)).slice(0, 30)}.${isMp4 ? 'mp4' : 'webm'}`, blob, words: { title: '다 찍었어요', save: '영상 저장하기' } }]);
+  showResult([{ name: `${safeName(titleOf(current.text).slice(0, 30))}.${isMp4 ? 'mp4' : 'webm'}`, blob, words: { title: '다 찍었어요', save: '영상 저장하기' } }]);
 }
 function leave() {
   if (isRunning) { isRunning = false; shot?.cancel(); shot = null; }

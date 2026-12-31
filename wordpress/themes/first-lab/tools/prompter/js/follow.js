@@ -6,13 +6,13 @@ const [FIRST, MIDDLE, LAST] = [0xac00, 21, 28];
 export const ASIDE = /\([^()\n]*\)|\[[^[\]\n]*\]|<[^<>\n]*>|【[^】\n]*】/g;
 
 /** 비슷하게 들리는 정도: 같은 글자 2, 첫소리·가운뎃소리까지 같으면 1, 하나만 같으면 0, 다르면 -1 */
-function alike(a, b) {
+export function alike(a, b) {
   if (a === b) return 2;
   const [x, y] = [a, b].map((c) => c.charCodeAt(0) - FIRST);
   if (x < 0 || y < 0 || x > 11171 || y > 11171) return -1;
-  const vowel = (v) => Math.floor(v / LAST) % MIDDLE;
+  const vowel = (v) => { const n = Math.floor(v / LAST) % MIDDLE; return NEAR.get(n) ?? n; };
   const start = (v) => Math.floor(v / LAST / MIDDLE);
-  const same = (start(x) === start(y)) + (NEAR.get(vowel(x)) ?? vowel(x) === (NEAR.get(vowel(y)) ?? vowel(y)));
+  const same = Number(start(x) === start(y)) + Number(vowel(x) === vowel(y));
   return same - 1;
 }
 /** 말로는 가리기 어려운 가운뎃소리: ㅐ=ㅔ, ㅙ=ㅚ=ㅞ, ㅒ=ㅖ */
@@ -40,33 +40,40 @@ export function scriptOf(text) {
 }
 
 const [GAP, FAR, LEAST] = [-1, 0.012, 7]; // 빠지거나 더 말한 글자, 떨어진 글자마다 깎는 점수, 이만큼은 닮아야 그곳
+const [JUMP, SURE] = [22, 12]; // 이보다 멀리 뛰려면 이만큼 닮아야 함 (딴말이 우연히 비슷한 것을 막음)
 const [BACK, AHEAD] = [40, 160]; // 보통은 이 안에서만 찾음
+const [FADE, LATELY] = [0.8, 4.5]; // 바로 앞 몇 글자가 얼마나 닮았는지. 맞게 읽다가 딴말로 넘어간 것을 가림
 const [LONGEST, TAIL] = [36, 6]; // 견줄 말의 길이, 끝에서 못 맞춰도 되는 글자
 
+const empty = (n) => ({ score: new Float32Array(n), from: new Int32Array(n), late: new Float32Array(n) });
 /** 들린 말의 끝이 대본의 몇 번째 소리인지. at: 지금 자리, wide: 대본 전체에서 찾음 → { from: 맞은 첫 소리, at: 끝, score }, 못 찾으면 null */
 export function locate(units, heardText, at, { wide = false } = {}) {
   const heard = sounds(heardText).slice(-LONGEST);
   if (heard.length < 3) return null;
   const first = wide ? 0 : Math.max(0, at - BACK);
   const size = (wide ? units.length : Math.min(units.length, at + AHEAD)) - first;
-  let before = { score: new Float32Array(size + 1), from: new Int32Array(size + 1) };
+  let before = empty(size + 1);
   let best = null;
   for (let h = 1; h <= heard.length; h += 1) {
-    const row = { score: new Float32Array(size + 1), from: new Int32Array(size + 1) };
+    const row = empty(size + 1);
     const left = heard.length - h;
     for (let s = 1; s <= size; s += 1) {
-      const pair = before.score[s - 1] + alike(heard[h - 1], units[first + s - 1].c);
+      const same = alike(heard[h - 1], units[first + s - 1].c);
+      const pair = before.score[s - 1] + same;
       const [extra, missed] = [before.score[s] + GAP, row.score[s - 1] + GAP];
       const top = Math.max(0, pair, extra, missed);
       row.score[s] = top;
-      row.from[s] = !top ? s : top === pair ? (before.score[s - 1] ? before.from[s - 1] : s - 1) : top === extra ? before.from[s] : row.from[s - 1];
-      if (left > TAIL || !top) continue;
+      if (!top) { row.from[s] = s; continue; }
+      const [last, i, gain] = top === pair ? [before, s - 1, same] : top === extra ? [before, s, GAP] : [row, s - 1, GAP];
+      row.from[s] = last.score[i] ? last.from[i] : i;
+      row.late[s] = Math.max(0, last.late[i] * FADE + gain);
+      if (left > TAIL || row.late[s] < LATELY) continue;
       const score = top - left * 0.7 - Math.abs(first + s - at) * FAR;
       if (!best || score > best.score) best = { from: first + row.from[s], at: first + s, score, left };
     }
     before = row;
   }
-  if (!best || best.score < (wide ? LEAST * 2 : LEAST)) return null;
+  if (!best || best.score < (wide ? LEAST * 2 : Math.abs(best.at - at) > JUMP ? SURE : LEAST)) return null;
   return { from: best.from, at: Math.min(units.length, best.at + Math.min(2, best.left)), score: best.score };
 }
 

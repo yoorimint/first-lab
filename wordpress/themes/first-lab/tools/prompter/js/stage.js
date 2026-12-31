@@ -34,9 +34,10 @@ const yOf = (unit) => between('unit', 'y', unit) - lineY();
 const unitAt = (y) => between('y', 'unit', y + lineY());
 
 function paint(unit) {
+  const isRead = (i) => starts[i] < unit && (starts[i + 1] ?? last()) <= unit;
   let n = shown;
-  while (n < starts.length && (starts[n + 1] ?? last()) <= unit) n += 1;
-  while (n > 0 && (starts[n] ?? last()) > unit) n -= 1;
+  while (n < starts.length && isRead(n)) n += 1;
+  while (n > 0 && !isRead(n - 1)) n -= 1;
   for (; shown < n; shown += 1) spans[shown].classList.add('is-read');
   for (; shown > n; shown -= 1) spans[shown - 1].classList.remove('is-read');
 }

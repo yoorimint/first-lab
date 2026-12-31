@@ -14,14 +14,14 @@
 .pt .pr-desk{background:#000;color:#fff}
 .pr-me{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;transform:scaleX(-1)}
 .pr-top{position:relative;flex:none;display:flex;align-items:center;gap:12px;padding:calc(6px + env(safe-area-inset-top,0px)) 10px 6px}
-.pt .pr-desk :is(.pr-top,.pr-bar) button:not(.pt-main){min-height:46px;padding:6px 13px;border-color:#5b6270;background:#1c2027;color:#fff}
+.pt .pr-desk :is(.pr-top,.pr-bar) button:not(.pt-main){white-space:nowrap;min-height:46px;padding:6px 13px;border-color:#5b6270;background:#1c2027;color:#fff}
 .pt .pr-desk .pr-bar [aria-pressed=true]{background:#fff;border-color:#fff;color:#111}
 .pt .pr-state{flex:1 1 auto;margin:0;font-size:15px;line-height:1.35}
 .pr-level{flex:none;width:64px;height:8px;border-radius:4px;background:#3a404b;overflow:hidden}
 .pr-level[hidden]{display:none}
 .pr-level i{display:block;width:0;height:100%;background:#4be08a}
 .pr-clock{flex:none;font-size:19px;font-variant-numeric:tabular-nums}
-.pr-stage{position:relative;flex:1 1 0;min-height:0;overflow-y:scroll;overscroll-behavior:contain;scrollbar-width:none;outline-offset:-3px}
+.pr-stage{position:relative;flex:1 1 0;min-height:0;overflow-y:scroll;overscroll-behavior:contain;scrollbar-width:none;outline:none}
 .pr-stage::-webkit-scrollbar{display:none}
 .pr-sheet{position:relative;max-width:1100px;margin:0 auto;padding:0 22px;font-size:var(--size,44px);font-weight:700;line-height:1.5;letter-spacing:-.01em;word-break:keep-all;overflow-wrap:anywhere}
 .is-flipped .pr-stage{transform:scaleX(-1)}
@@ -49,7 +49,7 @@
 @media (max-width:760px){
   .pr-ways{grid-template-columns:1fr;gap:6px}
   .pt .pr-ways button{min-height:58px;padding:8px 13px}
-  .pt .pr-script textarea{min-height:150px}
+  .pt .pr-script textarea{height:170px;min-height:120px}
   .pr-sheet{padding:0 14px}
   .pr-bar{display:grid;grid-template-columns:2fr 1fr;gap:6px;padding:6px 8px calc(6px + env(safe-area-inset-bottom,0px))}
   .pr-tune{grid-column:1/-1;display:grid;grid-template-columns:repeat(6,1fr)}
@@ -57,6 +57,6 @@
   .pr-tune output{grid-column:span 2;min-width:0}
   .pt .pr-tune button{padding:4px 2px;font-size:15px;letter-spacing:-.04em}
   .pt .pr-bar .pt-main{min-width:0}
-  .is-running .pr-bar .pt-main{grid-column:1/-1}
+  .is-running .pr-bar .pt-main,.pr-bar .pt-main:has(+[hidden]){grid-column:1/-1}
   .pt .pr-tune #full{display:none}
 }

@@ -73,11 +73,15 @@ if (who !== 'serve') {
     };
     window.visitorSay = (data) => { words = data; start(); };
     navigator.mediaDevices.getUserMedia = async (want) => {
-      if (want?.video) return real(want);
+      if (want?.video && !want.audio) return real(want);
+      const camera = want?.video ? (await real({ video: want.video })).getVideoTracks() : [];
       const context = new AudioContext();
       mic = { context, out: context.createMediaStreamDestination() };
+      const quiet = new ConstantSourceNode(context, { offset: 0 }); // 말이 없을 때도 진짜 마이크처럼 조용한 소리가 이어지게
+      quiet.connect(mic.out);
+      quiet.start();
       start();
-      return mic.out.stream;
+      return camera.length ? new MediaStream([...mic.out.stream.getTracks(), ...camera]) : mic.out.stream;
     };
   }
 

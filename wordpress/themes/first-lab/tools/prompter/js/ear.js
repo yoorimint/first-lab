@@ -6,6 +6,7 @@ const RATE = 16000; // 모델이 듣는 소리
 const LONG = 3 * RATE; // 한 번에 듣는 길이. 길면 느려지고 짧으면 헷갈림 (사람 말로 견줘 정함)
 const FRESH = 0.35 * RATE; // 새로 이만큼은 들어와야 다시 들음
 const SILENT = 0.004; // 이보다 작으면 말하지 않는 것
+const SLOW = 4; // 초. 한 번 듣는 데 이보다 오래 걸리면 따라가기 어려움
 const SPOKE = 1.2; // 초. 말이 끊긴 뒤에도 이만큼은 말하는 중으로 봄
 const wait = (ms) => new Promise((ok) => { setTimeout(ok, ms); });
 const now = () => performance.now() / 1000;
@@ -43,12 +44,13 @@ export async function openMic(stream) {
   return mic;
 }
 
-/** 계속 들으며 onHeard(들린 말, 소리가 끝난 때(초)) 를 부름 → { forget(): 지금까지 들은 것을 버림, stop() } */
-export async function follow(mic, { onHeard, onTrouble }) {
+/** 계속 들으며 onHeard(들린 말, 소리가 끝난 때(초)) 를 부름. 이 기기가 너무 느리면 onSlow() 한 번 → { forget(): 지금까지 들은 것을 버림, stop() } */
+export async function follow(mic, { onHeard, onTrouble, onSlow }) {
   const team = await listeners(() => {});
   let isOn = true;
   let from = mic.count; // 여기부터의 소리만 씀
   let done = 0;
+  let slow = 0; // 이어서 오래 걸린 횟수
   (async () => {
     while (isOn) {
       const size = Math.min(LONG, mic.count - from);
@@ -56,6 +58,8 @@ export async function follow(mic, { onHeard, onTrouble }) {
       done = mic.count;
       const [began, time] = [from, now()];
       const words = await team.hear(mic.last(size), 'ko', () => !isOn);
+      slow = now() - time > SLOW ? slow + 1 : 0;
+      if (isOn && slow === 3) onSlow();
       if (isOn && began === from && words?.length) onHeard(words.map((w) => w.text).join(' '), time);
     }
   })().catch((e) => { if (isOn) onTrouble(e); });
