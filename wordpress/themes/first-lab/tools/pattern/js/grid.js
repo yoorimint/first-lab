@@ -111,17 +111,25 @@ const around = (i, cols, rows) => {
   for (let y = -1; y <= 1; y += 1) for (let x = -1; x <= 1; x += 1) if ((x || y) && c + x >= 0 && c + x < cols && r + y >= 0 && r + y < rows) out.push(i + y * cols + x);
   return out;
 };
-/** 혼자 튀는 칸을 둘레 색으로. 눈동자처럼 뚜렷이 다른 칸은 둠 */
+/** 몇 칸까지 모인 것을 흩어졌다고 보고, 얼마나 비슷해야 합치는지. 작은 도안은 한 칸이 눈이나 이라서 조심스럽게 */
+const stray = (all) => (all > 2000 ? { few: 3, near: 0.05 } : { few: 1, near: 0.03 });
+/** 한두 알씩 흩어진 칸을 둘레에 가장 많은 색으로: 놓기 번거롭고 그림이 지저분함. 눈동자처럼 뚜렷이 다른 칸은 둠 */
 export function tidy(cells, cols, rows, labs) {
-  return cells.map((one, i) => {
-    if (one === EMPTY) return one;
-    const near = around(i, cols, rows).map((at) => cells[at]);
-    if (near.filter((other) => other === one).length > 0) return one;
-    const count = new Map();
-    for (const other of near) count.set(other, (count.get(other) ?? 0) + 1);
-    const [top, n] = [...count].reduce((a, b) => (b[1] > a[1] ? b : a));
-    return top !== EMPTY && n * 2 > near.length && gap(labs[one], labs[top]) < 0.03 ? top : one;
-  });
+  const { few, near } = stray(cells.length);
+  const out = [...cells];
+  const seen = new Set();
+  for (let i = 0; i < cells.length; i += 1) {
+    if (cells[i] === EMPTY || seen.has(i)) continue;
+    const [group, left, rim] = [[i], [i], new Map()];
+    seen.add(i);
+    while (left.length) for (const at of around(left.pop(), cols, rows)) {
+      if (cells[at] !== cells[i]) rim.set(cells[at], (rim.get(cells[at]) ?? 0) + 1); else if (!seen.has(at)) { seen.add(at); group.push(at); left.push(at); }
+    }
+    if (group.length > few || !rim.size) continue;
+    const [top] = [...rim].reduce((a, b) => (b[1] > a[1] ? b : a));
+    if (top !== EMPTY && gap(labs[cells[i]], labs[top]) < near) for (const at of group) out[at] = top;
+  }
+  return out;
 }
 /** at 과 이어진 같은 색 칸들 (위아래·양옆으로만) */
 export function patch(cells, cols, rows, at) {

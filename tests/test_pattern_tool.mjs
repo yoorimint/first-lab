@@ -217,3 +217,12 @@ test('가진 색이 몇 안 되어도 밝고 어두운 차이가 남음', () => 
   assert.ok(count.length >= 3, `${count.length}색`);
   assert.ok(count[0][1] < 900 * 0.55, `한 색이 ${count[0][1]}칸`);
 });
+
+test('흩어진 한두 알은 둘레 색으로, 뚜렷한 점과 작은 도안의 눈은 그대로', () => {
+  const [brown, near, black] = ['H76', 'H111', 'H18'].map((code) => atOf('hama', code)); // 비슷한 두 갈색과 검정
+  const board = (side, dots) => { const cells = Array(side * side).fill(brown); for (const [at, one] of dots) cells[at] = one; return grid.tidy(cells, side, side, labsOf('hama')); };
+  const big = board(58, [[1000, near], [1001, near], [2000, black]]);
+  assert.deepEqual([big[1000], big[1001], big[2000]], [brown, brown, black]);
+  const small = board(29, [[300, near], [301, near], [500, black]]);
+  assert.deepEqual([small[300], small[301], small[500]], [near, near, black]);
+});
