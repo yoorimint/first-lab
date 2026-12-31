@@ -1,0 +1,115 @@
+<div class="pt mm cd alignfull" data-task="{type}">
+  <section id="start" class="pt-start" aria-label="악보 넣기">
+    <div class="pt-hello">
+      <div id="mine" class="mm-mine" hidden>
+        <h2 class="pt-title">내 악보</h2>
+        <ul id="mineList"></ul>
+        <button type="button" id="mineAll" hidden>모두 보기</button>
+        <button type="button" id="mineSet" hidden>여러 곡 묶기 (콘티)</button>
+      </div>
+      <p class="pt-ask" id="askJob">악보를 넣으면 코드를 찾아 원하는 키로 바꿔 써 드려요</p>
+      <div class="pt-quick" role="group" aria-labelledby="askJob">
+        <button type="button" id="open"><b>악보 사진·PDF 넣기</b><span>찍은 사진, 받은 그림, 여러 장도</span></button>
+        <button type="button" id="write"><b>가사·코드 글 넣기</b><span>코드가 적힌 글을 붙여넣기</span></button>
+        <button type="button" id="sample"><b>예시로 해 보기</b><span>짧은 악보 한 장</span></button>
+      </div>
+      <p class="pt-cut" id="why" role="alert" hidden></p>
+    </div>
+    <noscript><p class="pt-say">자바스크립트를 켜야 쓸 수 있어요.</p></noscript>
+  </section>
+  <input type="file" id="file" accept="image/*,.heic,.heif,application/pdf,.pdf,text/plain,.txt" multiple hidden>
+
+  <section id="desk" class="mm-desk" aria-label="악보" hidden>
+    <div class="mm-top">
+      <button type="button" id="home">처음으로</button>
+      <button type="button" id="nextSong" hidden>다음 곡</button>
+      <button type="button" id="undo" disabled>되돌리기</button>
+      <button type="button" id="redo" disabled>다시 하기</button>
+      <button type="button" id="play">연주하며 보기</button>
+      <button type="button" id="table">운지표</button>
+      <button type="button" id="save" class="pt-main">저장하기</button>
+    </div>
+    <div class="cd-key" role="group" aria-label="키 바꾸기">
+      <label class="cd-from">원래 키<select id="from"></select></label>
+      <div class="cd-to"><button type="button" id="down" aria-label="반음 내리기">− 반음</button><label>바꿀 키<select id="to"></select></label><button type="button" id="up" aria-label="반음 올리기">+ 반음</button></div>
+      <label class="cd-capo">카포<select id="capo"></select></label>
+      <button type="button" id="easy">쉬운 코드 찾기</button>
+    </div>
+    <p id="cut" class="pt-cut cd-facts" role="alert" hidden></p>
+    <p id="facts" class="cd-facts" role="status"></p>
+    <div id="sheets" class="cd-sheets" tabindex="0" aria-label="악보 화면"></div>
+    <div id="one" class="cd-one" role="group" aria-label="고른 코드" hidden>
+      <div class="cd-one-name"><canvas id="oneWas" role="img" aria-label="원래 악보의 그 자리"></canvas><p id="oneName" role="status"></p></div>
+      <canvas id="oneShape" role="img" aria-label="운지"></canvas>
+      <div class="cd-one-go">
+        <button type="button" id="oneOk" class="pt-main" hidden>맞아요, 다음</button>
+        <button type="button" id="oneFix">코드 고치기</button>
+        <button type="button" id="oneDrop">코드 아님</button>
+        <button type="button" id="oneClose">닫기</button>
+      </div>
+    </div>
+    <div id="tools" class="mm-tools" role="toolbar" aria-label="악보 도구">
+      <button type="button" id="check" class="mm-key" hidden>코드 확인하기</button>
+      <button type="button" id="add">빠진 코드 넣기</button>
+      <button type="button" id="edit" hidden>글 고치기</button>
+      <button type="button" id="was">원래 악보 보기</button>
+      <button type="button" id="look">코드 글씨</button>
+      <button type="button" id="zoom">크게 보기</button>
+    </div>
+  </section>
+
+  <section id="stand" class="mm-desk cd-stand" aria-label="연주하며 보기" hidden>
+    <div id="standSheets" class="cd-sheets" tabindex="0" aria-label="연주할 악보"></div>
+    <div class="cd-stand-go">
+      <button type="button" id="standRun" class="pt-main">저절로 내리기</button>
+      <button type="button" id="standSlow">느리게</button>
+      <output id="standPace"></output>
+      <button type="button" id="standFast">빠르게</button>
+      <button type="button" id="standZoom">크게 보기</button>
+      <button type="button" id="standEnd">그만 보기</button>
+    </div>
+  </section>
+
+  <dialog id="fix" class="cd-fix" aria-labelledby="fixTitle">
+    <h2 class="pt-title" id="fixTitle">코드 고치기</h2>
+    <canvas id="fixWas" role="img" aria-label="원래 악보의 그 자리"></canvas>
+    <label class="cd-name">원래 악보에 적힌 코드<input id="fixText" type="text" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="F#m7/C#"></label>
+    <p id="fixNow" class="pt-hint" role="status"></p>
+    <div id="fixRoots" class="cd-chips" role="group" aria-label="으뜸음"></div>
+    <div id="fixSigns" class="cd-chips" role="group" aria-label="올림표와 내림표"></div>
+    <div id="fixTails" class="cd-chips" role="group" aria-label="코드 종류"></div>
+    <div id="fixLows" class="cd-chips" role="group" aria-label="낮은음 (빗금 뒤)"></div>
+    <div class="pt-actions"><button type="button" id="fixCancel">취소</button><button type="button" id="fixDrop">지우기</button><button type="button" id="fixGo" class="pt-main">이 코드로</button></div>
+  </dialog>
+
+  <dialog id="chart" class="cd-chart" aria-labelledby="chartTitle">
+    <h2 class="pt-title" id="chartTitle">이 악보의 코드 운지</h2>
+    <div id="chartWho" class="cd-chips" role="group" aria-label="악기"></div>
+    <div id="chartList" class="cd-shapes"></div>
+    <p class="pt-hint" id="chartHow"></p>
+    <div class="pt-actions"><button type="button" id="chartClose">닫기</button><button type="button" id="chartSave" class="pt-main">악보에 붙여 저장</button></div>
+  </dialog>
+
+  <dialog id="capos" class="cd-capos" aria-labelledby="caposTitle">
+    <h2 class="pt-title" id="caposTitle">쉬운 코드 찾기</h2>
+    <p class="pt-hint" id="caposHint"></p>
+    <div id="caposWho" class="cd-chips" role="group" aria-label="악기"></div>
+    <div id="caposList" class="cd-plans"></div>
+    <div class="pt-actions"><button type="button" id="caposClose">닫기</button></div>
+  </dialog>
+
+  <dialog id="words" class="mm-write" aria-labelledby="wordsTitle">
+    <h2 class="pt-title" id="wordsTitle">가사·코드 글</h2>
+    <p class="pt-hint">가사 윗줄에 코드를 적거나 [G]처럼 가사 사이에 적어 주세요. 다른 곳에서 복사한 글을 그대로 붙여도 돼요.</p>
+    <label class="cd-name">곡 이름<input id="wordsName" type="text" autocomplete="off" placeholder="안 적어도 돼요"></label>
+    <textarea id="wordsText" rows="12" aria-label="가사와 코드" spellcheck="false"></textarea>
+    <div class="pt-actions"><button type="button" id="wordsClose">취소</button><button type="button" id="wordsGo" class="pt-main">악보 만들기</button></div>
+  </dialog>
+
+  <dialog id="pack" class="cd-pack" aria-labelledby="packTitle">
+    <h2 class="pt-title" id="packTitle">여러 곡 묶기</h2>
+    <p class="pt-hint">부를 차례대로 눌러 주세요. 지금 맞춰 둔 키 그대로 묶여요.</p>
+    <div id="packList" class="cd-plans"></div>
+    <div class="pt-actions"><button type="button" id="packClose">취소</button><button type="button" id="packPlay">이어서 보기</button><button type="button" id="packGo" class="pt-main">PDF 하나로 저장</button></div>
+  </dialog>
+{ui}</div>

@@ -1,0 +1,103 @@
+/* 악보 코드 도구. 책상·위아래 단추 줄은 마인드맵(mm-)의 것을, 창은 PDF 도구의 것을 같이 씀 (pages.json 의 uses) */
+.pt .cd-key{flex:none;display:flex;align-items:center;gap:8px 16px;flex-wrap:wrap;justify-content:center;padding:8px 10px;border-bottom:1px solid var(--line)}
+.pt .cd-key label{display:flex;align-items:center;gap:7px;margin:0;font-size:15px;font-weight:600;white-space:nowrap}
+.pt .cd-key select{width:auto;min-width:72px;min-height:44px;margin:0;padding:6px 8px;border:1px solid var(--line);border-radius:3px;background:#fff;color:var(--ink);font:inherit;font-size:16px}
+.cd-to{display:flex;align-items:center;gap:6px}
+.pt .cd-to select{border:2px solid var(--blue);font-size:19px;font-weight:800}
+.pt .cd-key button{min-height:44px;padding:6px 12px;white-space:nowrap}
+.pt .cd-facts{flex:none;margin:0;padding:5px 12px;border-bottom:1px solid var(--line);color:var(--ink);font-size:15px;line-height:1.4;text-align:center}
+.cd-sheets{flex:1 1 0;min-height:0;overflow:auto;padding:10px;background:#e4e7ee;overscroll-behavior:contain;text-align:center}
+.cd-sheets:focus-visible{outline-offset:-3px}
+.cd-page{position:relative;width:min(100%,1000px);margin:0 auto 10px;cursor:pointer}
+.cd-sheet{display:block;width:min(100%,1000px);height:auto;margin:0 auto 10px;background:#fff}
+.cd-page .cd-sheet{width:100%;margin:0}
+.is-big .cd-page,.cd-stand .is-big .cd-sheet{width:max(190%,1300px);max-width:none}
+.cd-sheets.is-adding .cd-page{cursor:crosshair;outline:3px dashed var(--blue)}
+.cd-page i{position:absolute;box-sizing:border-box;border:2px solid #a86f00;border-radius:3px;background:rgba(255,213,46,.42);pointer-events:none}
+.cd-page .is-picked{border:0;outline:3px solid var(--blue);background:rgba(23,70,184,.12)}
+.cd-one{flex:none;display:flex;align-items:center;gap:8px 16px;padding:8px 12px calc(8px + env(safe-area-inset-bottom,0px));border-top:1px solid var(--line)}
+.pt .cd-one[hidden]{display:none}
+.cd-one-name{flex:1 1 auto;min-width:0;display:flex;align-items:center;gap:8px 16px}
+.cd-one #oneWas{flex:none;height:70px;width:auto;max-width:55%;border:1px solid var(--line)}
+.cd-one #oneShape{flex:none;height:150px;width:auto}
+.pt .cd-one #oneName{flex:1 1 auto;margin:0;font-size:17px;line-height:1.35}
+.cd-one #oneName b{font-size:22px}
+.cd-one-go{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
+.pt .cd-one-go button{min-height:46px;padding:6px 14px;white-space:nowrap}
+.pt .cd-one-go .pt-main{background:var(--red);border-color:var(--red);color:#fff}
+.cd-chips{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
+.pt .cd-chips button{min-width:44px;min-height:44px;padding:4px 11px;font-size:16px}
+.pt .cd-chips [aria-pressed=true],.pt .cd-plans [aria-pressed=true]{background:var(--ink);border-color:var(--ink);color:#fff}
+.pt .cd-fix{width:min(620px,calc(100vw - 20px))}
+.cd-fix #fixWas{display:block;max-width:100%;height:78px;margin:8px 0;border:1px solid var(--line)}
+.cd-fix #fixWas[hidden]{display:none}
+.pt .cd-name{display:block;margin:8px 0;font-size:15px;font-weight:600}
+.pt .cd-name input{display:block;width:100%;min-height:48px;margin:5px 0 0;padding:8px 12px;border:1px solid var(--line);border-radius:3px;box-sizing:border-box;font:inherit;font-size:18px;font-weight:700}
+.pt .cd-fix .pt-hint{min-height:1.4em;margin:2px 0}
+.cd-shapes{display:grid;grid-template-columns:repeat(auto-fill,minmax(118px,1fr));gap:4px;max-height:min(62vh,calc(100dvh - 230px));overflow-y:auto}
+.cd-shape{display:block;width:100%;height:auto}
+.pt :is(.cd-chart,.cd-capos,.cd-pack){width:min(720px,calc(100vw - 20px))}
+.cd-plans{display:grid;gap:6px;max-height:min(56vh,calc(100dvh - 300px));overflow-y:auto}
+.pt .cd-plans button{display:block;width:100%;min-height:56px;padding:9px 13px;text-align:left}
+.cd-plans b,.cd-plans span{display:block}
+.cd-plans b{font-size:17px}
+.cd-plans span{font-size:14.5px;font-weight:400}
+.pt .cd-stand .cd-sheets{padding:0;background:#fff}
+.cd-stand-go{flex:none;display:flex;align-items:center;justify-content:center;gap:6px;padding:7px 8px calc(7px + env(safe-area-inset-bottom,0px));border-top:1px solid var(--line)}
+.pt .cd-stand-go button{min-height:48px;padding:6px 14px}
+.cd-stand-go output{min-width:5em;font-weight:700;text-align:center}
+.pt .cd-stand-go .pt-main{background:var(--red);border-color:var(--red);color:#fff}
+.pt.cd .pt-toast{z-index:99999}
+.mm-lock .pt.cd .pt-toast{top:auto;bottom:86px}
+@media (max-width:760px){
+  .cd .mm-top button,.cd .mm-top button:nth-child(n+5){grid-column:span 4}
+  .cd .mm-top #nextSong{grid-column:1/-1;order:9;border:2px solid var(--blue);font-size:16px;font-weight:700}
+  .pt .cd-key{display:grid;grid-template-columns:repeat(6,1fr);gap:5px;padding:6px}
+  .pt .cd-key label{flex-direction:column;align-items:stretch;gap:1px;font-size:13px;line-height:1.2;text-align:center}
+  .pt .cd-key select{width:100%;min-width:0;padding:4px}
+  .cd-to{grid-column:1/-1;order:-1;display:grid;grid-template-columns:1fr 1.2fr 1fr;align-items:end}
+  .pt .cd-key .cd-from,.pt .cd-key .cd-capo{grid-column:span 2}
+  .pt .cd-key #easy{grid-column:span 2;align-self:end;padding:4px;font-size:14px;letter-spacing:-.04em}
+  .cd-sheets{padding:5px}
+  .is-big .cd-page,.cd-stand .is-big .cd-sheet{width:210%}
+  .cd-one{flex-wrap:wrap;gap:6px 10px;padding:6px 8px calc(6px + env(safe-area-inset-bottom,0px))}
+  .cd-one-name{flex:1 1 0;display:block}
+  .cd-one #oneWas{height:54px;max-width:100%}
+  .pt .cd-one #oneName{margin-top:4px}
+  .cd-one #oneShape{height:128px}
+  .cd-one-go{flex:1 0 100%;display:flex;flex-wrap:nowrap;gap:4px}
+  .pt .cd-one-go button{flex:1 1 auto;padding:4px 6px;font-size:15px;letter-spacing:-.05em}
+  .pt.cd .mm-tools{grid-template-columns:repeat(4,minmax(0,1fr))}
+  .pt.cd .mm-tools #check{grid-column:1/-1}
+  .pt .cd-chips button{min-width:40px;padding:4px 8px}
+  .cd-fix #fixTails,.cd-fix #fixLows{flex-wrap:nowrap;overflow-x:auto;padding-bottom:4px}
+  .pt .cd-fix #fixTails button,.pt .cd-fix #fixLows button{flex:none}
+  .pt .cd-stand-go{display:grid;grid-template-columns:repeat(4,1fr)}
+  .pt .cd-stand-go button{padding:4px 2px}
+  .pt .cd-stand-go .pt-main{grid-column:span 3}
+  .pt .cd-stand-go #standEnd{order:-1}
+  .pt .cd-stand-go .pt-main{order:-2}
+}
+.pt :is(.cd-fix,.cd-capos,.cd-chart,.cd-pack) .pt-actions{position:sticky;bottom:-20px;margin-bottom:-20px;padding:10px 0 20px;background:#fff}
+@media (max-width:760px) and (max-height:680px){
+  .cd-key:has(~ .cd-one:not([hidden])){display:none}
+}
+@media (max-height:520px){
+  .pt .cd-facts{display:none}
+  .cd .mm-top{display:flex;padding:3px 6px}
+  .cd .mm-top button{flex:1 1 auto}
+  .pt .cd-key{display:flex;flex-wrap:nowrap;gap:5px 10px;padding:3px 6px}
+  .pt .cd-key label{flex-direction:row;align-items:center;gap:5px}
+  .cd-to{display:flex;order:0}
+  .pt .cd-key button{font-size:14px;padding:4px 8px}
+  .pt.cd .mm-tools{display:flex;flex-wrap:nowrap;padding:3px 6px}
+  .pt.cd .mm-tools button{flex:1 1 auto}
+  .cd-one{flex-wrap:nowrap}
+  .cd-one-go{flex:0 1 auto;display:flex;flex-wrap:nowrap}
+  .pt .cd-one-go button{padding:4px 9px}
+  .cd-one #oneWas{height:46px}
+  .cd-one #oneShape{height:92px}
+  .pt .cd-stand-go{display:flex;padding:3px 6px}
+  .pt .cd-stand-go button{min-height:44px;flex:1 1 auto}
+  .pt .cd-stand-go .pt-main{flex-grow:3}
+}
