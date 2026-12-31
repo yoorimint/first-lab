@@ -4,6 +4,7 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const { chromium, devices } = require('playwright');
+const linesHidden = require('./sheet_lines.cjs');
 
 const [url, dir = path.join(os.tmpdir(), 'music-walk')] = process.argv.slice(2);
 fs.mkdirSync(dir, { recursive: true });
@@ -20,6 +21,8 @@ async function walk(browser, name, option) {
   await page.waitForSelector('#sheet svg', { timeout: 60000 });
   await page.screenshot({ path: path.join(dir, `${name}-sheet.png`) });
   check(`${name} 악보가 화면 안에`, await page.$$eval('#sheet svg', (all) => all.every((el) => el.getBoundingClientRect().right <= innerWidth)));
+  const hidden = await linesHidden(page);
+  check(`${name} 모든 줄이 보임`, !hidden.length, hidden.join(', '));
   const heads = page.locator('#sheet .abcjs-notehead');
   const count = await heads.count();
   check(`${name} 악보`, await page.inputValue('#meter') === '6/8' && count > 70 && count < 100 && (await page.locator('#key option').first().textContent()).startsWith('가단조'), `${count}음 ${await page.innerText('#info')}`);

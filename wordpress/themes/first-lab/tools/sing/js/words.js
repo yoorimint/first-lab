@@ -12,16 +12,19 @@ export function toSyllables(text) {
 
 /** 들은 낱말 [{ text, from, to }] → 글자마다의 때 [{ text, at, gap: 뒤를 띄어 씀 }] */
 export function toTimes(words) {
-  return words.flatMap(({ text, from, to }) => {
-    const list = toSyllables(text);
-    return list.map((s, i) => ({ text: s.text, gap: i === list.length - 1, at: from + ((to - from) * i) / Math.max(1, list.length - 1) }));
+  const heard = words.map((w) => ({ ...w, list: toSyllables(w.text) }));
+  const split = (k) => !(heard[k].list.length === 1 && heard[k + 1]?.list.length === 1); // 느린 노래는 한 글자씩 들림 → 띄우지 않음
+  return heard.flatMap(({ list, from, to }, k) => {
+    return list.map((s, i) => ({ text: s.text, gap: i === list.length - 1 && split(k), at: from + ((to - from) * i) / Math.max(1, list.length - 1) }));
   });
 }
 
-const LINE = 1.1; // 다음 글자까지 이만큼(초) 비면 줄을 바꿈
+const [LINE, SLOW] = [1.1, 2.5]; // 다음 글자까지 LINE 초, 그리고 보통 사이의 SLOW 배가 비면 줄을 바꿈
 /** 받아 적은 글자에 줄 끝과 띄어쓰기를 붙임 */
 export function linesOf(times) {
-  return times.map((s, i) => ({ ...s, ends: !times[i + 1] || times[i + 1].at - s.at > LINE }));
+  const gaps = times.slice(1).map((s, i) => s.at - times[i].at);
+  const usual = [...gaps].sort((a, b) => a - b)[gaps.length >> 1] ?? 0;
+  return times.map((s, i) => ({ ...s, ends: i === times.length - 1 || gaps[i] > Math.max(LINE, usual * SLOW) }));
 }
 
 /** 글자가 얼마나 다른지 0(같음)~1. 받침만 다르면 조금 */
@@ -32,7 +35,7 @@ function unlike(a, b) {
   return (x[0] !== y[0]) * 0.4 + (x[1] !== y[1]) * 0.4 + (x[2] !== y[2]) * 0.2;
 }
 
-/** 두 줄을 차례를 지키며 짝지음. pair(i, j)·left(i)·right(j) 는 드는 값 → a 마다의 짝 번호 또는 -1 */
+/** 두 줄을 차례를 지키며 짝지음. pair(i, j)·left(i, 앞의 j)·right(j, 양 끝인가) 는 드는 값 → a 마다의 짝 번호 또는 -1 */
 function align(a, b, pair, left, right) {
   const wide = b + 1;
   const cost = new Float64Array((a + 1) * wide).fill(Infinity);
@@ -41,7 +44,7 @@ function align(a, b, pair, left, right) {
   for (let i = 0; i <= a; i += 1) {
     for (let j = 0; j <= b; j += 1) {
       const at = i * wide + j;
-      const tries = [i && j ? cost[at - wide - 1] + pair(i - 1, j - 1) : Infinity, i ? cost[at - wide] + left(i - 1) : Infinity, j ? cost[at - 1] + right(j - 1) : Infinity];
+      const tries = [i && j ? cost[at - wide - 1] + pair(i - 1, j - 1) : Infinity, i ? cost[at - wide] + left(i - 1, j - 1) : Infinity, j ? cost[at - 1] + right(j - 1, i === 0 || i === a) : Infinity];
       tries.forEach((v, k) => { if (v < cost[at]) { cost[at] = v; how[at] = k; } });
     }
   }
@@ -53,10 +56,12 @@ function align(a, b, pair, left, right) {
   return out;
 }
 
+const AWAY = 1; // 적은 가사의 앞뒤로 이만큼(초) 떨어진 음은 가사에 없는 부분
+const OUTSIDE = 0.05; // 가사를 1절만 적었으면 나머지 노래는 거저 버림 (안 그러면 뒤쪽 글자가 2절로 끌려감)
 /** 사람이 적은 가사에 들은 때를 옮겨 적음. 못 들은 글자는 이웃 사이를 고르게 나눔 */
 export function withTimes(syllables, times) {
   if (!times?.length) return syllables;
-  const match = align(syllables.length, times.length, (i, j) => unlike(syllables[i].text, times[j].text) * 1.6, () => 0.7, () => 0.7);
+  const match = align(syllables.length, times.length, (i, j) => unlike(syllables[i].text, times[j].text) * 1.6, () => 0.7, (j, edge) => (edge ? OUTSIDE : 0.7));
   const list = syllables.map((s, i) => ({ ...s, at: match[i] < 0 ? null : times[match[i]].at }));
   list.forEach((s, i) => {
     if (s.at !== null) return;
@@ -82,10 +87,34 @@ export function place(syllables, notes) {
     const off = at === null || at === undefined ? (timed ? UNHEARD : 0) : Math.min(FAR, Math.abs(at - LATE - notes[j].start)) * WEIGHT;
     return off + (ends && rest[j] < 0.15 ? 0.5 : !ends && rest[j] > 0.5 ? 0.35 : 0);
   };
-  const drag = (j) => (j && rest[j - 1] < 0.08 ? 0.3 : 1.4) + Math.min(0.5, notes[j].end - notes[j].start) * 1.2; // 짧고 앞 음에 붙은 음일수록 글자가 없을 만함
-  const match = align(syllables.length, notes.length, pair, () => SPARE, drag);
+  /** 글자를 앞 음에 붙여 적는 값. 그 음이 끝난 지 오래면 비쌈 */
+  const spare = (i, j) => SPARE + (j >= 0 && timed && syllables[i].at != null ? Math.min(FAR, Math.max(0, syllables[i].at - LATE - notes[j].end)) * WEIGHT * 0.5 : 0);
+  const known = syllables.map((s) => s.at).filter((at) => at != null);
+  /** 가사가 없는 앞뒤 노래 (전주 허밍, 안 적은 2절) */
+  const outside = ({ start, end }) => timed && (end < known[0] - AWAY || start > known.at(-1) + AWAY);
+  const drag = (j) => (outside(notes[j]) ? OUTSIDE : (j && rest[j - 1] < 0.08 ? 0.3 : 1.4) + Math.min(0.5, notes[j].end - notes[j].start) * 1.2); // 짧고 앞 음에 붙은 음일수록 글자가 없을 만함
+  const match = align(syllables.length, notes.length, pair, spare, drag);
   const out = notes.map(() => '');
   let last = Math.max(0, match.find((j) => j >= 0) ?? 0);
   syllables.forEach(({ text }, i) => { if (match[i] >= 0) last = match[i]; out[last] += text; });
+  return out;
+}
+
+const BREATH = 0.3; // 이만큼(초) 쉬면 다음 소절
+/** from 번째 음부터 그 소절 안에서만 가사를 한 칸 밀거나(by 1) 당김(-1). 빈 음을 만나면 거기서 멈춤. 글자는 버리지 않음 */
+export function shifted(words, notes, from, by) {
+  if (by < 0 && from === 0) return words;
+  const out = [...words];
+  let end = notes.findIndex((n, i) => i >= from && (i === notes.length - 1 || notes[i + 1].start - n.end > BREATH));
+  if (by > 0) {
+    const empty = out.findIndex((w, i) => i >= from && i <= end && !w);
+    const over = empty < 0 ? out[end] : '';
+    if (empty >= 0) end = empty;
+    out.splice(from, end - from + 1, '', ...out.slice(from, end));
+    if (over) out[end] += over;
+  } else {
+    if (from > 0) out[from - 1] += out[from];
+    out.splice(from, end - from + 1, ...out.slice(from + 1, end + 1), '');
+  }
   return out;
 }

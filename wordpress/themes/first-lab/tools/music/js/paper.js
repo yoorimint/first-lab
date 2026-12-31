@@ -5,14 +5,14 @@ import { draw } from './draw.js';
 const A4 = { width: 595.28, height: 841.89 };
 const DOTS = 250 / 72; // 1pt 를 몇 점으로 (250dpi)
 const [SIDE, TOP] = [36, 40]; // 여백 (pt)
-const WIDTHS = [640, 760, 900]; // 악보 한 줄의 너비 (그림 단위). 작을수록 음표가 크게 인쇄됨
+const WIDTHS = [480, 640, 760, 900]; // 악보 한 줄의 너비 (그림 단위). 작을수록 음표가 크게 인쇄됨
 const [TITLE, BETWEEN] = [42, 6]; // 제목 높이, 줄 사이 (pt)
 const SHADES = 16;
 
-/** 쪽마다 캔버스. title 은 첫 쪽 위에 크게. 짧은 곡은 한 쪽에 들어가는 가장 큰 크기로 */
-export async function pagesOf(score, { title, names, words }) {
+/** 쪽마다 캔버스. title 은 첫 쪽 위에 크게. 짧은 곡은 한 쪽에 들어가는 가장 큰 크기로. phone: 휴대폰에서 볼 그림이라 더 크게 */
+export async function pagesOf(score, { title, names, words, phone = false }) {
   const long = score.staves[0].bars.length > 40;
-  for (const width of WIDTHS.slice(long ? -1 : 0)) {
+  for (const width of WIDTHS.slice(long ? -1 : phone ? 0 : 1)) {
     const lines = await linesOf(score, { width, names, words });
     if (width === WIDTHS.at(-1) || roomOf(lines, title) <= A4.height - TOP) return layOut(lines, title);
   }
@@ -71,6 +71,7 @@ function layOut(lines, title) {
     ctx.drawImage(image, SIDE, y, width * scale, height * scale);
     y += height * scale + BETWEEN;
   }
+  pages.at(-1).used = Math.min(pages.at(-1).height, Math.round((y + TOP - BETWEEN) * DOTS)); // 여기까지만 그려졌음
   if (pages.length > 1) pages.forEach((p, i) => { const c = p.getContext('2d'); c.font = '10px sans-serif'; c.fillText(`${i + 1}/${pages.length}`, A4.width / 2, A4.height - 20); });
   return pages;
 }
@@ -101,6 +102,14 @@ export function grays({ data, width, height }) {
     out[Math.floor(i / width) * line + (x >> 1)] |= x % 2 ? level : level << 4;
   }
   return out;
+}
+
+/** 아래 빈 종이를 잘라 냄 (카톡으로 보낼 그림) */
+export function trim(canvas) {
+  if (!canvas.used || canvas.used === canvas.height) return canvas;
+  const cut = Object.assign(document.createElement('canvas'), { width: canvas.width, height: canvas.used });
+  cut.getContext('2d').drawImage(canvas, 0, 0);
+  return cut;
 }
 
 export const toPng = (canvas) => new Promise((ok) => { canvas.toBlob(ok, 'image/png'); });

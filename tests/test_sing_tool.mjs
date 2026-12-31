@@ -5,7 +5,7 @@ import test from 'node:test';
 const tools = '../wordpress/themes/first-lab/tools';
 const { KEYS, LOWEST, RATE, STEP } = await import(`${tools}/music/js/listen.js`);
 const { drift, toTune } = await import(`${tools}/sing/js/tune.js`);
-const { linesOf, place, toSyllables, toTimes, withTimes } = await import(`${tools}/sing/js/words.js`);
+const { linesOf, place, shifted, toSyllables, toTimes, withTimes } = await import(`${tools}/sing/js/words.js`);
 const { toAbc } = await import(`${tools}/music/js/abc.js`);
 const { toMusicXml } = await import(`${tools}/music/js/files.js`);
 const { arrange, toScore } = await import(`${tools}/music/js/score.js`);
@@ -76,6 +76,24 @@ test('사람이 적은 가사가 들은 때를 물려받음. 틀리게 들은 �
   assert.deepEqual(list.map((s) => s.at), [0, 0.5, 1, 2, 2.5, 3]);
   const more = withTimes(toSyllables('아리리랑'), toTimes([{ text: '아랑', from: 0, to: 3 }]));
   assert.ok(more[1].at > 0 && more[2].at > more[1].at && more[2].at < 3, '못 들은 글자는 사이를 고르게');
+});
+
+test('1절만 적은 가사는 1절에. 뒤쪽 글자가 2절로 끌려가지 않음 (12/31 방문자)', () => {
+  const times = toTimes([{ text: '숲속을걸어요', from: 0, to: 2 }, { text: '꽃향기', from: 3, to: 4 }, { text: '숲속을걸어요', from: 10, to: 12 }, { text: '산노루', from: 13, to: 14 }]);
+  const list = withTimes(toSyllables('숲속을 걸어요 꽃향기'), times);
+  assert.ok(list.every((s) => s.at <= 4), list.map((s) => s.at).join());
+  const both = [0, 0.4, 0.8, 1.2, 1.6, 2, 3, 3.5, 4, 10, 10.4, 10.8, 11.2, 11.6, 12, 13, 13.5, 14].map((start) => ({ start, end: start + 0.35 }));
+  assert.equal(place(list, both).slice(0, 9).join('|'), '숲|속|을|걸|어|요|꽃|향|기');
+});
+
+test('가사 밀기·당기기는 그 소절 안에서만, 글자는 잃지 않음', () => {
+  const two = [0, 0.5, 1, 1.5, 3, 3.5].map((start) => ({ start, end: start + 0.4 }));
+  const move = (words, from, by) => shifted([...words].map((w) => w.trim()), two, from, by).map((w) => w || '-').join(' ');
+  assert.equal(move('가나다라마바', 1, 1), '가 - 나 다라 마 바');
+  assert.equal(move('가나 라마바', 1, 1), '가 - 나 라 마 바', '빈 음에서 멈춤');
+  assert.equal(move('가 나다마바', 1, -1), '가 나 다 - 마 바');
+  assert.equal(move('가나다라마바', 0, -1), '가 나 다 라 마 바');
+  for (let from = 0; from < 6; from += 1) for (const by of [1, -1]) assert.equal(move('가나다라마바', from, by).replace(/[ -]/g, ''), '가나다라마바');
 });
 
 test('받아 적은 글: 띄어쓰기와 줄 바꿈', () => {

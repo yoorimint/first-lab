@@ -169,7 +169,7 @@ function showPreview(files) {
   const one = files.length === 1 && !files[0].pieces ? files[0].look ?? files[0].blob : null;
   $('doneBig').hidden = !files[0].look; // 문서의 첫 쪽은 글씨가 작아 안 읽힘
   zoom(false);
-  for (const [id, kind] of [['donePic', /^image\//], ['doneVideo', /^(video|audio)\//]]) {
+  for (const [id, kind] of [['donePic', /^image\//], ['doneVideo', /^(video|audio(?!\/midi))\//]]) {
     if ($(id).src) URL.revokeObjectURL($(id).src.split('#')[0]);
     $(id).hidden = !kind.test(one?.type);
     if ($(id).hidden) $(id).removeAttribute('src'); else $(id).src = `${URL.createObjectURL(one)}${id === 'doneVideo' ? '#t=0.001' : ''}`; // 아이폰은 틀기 전에 첫 장면을 안 보여 줌

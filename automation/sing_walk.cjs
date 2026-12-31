@@ -5,6 +5,7 @@ const os = require('node:os');
 const path = require('node:path');
 const { execFileSync } = require('node:child_process');
 const { chromium, devices } = require('playwright');
+const linesHidden = require('./sheet_lines.cjs');
 
 const [url, dir = path.join(os.tmpdir(), 'sing-walk'), ...only] = process.argv.slice(2);
 const SAMPLE = path.join(__dirname, '../wordpress/themes/first-lab/tools/sing/images/sample.m4a');
@@ -44,7 +45,8 @@ async function trySample(page) {
 }
 async function putWords(page, text) {
   await page.click('#lyrics');
-  await page.fill('#ask textarea', text);
+  await page.check(`#ask input[value=${text ? 'paste' : 'hear'}]`);
+  if (text) await page.fill('#ask textarea', text);
   await page.click('#askGo');
   await page.waitForFunction(() => !document.querySelector('#busy').open && !document.querySelector('#toast').hidden, null, { timeout: 200000 });
   await page.waitForTimeout(400);
@@ -129,11 +131,10 @@ const parts = {
     await page.click('#noteClose').catch(() => {});
     await page.click('#lyrics');
     check('다시 열면 넣은 가사가 그대로', await page.inputValue('#ask textarea') === WORDS);
-    await page.fill('#ask textarea', '');
-    await page.click('#askGo');
-    await page.waitForTimeout(1500);
+    await page.click('#askCancel');
+    await putWords(page, '');
     const heard = (await lyric()).join('');
-    check('비우면 노래에서 받아 적음', /아리랑/.test(heard), heard);
+    check('노래에서 받아 적음', /아리랑/.test(heard), heard);
     for (const text of ['라'.repeat(80), 'love me 아리랑 123', '- * _ ~ | \\ %', '😀😀', '<b>가</b>&나']) {
       await putWords(page, text);
       check(`이상한 가사 ${text.slice(0, 12)}`, await page.locator('#sheet .abcjs-notehead').count() > 20 && !page.errors.length, page.errors.join());
@@ -156,6 +157,8 @@ const parts = {
           await page.waitForTimeout(120);
           const ok = await page.evaluate(() => { const svgs = [...document.querySelectorAll('#sheet svg')]; return svgs.length > 0 && !/NaN/.test(document.querySelector('#sheet').innerHTML) && document.querySelectorAll('#sheet .abcjs-notehead').length >= 25; });
           count += 1;
+          const hidden = await linesHidden(page, [640]);
+          if (hidden.length) wrong.push([meter, speed, shift, ...hidden]);
           if (!ok || page.errors.length) wrong.push([meter, speed, shift, page.errors.splice(0).join()]);
         }
       }
@@ -166,6 +169,8 @@ const parts = {
       count += 1;
       if (page.errors.length || await page.locator('#sheet .abcjs-notehead').count() < 25) wrong.push(['key', key]);
     }
+    check('모든 줄이 보임', !(await linesHidden(page)).length);
+    check('조 25가지', await page.locator('#key option').count() === 25);
     for (const names of [true, false]) {
       await page.setChecked('#names', names);
       for (const kind of ['pdf', 'png', 'xml', 'midi']) { count += 1; if (fs.statSync(await save(page, kind)).size < 200) wrong.push([kind, names]); }

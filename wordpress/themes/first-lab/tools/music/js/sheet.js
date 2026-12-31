@@ -5,7 +5,7 @@ import { draw } from './draw.js';
 import { build, keyChoices, newNote, rewrite } from './edit.js';
 import { played, secondsPerCell, toMidi, toMusicXml } from './files.js';
 import { nameOf, spell } from './key.js';
-import { pagesOf, toPdf, toPng } from './paper.js';
+import { pagesOf, toPdf, toPng, trim } from './paper.js';
 import { arrange } from './score.js';
 import { play } from './sound.js';
 
@@ -246,10 +246,10 @@ async function filesOf(kind) {
   const name = safeName(title || '악보');
   if (kind === 'midi') return [{ name: `${name}.mid`, blob: new Blob([toMidi(score)], { type: 'audio/midi' }), note: '음악 프로그램에서 열려요' }];
   if (kind === 'xml') return [{ name: `${name}.musicxml`, blob: new Blob([toMusicXml(score, title, { voice })], { type: 'application/vnd.recordare.musicxml+xml' }), note: '뮤즈스코어 같은 악보 프로그램에서 열려요' }];
-  const pages = await pagesOf(score, { title, names: $('names').checked, words: hasWords() });
+  const pages = await pagesOf(score, { title, names: $('names').checked, words: hasWords(), phone: kind === 'png' });
   if (kind === 'pdf') return [{ name: `${name}.pdf`, blob: await toPdf(pages, title || '악보'), note: `${pages.length}쪽`, look: await toPng(pages[0]), closed: true }];
-  const pictures = await Promise.all(pages.map(toPng));
-  return pictures.map((blob, i) => ({ name: `${name}${pages.length > 1 ? `-${i + 1}` : ''}.png`, blob, note: `그림 ${pages.length}장` }));
+  const pictures = await Promise.all(pages.map((p) => toPng(pages.length > 1 ? p : trim(p))));
+  return pictures.map((blob, i) => ({ name: `${name}${pages.length > 1 ? `-${i + 1}` : ''}.png`, blob, note: `그림 ${pages.length}장`, look: pages.length > 1 ? undefined : blob }));
 }
 
 /* ---------- 잇기 ---------- */

@@ -37,5 +37,7 @@ export function rewrite(notes, { meter, speed }) {
   return speed === 1 ? plain : arrange(notes, { meter: plain.meter, around: plain.tempo * speed });
 }
 
+const MOVES = [0, ...Array.from({ length: 12 }, (_, i) => i + 1), ...Array.from({ length: 12 }, (_, i) => i - 12)];
+const howFar = (by) => (by ? `${Math.abs(by) === 12 ? '한 옥타브' : `반음 ${Math.abs(by)}개`} ${by > 0 ? '위로' : '아래로'}` : '원래');
 /** 고를 수 있는 조 [[옮길 반음, 이름]]. 원래 조가 맨 앞 */
-export const keyChoices = (key) => [0, 1, 2, 3, 4, 5, 6, -5, -4, -3, -2, -1].map((by) => [by, `${keyName(moveKey(key, by))} ${by ? `${by > 0 ? '↑' : '↓'}${Math.abs(by)}` : '(원래)'}`]);
+export const keyChoices = (key) => MOVES.map((by) => [by, `${keyName(moveKey(key, by))} (${howFar(by)})`]);

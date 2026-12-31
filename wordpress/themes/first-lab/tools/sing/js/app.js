@@ -9,7 +9,7 @@ import { sample } from './libs.js';
 import { hearWords, isReady } from './lyrics.js';
 import { toTune } from './tune.js';
 import { readVoice } from './voice.js';
-import { linesOf, place, toSyllables, withTimes } from './words.js';
+import { linesOf, place, shifted, toSyllables, withTimes } from './words.js';
 
 const $ = (id) => document.getElementById(id);
 const root = document.querySelector('.pt');
@@ -76,9 +76,12 @@ async function askWords() {
   const ready = times || await isReady();
   askOptions({
     name: '가사 넣기', button: '악보에 넣기',
-    hint: `가사를 알면 붙여 넣으세요. 훨씬 정확해요. 비워 두면 노래를 듣고 받아 적어요.${ready ? '' : ' 처음 한 번은 107MB를 받으니 와이파이에서 하세요.'}`,
-    fields: [{ name: 'text', type: 'area', label: '가사', start: lyric, example: '아리랑 아리랑 아라리요\n아리랑 고개로 넘어간다' }],
-  }, ({ text }) => putWords(text.trim()));
+    hint: ready ? '' : '노래를 듣는 부품 107MB를 처음 한 번 받아요. 와이파이에서 하세요.',
+    fields: [
+      { name: 'way', type: 'radio', label: '가사를 어떻게 넣을까요?', options: [['paste', '가사 붙여 넣기 (더 정확해요)'], ['hear', '노래를 듣고 저절로 받아 적기']], start: lyric ? 'paste' : 'hear' },
+      { name: 'text', type: 'area', label: '가사', start: lyric, example: '아리랑 아리랑 아라리요\n아리랑 고개로 넘어간다', when: (v) => v.way === 'paste', need: '가사를 적어 주세요' },
+    ],
+  }, ({ way, text }) => putWords(way === 'paste' ? text.trim() : ''));
 }
 
 async function putWords(text) {
@@ -96,16 +99,16 @@ async function putWords(text) {
   editAll(new Map(notes.map((n, i) => [n.id, { word: put[i] }])), text ? '가사를 넣었어요' : '가사를 받아 적었어요. 틀린 글자는 가사 넣기에서 고치세요');
 }
 
-/** 고른 음부터 끝까지 가사를 한 칸씩 밀거나(1) 당김(-1) */
+/** 고른 음부터 숨 쉬는 데까지 가사를 한 칸 밀거나(1) 당김(-1) */
 function slide(by) {
   const { edits } = sheet();
   const notes = sung();
   const from = notes.findIndex((n) => n.id === chosen);
   if (from < 0) return;
-  const words = notes.map((n) => edits.get(n.id)?.word ?? '');
-  if (by > 0) words.splice(from, 0, ''); else words.splice(from, 1);
-  if (words[notes.length]) words[notes.length - 1] += words[notes.length]; // 끝에서 넘친 글자는 버리지 않음
-  editAll(new Map(notes.slice(from).map((n, i) => [n.id, { word: words[from + i] ?? '' }])));
+  const old = notes.map((n) => edits.get(n.id)?.word ?? '');
+  const words = shifted(old, notes, from, by);
+  if (words.every((w, i) => w === old[i])) { toast(by > 0 ? '이 소절에는 더 밀 자리가 없어요' : '더 당길 자리가 없어요'); return; }
+  editAll(new Map(notes.map((n, i) => [n.id, { word: words[i] }])));
 }
 
 let chosen = null;
@@ -116,9 +119,19 @@ function showChosen(note) {
 }
 
 /* ---------- 쉬운 조 ---------- */
-/** 올림표·내림표가 없는 조까지 가장 가까운 거리 (반음) */
-const easy = ({ tonic, minor }) => ((((minor ? 9 : 0) - tonic + 18) % 12) - 6);
-const showEasy = ({ found, choice }) => { $('easy').checked = choice.move === easy(found.key); $('easyRow').hidden = easy(found.key) === 0; };
+const [DO, TOP] = [60, 84]; // 리코더·오카리나는 가운데 도보다 낮은 음이 없음
+/** 올림표·내림표가 없는 조까지 가장 가까운 거리 (반음). 낮은 음이 있으면 한 옥타브 위로 */
+function easy({ key: { tonic, minor }, events }) {
+  const near = (((minor ? 9 : 0) - tonic + 18) % 12) - 6;
+  const pitches = events.map((e) => e.pitch + near);
+  return Math.min(...pitches) < DO && Math.max(...pitches) + 12 <= TOP ? near + 12 : near;
+}
+function showEasy({ found, choice }) {
+  const by = easy(found);
+  $('easyRow').hidden = by === 0;
+  $('easy').checked = choice.move === by;
+  $('easyText').textContent = by === 12 ? '한 옥타브 올려 적기' : '쉬운 조로 옮기기';
+}
 
 /* ---------- 잇기 ---------- */
 const nameOfFile = (file) => file.name.replace(/\.\w{1,5}$/, '');
@@ -135,7 +148,7 @@ $('lyrics').addEventListener('click', askWords);
 $('word').addEventListener('change', (e) => { if (chosen !== null) editAll(new Map([[chosen, { word: e.target.value.trim() }]])); });
 $('push').addEventListener('click', () => slide(1));
 $('pull').addEventListener('click', () => slide(-1));
-$('easy').addEventListener('change', (e) => moveKeyTo(e.target.checked ? easy(sheet().found.key) : 0));
+$('easy').addEventListener('change', (e) => moveKeyTo(e.target.checked ? easy(sheet().found) : 0));
 root.addEventListener('dragover', (e) => { e.preventDefault(); root.classList.add('is-over'); });
 root.addEventListener('dragleave', () => root.classList.remove('is-over'));
 root.addEventListener('drop', (e) => { e.preventDefault(); root.classList.remove('is-over'); const [file] = e.dataTransfer.files; if (file) take(file, nameOfFile(file)); });

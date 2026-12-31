@@ -23,13 +23,14 @@ export async function draw(score, into, { width, names = false, words = false, o
   return marks;
 }
 
-/** 좁은 화면에 음표가 많아 넘치면 그 줄만 줄임 (abcjs 는 넘친 만큼 잘라 버림) */
+/** 줄 그림이 칸 밖으로 나가면(넘친 음표, 높은 꼬리) 칸을 넓히고 그만큼 줄여 보임. abcjs 는 넘친 만큼 잘라 버림 */
 function fit(svg, most) {
-  const { x, width } = svg.getBBox();
-  const right = Math.ceil(x + width) + 2;
-  if (right <= most) return;
-  const height = Number(svg.getAttribute('height'));
-  svg.setAttribute('viewBox', `0 0 ${right} ${height}`);
+  const { x, y, width, height } = svg.getBBox();
+  const { y: top, height: tall } = svg.viewBox.baseVal; // 둘째 줄부터는 top 이 0 이 아님 (0 으로 적었다가 그 줄이 통째로 안 보였음)
+  const right = Math.max(most, Math.ceil(x + width) + 2);
+  const from = Math.min(top, Math.floor(y) - 2);
+  const room = Math.max(top + tall, Math.ceil(y + height) + 2) - from;
+  svg.setAttribute('viewBox', `0 ${from} ${right} ${room}`);
   svg.setAttribute('width', most);
-  svg.setAttribute('height', (height * most) / right);
+  svg.setAttribute('height', (room * most) / right);
 }
