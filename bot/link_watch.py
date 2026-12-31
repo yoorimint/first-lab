@@ -24,12 +24,13 @@ WORKERS = 4
 READ_BYTES = 200_000
 GONE_STATUS = (404, 410)
 GONE_TEXT = re.compile(r"(?:요청하신|찾으시는)\s*페이지(?:를|가)\s*(?:찾을 수 없|존재하지 않)")
-_LINK = re.compile(r'<li>\s*<a[^>]+href="(https?://[^"]+)"', re.I)
+_LINK = re.compile(r'<li>\s*<a[^>]+href="(https?://[^"]+)"[^>]*>(.*?)</a>', re.I | re.S)
 
 
 def links_in(content: str) -> list[str]:
-    """목록 안의 공식 기관 링크 (나온 순서, 한 번씩)."""
-    urls = (html.unescape(u) for u in _LINK.findall(content or ""))
+    """목록 안의 공식 기관 링크 (나온 순서, 한 번씩). 독자 화면과 같은 주소로 본다: 법제처 옛 조문 팝업은 화면에서
+    조문 주소로 바꿔 보여 줌(mu-plugin firstlab_fix_law_links) — 저장된 옛 주소를 열어 멀쩡한 글을 표시했음 (12/31 #389)."""
+    urls = (sources.law_article_url(html.unescape(u), html.unescape(name)) for u, name in _LINK.findall(content or ""))
     return [u for u in dict.fromkeys(urls) if sources.is_official(u)]
 
 

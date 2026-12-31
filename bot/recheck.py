@@ -44,8 +44,15 @@ def check_one(pid: str, post: dict, today: dt.date, wp, fetcher) -> list[str]:
     except json.JSONDecodeError:
         record = {}
     review = [] if record.get("laws") else freshness._review_from_queue(urllib.parse.unquote(post.get("name", "")))
-    return freshness.problems(record, review, dt.date.fromisoformat(since), today, fetcher,
-                              headline=f"{post.get('title', '')} {post.get('excerpt', '')}")
+    found = freshness.problems(record, review, dt.date.fromisoformat(since), today, fetcher,
+                               headline=f"{post.get('title', '')} {post.get('excerpt', '')}")
+    return [f for f in found if not already_confirmed(f, mark)]
+
+
+def already_confirmed(finding: str, mark: str) -> bool:
+    """'숫자가 사라짐'으로 이미 표시했고 사람이 다시 확인한 것 — 공지가 목록 2쪽으로 밀린 것처럼 근거가 그대로여도
+    한 바퀴(약 12일)마다 같은 표시가 되풀이됨 (12/31 #8319). 법령 개정은 날짜로 가려지므로 여기서 거르지 않는다."""
+    return finding.endswith("공식 페이지에서 사라짐") and finding in (mark or "")
 
 
 def run(today: dt.date | None = None, bulk=None, wp=None, fetcher=None) -> str:
