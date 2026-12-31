@@ -3665,6 +3665,20 @@ class LawApiTest(unittest.TestCase):
             publish_queue.mark_prepublished(389, path.name)
         seen.assert_called_once_with(389, dt.date(2026, 12, 30))
 
+    def test_confirmed_and_listed_only_posts_not_flagged_again(self):
+        """다시 확인한 '숫자 사라짐'(12/31 #8319)과 이름만 나열한 혜택(#9428)은 같은 표시를 되풀이하지 않음."""
+        from bot import benefit_watch, recheck
+        gone = "'이러닝 수료 기준은 진도율 100%' 숫자 100 가 공식 페이지에서 사라짐"
+        mark = f"2026-12-31 근거 다시 보기: {gone}"
+        self.assertTrue(recheck.already_confirmed(gone, mark))
+        self.assertFalse(recheck.already_confirmed(gone.replace("100", "80"), mark))
+        self.assertFalse(recheck.already_confirmed("소득세법 제129조 2026.12.22 개정·시행", "2026-12-31 소득세법 제129조 2026.12.22 개정·시행"))
+        name = "인천광역시 임산부 교통비 지원"
+        table = f"<table><tr><td>교통비</td><td>{name}</td><td>인천광역시</td></tr></table>"
+        self.assertTrue(benefit_watch.only_listed(name, table))
+        self.assertFalse(benefit_watch.only_listed(name, table.replace("인천광역시</td></tr>", "50만원</td></tr>")))
+        self.assertFalse(benefit_watch.only_listed(name, table + f"<p>{name}은 50만원이에요.</p>"))
+
     def test_link_watch_flags_only_gone_pages(self):
         """공개 뒤 공식 링크가 없는 페이지가 되면 재확인 표시, 접속 실패·차단은 표시 안 함 (12/28 #8898)."""
         import datetime as dt, http.client as http_client, io, urllib.error
@@ -3674,6 +3688,9 @@ class LawApiTest(unittest.TestCase):
         body = ('<p><a href="https://www.moel.go.kr/x">본문</a></p><ul>\n<li><a href="https://www.moel.go.kr/a?x=1&amp;y=2" target="_blank">가</a></li>'
                 '<li><a href="https://first-lab.kr/b">나</a></li></ul>')
         self.assertEqual(link_watch.links_in(body), ["https://www.moel.go.kr/a?x=1&y=2"])
+        old = ('<li><a href="https://www.law.go.kr/LSW//lsSideInfoP.do?lsiSeq=276117&amp;joNo=0048" target="_blank">'
+               '국가법령정보센터 부가가치세법 제48조 (예정신고와 납부)</a></li>')  # 화면에는 조문 주소로 나감 (12/31 #389)
+        self.assertEqual(link_watch.links_in(old), ["https://www.law.go.kr/법령/부가가치세법/제48조"])
         posts = {pid: {"status": "publish", "content": body}, str(int(pid) + 1): {"status": "publish", "content": body},
                  str(int(pid) + 7): {"status": "draft", "content": body}}
         marks = []

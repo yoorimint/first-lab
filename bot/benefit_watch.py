@@ -81,6 +81,16 @@ def all_services(fetch_fn=None) -> list[dict] | None:
     return rows
 
 
+_ROW = re.compile(r"<tr\b.*?</tr>", re.S | re.I)
+
+
+def only_listed(name: str, text: str) -> bool:
+    """혜택 이름만 표에 나열한 글 (금액·기간을 안 적음) — 내용이 바뀌어도 고칠 것이 없음 (12/31 #9428 두 번 표시)."""
+    rows = [r for r in _ROW.findall(text) if name in r]
+    plain = [re.sub(r"<[^>]+>", " ", r).replace(name, "") for r in rows]
+    return bool(rows) and sum(r.count(name) for r in rows) == text.count(name) and not any(re.search(r"\d", r) for r in plain)
+
+
 def changed_benefits(rows: list[dict], texts: dict[str, str], before: dict[str, str]) -> tuple[dict[str, list[str]], dict[str, str]]:
     """(글 번호 → 내용이 바뀐 혜택 이름들, 새 저장본). texts: 글 번호 → 제목+본문, before: 서비스ID → 지문."""
     hits: dict[str, list[str]] = {}
@@ -89,7 +99,7 @@ def changed_benefits(rows: list[dict], texts: dict[str, str], before: dict[str, 
         name, sid = str(r.get("서비스명") or "").strip(), str(r.get("서비스ID") or "")
         if len(name) < MIN_NAME or not sid:
             continue
-        posts = [pid for pid, text in texts.items() if name in text]
+        posts = [pid for pid, text in texts.items() if name in text and not only_listed(name, text)]
         if not posts:
             continue
         snapshot[sid] = fingerprint(r)
