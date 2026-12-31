@@ -38,11 +38,19 @@ export function film(stream) {
   };
 }
 
-/** 찍은 것 → 어디서나 열리는 MP4. 길이가 안 적힌 녹화 파일을 다시 옮겨 담음. 못 바꾸면 찍은 그대로 */
-export async function toMp4(file, watch) {
+/** 가운데를 shape(가로÷세로) 모양으로 자를 네모. 이미 그 모양이면 undefined */
+export function cropTo({ width, height }, shape) {
+  if (Math.abs(width / height / shape - 1) < 0.02) return undefined;
+  const even = (n) => Math.floor(n / 2) * 2;
+  const [w, h] = [even(Math.min(width, height * shape)), even(Math.min(height, width / shape))];
+  return { left: even((width - w) / 2), top: even((height - h) / 2), width: w, height: h };
+}
+
+/** 찍은 것 → 찍을 때 보이던 모양(shape)의, 어디서나 열리는 MP4. 길이가 안 적힌 녹화 파일을 다시 옮겨 담음. 못 바꾸면 찍은 그대로 */
+export async function toMp4(file, shape, watch) {
   try {
     const movie = await openMovie(file);
-    const made = await cut(movie, { from: 0, to: movie.seconds, exact: false, sound: true }, watch);
+    const made = await cut(movie, { from: 0, to: movie.seconds, exact: false, sound: true, crop: cropTo(movie, shape) }, watch);
     if (made?.blob?.size) return made.blob;
   } catch (e) { if (watch.stopped?.()) throw e; console.warn(e); }
   return file;

@@ -28,7 +28,7 @@
     <div class="pr-top">
       <button type="button" id="home">나가기</button>
       <p id="state" class="pr-state" role="status"></p>
-      <span class="pr-level" id="levelBox" aria-hidden="true"><i id="level"></i></span>
+      <span class="pr-level" id="levelBox" aria-hidden="true"><small>내 목소리</small><span><i id="level"></i></span></span>
       <b id="clock" class="pr-clock">0:00</b>
     </div>
     <div id="stage" class="pr-stage" tabindex="0" aria-label="대본"><div id="sheet" class="pr-sheet"></div></div>
@@ -37,10 +37,10 @@
       <div id="tune" class="pr-tune">
         <button type="button" id="smaller">글자 작게</button><button type="button" id="bigger">글자 크게</button>
         <button type="button" id="slower">느리게</button><output id="pace"></output><button type="button" id="faster">빠르게</button>
-        <button type="button" id="flip" aria-pressed="false">좌우 뒤집기</button><button type="button" id="full">전체 화면</button>
+        <button type="button" id="tall" hidden>세로로 찍기</button><button type="button" id="flip" aria-pressed="false">좌우 뒤집기</button><button type="button" id="top" hidden>처음부터</button><button type="button" id="full">전체 화면</button>
       </div>
       <button type="button" id="run" class="pt-main">시작</button>
-      <button type="button" id="again">처음부터</button>
+      <button type="button" id="again">다 읽었어요</button>
     </div>
   </section>
 

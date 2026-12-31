@@ -10,27 +10,34 @@ let rows = []; // 화면의 줄 [{ y, unit: 그 줄 첫 소리 }]
 let starts = []; // 낱말마다 첫 소리
 let shown = 0; // 읽은 것으로 칠한 낱말 수
 let line = 0.3; // 읽는 줄의 높이 (화면의 몇 할)
+let tall = 0; // 한 줄의 높이. 읽는 줄이 위로 올라가다 잘리지 않을 만큼은 내려 둠
 let handAt = 0;
 let moved = () => {};
 
 const last = () => script.units.length;
-const lineY = () => box.clientHeight * line;
+const lineY = () => Math.min(box.clientHeight * 0.6, Math.max(box.clientHeight * line, tall * 1.6));
 
 /** 줄마다 높이와 첫 소리. 글자 크기나 화면이 바뀌면 다시 */
 export function measure() {
   if (!script) return;
+  tall = parseFloat(getComputedStyle(sheet).lineHeight);
   sheet.style.paddingTop = `${lineY()}px`;
-  sheet.style.paddingBottom = `${box.clientHeight * (1 - line)}px`;
+  sheet.style.paddingBottom = `${box.clientHeight - lineY()}px`;
   rows = [];
   spans.forEach((el, i) => {
     if (script.words[i].aside) return;
     const y = el.offsetTop + el.offsetHeight / 2;
     if (!rows.length || y - rows.at(-1).y > el.offsetHeight / 2) rows.push({ y, unit: starts[i] });
   });
-  if (rows.length) rows.push({ y: rows.at(-1).y + (rows.length > 1 ? rows.at(-1).y - rows.at(-2).y : 60), unit: last() });
+  if (rows.length) rows.push({ y: rows.at(-1).y + tall * 0.3, unit: last() }); // 다 읽어도 마지막 줄은 남김
 }
 const between = (from, to, value) => { let i = rows.findIndex((row) => row[from] > value) - 1; if (i < 0) i = value < (rows[0]?.[from] ?? 0) ? 0 : rows.length - 2; const [a, b] = [rows[i], rows[i + 1]]; if (!b) return 0; return a[to] + (b[to] - a[to]) * Math.min(1, Math.max(0, (value - a[from]) / ((b[from] - a[from]) || 1))); };
-const yOf = (unit) => between('unit', 'y', unit) - lineY();
+/** 그 소리를 읽을 때 화면의 위쪽 끝. 읽는 줄은 다 읽을 때까지 잘리지 않게 잡아 둠. 처음에는 '(손 흔들며)' 같은 첫머리 글도 보이게 */
+function yOf(unit) {
+  if (unit <= 0) return 0;
+  const row = rows[Math.max(0, rows.findIndex((r) => r.unit > unit) - 1)];
+  return Math.min(between('unit', 'y', unit) - lineY(), (unit >= last() ? rows.at(-2) : row).y - tall * 0.55);
+}
 const unitAt = (y) => between('y', 'unit', y + lineY());
 
 function paint(unit) {
@@ -69,7 +76,17 @@ export function showScript(made) {
   sheet.replaceChildren(...Array.from(lines, (p) => p ?? Object.assign(document.createElement('p'), { className: 'is-gap' })));
   measure();
 }
-export function setLine(ratio) { line = ratio; box.style.setProperty('--line', `${ratio * 100}%`); measure(); }
+export function setLine(ratio) { line = ratio; measure(); }
+
+const LONG_WORD = 9; // 이보다 긴 낱말(주소 따위)은 끊어도 됨
+const pen = document.createElement('canvas').getContext('2d');
+/** 낱말이 가운데에서 안 끊기고 두 줄은 보이는 가장 큰 글자 */
+export function biggest() {
+  const { fontFamily, fontWeight, paddingLeft } = getComputedStyle(sheet);
+  pen.font = `${fontWeight} 100px ${fontFamily}`;
+  const widest = Math.max(1, ...script.words.filter(({ text, aside }) => !aside && text.length <= LONG_WORD).map(({ text }) => pen.measureText(text).width / 100));
+  return Math.floor(Math.min((sheet.clientWidth - 2 * parseFloat(paddingLeft)) / widest, box.clientHeight * 0.4));
+}
 
 /** onMove(소리 번호): 손으로 밀거나 낱말을 눌러 옮겼을 때 */
 export function setupStage(onMove) {

@@ -1,4 +1,4 @@
-// 프롬프터 도구를 실제 브라우저로 모두 해 봄: LC_ALL=C.UTF-8 node automation/prompter_walk.cjs <주소> <결과 폴더> [voice|pace|hand|film|look|keep|files|phone|trouble|real]
+// 프롬프터 도구를 실제 브라우저로 모두 해 봄: LC_ALL=C.UTF-8 node automation/prompter_walk.cjs <주소> <결과 폴더> [voice|pace|hand|film|shape|result|look|keep|files|phone|trouble|real]
 // voice: 우리 '글을 목소리로' 도구로 예시 대본을 읽힌 소리를 마이크 대신 들려주고, 그때 읽는 말이 화면에 있는지 봄 (빠르기·쉼·건너뜀·딴말·되풀이·시끄러운 곳 × 목소리). 실제 시간만큼 걸림
 const { chromium, devices } = require('playwright');
 const { execFileSync } = require('node:child_process');
@@ -58,6 +58,16 @@ async function open(browser, look = PC, before = fakeMe) {
 }
 const toastText = (page) => page.evaluate(() => (document.querySelector('#toast').hidden ? '' : document.querySelector('#toast').textContent));
 const spills = (page, where) => page.evaluate((w) => [...document.querySelectorAll(`${w} button, ${w} label`)].filter((el) => el.checkVisibility()).filter((el) => { const r = el.getBoundingClientRect(); return r.right > innerWidth + 1 || r.left < -1 || (w === '#desk' && r.bottom > innerHeight + 1) || el.scrollWidth > el.clientWidth + 2 || r.height < 40; }).map((el) => el.id || el.textContent.slice(0, 20)), where);
+/** 바탕과 비슷해 안 보이는 글 (방문자 다섯이 파란 바탕의 검은 안내 글을 못 읽었음) */
+const faint = (page, where) => page.evaluate((w) => {
+  const rgb = (text) => text.match(/[\d.]+/g).map(Number);
+  const light = (c) => { const [x, y, z] = c.map((v) => (v / 255 <= 0.03928 ? v / 255 / 12.92 : ((v / 255 + 0.055) / 1.055) ** 2.4)); return 0.2126 * x + 0.7152 * y + 0.0722 * z; };
+  const under = (el) => { for (let e = el; e; e = e.parentElement) { const c = rgb(getComputedStyle(e).backgroundColor); if (c[3] !== 0) return c.slice(0, 3); } return [255, 255, 255]; };
+  return [...document.querySelectorAll(`${w} *`)].filter((el) => el.checkVisibility() && !el.disabled && [...el.childNodes].some((n) => n.nodeType === 3 && n.data.trim())).filter((el) => { const [a, b] = [light(rgb(getComputedStyle(el).color).slice(0, 3)), light(under(el))].sort((x, y) => y - x); return (a + 0.05) / (b + 0.05) < 4.5; }).map((el) => el.id || el.textContent.slice(0, 20));
+}, where);
+/** 가운데에서 끊긴 낱말 */
+const broken = (page) => page.$$eval('#sheet span:not(.is-aside)', (all) => all.filter((el) => el.getClientRects().length > 1).map((el) => el.textContent));
+const shapeOf = (file) => { const { width, height } = JSON.parse(execFileSync('ffprobe', ['-v', 'error', '-show_streams', '-of', 'json', file])).streams.find((v) => v.codec_type === 'video'); return width / height; };
 async function desk(page, { way, film = false, script }) {
   if (script === undefined) { if (await page.isVisible('#sample')) await page.click('#sample'); } else await page.fill('#script', script);
   await page.click(`[data-way=${way}]`);
@@ -247,6 +257,60 @@ const parts = {
       await page.context().close();
     }
   },
+  /** 찍히는 모양, 저절로 끝나기, 저장 안 한 영상 */
+  async shape(browser) {
+    for (const [name, screen, isTall, want] of [['컴퓨터 가로', PC, false, 16 / 9], ['컴퓨터 세로', PC, true, 9 / 16], ['폰', PHONE, false, 9 / 16], ['눕힌 폰', { ...PHONE, viewport: { width: 740, height: 360 } }, false, 16 / 9]]) {
+      const page = await open(browser, screen);
+      await desk(page, { way: 'pace', film: true, script: '(손 흔들며)\n짧은 대본을 읽습니다.' });
+      if (isTall) await page.click('#tall');
+      const seen = await page.$eval('#me', (el) => { const box = el.getBoundingClientRect(); return { ratio: box.width / box.height, isIn: box.width <= innerWidth + 1 && box.height <= innerHeight + 1 }; });
+      check(`${name}: 보이는 모양`, Math.abs(seen.ratio / want - 1) < 0.02 && seen.isIn, seen);
+      check(`${name}: 첫머리의 읽지 않는 글이 보임`, await page.$eval('#sheet .is-aside', (el) => el.getBoundingClientRect().top >= document.querySelector('#stage').getBoundingClientRect().top));
+      await page.screenshot({ path: path.join(dir, `${name}-찍기.png`) });
+      await page.click('#run');
+      await page.waitForSelector('#done[open]', { timeout: 120000 }); // 다 올라가면 저절로 끝남
+      const [file] = await Promise.all([page.waitForEvent('download'), page.click('#doneSave')]);
+      const to = path.join(dir, `${name}.mp4`);
+      await file.saveAs(to);
+      check(`${name}: 저장한 모양`, Math.abs(shapeOf(to) / want - 1) < 0.02, shapeOf(to));
+      await page.click('#doneClose');
+      await page.click('#retry');
+      check(`${name}: 저장했으면 바로 다시`, await page.waitForSelector('#desk:not([hidden])', { timeout: 20000 }).then(() => true, () => false));
+      await page.click('#run');
+      await page.waitForSelector('#done[open]', { timeout: 120000 });
+      await page.click('#doneClose');
+      await page.click('#retry');
+      check(`${name}: 저장 안 했으면 물어봄`, /저장하지 않았/.test(await page.textContent('#askTitle')) && await page.isVisible('#askGo'));
+      await page.click('#askGo');
+      check(`${name}: 지우고 계속`, await page.waitForSelector('#desk:not([hidden])', { timeout: 20000 }).then(() => true, () => false));
+      await page.context().close();
+    }
+  },
+  /** 다 읽은 뒤의 말 */
+  async result(browser) {
+    const page = await open(browser);
+    const script = '이것은 빠르기를 재려고 적은 글입니다. '.repeat(3);
+    await desk(page, { way: 'pace', script });
+    await page.click('#run');
+    await page.waitForTimeout(6000);
+    await page.click('#run');
+    check('멈추면 처음부터 단추', await page.isVisible('#top'));
+    await page.click('#again');
+    check('읽다 만 것', /대본의 \d+%까지 읽었어요.*끝까지 읽으면/.test(await page.textContent('#endSay')), await page.textContent('#endSay'));
+    await page.click('#retry');
+    await page.click('#run');
+    await page.waitForTimeout(1500);
+    await page.click('#run');
+    await page.click('#top');
+    check('처음부터', await page.textContent('#clock') === '0:00' && (await spot(page)).top === 0);
+    for (const again of [false, true]) {
+      await page.click('#run');
+      await page.waitForSelector('#end:not([hidden])', { timeout: 40000 });
+      check(again ? '지난번 기록' : '첫 기록', /지난번에는/.test(await page.textContent('#endSay')) === again && !/까지 읽었어요/.test(await page.textContent('#endSay')), await page.textContent('#endSay'));
+      if (!again) await page.click('#retry');
+    }
+    await page.context().close();
+  },
   async look(browser) {
     const page = await open(browser);
     await desk(page, { way: 'pace' });
@@ -322,12 +386,24 @@ const parts = {
       const page = await open(browser, look);
       check(`${name} 첫 화면 넘침 없음`, !(await spills(page, '#start')).length, await spills(page, '#start'));
       await page.screenshot({ path: path.join(dir, `${name}-first.png`) });
+      await page.click('#sample');
+      check(`${name} 안내 글이 잘 보임`, !(await faint(page, '#start')).length, await faint(page, '#start'));
       for (const [way, film] of [['pace', false], ['hand', true]]) {
         await desk(page, { way, film });
         check(`${name} ${way} 넘침 없음`, !(await spills(page, '#desk')).length, await spills(page, '#desk'));
         const tall = await page.$eval('#stage', (el) => el.clientHeight);
         check(`${name} ${way} 대본이 보이는 높이 ${tall}`, tall >= (look.viewport.height < 400 ? 110 : 230));
         await page.screenshot({ path: path.join(dir, `${name}-${way}.png`) });
+        for (let i = 0; i < 12 && await page.isEnabled('#bigger'); i += 1) await page.click('#bigger');
+        check(`${name} ${way} 가장 크게 해도 낱말이 안 끊김`, !(await broken(page)).length, await broken(page));
+        const cut = await page.evaluate(async () => { // 읽는 낱말의 윗부분이 잘리는지: 낱말마다 옮겨 가며 봄
+          const [stage, all] = [document.querySelector('#stage'), [...document.querySelectorAll('#sheet span:not(.is-aside)')]];
+          const bad = [];
+          for (const [i, el] of all.entries()) { el.click(); await new Promise((ok) => { setTimeout(ok, 30); }); if (el.getBoundingClientRect().top + 4 < stage.getBoundingClientRect().top) bad.push(`${i} ${el.textContent}`); }
+          return bad;
+        });
+        check(`${name} ${way} 읽는 줄이 위에서 안 잘림`, !cut.length, cut);
+        await page.screenshot({ path: path.join(dir, `${name}-${way}-크게.png`) });
         await page.click('#home');
       }
       await page.context().close();

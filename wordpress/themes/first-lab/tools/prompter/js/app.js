@@ -3,14 +3,14 @@ import { isReady, listeners, WEIGHT } from '../../dictation/js/libs.js';
 import { ACCEPT, readFile } from '../../markdown/js/read.js';
 import { safeName } from '../../pdf/js/output.js';
 import { dayOf, shelf } from '../../pdf/js/shelf.js';
-import { askPassword, busy, progress, reason, setupUi, showResult, toast } from '../../pdf/js/ui.js';
+import { askOptions, askPassword, busy, progress, reason, setupUi, showResult, toast } from '../../pdf/js/ui.js';
 import { long } from '../../video/js/long.js';
 import { length, remaining } from '../../video/js/plan.js';
 import { canFilm, film, letGo, openMe, toMp4 } from './camera.js';
 import { follow, openMic } from './ear.js';
 import { scriptOf, skipped, tracker } from './follow.js';
 import { SAMPLE } from './sample.js';
-import { isByHand, measure, moveTo, setLine, setupStage, showScript, stepRows } from './stage.js';
+import { biggest, isByHand, measure, moveTo, setLine, setupStage, showScript, stepRows } from './stage.js';
 
 const $ = (id) => document.getElementById(id);
 const root = document.querySelector('.pt');
@@ -20,16 +20,20 @@ const SIZES = [24, 28, 32, 38, 44, 52, 62, 74, 88, 104];
 const PACES = [160, 190, 220, 250, 280, 300, 320, 350, 380, 420, 460, 520]; // 1분에 읽는 글자
 const USUAL = 300;
 const AHEAD = 6; // 초. 새로 알아들을 때까지 말 빠르기로 미리 가 보는 한도. 느린 휴대폰은 한 번 듣는 데 몇 초가 걸림
+const LINGER = 2; // 초. 찍을 때 다 읽고 이만큼 조용하면 끝냄
+const REST = 5; // 초. 이보다 오래 멈춘 것은 읽은 시간에서 뺌
 const isPhone = matchMedia('(pointer: coarse)').matches;
 const clockOf = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s) % 60).padStart(2, '0')}`;
 const show = (id) => { for (const name of ['start', 'desk', 'end']) $(name).hidden = name !== id; document.documentElement.classList.toggle('mm-lock', id === 'desk'); };
 
-let look = { way: 'voice', size: isPhone ? 3 : 6, pace: 5, isFlipped: false };
+let look = { way: 'voice', size: isPhone ? 3 : 6, pace: 5, isFlipped: false, isTall: false };
 let list = [];
 let current = null; // 지금 대본 { id, text, at }
 
 /* ---------- 대본 ---------- */
 const titleOf = (text) => (text.split('\n').map((row) => row.replace(/\([^)]*\)|\[[^\]]*\]/g, '').trim()).find(Boolean) ?? '대본').slice(0, 40);
+/** 파일 이름으로 쓸 첫머리. 낱말 가운데에서 안 끊음 */
+const shortOf = (title) => (title.length > 30 ? title.slice(0, 31).replace(/\s+\S*$/, '').slice(0, 30) : title);
 const keep = () => store.put({ list, look });
 /** 적힌 글을 남겨 둠 (비었으면 안 함) */
 function keepScript() {
@@ -37,7 +41,7 @@ function keepScript() {
   if (!text) return;
   current ??= { id: Date.now() };
   if (current.text === text) return;
-  Object.assign(current, { text, at: Date.now() });
+  Object.assign(current, { text, at: Date.now(), size: scriptOf(text).units.length, last: null });
   list = [current, ...list.filter(({ id }) => id !== current.id)].slice(0, MOST);
   keep();
 }
@@ -50,7 +54,7 @@ function listMine(isAll = false) {
   $('mineList').replaceChildren(...(isAll ? rest : rest.slice(0, FEW)).map((one) => {
     const row = document.createElement('li');
     const open = Object.assign(document.createElement('button'), { type: 'button', onclick: () => { keepScript(); setScript(one.text, one); $('script').scrollIntoView({ block: 'center' }); } });
-    open.append(Object.assign(document.createElement('b'), { textContent: titleOf(one.text) }), Object.assign(document.createElement('span'), { textContent: `${dayOf(one.at)} · ${one.text.length.toLocaleString('ko-KR')}자` }));
+    open.append(Object.assign(document.createElement('b'), { textContent: titleOf(one.text) }), Object.assign(document.createElement('span'), { textContent: [dayOf(one.at), one.size && `${one.size.toLocaleString('ko-KR')}자`].filter(Boolean).join(' · ') }));
     row.append(open, Object.assign(document.createElement('button'), { type: 'button', textContent: '지우기', onclick: () => { dropped = [one, list]; list = list.filter((v) => v !== one); keep(); listMine(isAll); toast('대본을 지웠어요', true); } }));
     return row;
   }));
@@ -112,9 +116,14 @@ let at = 0;
 let isRunning = false;
 let isFilming = false;
 let shot = null; // 찍는 중
-let filmed = null; // 찍은 파일
-let passed = 0; // 읽은 시간 (초)
-let readFrom = 0;
+let filmed = null; // 찍은 그대로의 파일
+let filmShape = 1; // 찍기 시작할 때 보이던 모양 (가로÷세로)
+let movie = null; // 다듬은 영상
+let isSaved = true; // 찍은 영상을 저장했는지
+let passed = 0; // 지난 시간 (초)
+let spoken = 0; // 그중 말한 시간. 읽기 전과 다 읽은 뒤에 기다린 때는 뺌
+let quiet = 0; // 말이 끊긴 지
+let ended = 0; // 다 읽은 지
 let awake = null;
 
 async function openDesk() {
@@ -135,10 +144,10 @@ async function openDesk() {
   if (isFilming) { $('me').srcObject = stream; $('me').play().catch(() => {}); }
   $('levelBox').hidden = !mic;
   show('desk');
-  drawLook();
   showScript(made);
+  drawLook();
   setLine(isFilming ? 0.15 : 0.3);
-  filmed = null;
+  [filmed, movie, isSaved] = [null, null, true];
   rewind();
   $('stage').focus({ preventScroll: true });
   awake = await navigator.wakeLock?.request('screen').catch(() => null);
@@ -155,23 +164,39 @@ function close() {
 }
 function rewind() {
   track = tracker(made.units);
-  [at, passed, readFrom] = [0, 0, 0];
+  [at, passed, spoken, quiet, ended] = [0, 0, 0, 0, 0];
   ear?.forget();
   moveTo(0);
   drawState();
 }
+const isTall = () => (isPhone ? innerHeight > innerWidth : look.isTall);
+const shape = () => (isTall() ? 9 / 16 : 16 / 9);
+/** 글자 크기. 낱말이 끊기지 않는 데까지만 */
+const sizeNow = () => Math.max(SIZES[0], Math.min(SIZES[look.size], biggest()));
 function drawLook() {
-  $('sheet').style.setProperty('--size', `${SIZES[look.size]}px`);
+  const { clientWidth, clientHeight } = $('desk');
+  const wide = Math.min(clientWidth, clientHeight * shape()); // 보이는 만큼만 찍힘
+  Object.assign($('me').style, { width: `${wide}px`, height: `${wide / shape()}px` });
+  $('sheet').style.setProperty('--film', `${Math.max(420, wide)}px`);
+  $('tall').hidden = !isFilming || isPhone;
+  const size = sizeNow();
+  $('sheet').style.setProperty('--size', `${size}px`);
+  $('tall').textContent = look.isTall ? '가로로 찍기' : '세로로 찍기';
   $('desk').classList.toggle('is-flipped', look.isFlipped);
   $('flip').setAttribute('aria-pressed', look.isFlipped);
   $('flip').hidden = isFilming;
-  $('smaller').disabled = look.size === 0;
-  $('bigger').disabled = look.size === SIZES.length - 1;
+  $('smaller').disabled = size <= SIZES[0];
+  $('bigger').disabled = look.size === SIZES.length - 1 || size < SIZES[look.size];
   for (const id of ['slower', 'pace', 'faster']) $(id).hidden = look.way !== 'pace';
   $('pace').textContent = `1분에 ${PACES[look.pace]}자`;
   $('slower').disabled = look.pace === 0;
   $('faster').disabled = look.pace === PACES.length - 1;
   $('full').hidden = !root.requestFullscreen;
+}
+function setSize(by) {
+  const size = sizeNow();
+  setLook({ size: by > 0 ? Math.min(SIZES.length - 1, SIZES.findIndex((n) => n > size)) : Math.max(0, SIZES.findLastIndex((n) => n < size)) });
+  if (by > 0 && sizeNow() < SIZES[look.size]) toast('이 화면에서는 가장 큰 글자예요');
 }
 function setLook(change) { Object.assign(look, change); keep(); drawLook(); measure(); moveTo(at); }
 
@@ -180,10 +205,10 @@ const READY = { voice: "'시작'을 누르고 읽으세요. 말하는 대로 따
 function drawState() {
   $('desk').classList.toggle('is-running', isRunning);
   $('run').textContent = isFilming ? (isRunning ? '끝내기' : '촬영 시작') : isRunning ? (look.way === 'hand' ? '끝내기' : '멈추기') : passed ? '이어서 읽기' : '시작';
-  $('again').hidden = !passed && !at;
-  $('again').textContent = passed ? '다 읽었어요' : '처음부터';
+  $('again').hidden = !passed;
+  $('top').hidden = !passed && !at;
   $('clock').textContent = clockOf(passed);
-  const text = !isRunning ? (passed ? '멈췄어요' : READY[look.way]) : look.way !== 'voice' ? '' : !mic.spokeAt ? '듣고 있어요. 읽어 보세요' : track.lost > 2 ? '대본에 없는 말은 기다리고 있어요' : '따라가는 중';
+  const text = !isRunning ? (passed ? '멈췄어요' : READY[look.way]) : ended ? '다 읽었어요. 조용하면 곧 끝나요' : look.way !== 'voice' ? '' : !mic.spokeAt ? '듣고 있어요. 읽어 보세요' : track.lost > 2 ? '대본에 없는 말은 기다리고 있어요' : '따라가는 중';
   if ($('state').textContent !== text) $('state').textContent = text;
 }
 const wait = (ms) => new Promise((ok) => { setTimeout(ok, ms); });
@@ -198,7 +223,7 @@ async function countDown() {
 async function start() {
   if (isCounting) return;
   if (at >= made.units.length) rewind();
-  if (isFilming) { await countDown(); if ($('desk').hidden) return; shot = film(stream); }
+  if (isFilming) { await countDown(); if ($('desk').hidden) return; filmShape = shape(); shot = film(stream); }
   isRunning = true;
   $('toast').hidden = true;
   if (mic) {
@@ -233,18 +258,30 @@ function tick(time) {
     if (look.way === 'pace' && !isByHand()) at = Math.min(made.units.length, at + (PACES[look.pace] / 60) * seconds);
     if (look.way === 'voice') at = Math.max(track.at, Math.min(made.units.length, at + (guess() - at) * Math.min(1, seconds * 6)));
     if (look.way === 'voice' && !mic.spokeAt && passed - told > 6) { told = passed + 30; toast('목소리가 안 들려요. 마이크가 켜져 있는지 보세요'); }
-    if (at >= made.units.length && look.way !== 'hand' && !isFilming) { pause(); finish(); return; }
+    if (mic) countTalk(seconds);
+    if (at >= made.units.length && look.way !== 'hand') {
+      if (!isFilming) { pause(); finish(); return; }
+      ended = mic?.isSpeaking ? 0.01 : ended + seconds; // 덧붙이는 말이 있으면 더 기다림
+      if (ended > LINGER) { pause(); return; }
+    } else ended = 0;
     drawState();
   }
   if (mic) $('level').style.width = `${Math.round(mic.level() * 100)}%`;
   moveTo(at, seconds);
   requestAnimationFrame(tick);
 }
+/** 말한 시간. 문장 사이에 쉰 것까지 세고, 오래 멈춘 것은 안 셈 */
+function countTalk(seconds) {
+  if (!mic.spokeAt) return;
+  if (performance.now() / 1000 - mic.spokeAt > 0.25) { quiet += seconds; return; }
+  spoken += seconds + (quiet < REST ? quiet : 0);
+  quiet = 0;
+}
 /** 지금 읽고 있을 자리: 마지막으로 찾은 자리에서, 말하는 중이면 그 빠르기로 조금 더 */
 function guess() {
   if (!track.time) return track.at;
   const since = performance.now() / 1000 - track.time;
-  return track.at + (mic.isSpeaking && !track.lost ? track.rate * Math.min(since, AHEAD) : 0);
+  return track.at + (mic.isSpeaking && track.isMoving ? track.rate * Math.min(since, AHEAD) : 0);
 }
 function jump(to) {
   at = Math.max(0, Math.min(made.units.length, to));
@@ -255,28 +292,48 @@ function jump(to) {
 }
 
 /* ---------- 다 읽은 뒤 ---------- */
+const paceSay = (rate) => (rate > 400 ? '조금 빠른 편이에요. 문장 끝에서 한 번씩 쉬어 보세요' : rate < 230 ? '천천히 읽는 편이에요' : '듣기 편한 빠르기예요');
+/** 걸린 시간·빠르기·지난번과 견준 말 */
+function resultSay(seconds, read) {
+  const said = [`${length(seconds)} 동안 읽었어요.`];
+  const rate = seconds > 5 ? Math.round((read / seconds) * 60) : 0;
+  if (rate > 60 && rate < 900) said.push(`1분에 ${rate}자예요. ${paceSay(rate)}.`);
+  const part = at / made.units.length;
+  if (part < 0.95) {
+    if (rate > 60 && look.way !== 'hand') said.push(`대본의 ${Math.round(part * 100)}%까지 읽었어요. 이 빠르기로 끝까지 읽으면 ${length((made.units.length / rate) * 60)}쯤이에요.`);
+    return said.join(' ');
+  }
+  if (current.last) said.push(`지난번에는 ${length(current.last)}였어요.`);
+  current.last = seconds;
+  keep();
+  return said.join(' ');
+}
 function finish() {
-  const read = Math.max(0, at - readFrom);
-  const rate = passed > 5 ? Math.round((read / passed) * 60) : 0;
+  const missed = look.way === 'voice' ? skipped(made, track.read, at) : [];
+  const said = resultSay(mic ? spoken : passed, Math.max(0, at - missed.reduce((n, { size }) => n + size, 0)));
   close();
   show('end');
   $('endTitle').textContent = filmed ? '다 찍었어요' : '수고하셨어요';
-  $('endSay').textContent = [`${length(passed)} 동안 읽었어요.`, rate > 60 && rate < 900 ? `1분에 ${rate}자예요. ${rate > 400 ? '조금 빠른 편이에요. 문장 끝에서 한 번씩 쉬어 보세요' : rate < 230 ? '천천히 읽는 편이에요' : '듣기 편한 빠르기예요'}` : ''].filter(Boolean).join(' ');
-  const missed = look.way === 'voice' ? skipped(made, track.read, at) : [];
+  $('endSay').textContent = said;
   $('missed').hidden = !missed.length;
-  $('missedList').replaceChildren(...missed.map((text) => Object.assign(document.createElement('li'), { textContent: text })));
+  $('missedList').replaceChildren(...missed.map(({ text }) => Object.assign(document.createElement('li'), { textContent: text })));
   $('keepFilm').hidden = !filmed;
+  $('retry').textContent = filmed ? '다시 찍기' : '다시 읽기';
   $('retry').classList.toggle('pt-main', !filmed);
   $('keepFilm').classList.toggle('pt-main', Boolean(filmed));
   root.scrollIntoView({ block: 'start' });
   $('end').focus({ preventScroll: true });
-  if (filmed) saveFilm();
+  if (filmed) { isSaved = false; saveFilm(); }
 }
 async function saveFilm() {
-  const blob = await long('영상을 다듬는 중', (watch) => toMp4(filmed, watch));
-  if (!blob) return;
-  const isMp4 = /mp4/.test(blob.type);
-  showResult([{ name: `${safeName(titleOf(current.text).slice(0, 30))}.${isMp4 ? 'mp4' : 'webm'}`, blob, words: { title: '다 찍었어요', save: '영상 저장하기' } }]);
+  movie ??= await long('영상을 다듬는 중', (watch) => toMp4(filmed, filmShape, watch));
+  if (!movie) return;
+  showResult([{ name: `${safeName(shortOf(titleOf(current.text)))}.${/mp4/.test(movie.type) ? 'mp4' : 'webm'}`, blob: movie, words: { title: '다 찍었어요', save: '영상 저장하기' } }]);
+}
+/** 찍은 영상을 저장하지 않았으면 물어보고 함 */
+function unlessUnsaved(run) {
+  if (isSaved) { run(); return; }
+  askOptions({ name: '찍은 영상을 아직 저장하지 않았어요', hint: '계속하면 방금 찍은 영상은 사라져요', button: '지우고 계속하기' }, () => { isSaved = true; run(); });
 }
 function leave() {
   if (isRunning) { isRunning = false; shot?.cancel(); shot = null; }
@@ -288,7 +345,7 @@ function leave() {
 }
 
 /* ---------- 단추 ---------- */
-setupUi({ undo() { if (dropped) { [, list] = dropped; keep(); listMine(); } } });
+setupUi({ saved() { isSaved = true; }, undo() { if (dropped) { [, list] = dropped; keep(); listMine(); } } });
 setupStage(jump);
 $('file').accept = ACCEPT;
 $('openFile').addEventListener('click', () => $('file').click());
@@ -304,18 +361,20 @@ $('filmBox').hidden = !canFilm();
 $('go').addEventListener('click', openDesk);
 $('home').addEventListener('click', leave);
 $('run').addEventListener('click', () => { if (!isRunning) start(); else if (look.way === 'hand' && !isFilming) { pause(); finish(); } else pause(); });
-$('again').addEventListener('click', () => { if (passed) finish(); else rewind(); });
-$('smaller').addEventListener('click', () => setLook({ size: look.size - 1 }));
-$('bigger').addEventListener('click', () => setLook({ size: look.size + 1 }));
+$('again').addEventListener('click', finish);
+$('top').addEventListener('click', rewind);
+$('tall').addEventListener('click', () => setLook({ isTall: !look.isTall }));
+$('smaller').addEventListener('click', () => setSize(-1));
+$('bigger').addEventListener('click', () => setSize(1));
 $('slower').addEventListener('click', () => setLook({ pace: look.pace - 1 }));
 $('faster').addEventListener('click', () => setLook({ pace: look.pace + 1 }));
 $('flip').addEventListener('click', () => setLook({ isFlipped: !look.isFlipped }));
 $('full').addEventListener('click', () => (document.fullscreenElement ? document.exitFullscreen() : root.requestFullscreen()).catch(() => {}));
 document.addEventListener('fullscreenchange', () => { $('full').textContent = document.fullscreenElement ? '전체 화면 끄기' : '전체 화면'; });
-$('retry').addEventListener('click', openDesk);
-$('edit').addEventListener('click', leave);
+$('retry').addEventListener('click', () => unlessUnsaved(openDesk));
+$('edit').addEventListener('click', () => unlessUnsaved(leave));
 $('keepFilm').addEventListener('click', saveFilm);
-addEventListener('resize', () => { if (!$('desk').hidden) { measure(); moveTo(at); } });
+addEventListener('resize', () => { if (!$('desk').hidden) { drawLook(); measure(); moveTo(at); } });
 const STEPS = { ArrowDown: 1, ArrowRight: 1, ArrowUp: -1, ArrowLeft: -1, PageDown: 3, PageUp: -3 }; // 발표용 리모컨은 PageUp·PageDown 을 보냄
 $('desk').addEventListener('keydown', (e) => {
   if (e.key === 'Escape') { leave(); return; }

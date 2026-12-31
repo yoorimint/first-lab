@@ -2,7 +2,8 @@
 .pt .pr-script{display:block;font-weight:700}
 .pt .pr-script textarea{display:block;width:100%;min-height:190px;margin-top:6px;padding:12px 14px;box-sizing:border-box;border:1px solid var(--line);border-radius:3px;font:inherit;font-size:17px;font-weight:400;line-height:1.65;resize:vertical}
 .pr-row{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:8px 0 18px}
-.pr-row output{color:var(--ink);font-size:15px}
+.pr-row output{font-size:15px}
+.pt .pt-hello .pt-hint{margin-top:8px;color:#fff}
 .pr-ways{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
 .pt .pr-ways button{display:block;padding:11px 13px;text-align:left}
 .pr-ways b,.pr-ways span{display:block}
@@ -12,12 +13,14 @@
 .pt .pr-film{margin:14px 0}
 .pt .pr-go{width:100%;min-height:54px;font-size:18px}
 .pt .pr-desk{background:#000;color:#fff}
-.pr-me{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;transform:scaleX(-1)}
+.pr-me{position:absolute;inset:0;margin:auto;object-fit:cover;transform:scaleX(-1)}
 .pr-top{position:relative;flex:none;display:flex;align-items:center;gap:12px;padding:calc(6px + env(safe-area-inset-top,0px)) 10px 6px}
 .pt .pr-desk :is(.pr-top,.pr-bar) button:not(.pt-main){white-space:nowrap;min-height:46px;padding:6px 13px;border-color:#5b6270;background:#1c2027;color:#fff}
 .pt .pr-desk .pr-bar [aria-pressed=true]{background:#fff;border-color:#fff;color:#111}
 .pt .pr-state{flex:1 1 auto;margin:0;font-size:15px;line-height:1.35}
-.pr-level{flex:none;width:64px;height:8px;border-radius:4px;background:#3a404b;overflow:hidden}
+.pr-level{flex:none;width:64px}
+.pr-level small{display:block;margin-bottom:3px;font-size:12.5px;line-height:1.2;text-align:center;white-space:nowrap}
+.pr-level span{display:block;height:8px;border-radius:4px;background:#3a404b;overflow:hidden}
 .pr-level[hidden]{display:none}
 .pr-level i{display:block;width:0;height:100%;background:#4be08a}
 .pr-clock{flex:none;font-size:19px;font-variant-numeric:tabular-nums}
@@ -32,6 +35,7 @@
 .pr-sheet .is-aside{color:#ffd45e;font-size:.68em;font-weight:500}
 .pr-desk.is-filming .pr-stage{background:linear-gradient(rgba(0,0,0,.62) 62%,rgba(0,0,0,.18));text-shadow:0 1px 4px #000}
 .pr-desk.is-filming .pr-stage{flex:0 1 58%}
+.pr-desk.is-filming .pr-sheet{max-width:min(760px,var(--film,760px))} /* 카메라에서 눈이 멀리 안 가게 */
 .pr-desk.is-filming .pr-bar{margin-top:auto}
 .pr-desk.is-filming .pr-top{background:rgba(0,0,0,.62)}
 .pr-count{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;margin:0;background:rgba(0,0,0,.45);font-size:140px;font-weight:800;pointer-events:none}
@@ -59,4 +63,5 @@
   .pt .pr-bar .pt-main{min-width:0}
   .is-running .pr-bar .pt-main,.pr-bar .pt-main:has(+[hidden]){grid-column:1/-1}
   .pt .pr-tune #full{display:none}
+  .pt .pr-tune #top{grid-column:1/-1}
 }

@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { alike, locate, scriptOf, skipped, tracker } from '../wordpress/themes/first-lab/tools/prompter/js/follow.js';
+import { cropTo } from '../wordpress/themes/first-lab/tools/prompter/js/camera.js';
 import { SAMPLE } from '../wordpress/themes/first-lab/tools/prompter/js/sample.js';
 
 const made = scriptOf(SAMPLE);
@@ -34,6 +35,13 @@ test('대본에 없는 말에는 안 움직임', () => {
   for (const said of ['아 그런데 제가 어제 새로', '산 주전자가 하나 있는데요', '이게 정말 예쁩니다', '두번째.']) track.hear(said, 1);
   assert.equal(track.at, 62);
 });
+test('딴말이 이어지면 미리 가지 않음', () => {
+  const track = tracker(made.units, 20);
+  track.hear('먼저 물의 온도입니다', 1);
+  assert.equal(track.isMoving, true);
+  for (let i = 0; i < 3; i += 1) track.hear('먼저 물의 온도입니다', 2 + i);
+  assert.equal(track.isMoving, false);
+});
 test('건너뛴 곳은 두어 마디 듣고 따라감', () => {
   const track = tracker(made.units, 20);
   track.hear('밥숟가락으로 가볍게 두 번 뜨면 그 정도가', 1);
@@ -49,10 +57,15 @@ test('안 읽은 문장만 알려 줌', () => {
   const track = tracker(made.units);
   const said = SAMPLE.replace(/\([^)]*\)|\[[^\]]*\]/g, '').split(/(?<=[.])\s+/).map((s) => s.trim()).filter(Boolean);
   said.forEach((line, i) => { if (i !== 5) for (let n = 10; n < line.length + 8; n += 8) track.hear(line.slice(Math.max(0, n - 22), n), i * 5 + n / 10); });
-  assert.deepEqual(skipped(made, track.read, track.at), [said[5].replace(/\s+/g, ' ')]);
+  assert.deepEqual(skipped(made, track.read, track.at).map(({ text }) => text), [said[5].replace(/\s+/g, ' ')]);
 });
 test('빈 대본과 빈 말에도 안 멈춤', () => {
   assert.equal(scriptOf('').units.length, 0);
   assert.equal(locate([], '안녕하세요 여러분', 0), null);
   assert.equal(tracker(made.units).hear('', 0), false);
+});
+test('보이던 모양으로 가운데를 자름', () => {
+  assert.equal(cropTo({ width: 1080, height: 1920 }, 9 / 16), undefined);
+  assert.deepEqual(cropTo({ width: 1920, height: 1080 }, 9 / 16), { left: 656, top: 0, width: 606, height: 1080 });
+  assert.deepEqual(cropTo({ width: 640, height: 480 }, 16 / 9), { left: 0, top: 60, width: 640, height: 360 });
 });
