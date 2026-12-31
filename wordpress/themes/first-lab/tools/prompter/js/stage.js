@@ -15,7 +15,7 @@ let handAt = 0;
 let moved = () => {};
 
 const last = () => script.units.length;
-const lineY = () => Math.min(box.clientHeight * 0.6, Math.max(box.clientHeight * line, tall * 1.6));
+const lineY = () => Math.min(box.clientHeight * 0.6, Math.max(box.clientHeight * line, tall));
 
 /** 줄마다 높이와 첫 소리. 글자 크기나 화면이 바뀌면 다시 */
 export function measure() {
