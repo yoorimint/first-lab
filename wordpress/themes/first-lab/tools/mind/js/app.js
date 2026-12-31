@@ -459,6 +459,7 @@ async function goHome() {
   document.documentElement.classList.remove('mm-lock');
   await saving;
   await listMine();
+  if (root.getBoundingClientRect().top < 0) root.scrollIntoView(); // 아래쪽 단추로 들어왔어도 '이어서 하기'부터 보이게
 }
 const FEW = 2;
 async function listMine(isAll = false) {

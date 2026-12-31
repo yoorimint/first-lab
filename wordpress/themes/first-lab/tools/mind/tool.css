@@ -4,6 +4,7 @@
 .pt .mm-mine ul{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr));gap:8px;margin:8px 0 0;padding:0;list-style:none}
 .pt .mm-mine li{display:flex;gap:1px;margin:0;min-width:0}
 .pt .mm-mine li button:first-child{flex:1 1 auto;min-width:0;display:block;padding:9px 12px;text-align:left}
+.pt .mm-mine li button+button{flex:none;white-space:nowrap}
 .pt .mm-mine li b,.pt .mm-mine li span{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .pt .mm-mine li span{font-size:14px;font-weight:400}
 html.mm-lock,html.mm-lock body{overflow:hidden}
