@@ -1,4 +1,5 @@
-/* 근로장려금 계산기: 총급여액 등(근로소득 총급여 + 사업수입금액 × 업종별 조정률)을 별표 11 근로장려금 산정표에서 찾고,
+/* 근로장려금 계산기: 총급여액 등(근로소득 총급여 + 사업수입금액 × 업종별 조정률)을 별표 11 근로장려금 산정표에서 찾고
+   (2027년 소득분처럼 산정표가 아직 없으면 법 제100조의5 계산식),
    재산 1억 7천만 원 이상이면 50%, 기한 후 신청이면 95%, 결정 최소액(1만 5천 원 미만 0원, 늘어나는 구간 10만 원, 줄어드는 구간 3만 원)을 적용.
    기준은 data/earned-income-credit.json (조세특례제한법 제100조의3·제100조의5·제100조의7, 시행령 제100조의3·별표 11) */
 (function () {
@@ -6,12 +7,32 @@
 
   const TYPE_NAME = { single: '단독 가구', one: '홑벌이 가구', dual: '맞벌이 가구' };
   const TYPE_COL = { single: 2, one: 3, dual: 4 };
+  // 소득이 생긴 해로 기준이 갈림 (2027년 소득부터 새 기준, 조특법 부칙 제61조) → 작년·올해 중에 고르게
+  const thisYear = Number(FirstLabCalc.util.todayIso().slice(0, 4));
+  const YEARS = [thisYear - 1, thisYear];
+  /** 5월 정기 신청·기한 후 신청 때는 작년 소득, 9월(반기 신청)부터는 올해 소득 */
+  const defaultYear = (iso) => Number(iso.slice(0, 4)) - (Number(iso.slice(5, 7)) <= 8 ? 1 : 0);
+
+  /** 산정표가 없을 때 법 제100조의5 계산식: 늘어나는 구간 → 최대액 → 줄어드는 구간 (원 미만 버림) */
+  function byFormula(total, type, d, u) {
+    const max = d.max_amount[type];
+    const inEnd = d.phase_in_end[type];
+    const flatEnd = d.flat_end[type];
+    if (total < inEnd) return u.floor((total * max) / inEnd);
+    if (total < flatEnd) return max;
+    return u.floor(max - ((total - flatEnd) * max) / (d.income_limit[type] - flatEnd));
+  }
 
   FirstLabCalc.register({
     id: 'earned-income-credit',
     title: '근로장려금 계산기',
     intro: '가구 유형과 한 해 소득·재산을 넣으면 받을 근로장려금이 얼마쯤인지 나와요.',
     inputs: [
+      {
+        name: 'year', label: '언제 번 돈인가요?', type: 'choice', default: String(defaultYear(FirstLabCalc.util.todayIso())),
+        options: YEARS.map((y) => [String(y), `${y}년 (${y + 1}년 5월 신청)`]),
+        help: '2027년에 번 돈부터 소득 기준과 최대 금액이 올랐어요. 월급만 있으면 그해 9월에 먼저 신청(반기 신청)할 수도 있어요.',
+      },
       {
         name: 'household', label: '어떤 가구인가요?', type: 'choice', default: 'single',
         options: [
@@ -48,7 +69,10 @@
       },
     ],
 
-    compute(v, d, u) {
+    compute(v, dToday, u) {
+      const year = Number(v.year) || defaultYear(u.todayIso());
+      const pick = (y) => (dToday.raw ? u.dataOn(dToday.raw, `${y}-12-31`) : dToday);
+      const d = pick(year); // 소득이 생긴 해의 기준
       const num = (x, label, eun, ga) => {
         if (x === undefined || x === null || x === '') return 0;
         const n = Number(x);
@@ -83,9 +107,16 @@
       let tableAmount = 0;
       let reason = '';
       if (totalIncome >= limit) {
-        reason = `${TYPE_NAME[type]}는 총소득이 ${u.won(limit)} 미만이어야 해요.`;
+        reason = `${TYPE_NAME[type]}는 ${year}년 총소득이 ${u.won(limit)} 미만이어야 해요.`;
+        const next = pick(year + 1).income_limit[type];
+        if (next > limit) notes.push(`${year + 1}년에 번 돈부터는 이 기준이 ${u.won(next)}으로 올라요.`);
       } else if (property >= d.property_limit) {
         reason = `가구원 재산 합계가 ${u.won(d.property_limit)} 미만이어야 해요.`;
+      } else if (!d.table.length) {
+        tableAmount = type === 'dual' && total < d.dual_each_min * 2 ? 0 : byFormula(total, type, d, u);
+        if (type === 'dual' && total < d.dual_each_min * 2) reason = '맞벌이 가구는 부부 각각 300만 원 이상이어야 해서, 합계가 600만 원보다 적으면 맞벌이로 볼 수 없어요.';
+        else if (!tableAmount) reason = `계산한 금액이 ${u.won(d.zero_below)} 미만이면 지급하지 않아요.`;
+        notes.push(`${year}년 소득분 산정표가 아직 나오지 않아 법에 적힌 계산식으로 계산했어요. 실제 금액은 조금 다를 수 있어요.`);
       } else {
         const col = TYPE_COL[type];
         const row = d.table.find((r) => r[0] <= total && total < r[1]);
@@ -98,7 +129,7 @@
 
       let amount = tableAmount;
       if (tableAmount) {
-        rows.push([`산정표 금액 (${TYPE_NAME[type]})`, u.won(tableAmount)]);
+        rows.push([`${d.table.length ? '산정표' : '계산식'} 금액 (${TYPE_NAME[type]})`, u.won(tableAmount)]);
         if (property >= d.property_half) {
           amount = (amount * d.half_pct) / 100;
           rows.push([`재산 ${u.won(d.property_half)} 이상 (${d.half_pct}%)`, u.won(amount)]);
@@ -119,12 +150,12 @@
           amount = d.phase_out_min;
           notes.push(`소득이 늘수록 금액이 줄어드는 구간에서 계산한 금액이 ${u.won(d.zero_below)} 이상 ${u.won(d.phase_out_min)} 미만이면 ${u.won(d.phase_out_min)}을 줘요.`);
         }
-        amount = Math.round(amount);
+        amount = u.floor(amount);
       }
       if (reason) notes.unshift(reason);
       rows.push(['예상 근로장려금', u.won(amount)]);
 
-      notes.push(`${d.income_year}년 소득분(다음 해 5월 정기 신청) 기준이에요. 실제 금액은 국세청 심사로 정해져요.`);
+      notes.push(`${year}년 소득분(${year + 1}년 5월 정기 신청) 기준이에요. 실제 금액은 국세청 심사로 정해져요.`);
       notes.push('자격은 이자·배당·연금·기타소득까지 더한 총소득으로 따져요. 그 합계가 기준 이상이면 받을 수 없어요.');
       notes.push('본인·배우자가 전문직 사업자이거나, 연말에 계속 근무 중인 상용근로자로서 월평균 근로소득이 500만 원 이상이면 신청할 수 없어요.');
       if (type === 'one' || type === 'dual') notes.push('배우자 소득도 넣은 금액에 합쳐야 해요.');

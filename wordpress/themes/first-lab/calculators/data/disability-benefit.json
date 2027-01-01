@@ -1,8 +1,6 @@
 {
   "basis_date": "2026-11-17",
-  "law_checked": ["산업재해보상보험법|2027-03-30"], "yearly_checked": 2026, "year": 2026,
-  "yearly_recheck": "2027-01-02",
-  "yearly_pending": "2027년 최고·최저 보상기준 금액 고용노동부 고시(매년 12월 말) 확인",
+  "law_checked": ["산업재해보상보험법|2027-03-30", "산업재해보상보험법 시행령|2027-01-01", "산업재해보상보험법시행령|2027-01-01"], "yearly_checked": 2027, "year": 2026,
   "sources": [
     {"name": "산업재해보상보험법 (제36조⑦ 최고·최저 보상기준 금액, 제57조 장해급여, 별표 2 장해급여표)", "url": "https://www.law.go.kr/법령/산업재해보상보험법"},
     {"name": "산업재해보상보험법 시행령 제53조 (제1~3급 연금만, 가중 장해)", "url": "https://www.law.go.kr/법령/산업재해보상보험법시행령/제53조"},
@@ -26,5 +24,8 @@
     "13": {"lump_days": 99},
     "14": {"lump_days": 55}
   },
-  "pension_only_max_grade": 3
+  "pension_only_max_grade": 3,
+  "scheduled": [
+    {"from": "2027-01-01", "values": {"year": 2027, "max_comp": 274575, "min_comp": 85600}, "texts": [["268,299원", "274,575원"], ["82,560원", "85,600원"]], "source": {"name": "고용노동부고시 제2026-113호 2027년 최고·최저 보상기준 금액 (1일 274,575원·85,600원, 2027.1.1~12.31)", "url": "https://www.moel.go.kr/info/lawinfo/instruction/view.do?bbs_seq=20261201884"}}
+  ]
 }

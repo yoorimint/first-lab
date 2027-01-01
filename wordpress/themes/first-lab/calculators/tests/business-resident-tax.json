@@ -155,5 +155,7 @@
       "area_tax": 100000,
       "total": 210000
     }
-  }
+  },
+  {"why": "2027년부터 8월 16~31일 고지서로 부과·징수(지방세법 제83조①③), 금액은 그대로 62,500원", "today": "2027-01-01", "input": {"owner": "person", "sales": "yes", "area": 100, "pollution": "no", "city": "big"}, "expect": {"total": 62500}, "boundary": true, "notes_include": ["8월 16일부터 31일까지", "고지서를 보내 줘요"], "notes_exclude": ["8월 1일부터"]},
+  {"why": "2026년 말까지는 신고납부 안내", "today": "2026-12-31", "input": {"owner": "person", "sales": "yes", "area": 100, "pollution": "no", "city": "big"}, "expect": {"total": 62500}, "boundary": true, "notes_include": ["8월 1일부터 31일까지"]}
 ]

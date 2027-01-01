@@ -107,9 +107,12 @@
     Object.entries(attrs || {}).forEach(([k, v]) => {
       if (v !== undefined && v !== null) node.setAttribute(k, v);
     });
-    children.flat(Infinity).forEach((c) => {
-      if (c !== null && c !== undefined) node.append(c);
-    });
+    return fill(node, ...children);
+  }
+
+  // 안을 새로 채운다. null 은 건너뜀 — 브라우저의 replaceChildren(null) 은 'null' 글자를 찍는다 (1/1: 계산기 제목·결과 위에 보임)
+  function fill(node, ...children) {
+    node.replaceChildren(...children.flat(Infinity).filter((c) => c !== null && c !== undefined));
     return node;
   }
 
@@ -145,7 +148,7 @@
   }
 
   function render(out, result) {
-    out.replaceChildren(
+    fill(out,
       result.headline ? el('p', { class: 'firstlab-calc__headline' }, result.headline) : null,  // 판별 결과 한 줄 (11/16)
       el('table', { class: 'firstlab-calc__table' },
         el('tbody', null, result.rows.map(([k, v, href]) => el('tr', null, el('th', { scope: 'row' }, k),
@@ -196,13 +199,13 @@
         render(out, def.compute(values, data, util));
       } catch (e) {
         if (!(e instanceof InputError)) throw e;
-        out.replaceChildren(el('p', { class: 'firstlab-calc__hint' }, e.message));
+        fill(out, el('p', { class: 'firstlab-calc__hint' }, e.message));
       }
     };
     form.addEventListener('input', update);
     form.addEventListener('submit', (e) => { e.preventDefault(); update(); });
 
-    box.replaceChildren(
+    fill(box,
       el('p', { class: 'firstlab-calc__title' }, def.title),
       def.intro ? el('p', { class: 'firstlab-calc__intro' }, def.intro) : null,
       form, out, footer(data));

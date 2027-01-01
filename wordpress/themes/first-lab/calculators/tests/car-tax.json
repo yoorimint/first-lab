@@ -364,5 +364,7 @@
       "year": 2027
     },
     "expect_error": true
-  }
+  },
+  {"why": "2029년 영업용: 장기대여 렌터카는 7월부터 비영업용 세율(지방세법 제127조③, 부칙 제18조②) 안내", "today": "2027-01-01", "input": {"kind": "business", "cc": 2500, "first_date": "2026-01-01", "year": 2029}, "expect": {"annual": 47500}, "boundary": true, "notes_include": ["오래 빌려주는 렌터카"]},
+  {"why": "2028년 영업용은 안내 없음", "today": "2027-01-01", "input": {"kind": "business", "cc": 2500, "first_date": "2026-01-01", "year": 2028}, "expect": {"annual": 47500}, "boundary": true, "notes_exclude": ["오래 빌려주는 렌터카"]}
 ]

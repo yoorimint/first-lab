@@ -53,7 +53,8 @@
           capped = true;
         }
       }
-      const special = one && price <= d.special_max_price;
+      const year = Number(u.todayIso().slice(0, 4));
+      const special = one && price <= d.special_max_price && year <= d.special_last_year;
       const tax = u.floor10(progressive(base, special ? d.brackets_special : d.brackets_standard));
       const edu = u.floor10((tax * d.edu_pct) / 100);
       const urban = v.urban === 'no' ? 0 : u.floor10((base * d.urban_permille) / 1000);
@@ -70,10 +71,12 @@
 
       const notes = [
         '시·군·구가 조례로 세율을 50% 범위에서 올리거나 내릴 수 있고, 도시지역분은 0.23%까지 다르게 정할 수 있고(개발제한구역 안 주택은 고급주택만 해당), 감면 대상이면 고지서 금액이 달라요. 세목마다 10원 미만은 버리고 계산했어요.',
-        `1세대 1주택 공정시장가액비율 ${d.ratio_one.map((t) => t.pct + '%').join('·')}는 ${d.ratio_one_year}년분 재산세에 정해진 값이에요. 다음 해 비율은 시행령이 바뀌면 달라져요.`,
       ];
+      const ratios = d.ratio_one.map((t) => t.pct + '%').join('·');
+      if (one && year > d.ratio_one_year) notes.push(`${year}년 1세대 1주택 공정시장가액비율은 아직 정해지지 않아 ${d.ratio_one_year}년 비율(${ratios})로 계산했어요. 보통 5~6월에 시행령으로 정해요. 새로 정하지 않으면 ${d.ratio_other_pct}%가 적용돼 세금이 늘어요.`);
+      else if (one) notes.push(`1세대 1주택 공정시장가액비율 ${ratios}는 ${d.ratio_one_year}년분 재산세에 정해진 값이에요. 다음 해 비율은 시행령이 바뀌면 달라져요.`);
       if (special) notes.push(`1세대 1주택 특례세율은 지방세법 부칙(법률 제17769호 제2조)에 따라 ${d.special_last_year}년분 재산세까지 적용돼요. 그다음 해분은 기간을 늘리는 법 개정이 있어야 적용돼요.`);
-      if (one && !special) notes.push('공시가격이 9억 원을 넘으면 1세대 1주택이어도 특례세율 대신 표준세율로 계산해요.');
+      if (one && price > d.special_max_price) notes.push('공시가격이 9억 원을 넘으면 1세대 1주택이어도 특례세율 대신 표준세율로 계산해요.');
       if (prev === 0) notes.push('작년 공시가격을 넣지 않아 과세표준 상한은 계산하지 않았어요.');
       if (capped) notes.push('올해 과세표준이 상한(작년 공시가격 × 올해 비율 + 올해 과세표준의 5%)보다 커서 상한액으로 계산했어요.');
       notes.push('주택분 재산세는 절반씩 7월 16~31일과 9월 16~30일에 내요. 그해 재산세가 20만 원 이하면 조례에 따라 7월에 한꺼번에 고지될 수 있어요(기준은 시·군·구청에서 확인).');

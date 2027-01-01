@@ -40,5 +40,7 @@
     "input": {"kind1": "preschool", "amount1": 4000000, "kind2": "preschool", "amount2": 4000000},
     "expect": {"used1": 3000000, "used2": 3000000, "family": 6000000, "eligible": 6000000, "credit": 900000, "over": 2000000},
     "notes_include": ["어린이집·유치원"]
-  }
+  },
+  {"why": "2027년 개정은 공제율·한도가 아니라 학원 범위(예능학원만): 입학 전 아이 예능학원비 120만 × 15% = 18만 원, 안내에 낸 해별 범위", "today": "2027-01-01", "input": {"kind1": "preschool", "amount1": 1200000}, "expect": {"eligible": 1200000, "credit": 180000}, "notes_include": ["2027년에 낸 돈부터 학원은 음악·미술 같은 예능학원만", "영어·수학학원비는 2026년에 낸 돈까지만"]},
+  {"why": "기준선: 2027년에도 입학 전 1명 300만 1원 → 300만만 인정, 45만 원", "today": "2027-01-01", "input": {"kind1": "preschool", "amount1": 3000001}, "expect": {"eligible": 3000000, "credit": 450000, "over": 1}, "boundary": true}
 ]
