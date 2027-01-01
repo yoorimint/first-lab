@@ -48,6 +48,7 @@ def verified_numbers(post: dict) -> list[str]:
     return sorted({n for item in found for n in item.get("numbers", [])})
 
 
+ABSENCE = re.compile(r"찾지 못했|못 찾았|확인되지 않았")  # 확인 못 한 것을 '없다'로 단정하는 말 — 확인처 안내로 (11/4 #219, 1/1 #980)
 PLAIN_REVIEW_ONLY = ("unverified", "no_source")   # 근거 대조가 맞춰 볼 숫자(세 자리 이상·비율)가 없는 문단일 때만 review_only 허용
 
 
@@ -181,6 +182,8 @@ def check(post: dict, items: list[dict]) -> list[str]:
         bad = _prevention_problem(post, p)
         if bad:
             errors.append(f"{i}번: {bad}")
+        if (said := ABSENCE.search(" ".join(str(p.get(k) or "") for k in ("replace_paragraph", "insert_after", "set_title", "set_excerpt")))):
+            errors.append(f"{i}번: '{said.group(0)}'로 단정하지 말고 어디서 확인하는지 쓰기")
         if "set_title" in p or "set_excerpt" in p:
             continue
         find = p.get("find", "")

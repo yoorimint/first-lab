@@ -1545,10 +1545,11 @@ class ErrorTypeRegistryTest(unittest.TestCase):
     def test_no_absence_wording_in_fixes(self):
         """확인 못 한 것을 '없다·찾지 못했다'로 고치지 않는다 (11/4 #219 파인 대출 계산기)."""
         sys.path.insert(0, str(ROOT / "automation"))
+        from apply_review import ABSENCE
         from verify_patches import superseded
         for i, p in enumerate(self.PATCHES):
             text = p.get("replace_paragraph", "") + p.get("insert_after", "") + p.get("set_title", "") + p.get("set_excerpt", "")
-            if re.search(r"찾지 못했|못 찾았|확인되지 않았", text) and not superseded(p, self.PATCHES[i + 1:]):
+            if ABSENCE.search(text) and not superseded(p, self.PATCHES[i + 1:]):
                 self.fail(f"patches.json {i}번(글 {p['post']}): '없음' 단정 문구 — 확인처 안내로 쓰기")
 
 
@@ -8215,19 +8216,19 @@ class PlainCheckTest(unittest.TestCase):
     """11/9 운영자 '기존 글도 쉬운 말로 — 니가 직접': 다듬은 본문의 숫자·법 조항·링크·계산기·소제목·표가 원래와 같아야 반영."""
 
     OLD = ('<p>주휴수당은 근로기준법 제55조에 따라 1주 15시간 이상 일하면 받아요.</p><h2>얼마</h2>'
-           '<p>시급 10,320원이면 82,560원이에요. <a href="https://www.moel.go.kr">고용노동부</a></p>')
+           '<p>시급 10,700원이면 85,600원이에요. <a href="https://www.moel.go.kr">고용노동부</a></p>')
 
     def test_same_facts_pass_and_changed_fail(self):
         sys.path.insert(0, str(ROOT / "automation"))
         import plain_check as pc
         new = ('<p>일주일 개근하면 하루치 돈을 더 받아요.<br>알바도 받아요.<br>✔ 개근하면 하루치 더</p><p>근로기준법 제55조에 따라 1주 15시간 이상 일하면 주휴수당을 받아요.</p>'
-               '<h2>얼마</h2><p>시급 10,320원이면 82,560원이에요. <a href="https://www.moel.go.kr">고용노동부</a></p>'
+               '<h2>얼마</h2><p>시급 10,700원이면 85,600원이에요. <a href="https://www.moel.go.kr">고용노동부</a></p>'
                '<p><strong>이런 건 꼭 확인하세요</strong></p><ul><li>개근해야 해요.</li></ul><p><strong>한 줄 정리:</strong> 개근하면 받아요.</p>')
         self.assertEqual(pc.problems(self.OLD, new), [])
         # 쉬운 말 모양(상자·한 줄 정리·꼭 확인)이 없으면 새 글·갱신·다듬기 모두 막힘 (11/10 운영자 '새로 적거나 수정하면 새로운 방식대로')
         self.assertTrue(any("한 줄 정리" in p for p in pc.style_problems(new.replace("<strong>한 줄 정리:</strong>", ""))))
         self.assertTrue(any("한눈에 보기" in p for p in pc.style_problems(new.replace("✔", ""))))
-        self.assertTrue(any("숫자" in p for p in pc.problems(self.OLD, new.replace("82,560", "82,650"))))
+        self.assertTrue(any("숫자" in p for p in pc.problems(self.OLD, new.replace("85,600", "85,060"))))
         self.assertTrue(any("법 조항" in p for p in pc.problems(self.OLD, new.replace("제55조", "제56조"))))
         self.assertTrue(any("링크" in p for p in pc.problems(self.OLD, new.replace("moel", "mohw"))))
         self.assertTrue(any("첫 문장" in p for p in pc.problems(self.OLD, self.OLD)))  # 원래 첫 문장엔 법 조항 — 쉬운 한 줄로
