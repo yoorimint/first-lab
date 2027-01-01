@@ -5699,6 +5699,37 @@ class NewYearCheckTest(unittest.TestCase):
 
     import datetime as dt
 
+    def test_income_tax_and_wage_values_need_the_2027_basis(self):
+        """1/1: 2026.12.22 공포 소득세·조특법, 최저임금·산재·실업급여 2027 값이 대기 글 40여 편에 빠져 있었음 → 옛 값만 있으면 공개 전에 막음."""
+        from bot.condition_gate import known_wrong
+        day = self.dt.date(2027, 1, 1)
+        stale = ("단독 가구는 총소득 2,200만 원 미만이면 받아요.", "배우자의 소득금액 합계가 100만 원 이하이면 기본공제를 받아요.",
+                 "월세는 1년에 1,000만 원까지만 쳐요.", "전통시장·대중교통은 40%를 공제해요.", "평균임금은 하루 268,299원까지만 반영해요.",
+                 "하루 8시간이면 82,560원이에요.", "출산·입양하면 첫째 30만 원을 빼 줘요.", "모두의카드 시차시간은 5:30~6:30이에요.",
+                 "월 60시간(주 15시간) 이상 일하기로 했다면 취업한 것으로 봐요.")
+        for text in stale:
+            self.assertTrue(known_wrong(f"<p>{text}</p>", day), text)
+            self.assertFalse(known_wrong(f"<p>{text}</p>", self.dt.date(2026, 12, 1)), text)
+        for text in ("2026년분은 월세 1,000만 원까지, 2027년분부터 1,400만 원까지예요.", "하루 8시간이면 85,600원(2026년 82,560원)이에요.",
+                     "부양자녀는 연간 소득금액 100만 원 이하예요.", "비사업용 토지는 양도세 기본세율에 20%p를 더해요."):
+            self.assertEqual(known_wrong(f"<p>{text}</p>", day), [], text)
+
+    def test_inserting_after_list_item_makes_a_list_item(self):
+        """1/1 #1165·#1601·#3829·#9586: 목록 항목 뒤에 넣은 안내가 <p> 로 들어가 목록이 깨짐 → 항목으로 넣고, 이미 들어간 것도 바로잡음."""
+        from bot import fix_posts
+        from bot.blocks import to_blocks
+        patch = {"post": "1", "tag": "li", "find": "가나다라", "insert_after": "새 항목"}
+        body = to_blocks("<ul><li>가나다라</li><li>마바사</li></ul>")
+        good = to_blocks("<ul><li>가나다라</li><li>새 항목</li><li>마바사</li></ul>")
+        squeeze = lambda html: "".join(html.split())  # noqa: E731
+        added = fix_posts.patch_content(body, patch)
+        self.assertEqual(squeeze(added), squeeze(good))
+        self.assertIsNone(fix_posts.patch_content(added, patch))
+        stray = body.replace("<li>가나다라</li>", "<li>가나다라</li>\n\n" + to_blocks("<p>새 항목</p>"))
+        self.assertEqual(squeeze(fix_posts.patch_content(stray, patch)), squeeze(good))
+        later = [patch, {"post": "1", "tag": "li", "find": "새 항목", "replace_paragraph": "고친 것"}]
+        self.assertTrue(fix_posts.already_inserted(later, 0, fix_posts.patch_content(added, later[1])))
+
     def test_passed_deadline_in_published_post(self):
         from bot.expiry import passed_deadlines
         written, today = self.dt.date(2026, 12, 3), self.dt.date(2027, 1, 1)
