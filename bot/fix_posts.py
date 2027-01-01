@@ -10,7 +10,7 @@ import subprocess
 import urllib.parse
 from pathlib import Path
 
-from .blocks import repair_lists, to_blocks
+from .blocks import list_item, repair_lists, to_blocks
 from .publisher import CARD_VERSION, set_featured_card, site_author_id
 from . import wpbulk
 from .settings import wp_cli
@@ -81,13 +81,19 @@ def _backfill_upto(bulk: dict[str, dict], total: int) -> None:
 
 
 _PARA_END = "<!-- /wp:paragraph -->"
+_ITEM_END = "<!-- /wp:list-item -->"
+
+
+def _para_block(text: str) -> re.Pattern:
+    """이 글자만 든 문단 (블록 주석이 있으면 함께)."""
+    return re.compile(rf"(?:<!-- wp:paragraph -->\s*)?<p>{re.escape(text)}</p>(?:\s*{re.escape(_PARA_END)})?")
 
 
 def patch_content(content: str, patch: dict) -> str | None:
     """'find' 가 들어 있는 문단(<p>…</p>)을 고친 본문. 고칠 게 없으면(이미 적용됨) None.
 
     replace_paragraph: 문단 전체를 이 문장으로 교체 ("tag": "li" 면 목록 항목 하나를 교체)
-    insert_after: 문단(블록) 바로 뒤에 이 내용을 블록으로 추가 (예: 계산기 [firstlab_calc id="..."])
+    insert_after: 문단(블록) 바로 뒤에 이 내용을 블록으로 추가 (예: 계산기 [firstlab_calc id="..."], "tag": "li" 면 목록 항목으로)
     remove_block: true 면 find 가 든 블록(<!-- wp:… --> … <!-- /wp:… -->) 통째로 삭제 (근거 없는 표 등)
     remove_element: true 면 find 가 든 요소(tag, 예: 표의 한 줄 tr)만 삭제
     """
@@ -113,11 +119,16 @@ def patch_content(content: str, patch: dict) -> str | None:
         m = re.search(rf"<{tag}(?P<attrs>\s[^>]*)?>(?:(?!</{tag}>).)*?" + re.escape(find) + rf"(?:(?!</{tag}>).)*?</{tag}>",
                       content, flags=re.S)
     if "insert_after" in patch:
-        if not m or patch["insert_after"] in content:
+        text = patch["insert_after"]
+        if m and tag == "li" and (stray := _para_block(text).search(content, m.end())):  # 1/1 #1165·#1601: 목록 안에 <p> 로 들어간 것은 빼고 항목으로 다시 넣음
+            content = content[:stray.start()].rstrip() + "\n" + content[stray.end():].lstrip()
+        if not m or text in content:
             return None
-        end = content.find(_PARA_END, m.end())
-        at = end + len(_PARA_END) if end != -1 and not content[m.end():end].strip() else m.end()
-        return f"{content[:at]}\n\n{to_blocks('<p>' + patch['insert_after'] + '</p>')}{content[at:]}"
+        block_end = _ITEM_END if tag == "li" else _PARA_END
+        new = list_item(text) if tag == "li" else to_blocks(f"<p>{text}</p>")
+        end = content.find(block_end, m.end())
+        at = end + len(block_end) if end != -1 and not content[m.end():end].strip() else m.end()
+        return f"{content[:at]}\n\n{new}{content[at:]}"
     if not m:
         return None
     if patch.get("remove_element"):  # 그 요소(표의 한 줄, 목록 한 항목 등)만 삭제
@@ -142,13 +153,14 @@ def already_inserted(patches: list[dict], n: int, content: str) -> bool:
     patch = patches[n]
     if "insert_after" not in patch:
         return False
-    first = now = f"<p>{patch['insert_after']}</p>"
+    tag = "li" if patch.get("tag") == "li" else "p"
+    first = now = f"<{tag}>{patch['insert_after']}</{tag}>"
     for later in patches[n + 1:]:
-        if str(later.get("post")) != str(patch["post"]) or later.get("tag", "p") != "p" or not later.get("find") or "insert_after" in later:
+        if str(later.get("post")) != str(patch["post"]) or later.get("tag", "p") != tag or not later.get("find") or "insert_after" in later:
             continue
         changed = patch_content(now, later)
         now = now if changed is None else changed
-    return now != first and (now.strip() == "" or inner(now, "p") in content)
+    return now != first and (now.strip() == "" or inner(now, tag) in content)
 
 
 _PARA_BLOCK = re.compile(r"<!-- wp:paragraph(?: [^>]*)? -->\s*<p(?:\s[^>]*)?>(?P<text>(?:(?!</p>).)*)</p>\s*<!-- /wp:paragraph -->\s*", re.S)

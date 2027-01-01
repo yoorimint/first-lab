@@ -152,5 +152,7 @@
       "commute": "yes"
     },
     "expect_error": true
-  }
+  },
+  {"why": "2027년 요율(고시 제2026-88호)도 도소매·음식·숙박업 8 + 출퇴근 0.6 = 8.6/1,000 → 300만 원이면 25,800원", "today": "2027-01-01", "input": {"industry": "retail_food", "wage": 3000000, "commute": "yes"}, "expect": {"total_permil": 8.6, "premium": 25800}, "rows_include": {"사업종류별 요율 (2027년)": "8"}},
+  {"why": "2027년 가장 높은 요율 석탄광업 및 채석업 185 + 0.6 = 185.6/1,000 → 250만 원이면 464,000원", "today": "2027-01-01", "input": {"industry": "coal_mining", "wage": 2500000, "commute": "yes"}, "expect": {"total_permil": 185.6, "premium": 464000}, "boundary": true}
 ]

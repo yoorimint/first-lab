@@ -48,6 +48,7 @@ def verified_numbers(post: dict) -> list[str]:
     return sorted({n for item in found for n in item.get("numbers", [])})
 
 
+ABSENCE = re.compile(r"찾지 못했|못 찾았|확인되지 않았")  # 확인 못 한 것을 '없다'로 단정하는 말 — 확인처 안내로 (11/4 #219, 1/1 #980)
 PLAIN_REVIEW_ONLY = ("unverified", "no_source")   # 근거 대조가 맞춰 볼 숫자(세 자리 이상·비율)가 없는 문단일 때만 review_only 허용
 
 
@@ -163,6 +164,12 @@ def plain_patch_problems(element: str, replacement: str) -> list[str]:
     return out if text else []
 
 
+def _before_each(body: str, find: str) -> list[str]:
+    """찾을 문구가 나올 때마다, 그 문구까지의 본문 (같은 문단이 되풀이되는지 보려고)."""
+    parts = body.split(find)
+    return [find.join(parts[:n]) + find + parts[n][: parts[n].find("</")] for n in range(1, len(parts))]
+
+
 def check(post: dict, items: list[dict]) -> list[str]:
     """저장 전 검사: 유형 등록, 찾을 문구가 지금 본문에 딱 한 번, 고친 문구에 찾을 문구가 남지 않음."""
     errors = []
@@ -175,11 +182,16 @@ def check(post: dict, items: list[dict]) -> list[str]:
         bad = _prevention_problem(post, p)
         if bad:
             errors.append(f"{i}번: {bad}")
+        if (said := ABSENCE.search(" ".join(str(p.get(k) or "") for k in ("replace_paragraph", "insert_after", "set_title", "set_excerpt")))):
+            errors.append(f"{i}번: '{said.group(0)}'로 단정하지 말고 어디서 확인하는지 쓰기")
         if "set_title" in p or "set_excerpt" in p:
             continue
         find = p.get("find", "")
-        if body.count(find) != 1:
-            errors.append(f"{i}번: 찾을 문구가 본문에 {body.count(find)}번 (1번이어야 함): {find[:40]}")
+        # 똑같은 문단이 여러 번이면 서버(bot/fix_posts)가 한 번에 모두 바꾸므로 통과 (1/1 #828 '근거: …일부개정령안' 2번)
+        count = body.count(find) if find else 0
+        twins = {part[part.rfind(f"<{p.get('tag', 'p')}"):] for part in _before_each(body, find)} if count > 1 else set()
+        if count != 1 and not (count > 1 and len(twins) == 1 and "replace_paragraph" in p):
+            errors.append(f"{i}번: 찾을 문구가 본문에 {count}번 (1번이어야 함): {find[:40]}")
         tag = p.get("tag", "p")
         if re.search(rf"</(?:p|li|{tag}|h\d)>", find):  # 표 칸(</td>)은 줄(tr) 안이라 괜찮음  # 닫는 태그를 넣으면 다음 문단까지 바뀔 수 있음 (11/5 #51·#59·#70)
             errors.append(f"{i}번: 찾을 문구에 닫는 태그(</p> 등)를 넣지 않는다 — 문단 안의 글자만: {find[-40:]}")

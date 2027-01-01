@@ -157,5 +157,9 @@
     "notes_exclude": [
       "상한액으로"
     ]
-  }
+  },
+  {"why": "2027년: 특례세율 2029년분까지 연장(법률 제17769호 부칙 제2조, 2026.12.31. 개정), 1주택 비율은 아직 없어 2026년 43%로 — 3억: 과표 1.29억, 3만+0.69억×0.1%=99,000", "today": "2027-01-01", "input": {"price": 300000000, "kind": "one", "urban": "yes", "prev": 0}, "expect": {"ratio_pct": 43, "special": 1, "tax": 99000, "total": 299400}, "boundary": true, "notes_include": ["2029년분 재산세까지", "2027년 1세대 1주택 공정시장가액비율은 아직 정해지지 않아"], "notes_exclude": ["2026년분 재산세까지"]},
+  {"why": "기준선: 2029년분은 아직 특례세율, 9억: 42만+1.05억×0.35%=787,500", "today": "2029-12-31", "input": {"price": 900000000, "kind": "one", "urban": "yes", "prev": 0}, "expect": {"special": 1, "tax": 787500}, "boundary": true},
+  {"why": "기준선: 연장이 없으면 2030년분은 표준세율 — 9억 45% 4.05억: 57만+1.05억×0.4%=990,000", "today": "2030-01-01", "input": {"price": 900000000, "kind": "one", "urban": "yes", "prev": 0}, "expect": {"special": 0, "tax": 990000}, "boundary": true, "notes_exclude": ["9억 원을 넘으면"]},
+  {"why": "2027년 그 밖의 집은 60% 그대로(시행령 제109조①2호) — 1주택 비율 안내 없음", "today": "2027-01-01", "input": {"price": 500000000, "kind": "other", "urban": "yes", "prev": 0}, "expect": {"ratio_pct": 60, "tax": 570000, "total": 1104000}, "notes_exclude": ["공정시장가액비율은 아직"]}
 ]

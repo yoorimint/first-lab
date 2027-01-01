@@ -134,6 +134,32 @@ def passed_rounds(texts: list[str], written: dt.date, today: dt.date) -> list[st
     return list(dict.fromkeys(out))[:3]
 
 
+# 이미 공개된 글에 남은 지난 마감 (2027-01-01 점검: 공개 글 20편이 '12월 16일까지 신청'·'마감 12월 14일'을 앞일처럼 안내 —
+# passed_rounds 는 공개 전 초안에만 돌고, 공개 글의 due_date 는 멈춰 있던 글쓰기 작업에만 넘어갔음)
+_END_TAIL = re.compile(r"^\s*(?:\([^)]{1,4}\)\s*)?(?:\d{1,2}(?:시|:\d\d)\s*)?(?:신규 )?(?:\S+ ?분)?\s*(?:까지|마감|전에만|에 (?:\S+ )?(?:끝|마감|종료)|종료)")
+_END_HEAD = re.compile(r"(?:[~∼–]|부터|마감(?:은|일은)?|기한은?)\s*(?:20\d\d년 )?(?:\d{1,2}월 )?$")
+_APPLY = re.compile(r"신청|접수|모집|마감|원서|청구|계좌를? ?(?:개설|열)|운영|사용|쓸 수|지원")
+_DAY = re.compile(r"(?:(20\d\d)\s*년\s*)?(?:(\d{1,2})\s*월\s*)?(\d{1,2})\s*일")
+
+
+def passed_deadlines(texts: list[str], written: dt.date, today: dt.date) -> list[str]:
+    """공개 글 문장(표는 보지 않음) 중 끝날('O일까지·~O일·마감 O일')이 지났는데 지난 일로 쓰지 않은 것. 'O일부터 시행'처럼 시작만 있는 문장은 계속 맞는 말이라 뺀다."""
+    out = []
+    for sent in (s for t in texts for s in _SENTENCE.findall(t or "")):
+        if not _APPLY.search(sent) or PAST_WORDS.search(sent) or RECURRING.search(sent):
+            continue
+        month = year = ""
+        for m in _DAY.finditer(sent):
+            year, month = m[1] or year, m[2] or month
+            if not month or not (_END_TAIL.search(sent[m.end():]) or _END_HEAD.search(sent[:m.start()])):
+                continue
+            day = _date(year, month, m[3]) if year else _infer(month, m[3], written)
+            if day and written <= day < today:
+                out.append(f"지난 마감 {day}: '{sent.strip()[:60]}'")
+                break
+    return list(dict.fromkeys(out))
+
+
 # 쓸 때 확정 전이던 일 (12/29 #6282 '입법예고 중이라 아직 확정되지 않았어요', #847 '예산은 국회에서 확정돼야 하고' — 둘 다 공개 때는 끝난 일)
 UNDECIDED = re.compile(r"입법예고 (?:중이|중인|중입|중에)|아직 (?:최종 )?(?:확정|결정|공포)(?:된 (?:건|것은) 아|되지 않)"
                        r"|국회(?:에서|를|의)? ?(?:확정|통과|의결|심의|심사)(?:돼야|되어야|해야| 중)")

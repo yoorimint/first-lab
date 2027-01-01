@@ -114,11 +114,8 @@ RECENT_DAYS = 3    # 최근 이 안에 공개된 글
 FRESH_DAYS = 3     # 공개 전 이 안에 검수 기록이 있으면 재검수된 것 (bot/review_queue.PREPUBLISH_FRESH_DAYS)
 
 
-def unrechecked(published: list[dict], log_rows: list[dict]) -> list[int]:
-    """최근 공개 글 중 공개 무렵(공개일 - FRESH_DAYS 이후) 검수 기록이 없는 글 번호.
-    12/16: 글쓰기 작업의 공개 직전 재검수는 사흘에 한 번(무거운 일 순번)이라 하루 2편 공개 중 대부분이 재검수 없이 나감
-    → 매일 점검이 이 글들을 검수한다 (쓸 때 검수 뒤 바뀐 공지·법령을 공개 무렵에 다시 봄)."""
-    import datetime as dt
+def last_logged(log_rows: list[dict]) -> dict[int, str]:
+    """글 번호 → 마지막 검수·수정 기록 날짜."""
     seen: dict[int, str] = {}
     for r in log_rows:
         try:
@@ -126,6 +123,15 @@ def unrechecked(published: list[dict], log_rows: list[dict]) -> list[int]:
         except ValueError:
             continue
         seen[pid] = max(seen.get(pid, ""), day)
+    return seen
+
+
+def unrechecked(published: list[dict], log_rows: list[dict]) -> list[int]:
+    """최근 공개 글 중 공개 무렵(공개일 - FRESH_DAYS 이후) 검수 기록이 없는 글 번호.
+    12/16: 글쓰기 작업의 공개 직전 재검수는 사흘에 한 번(무거운 일 순번)이라 하루 2편 공개 중 대부분이 재검수 없이 나감
+    → 매일 점검이 이 글들을 검수한다 (쓸 때 검수 뒤 바뀐 공지·법령을 공개 무렵에 다시 봄)."""
+    import datetime as dt
+    seen = last_logged(log_rows)
     out = []
     for post in published:
         day = dt.date.fromisoformat(str(post["date"])[:10])
@@ -134,17 +140,54 @@ def unrechecked(published: list[dict], log_rows: list[dict]) -> list[int]:
     return out
 
 
-def recent_published() -> list[dict]:
+def log_rows() -> list[dict]:
     import csv
+    with QUALITY_LOG.open(encoding="utf-8") as f:
+        return list(csv.DictReader(f))
+
+
+def all_published() -> list[dict]:
+    """공개 글 전체 (번호·날짜·제목·요약·본문)."""
+    posts: list[dict] = []
+    for page in range(1, 50):
+        url = ("https://first-lab.kr/wp-json/wp/v2/posts?per_page=50&_fields=id,date,title,excerpt,content"
+               f"&page={page}")
+        with urllib.request.urlopen(url, timeout=90) as resp:
+            posts += json.loads(resp.read().decode("utf-8"))
+            if page >= int(resp.headers.get("X-WP-TotalPages") or 1):
+                break
+    return posts
+
+
+def overdue(published: list[dict], rows: list[dict], today=None) -> dict[int, list[str]]:
+    """지난 마감을 앞일처럼 안내하는 공개 글 (bot/expiry.passed_deadlines). 마감 뒤에 확인·수정 기록이 남으면 다시 안 나온다."""
+    import datetime as dt
+    from bot.expiry import blocks, passed_deadlines
+    today, seen, out = today or dt.date.today(), last_logged(rows), {}
+    for p in published:
+        written = dt.date.fromisoformat(max(str(p["date"])[:10], seen.get(int(p["id"]), "")))
+        body = re.sub(r"<table\b.*?</table>", "", p["content"]["rendered"], flags=re.S | re.I)
+        found = passed_deadlines([p["title"]["rendered"], *blocks(p["excerpt"]["rendered"]), *blocks(body)], written, today)
+        if found:
+            out[int(p["id"])] = found
+    return out
+
+
+def recent_published() -> list[dict]:
     import datetime as dt
     after = (dt.date.today() - dt.timedelta(days=RECENT_DAYS)).isoformat()
     url = f"https://first-lab.kr/wp-json/wp/v2/posts?after={after}T00:00:00&per_page=50&_fields=id,date,title"
     with urllib.request.urlopen(url, timeout=60) as resp:
         posts = json.loads(resp.read().decode("utf-8"))
-    with QUALITY_LOG.open(encoding="utf-8") as f:
-        rows = list(csv.DictReader(f))
-    todo = set(unrechecked(posts, rows))
+    todo = set(unrechecked(posts, log_rows()))
     return [{"post_id": int(p["id"]), "title": p["title"]["rendered"]} for p in posts if int(p["id"]) in todo]
+
+
+def yearly_due(today=None) -> list[str]:
+    """값을 다시 볼 날이 된 계산기 (bot/calc_watch.due). 1/1: 글쓰기 작업이 멈춰 있어 /next 로만 넘기던 16개가 매일 점검에 안 보였음."""
+    import datetime as dt
+    from bot.calc_watch import due
+    return [f"{d['id']}: {d['pending'] or str(d['for']) + '년 값 확인'}" for d in due(today or dt.date.today())]
 
 
 def main() -> None:
@@ -168,6 +211,15 @@ def main() -> None:
         for p in changed:
             print(f"  {p['post_id']}: {p['reason']}")
         todo += changed
+        try:
+            late_posts = overdue(all_published(), log_rows())
+        except Exception as e:  # noqa: BLE001
+            late_posts = {}
+            print(f"# 지난 마감 확인 실패: {type(e).__name__}")
+        print(f"# 지난 마감이 앞일처럼 남은 공개 글 {len(late_posts)}편 — 지난 일로 고치고 다음 일정을 적기. 고칠 것이 없어도 apply_review.py 로 확인 기록")
+        for pid, why in late_posts.items():
+            print(f"  {pid}: {' / '.join(why[:3])}")
+        todo += [{"post_id": pid, "title": ""} for pid in late_posts if pid not in {int(t["post_id"]) for t in todo}]
     for p in todo:
         path = save_body(int(p["post_id"]), state.get("rates"))
         raw = path.read_text(encoding="utf-8")
@@ -181,6 +233,8 @@ def main() -> None:
             print(f"  근거 대조 {check['counts']}" + (f" 없음: {' / '.join(missing)}" if missing else ""))
     todo_calcs = [c for c in all_calcs() if c not in reviewed_calcs()]
     print(f"# 계산기 검수 필요 {len(todo_calcs)}개" + "".join(f"\n{c}\t{calc_files(c)}" for c in todo_calcs))
+    late = yearly_due()
+    print(f"# 값을 다시 볼 날이 된 계산기 {len(late)}개 — 원문 확인 뒤 data 의 yearly_checked·yearly_recheck 갱신" + "".join(f"\n  {c}" for c in late))
 
 
 if __name__ == "__main__":

@@ -14,7 +14,7 @@
     intro: '종합소득금액과 공제, 이미 낸 세금을 넣으면 과세표준, 산출세액, 5월에 낼(돌려받을) 세액과 지방소득세를 계산해요.',
     inputs: [
       { name: 'income', label: '종합소득금액 (원)', type: 'number', min: 0, step: 10000, help: '수입에서 필요경비를 뺀 소득을 모두 더한 금액이에요 (근로소득은 근로소득공제 후 금액).' },
-      { name: 'people', label: '기본공제 인원 (본인 포함)', type: 'number', min: 1, step: 1, default: 1, help: '본인과 요건을 갖춘 배우자·부양가족 1명당 150만 원씩 빠져요.' },
+      { name: 'people', label: '기본공제 인원 (본인 포함)', type: 'number', min: 1, step: 1, default: 1, help: '본인과 요건을 갖춘 배우자·부양가족 1명당 150만 원씩 빠져요. 가족은 연 소득금액 100만 원(월급만 있으면 총급여 500만 원) 이하여야 하고, 2027년 소득분부터는 300만 원(총급여 750만 원) 이하로 늘어요.' },
       { name: 'other_deduction', label: '그 밖의 소득공제 (원)', type: 'number', min: 0, step: 10000, default: 0, help: '추가공제, 연금보험료공제, 노란우산공제 같은 소득공제 합계' },
       { name: 'credit', label: '세액공제·감면 합계 (원)', type: 'number', min: 0, step: 1000, default: 0 },
       { name: 'prepaid', label: '이미 낸 소득세 (원)', type: 'number', min: 0, step: 1000, default: 0, help: '원천징수로 떼인 소득세, 중간예납세액 (지방소득세는 빼고)' },

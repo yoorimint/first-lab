@@ -1,5 +1,6 @@
 {
- "basis_date": "2026-12-03",
+ "law_checked": ["민법|2028-03-01"],
+  "basis_date": "2026-12-03",
  "yearly": false,
  "sources": [
   {

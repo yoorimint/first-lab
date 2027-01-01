@@ -245,5 +245,18 @@
    "timing": "regular"
   },
   "expect_error": true
- }
+ },
+  {"why": "2027년 소득 단독 1,800만: 180만 − (1,800만 − 900만) × 180/1,700 = 1,800,000 − 952,941.17 = 847,058원 (제100조의5①1호, 2026.12.22 개정)", "today": "2027-01-01", "input": {"year": "2027", "household": "single", "wage": 18000000}, "expect": {"table_amount": 847058, "amount": 847058, "eligible": true}, "notes_include": ["산정표가 아직 나오지 않아", "2027년 소득분(2028년 5월 정기 신청)"]},
+  {"why": "같은 소득을 해를 안 고르고 2027-01-01 에 계산하면 2026년 소득분(올해 5월 신청) → 옛 산정표 508,000원 (부칙 제61조)", "today": "2027-01-01", "input": {"household": "single", "wage": 18000000}, "expect": {"amount": 508000}, "notes_include": ["2026년 소득분(2027년 5월 정기 신청)"], "notes_exclude": ["산정표가 아직 나오지 않아"]},
+  {"why": "2026년 소득 단독 2,200만 딱 → 기준 미만이 아니라 0원, 2027년부터 2,600만으로 오른다고 안내", "today": "2027-01-01", "input": {"year": "2026", "household": "single", "wage": 22000000}, "expect": {"amount": 0, "eligible": false}, "boundary": true, "notes_include": ["22,000,000원 미만이어야", "26,000,000원으로 올라요"]},
+  {"why": "2027년 소득 단독 2,600만 딱 → 0원 (제100조의3①2호 '미만')", "today": "2027-01-01", "input": {"year": "2027", "household": "single", "wage": 26000000}, "expect": {"amount": 0, "eligible": false}, "boundary": true, "notes_include": ["26,000,000원 미만이어야"], "notes_exclude": ["올라요"]},
+  {"why": "2027년 소득 단독 900만 딱 → 최대 180만 원", "today": "2027-01-01", "input": {"year": "2027", "household": "single", "wage": 9000000}, "expect": {"amount": 1800000}, "boundary": true},
+  {"why": "2027년 소득 단독 200만(늘어나는 구간): 200만 × 180/400 = 900,000원", "today": "2027-01-01", "input": {"year": "2027", "household": "single", "wage": 2000000}, "expect": {"amount": 900000}},
+  {"why": "2027년 소득 단독 2,580만: 180만 − 1,680만 × 180/1,700 = 21,176원 → 1만 5천 원 이상 3만 원 미만이라 3만 원", "today": "2027-01-01", "input": {"year": "2027", "household": "single", "wage": 25800000}, "expect": {"table_amount": 21176, "amount": 30000}, "boundary": true},
+  {"why": "2027년 소득 단독 2,590만: 180만 − 1,690만 × 180/1,700 = 10,588원 → 1만 5천 원 미만이라 0원", "today": "2027-01-01", "input": {"year": "2027", "household": "single", "wage": 25900000}, "expect": {"table_amount": 10588, "amount": 0}, "boundary": true},
+  {"why": "2027년 소득 홑벌이 2,000만: 310만 − 600만 × 310/2,300 = 3,100,000 − 808,695.65 = 2,291,304원", "today": "2027-01-01", "input": {"year": "2027", "household": "one", "wage": 20000000}, "expect": {"amount": 2291304}},
+  {"why": "2027년 소득 홑벌이 1,000만·재산 1억 7천만 딱·기한 후: 310만 × 50% × 95% = 1,472,500원", "today": "2027-01-01", "input": {"year": "2027", "household": "one", "wage": 10000000, "property": 170000000, "timing": "late"}, "expect": {"table_amount": 3100000, "amount": 1472500}, "boundary": true},
+  {"why": "2027년 소득 맞벌이 1,800만 딱 → 360만 원 (옛 기준은 1,700만까지 330만)", "today": "2027-01-01", "input": {"year": "2027", "household": "dual", "wage": 18000000}, "expect": {"amount": 3600000}, "boundary": true},
+  {"why": "2027년 소득 맞벌이 5,199만 9,999원(기준 바로 아래): 360만 − 33,999,999 × 360/3,400 = 0.1원 → 0원", "today": "2027-01-01", "input": {"year": "2027", "household": "dual", "wage": 51999999}, "expect": {"table_amount": 0, "amount": 0}, "boundary": true, "notes_exclude": ["맞벌이로 볼 수 없어요"]},
+  {"why": "2027년 9월(반기 신청)에는 해를 안 골라도 2027년 소득분: 홑벌이 3,600만 = 310만 − 2,200만 × 310/2,300 = 134,782원", "today": "2027-09-01", "input": {"household": "one", "wage": 36000000}, "expect": {"amount": 134782}}
 ]

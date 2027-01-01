@@ -315,5 +315,8 @@
    "financial": 10.5
   },
   "expect_error": true
- }
+ },
+  {"why": "2027-01-01: 새 선정기준액 고시 전이라 2026년 기준(단독 247만)으로 계산하고 그렇게 알림 — 연금 247만 딱 → 이하", "today": "2027-01-01", "input": {"household": "single", "region": "metro", "other_income": 2470000}, "expect": {"total": 2470000, "threshold": 2470000, "eligible": true}, "boundary": true, "notes_include": ["2026년 기준으로 계산했어요"], "notes_exclude": ["19세 이후"]},
+  {"why": "2027-04-21 시행 첫날: 19세 이후 국내 거주 5년 요건 안내 (기초연금법 제3조④, 부칙 제2조①)", "today": "2027-04-21", "input": {"household": "single", "region": "metro", "other_income": 1000000}, "expect": {"total": 1000000}, "boundary": true, "notes_include": ["19세 이후 국내에 5년 이상"]},
+  {"why": "2027-04-20 시행 전날: 거주 요건 안내 없음", "today": "2027-04-20", "input": {"household": "single", "region": "metro", "other_income": 1000000}, "expect": {"total": 1000000}, "boundary": true, "notes_exclude": ["19세 이후"]}
 ]

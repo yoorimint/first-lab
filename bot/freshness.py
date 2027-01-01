@@ -15,7 +15,7 @@ import re
 import urllib.parse
 from pathlib import Path
 
-from . import changed, expiry, source_check
+from . import changed, expiry, law_api, source_check
 from .review_gate import _ok
 from .settings import wp_cli
 
@@ -30,6 +30,18 @@ def changed_since(text: str, article: str, since: dt.date, today: dt.date) -> li
     for y, m, d in re.findall(re.escape(article) + r"[^.]{0,80}?개정규정은\s*(20\d\d)년\s*(\d{1,2})월\s*(\d{1,2})일", text):
         dates.append(dt.date(int(y), int(m), int(d)))
     return sorted({f"{x:%Y.%m.%d}" for x in dates if since < x <= today})
+
+
+def text_unchanged(law: str, article: str, since: dt.date, today: dt.date) -> bool:
+    """확인한 날의 판과 오늘 판의 조문 글이 같은지 (법제처 API). 못 읽으면 False — 바뀐 것으로 보고 보류를 그대로 둔다.
+    1/1 #2354: 부칙의 '…개정규정은 2027년 1월 1일' 날짜만 보고 보류했는데, 조문은 확인한 날의 판에 이미 그 내용이 들어 있었음."""
+    try:
+        vers = law_api.versions(law)
+        then, now = law_api.current(vers, since), law_api.current(vers, today)
+        a, b = (law_api.article(law, article, v) for v in (then, now)) if then and now else (None, None)
+    except Exception:  # noqa: BLE001 - 확인을 못 하면 보류 유지
+        return False
+    return bool(a and b and law_api.same_text(a["text"], b["text"]))
 
 
 def law_effective_since(text: str, since: dt.date, today: dt.date) -> list[str]:
@@ -91,7 +103,7 @@ def upcoming_law_texts(urls: list, today: dt.date) -> list[str]:
 
 
 def problems(record: dict, review: list[dict], since: dt.date, today: dt.date, fetcher=source_check.fetch,
-             headline: str = "") -> list[str]:
+             headline: str = "", unchanged=text_unchanged) -> list[str]:
     out, cache = [], {}
 
     def page(url: str) -> str | None:
@@ -103,8 +115,9 @@ def problems(record: dict, review: list[dict], since: dt.date, today: dt.date, f
                                          for u in item.get("urls", []) for art in [source_check.claim_article(item, str(u))] if art})
     for base, art in laws:
         found = changed_since(page(base) or "", art, since, today)
-        if found:
-            out.append(f"{urllib.parse.unquote(base).rsplit('/', 1)[-1]} {art} {', '.join(found)} 개정·시행")
+        name = urllib.parse.unquote(base).rsplit("/", 1)[-1]
+        if found and not unchanged(name, art, since, today):
+            out.append(f"{name} {art} {', '.join(found)} 개정·시행")
     # 조문 번호 없이 법령만 근거로 단 주장 (11/5 조문 번호 규칙 전에 쓴 초안): 그 법령이 검수 뒤 시행됐는지
     covered = {base for base, _ in laws}
     whole = sorted({source_check.law_page(str(u)) for item in review if _ok(item) for u in item.get("urls", [])

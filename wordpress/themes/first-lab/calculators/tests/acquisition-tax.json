@@ -237,5 +237,7 @@
       "total": 37200000
     }
   },
-  {"why": "계산 대상 밖 안내: 오피스텔·토지 4.6%, 고급주택 8% 가산 (11/7 외부 검수, 지방세법 제13조⑤3호)", "input": {"price": 500000000, "homes": "1", "adjusted": "no", "temporary": "no", "area": "small"}, "expect": {"rate4": 10000, "tax": 5000000, "edu": 500000, "rural": 0, "total": 5500000}, "notes_include": ["이 계산기 대상이 아니에요", "고급주택"]}
+  {"why": "계산 대상 밖 안내: 오피스텔·토지 4.6%, 고급주택 8% 가산 (11/7 외부 검수, 지방세법 제13조⑤3호)", "input": {"price": 500000000, "homes": "1", "adjusted": "no", "temporary": "no", "area": "small"}, "expect": {"rate4": 10000, "tax": 5000000, "edu": 500000, "rural": 0, "total": 5500000}, "notes_include": ["이 계산기 대상이 아니에요", "고급주택"]},
+  {"why": "2027년: 생애최초 300만 원 감면에 40세 미만 추가(지방세특례제한법 제36조의3①1호바목), 고급주택 기준 12억(시행령 제28조④). 5억×1%=500만, 교육세 50만", "today": "2027-01-01", "input": {"price": 500000000, "homes": "1", "adjusted": "no", "temporary": "no", "area": "small"}, "expect": {"tax": 5000000, "edu": 500000, "rural": 0, "total": 5500000}, "boundary": true, "notes_include": ["40세 미만", "시가표준액 12억 원 초과"], "notes_exclude": ["시가표준액 9억"]},
+  {"why": "2026년 12월 31일까지는 옛 기준 안내", "today": "2026-12-31", "input": {"price": 500000000, "homes": "1", "adjusted": "no", "temporary": "no", "area": "small"}, "expect": {"total": 5500000}, "boundary": true, "notes_include": ["시가표준액 9억 원 초과"], "notes_exclude": ["40세 미만"]}
 ]

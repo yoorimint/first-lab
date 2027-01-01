@@ -1545,10 +1545,11 @@ class ErrorTypeRegistryTest(unittest.TestCase):
     def test_no_absence_wording_in_fixes(self):
         """확인 못 한 것을 '없다·찾지 못했다'로 고치지 않는다 (11/4 #219 파인 대출 계산기)."""
         sys.path.insert(0, str(ROOT / "automation"))
+        from apply_review import ABSENCE
         from verify_patches import superseded
         for i, p in enumerate(self.PATCHES):
             text = p.get("replace_paragraph", "") + p.get("insert_after", "") + p.get("set_title", "") + p.get("set_excerpt", "")
-            if re.search(r"찾지 못했|못 찾았|확인되지 않았", text) and not superseded(p, self.PATCHES[i + 1:]):
+            if ABSENCE.search(text) and not superseded(p, self.PATCHES[i + 1:]):
                 self.fail(f"patches.json {i}번(글 {p['post']}): '없음' 단정 문구 — 확인처 안내로 쓰기")
 
 
@@ -3080,11 +3081,26 @@ class FreshnessTest(unittest.TestCase):
         import datetime as dt
         from bot import freshness
         record = {"laws": [["https://www.law.go.kr/법령/국세기본법", "제47조의4"]], "found": []}
-        got = freshness.problems(record, [], dt.date(2026, 6, 1), dt.date(2026, 11, 5), fetcher=lambda u: self.LAW)
+        got = freshness.problems(record, [], dt.date(2026, 6, 1), dt.date(2026, 11, 5), fetcher=lambda u: self.LAW,
+                                 unchanged=lambda *a: False)
         self.assertEqual(len(got), 1)
         self.assertIn("2026.07.01", got[0])
+        # 1/1 #2354: 조문 글이 확인한 날의 판과 똑같으면(이미 그 내용으로 씀) 보류하지 않음
+        self.assertEqual(freshness.problems(record, [], dt.date(2026, 6, 1), dt.date(2026, 11, 5), fetcher=lambda u: self.LAW,
+                                            unchanged=lambda *a: True), [])
         # 개정 뒤에 쓴 글은 통과
         self.assertEqual(freshness.problems(record, [], dt.date(2026, 7, 2), dt.date(2026, 11, 5), fetcher=lambda u: self.LAW), [])
+
+    def test_text_unchanged_compares_versions(self):
+        import datetime as dt
+        from bot import freshness
+        old, new = ({"date": dt.date(2026, 7, 1)}, {"date": dt.date(2027, 1, 1)})
+        for texts, want in ((("조문 가 <개정 2026.1.1>", "조문 가"), True), (("조문 가", "조문 나"), False)):
+            with mock.patch.object(freshness.law_api, "versions", return_value=[old, new]), \
+                 mock.patch.object(freshness.law_api, "article", side_effect=[{"text": x} for x in texts]):
+                self.assertEqual(freshness.text_unchanged("소득세법", "제164조", dt.date(2026, 12, 31), dt.date(2027, 1, 1)), want)
+        with mock.patch.object(freshness.law_api, "versions", side_effect=OSError):  # 못 읽으면 보류 유지
+            self.assertFalse(freshness.text_unchanged("소득세법", "제164조", dt.date(2026, 12, 31), dt.date(2027, 1, 1)))
 
     def test_old_draft_without_article_checks_whole_law(self):
         """조문 번호 없는 예전 초안: 근거 법령이 검수 뒤 시행됐으면 다시 확인 (11/5 운영자: 공개 직전 확인)."""
@@ -5679,6 +5695,70 @@ class CrossLawTest(unittest.TestCase):
         self.assertIn('"cross_law_exceptions"', (ROOT / "automation" / "apply_review.py").read_text(encoding="utf-8"))
 
 
+class NewYearCheckTest(unittest.TestCase):
+    """새해 점검에서 나온 것 (2027-01-01)."""
+
+    import datetime as dt
+
+    def test_income_tax_and_wage_values_need_the_2027_basis(self):
+        """1/1: 2026.12.22 공포 소득세·조특법, 최저임금·산재·실업급여 2027 값이 대기 글 40여 편에 빠져 있었음 → 옛 값만 있으면 공개 전에 막음."""
+        from bot.condition_gate import known_wrong
+        day = self.dt.date(2027, 1, 1)
+        stale = ("단독 가구는 총소득 2,200만 원 미만이면 받아요.", "배우자의 소득금액 합계가 100만 원 이하이면 기본공제를 받아요.",
+                 "월세는 1년에 1,000만 원까지만 쳐요.", "전통시장·대중교통은 40%를 공제해요.", "평균임금은 하루 268,299원까지만 반영해요.",
+                 "하루 8시간이면 82,560원이에요.", "출산·입양하면 첫째 30만 원을 빼 줘요.", "모두의카드 시차시간은 5:30~6:30이에요.",
+                 "월 60시간(주 15시간) 이상 일하기로 했다면 취업한 것으로 봐요.")
+        for text in stale:
+            self.assertTrue(known_wrong(f"<p>{text}</p>", day), text)
+            self.assertFalse(known_wrong(f"<p>{text}</p>", self.dt.date(2026, 12, 1)), text)
+        for text in ("2026년분은 월세 1,000만 원까지, 2027년분부터 1,400만 원까지예요.", "하루 8시간이면 85,600원(2026년 82,560원)이에요.",
+                     "부양자녀는 연간 소득금액 100만 원 이하예요.", "비사업용 토지는 양도세 기본세율에 20%p를 더해요."):
+            self.assertEqual(known_wrong(f"<p>{text}</p>", day), [], text)
+
+    def test_inserting_after_list_item_makes_a_list_item(self):
+        """1/1 #1165·#1601·#3829·#9586: 목록 항목 뒤에 넣은 안내가 <p> 로 들어가 목록이 깨짐 → 항목으로 넣고, 이미 들어간 것도 바로잡음."""
+        from bot import fix_posts
+        from bot.blocks import to_blocks
+        patch = {"post": "1", "tag": "li", "find": "가나다라", "insert_after": "새 항목"}
+        body = to_blocks("<ul><li>가나다라</li><li>마바사</li></ul>")
+        good = to_blocks("<ul><li>가나다라</li><li>새 항목</li><li>마바사</li></ul>")
+        squeeze = lambda html: "".join(html.split())  # noqa: E731
+        added = fix_posts.patch_content(body, patch)
+        self.assertEqual(squeeze(added), squeeze(good))
+        self.assertIsNone(fix_posts.patch_content(added, patch))
+        stray = body.replace("<li>가나다라</li>", "<li>가나다라</li>\n\n" + to_blocks("<p>새 항목</p>"))
+        self.assertEqual(squeeze(fix_posts.patch_content(stray, patch)), squeeze(good))
+        later = [patch, {"post": "1", "tag": "li", "find": "새 항목", "replace_paragraph": "고친 것"}]
+        self.assertTrue(fix_posts.already_inserted(later, 0, fix_posts.patch_content(added, later[1])))
+
+    def test_passed_deadline_in_published_post(self):
+        from bot.expiry import passed_deadlines
+        written, today = self.dt.date(2026, 12, 3), self.dt.date(2027, 1, 1)
+        for text in ("진주 노인일자리는 12월 16일까지 신청해요.", "✔ 신청 마감 12월 13일", "신청 기간은 2026년 12월 1일 10시부터 12월 14일 18시까지예요.",
+                     "참여자 7,304명을 12월 3~16일에 모집해요." .replace("3~16일", "3일~16일"), "2026년분 신청은 2026년 12월 31일에 끝나요."):
+            self.assertTrue(passed_deadlines([text], written, today), text)
+        for text in ("2026년분 신청은 12월 14일에 끝났어요.", "2026년 12월 17일부터 상점가 상인도 가입할 수 있어요.", "2027년 신청은 2027년 1월 28일부터 11월 30일까지예요.",
+                     "매년 12월 31일까지 신청해요."):
+            self.assertEqual(passed_deadlines([text], written, today), [], text)
+
+    def test_overdue_clears_after_recheck(self):
+        sys.path.insert(0, str(ROOT / "automation"))
+        from unreviewed import overdue
+        post = {"id": 7, "date": "2026-12-03T09:00:00", "title": {"rendered": "진주 노인일자리"}, "excerpt": {"rendered": ""},
+                "content": {"rendered": "<p>12월 16일까지 신청해요.</p><table><tr><td>접수 12월 5일까지</td></tr></table>"}}
+        self.assertEqual(list(overdue([post], [], self.dt.date(2027, 1, 1))), [7])
+        self.assertEqual(overdue([post], [{"post": "7", "date": "2027-01-01"}], self.dt.date(2027, 1, 2)), {})
+
+    def test_year_is_not_an_amount(self):
+        from bot.calc_watch import old_texts
+        self.assertEqual(old_texts(2026, 2027), [])
+        self.assertEqual(old_texts(10320, 10700), ["10,320원"])
+
+    def test_calculator_never_prints_null(self):
+        js = (ROOT / "wordpress/themes/first-lab/calculators/calc.js").read_text(encoding="utf-8")
+        self.assertEqual(js.count(".replaceChildren("), 1, "fill() 만 쓰기 — replaceChildren(null) 은 'null' 글자를 찍음")
+
+
 class CalcCoverageTest(unittest.TestCase):
     """11/6 #989 근무일수 계산기: 공휴일 목록이 2026~2027년뿐인데 글은 '대체공휴일까지 반영해 바로 세어 줘요' → 본문에 기간을 밝혀야 통과."""
 
@@ -7740,6 +7820,34 @@ firstlab_stats_render_page();
             self.assertEqual(known_wrong(f"<p>{other}</p>", day), [], other)
         self.assertTrue(known_wrong("<p>지금은 3.3%를 떼요.</p><p>정부의 2026년 세제개편안에 인적용역 사업소득의 세율을 낮추는 내용이 있어요.</p><p>확정되면 2.2%가 돼요.</p>", day))
 
+    def test_employment_insurance_2027_values(self):
+        """1/1: 고용보험 2027년 값(상한 70,568원·근로자 1.0%·월 보수 80만 원·출산 상한) 없이 옛 값만 적은 글은 막음."""
+        import datetime as dt
+        from bot.condition_gate import known_wrong
+        day, before = dt.date(2027, 1, 1), dt.date(2026, 12, 31)
+        cases = (("<p>2026년 이직자 구직급여는 하루 최대 68,100원이에요.</p>", "<p>2027년 이직자는 70,568원이에요.</p>"),
+                 ("<p>고용보험은 근로자가 0.9%를 내요.</p>", "<p>2027년부터 1.0%예요.</p>"),
+                 ("<p>고용보험은 한 달 60시간 미만이거나 주 15시간 미만이면 원칙적으로 빠져요.</p>", "<p>2027년부터는 월 보수 80만 원이 기준이에요.</p>"),
+                 ("<p>출산전후휴가 급여 상한은 90일 660만 원이에요.</p>", "<p>2027년에는 675만 원이에요.</p>"))
+        for old, new in cases:
+            self.assertTrue(known_wrong(old, day), old)
+            self.assertEqual(known_wrong(old, before), [], old)
+            self.assertEqual(known_wrong(old + new, day), [], old)
+        self.assertTrue(known_wrong("<p>입법예고안은 월 80만 원이에요.</p>", day))
+        for other in ("<p>고용유지지원금은 1명 하루 68,100원까지예요.</p>", "<p>토지 중개보수는 0.9%예요.</p>",
+                      "<p>국민연금은 월 소득 220만 원 이상이면 가입해요.</p>", "<p>주 15시간 미만이면 주휴수당이 없어요.</p>",
+                      "<p>고용보험은 가입하지만, 주 15시간 미만이라 건강보험은 가입하지 않아요.</p>", "<p>30세 미만 월 상한 220만 원보다 적어요.</p>"):
+            self.assertEqual(known_wrong(other, day), [], other)
+
+    def test_yearly_due_calculators_shown_in_daily_check(self):
+        """1/1: 글쓰기가 멈춰도 연초에 다시 볼 계산기가 매일 점검(unreviewed.py)에 나온다."""
+        import datetime as dt
+        sys.path.insert(0, str(ROOT / "automation"))
+        import unreviewed
+        with mock.patch("bot.calc_watch.due", return_value=[{"id": "a", "pending": "고시", "for": 2027}, {"id": "b", "pending": "", "for": 2027}]):
+            self.assertEqual(unreviewed.yearly_due(dt.date(2027, 1, 1)), ["a: 고시", "b: 2027년 값 확인"])
+        self.assertIn("late = yearly_due()", (ROOT / "automation" / "unreviewed.py").read_text(encoding="utf-8"))
+
     def test_age65_same_workplace_known_wrong(self):
         # 12/22 #828: 65세 예외를 '같은 곳에서 계속 일하는 경우'로 좁혀, 회사를 옮긴 사람이 실업급여를 포기할 수 있었음
         from bot.condition_gate import known_wrong
@@ -7755,11 +7863,12 @@ firstlab_stats_render_page();
         self.assertEqual(known_wrong("<li>인터넷: 국민건강보험공단 누리집(nhis.or.kr) 첫 화면의 '환급금 조회/신청'</li>"), [])
 
     def test_farm_small_business_employment_insurance_known_wrong(self):
-        """11/20 #7680·#2120·#4334: '법인 아닌 농림어업 4명 이하는 고용보험 제외'는 2024.7.1 삭제된 규정 → 관문이 막음 (산재 5명 미만은 그대로)."""
+        """11/20 #7680·#2120·#4334, 1/1 바로잡음: 비법인 농림어업 4명 이하 근로자는 원칙적으로 제외, 본인이 원하면 신청해 가입 (시행령 제3조③2호)."""
         from bot.condition_gate import known_wrong
-        bad = "<p>고용보험 안내예요.</p><p>다만 법인이 아닌 농업·임업·어업 사업에서 상시 4명 이하를 쓰는 곳은 고용보험이 적용되지 않아요.</p>"
-        self.assertTrue(known_wrong(bad))
-        ok = ("<p>고용보험 안내예요.</p><p>법인이 아닌 농업·어업 4명 이하 사업은 2024년 7월부터 적용돼요.</p>"
+        head = "<p>고용보험 안내예요.</p>"
+        self.assertTrue(known_wrong(head + "<p>다만 법인이 아닌 농업·임업·어업 사업에서 상시 4명 이하를 쓰는 곳은 고용보험이 적용되지 않아요.</p>"))
+        self.assertTrue(known_wrong(head + "<p>법인이 아닌 농업·어업 4명 이하 사업은 2024년 7월부터 적용돼요.</p>"))
+        ok = (head + "<p>법인이 아닌 농업·어업 4명 이하 사업은 근로자 본인이 원할 때만 신청해 가입해요.</p>"
               "<p>산재보험: 법인이 아닌 농업·임업·어업 중 상시근로자 5명 미만은 빠져요.</p>")
         self.assertEqual(known_wrong(ok), [])
 
@@ -8107,19 +8216,19 @@ class PlainCheckTest(unittest.TestCase):
     """11/9 운영자 '기존 글도 쉬운 말로 — 니가 직접': 다듬은 본문의 숫자·법 조항·링크·계산기·소제목·표가 원래와 같아야 반영."""
 
     OLD = ('<p>주휴수당은 근로기준법 제55조에 따라 1주 15시간 이상 일하면 받아요.</p><h2>얼마</h2>'
-           '<p>시급 10,320원이면 82,560원이에요. <a href="https://www.moel.go.kr">고용노동부</a></p>')
+           '<p>시급 10,700원이면 85,600원이에요. <a href="https://www.moel.go.kr">고용노동부</a></p>')
 
     def test_same_facts_pass_and_changed_fail(self):
         sys.path.insert(0, str(ROOT / "automation"))
         import plain_check as pc
         new = ('<p>일주일 개근하면 하루치 돈을 더 받아요.<br>알바도 받아요.<br>✔ 개근하면 하루치 더</p><p>근로기준법 제55조에 따라 1주 15시간 이상 일하면 주휴수당을 받아요.</p>'
-               '<h2>얼마</h2><p>시급 10,320원이면 82,560원이에요. <a href="https://www.moel.go.kr">고용노동부</a></p>'
+               '<h2>얼마</h2><p>시급 10,700원이면 85,600원이에요. <a href="https://www.moel.go.kr">고용노동부</a></p>'
                '<p><strong>이런 건 꼭 확인하세요</strong></p><ul><li>개근해야 해요.</li></ul><p><strong>한 줄 정리:</strong> 개근하면 받아요.</p>')
         self.assertEqual(pc.problems(self.OLD, new), [])
         # 쉬운 말 모양(상자·한 줄 정리·꼭 확인)이 없으면 새 글·갱신·다듬기 모두 막힘 (11/10 운영자 '새로 적거나 수정하면 새로운 방식대로')
         self.assertTrue(any("한 줄 정리" in p for p in pc.style_problems(new.replace("<strong>한 줄 정리:</strong>", ""))))
         self.assertTrue(any("한눈에 보기" in p for p in pc.style_problems(new.replace("✔", ""))))
-        self.assertTrue(any("숫자" in p for p in pc.problems(self.OLD, new.replace("82,560", "82,650"))))
+        self.assertTrue(any("숫자" in p for p in pc.problems(self.OLD, new.replace("85,600", "85,060"))))
         self.assertTrue(any("법 조항" in p for p in pc.problems(self.OLD, new.replace("제55조", "제56조"))))
         self.assertTrue(any("링크" in p for p in pc.problems(self.OLD, new.replace("moel", "mohw"))))
         self.assertTrue(any("첫 문장" in p for p in pc.problems(self.OLD, self.OLD)))  # 원래 첫 문장엔 법 조항 — 쉬운 한 줄로
@@ -8491,13 +8600,66 @@ class PlainCheckTest(unittest.TestCase):
         self.assertEqual(plus_check.example_below_min_wage(["예를 들어 통상시급이 1만 2천 원이라고 해 볼게요."], floor), [])
         self.assertEqual(plus_check.example_below_min_wage(["2024년 최저 시급은 9,860원이었어요."], floor), [])  # 예시가 아닌 사실 문장
 
+    def test_tax_changes_2027_are_gated(self):
+        """2027.1.1 시행 양도세·지방세 개정이 빠진 대기 글은 공개 전에 막음 (1/1 점검, 대기 글 20여 편)."""
+        import datetime as dt
+        from bot.condition_gate import known_wrong
+        day, before = dt.date(2027, 1, 1), dt.date(2026, 12, 31)
+        stale = ["조정대상지역 2주택은 양도세 기본세율에 20%p를 더해요.",
+                 "12억 원 넘는 1주택은 기본공제 250만 원을 빼요.",
+                 "1세대 1주택 재산세 특례세율은 2026년분까지예요.",
+                 "고급주택은 시가표준액 9억 원 초과예요.",
+                 "생애최초로 집을 사면 취득세를 200만 원까지 감면해요.",
+                 "주민세 사업소분은 8월 1일부터 31일까지 신고해요.",
+                 "오피스텔은 생애최초 감면을 받을 수 없어요.",
+                 "외국에 주소를 둔 상속인이 있으면 9개월이에요."]
+        for s in stale:
+            self.assertTrue(known_wrong(f"<p>{s}</p>", day), s)
+            self.assertEqual(known_wrong(f"<p>{s}</p>", before), [], s)
+        fine = ["조정대상지역 2주택은 양도세 기본세율에 20%p를 더해요. 2027년에 파는 정해진 주택은 5%p예요.",
+                "분양권은 기본공제 250만 원을 빼요.",
+                "1세대 1주택 재산세 특례세율은 2029년분까지예요.",
+                "생애최초 감면은 200만 원, 40세 미만이면 300만 원까지예요.",
+                "주민세 사업소분은 8월 16일부터 31일까지 고지서로 내요.",
+                "돌아가신 분이나 외국에 주소를 둔 상속인이 있으면 9개월이에요."]
+        for s in fine:
+            self.assertEqual(known_wrong(f"<p>{s}</p>", day), [], s)
+
+    def test_repeated_paragraph_can_be_patched_once(self):
+        """똑같은 문단이 두 번 있으면 서버가 둘 다 바꾸므로 통과, 서로 다른 문단이면 막음 (1/1 #828 근거 줄)."""
+        sys.path.insert(0, str(ROOT / "automation"))
+        import apply_review
+        patch = [{"type": "outdated", "why": "시행령 공포", "find": "근거: 옛 시행령안", "replace_paragraph": "근거: 새 시행령 제3조", "prevention": "review_only:날짜가 지나며 낡는 문장"}]
+        def problems(body):
+            return [e for e in apply_review.check({"post_id": 1, "title": "제목", "excerpt": "", "content_html": body}, patch) if "본문에" in e]
+        twin = '<p class="fl-basis">근거: 옛 시행령안</p>\n<p>가</p>\n<p class="fl-basis">근거: 옛 시행령안</p>'
+        self.assertEqual(problems(twin), [])
+        self.assertNotIn("옛 시행령안", patch_content(twin, patch[0]))
+        self.assertTrue(problems("<p>가 근거: 옛 시행령안</p><p>나 근거: 옛 시행령안</p>"))
+
+    @staticmethod
+    def _filled(text: str, data: Path) -> str:
+        """안내 문구의 ${d.칸.칸} 을 오늘 쓰는 값으로 채움 (1/1 취득세: '40세 미만'이 값 파일에 있는데 빠졌다고 걸림)."""
+        import datetime as dt
+        values = json.loads(data.read_text(encoding="utf-8")) if data.exists() else {}
+        for change in values.get("scheduled", []):
+            if change["from"] <= dt.date.today().isoformat():
+                values |= change.get("values", {})
+
+        def value(m):
+            found = values
+            for key in m.group(1).split("."):
+                found = found.get(key) if isinstance(found, dict) else None
+            return found if isinstance(found, str) else m.group(0)
+        return re.sub(r"\$\{d\.([\w.]+)\}", value, text)
+
     def test_calculator_notes_pass_known_wrong(self):
         """계산기 안내 문구도 글과 같은 '확인된 틀린 문구' 검사 (11/11 #3080 — 글은 고쳤는데 계산기 안내에 같은 누락이 남아 있었음)."""
         import re as _re
         from bot import condition_gate as cg
         for f in sorted((ROOT / "wordpress" / "themes" / "first-lab" / "calculators" / "defs").glob("*.js")):
             texts = _re.findall(r"'([^'\n]*[가-힣][^'\n]*)'|`([^`]*[가-힣][^`]*)`", f.read_text(encoding="utf-8"))
-            body = "".join(f"<p>{a or b}</p>" for a, b in texts)
+            body = self._filled("".join(f"<p>{a or b}</p>" for a, b in texts), f.parent.parent / "data" / f"{f.stem}.json")
             self.assertEqual(cg.known_wrong(body), [], f.name)
         for f in sorted((ROOT / "wordpress" / "pages").glob("*.html")):   # 계산기 화면 설명 문단도 (같은 날 #3080·#1455 문구가 남아 있었음)
             self.assertEqual(cg.known_wrong(f.read_text(encoding="utf-8")), [], f.name)

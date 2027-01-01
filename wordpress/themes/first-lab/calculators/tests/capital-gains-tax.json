@@ -494,5 +494,536 @@
       "tax": 2532435000
     }
   },
-  {"why": "공동명의 안내 (11/7 #1862 검수: 지분 7.5억만 넣으면 비과세로 잘못 나옴 → 12억 판정은 집 전체 값이라고 안내)", "input": {"asset": "house", "status": "one", "expense": 0, "live": 5, "sale": 750000000, "acquire": 500000000, "hold": 5}, "expect": {"exempt": true}, "notes_include": ["공동명의면 12억 원 판정은 집 전체 값"]}
+  {
+    "why": "공동명의 안내 (11/7 #1862 검수: 지분 7.5억만 넣으면 비과세로 잘못 나옴 → 12억 판정은 집 전체 값이라고 안내)",
+    "input": {
+      "asset": "house",
+      "status": "one",
+      "expense": 0,
+      "live": 5,
+      "sale": 750000000,
+      "acquire": 500000000,
+      "hold": 5
+    },
+    "expect": {
+      "exempt": true
+    },
+    "notes_include": [
+      "공동명의면 12억 원 판정은 집 전체 값"
+    ]
+  },
+  {
+    "why": "2027년 1월 1일부터 10년 거주·30억 이하 1주택 기본공제 2,500만 원(소득세법 제103조① 단서): 1.54억×20%=3,080만−2,500만=580만×6%=348,000원",
+    "today": "2027-01-01",
+    "input": {
+      "asset": "house",
+      "status": "one",
+      "expense": 30000000,
+      "sale": 1500000000,
+      "acquire": 700000000,
+      "hold": 10,
+      "live": 10
+    },
+    "expect": {
+      "deduction": 25000000,
+      "base": 5800000,
+      "rate": 6,
+      "tax": 348000,
+      "local": 34800,
+      "total": 382800
+    },
+    "boundary": true,
+    "notes_include": [
+      "2,500만 원으로 계산"
+    ],
+    "notes_exclude": [
+      "정부안"
+    ]
+  },
+  {
+    "why": "기준선: 오늘은 2027년이어도 2026년 12월 31일에 판 집은 250만 원(부칙 제13조 '시행 이후 양도') — 2,830만×15%−126만",
+    "today": "2027-01-01",
+    "input": {
+      "asset": "house",
+      "status": "one",
+      "expense": 30000000,
+      "sale": 1500000000,
+      "acquire": 700000000,
+      "hold": 10,
+      "live": 10,
+      "sale_date": "2026-12-31"
+    },
+    "expect": {
+      "deduction": 2500000,
+      "base": 28300000,
+      "tax": 2985000
+    },
+    "boundary": true,
+    "notes_exclude": [
+      "2,500만 원으로 계산"
+    ]
+  },
+  {
+    "why": "기준선: 거주 9년이면 250만 원 — 공제 40%+36%=76%, 1.54억×24%=3,696만−250만=3,446만×15%−126만=3,909,000원",
+    "today": "2027-01-01",
+    "input": {
+      "asset": "house",
+      "status": "one",
+      "expense": 30000000,
+      "sale": 1500000000,
+      "acquire": 700000000,
+      "hold": 10,
+      "live": 9
+    },
+    "expect": {
+      "deduction": 2500000,
+      "lthd_pct": 76,
+      "base": 34460000,
+      "tax": 3909000
+    },
+    "boundary": true
+  },
+  {
+    "why": "기준선: 딱 30억 원(취득 15억)은 2,500만 원 — 15억×18/30=9억, 80% 뒤 1.8억−2,500만=1.55억×38%−1,994만=3,896만 원 (정부 예시 '약 3,900만')",
+    "today": "2027-06-01",
+    "input": {
+      "asset": "house",
+      "status": "one",
+      "expense": 0,
+      "sale": 3000000000,
+      "acquire": 1500000000,
+      "hold": 10,
+      "live": 10
+    },
+    "expect": {
+      "deduction": 25000000,
+      "base": 155000000,
+      "tax": 38960000
+    },
+    "boundary": true
+  },
+  {
+    "why": "기준선: 30억 1원이면 250만 원 — 1.775억×38%−1,994만=4,751만 원",
+    "today": "2027-06-01",
+    "input": {
+      "asset": "house",
+      "status": "one",
+      "expense": 0,
+      "sale": 3000000001,
+      "acquire": 1500000000,
+      "hold": 10,
+      "live": 10
+    },
+    "expect": {
+      "deduction": 2500000,
+      "base": 177500000,
+      "tax": 47510000
+    },
+    "boundary": true
+  },
+  {
+    "why": "2027년 2주택 중과: 원래 +20%p 8,881만 원, 낮은 중과 +5%p(제104조⑧1)면 1.875억×43%−1,994만=6,068만 5천 원, 지방세 포함 66,753,500원",
+    "today": "2027-01-01",
+    "input": {
+      "asset": "house",
+      "status": "heavy2",
+      "expense": 10000000,
+      "live": 0,
+      "sale": 500000000,
+      "acquire": 300000000,
+      "hold": 5
+    },
+    "expect": {
+      "lthd_pct": 0,
+      "rate": 58,
+      "tax": 88810000,
+      "tax_low": 60685000,
+      "total_low": 66753500
+    },
+    "notes_include": [
+      "5%p만 더하는 경우",
+      "아직 나오지 않아"
+    ],
+    "notes_exclude": [
+      "5월 9일까지 계약"
+    ],
+    "rows_include": {
+      "중과 5%p만 붙는 집이면 합계": "66,753,500원"
+    }
+  },
+  {
+    "why": "2027년 3주택 +10%p(제104조⑧1 괄호): 1.875억×48%−1,994만=7,006만 원",
+    "today": "2027-01-01",
+    "input": {
+      "asset": "house",
+      "status": "heavy3",
+      "expense": 10000000,
+      "live": 0,
+      "sale": 500000000,
+      "acquire": 300000000,
+      "hold": 5
+    },
+    "expect": {
+      "rate": 68,
+      "tax": 107560000,
+      "tax_low": 70060000,
+      "total_low": 77066000
+    }
+  },
+  {
+    "why": "정부 예시(2026 세제개편안 문답 53쪽) 2주택 차익 5억: 현행 약 2.7억, 2027년 약 2.0억 — 4.975억×60%−2,594만, ×45%−2,594만",
+    "today": "2027-03-02",
+    "input": {
+      "asset": "house",
+      "status": "heavy2",
+      "expense": 0,
+      "live": 0,
+      "sale": 1000000000,
+      "acquire": 500000000,
+      "hold": 5
+    },
+    "expect": {
+      "tax": 272560000,
+      "tax_low": 197935000
+    }
+  },
+  {
+    "why": "같은 예시 2028년 약 2.2억(+10%p): 4.975억×50%−2,594만=2억 2,281만 원",
+    "today": "2028-01-01",
+    "input": {
+      "asset": "house",
+      "status": "heavy2",
+      "expense": 0,
+      "live": 0,
+      "sale": 1000000000,
+      "acquire": 500000000,
+      "hold": 5
+    },
+    "expect": {
+      "tax": 272560000,
+      "tax_low": 222810000
+    },
+    "boundary": true
+  },
+  {
+    "why": "기준선: 2029년에 팔면 낮은 중과 없음(제104조⑧은 2028년 12월 31일까지)",
+    "today": "2029-01-01",
+    "input": {
+      "asset": "house",
+      "status": "heavy2",
+      "expense": 0,
+      "live": 0,
+      "sale": 1000000000,
+      "acquire": 500000000,
+      "hold": 5
+    },
+    "expect": {
+      "tax": 272560000,
+      "tax_low": null
+    },
+    "boundary": true,
+    "notes_exclude": [
+      "더하는 경우가 있어요"
+    ]
+  },
+  {
+    "why": "2026년 11월 20일에 팔고 2027년에 신고: 부칙 제14조② +5%p",
+    "today": "2027-01-10",
+    "input": {
+      "asset": "house",
+      "status": "heavy2",
+      "expense": 10000000,
+      "live": 0,
+      "sale": 500000000,
+      "acquire": 300000000,
+      "hold": 5,
+      "sale_date": "2026-11-20"
+    },
+    "expect": {
+      "tax": 88810000,
+      "tax_low": 60685000
+    },
+    "notes_include": [
+      "2027년에 예정신고나 확정신고를 하면"
+    ],
+    "notes_exclude": [
+      "5월 9일까지 계약"
+    ]
+  },
+  {
+    "why": "중과 주택 보유 1년: 낮은 중과 안내 없이 60%와 비교(제104조⑨)",
+    "today": "2027-01-01",
+    "input": {
+      "asset": "house",
+      "status": "heavy2",
+      "expense": 0,
+      "live": 0,
+      "sale": 500000000,
+      "acquire": 300000000,
+      "hold": 1
+    },
+    "expect": {
+      "rate": 60,
+      "tax": 118500000,
+      "tax_low": null
+    },
+    "boundary": true
+  },
+  {
+    "why": "기준선: 2026년 5월 9일에 판 2년 이상 보유 집은 중과 유예 → '일반' 안내",
+    "today": "2027-01-01",
+    "input": {
+      "asset": "house",
+      "status": "heavy2",
+      "expense": 10000000,
+      "live": 0,
+      "sale": 500000000,
+      "acquire": 300000000,
+      "hold": 5,
+      "sale_date": "2026-05-09"
+    },
+    "expect_error": true
+  },
+  {
+    "why": "기준선: 2026년 5월 10일부터 중과, 경과 규정 안내",
+    "today": "2027-01-01",
+    "input": {
+      "asset": "house",
+      "status": "heavy2",
+      "expense": 10000000,
+      "live": 0,
+      "sale": 500000000,
+      "acquire": 300000000,
+      "hold": 5,
+      "sale_date": "2026-05-10"
+    },
+    "expect": {
+      "tax": 88810000
+    },
+    "boundary": true,
+    "notes_include": [
+      "5월 9일까지 계약"
+    ]
+  },
+  {
+    "why": "2025년 양도는 범위 밖",
+    "today": "2027-01-01",
+    "input": {
+      "asset": "house",
+      "status": "one",
+      "expense": 30000000,
+      "sale": 1500000000,
+      "acquire": 700000000,
+      "hold": 10,
+      "live": 10,
+      "sale_date": "2025-12-31"
+    },
+    "expect_error": true
+  },
+  {
+    "why": "정부 예시(문답 37쪽 사례①) 32억·12억, 10년 보유 2년 거주: 과세 12.5억, 2027년 48% 6억 → 2.36억",
+    "today": "2027-01-01",
+    "input": {
+      "asset": "house",
+      "status": "one",
+      "expense": 0,
+      "sale": 3200000000,
+      "acquire": 1200000000,
+      "hold": 10,
+      "live": 2
+    },
+    "expect": {
+      "taxable_gain": 1250000000,
+      "lthd_pct": 48,
+      "lthd": 600000000,
+      "tax": 236010000
+    }
+  },
+  {
+    "why": "정부 예시(문답 37쪽 사례①) 32억·12억, 10년 보유 2년 거주: 과세 12.5억, 2028년 보유 20%+거주 12%=32% 4억 → 3.20억 (제95조② 표 2)",
+    "today": "2028-01-01",
+    "input": {
+      "asset": "house",
+      "status": "one",
+      "expense": 0,
+      "sale": 3200000000,
+      "acquire": 1200000000,
+      "hold": 10,
+      "live": 2
+    },
+    "expect": {
+      "lthd_pct": 32,
+      "lthd": 400000000,
+      "tax": 320010000
+    }
+  },
+  {
+    "why": "정부 예시(문답 37쪽 사례①) 32억·12억, 10년 보유 2년 거주: 과세 12.5억, 2029년 거주 16% 2억 → 4.05억",
+    "today": "2029-01-01",
+    "input": {
+      "asset": "house",
+      "status": "one",
+      "expense": 0,
+      "sale": 3200000000,
+      "acquire": 1200000000,
+      "hold": 10,
+      "live": 2
+    },
+    "expect": {
+      "lthd_pct": 16,
+      "lthd": 200000000,
+      "tax": 405435000
+    }
+  },
+  {
+    "why": "정부 예시(사례②) 75억·25억, 10년 보유·거주: 과세 42억, 80% 33.6억, 2027년 한도 없음 → 3.16억",
+    "today": "2027-01-01",
+    "input": {
+      "asset": "house",
+      "status": "one",
+      "expense": 0,
+      "sale": 7500000000,
+      "acquire": 2500000000,
+      "hold": 10,
+      "live": 10
+    },
+    "expect": {
+      "lthd": 3360000000,
+      "tax": 315810000
+    }
+  },
+  {
+    "why": "정부 예시(사례②) 75억·25억, 10년 보유·거주: 과세 42억, 80% 33.6억, 2028년 한도 20억(제95조⑤) → 9.23억",
+    "today": "2028-12-31",
+    "input": {
+      "asset": "house",
+      "status": "one",
+      "expense": 0,
+      "sale": 7500000000,
+      "acquire": 2500000000,
+      "hold": 10,
+      "live": 10
+    },
+    "expect": {
+      "lthd": 2000000000,
+      "tax": 922935000
+    },
+    "notes_include": [
+      "한도를 넘어 20억"
+    ]
+  },
+  {
+    "why": "정부 예시(사례②) 75억·25억, 10년 보유·거주: 과세 42억, 80% 33.6억, 2029년 한도 10억 → 13.73억",
+    "today": "2029-01-01",
+    "input": {
+      "asset": "house",
+      "status": "one",
+      "expense": 0,
+      "sale": 7500000000,
+      "acquire": 2500000000,
+      "hold": 10,
+      "live": 10
+    },
+    "expect": {
+      "lthd": 1000000000,
+      "tax": 1372935000
+    },
+    "notes_include": [
+      "한도를 넘어 10억"
+    ]
+  },
+  {
+    "why": "기준선: 2029년 공제가 딱 10억 원(12.5억×80%)이면 한도에 안 걸림 — 2.475억×38%−1,994만=7,411만 원",
+    "today": "2029-01-01",
+    "input": {
+      "asset": "house",
+      "status": "one",
+      "expense": 0,
+      "sale": 3200000000,
+      "acquire": 1200000000,
+      "hold": 10,
+      "live": 10
+    },
+    "expect": {
+      "lthd_pct": 80,
+      "lthd": 1000000000,
+      "base": 247500000,
+      "tax": 74110000
+    },
+    "boundary": true,
+    "notes_exclude": [
+      "한도를 넘어"
+    ]
+  },
+  {
+    "why": "2028년 일반 주택 보유 15년·거주 0년: 보유 1%씩 15%(제95조② 표 1) — 8,250만×24%−576만=1,404만 원",
+    "today": "2028-01-01",
+    "input": {
+      "asset": "house",
+      "status": "general",
+      "expense": 0,
+      "sale": 500000000,
+      "acquire": 400000000,
+      "hold": 15,
+      "live": 0
+    },
+    "expect": {
+      "lthd_pct": 15,
+      "base": 82500000,
+      "tax": 14040000
+    },
+    "boundary": true
+  },
+  {
+    "why": "2028년 일반 주택 보유 5년·거주 5년: 보유 5%와 거주 10% 중 높은 10% — 8,750만×24%−576만=1,524만 원",
+    "today": "2028-01-01",
+    "input": {
+      "asset": "house",
+      "status": "general",
+      "expense": 0,
+      "sale": 500000000,
+      "acquire": 400000000,
+      "hold": 5,
+      "live": 5
+    },
+    "expect": {
+      "lthd_pct": 10,
+      "tax": 15240000
+    }
+  },
+  {
+    "why": "2029년 일반 주택 보유 10년·거주 1년: 거주 2년 미만이라 공제 없음 — 9,750만×35%−1,544만",
+    "today": "2029-01-01",
+    "input": {
+      "asset": "house",
+      "status": "general",
+      "expense": 0,
+      "sale": 500000000,
+      "acquire": 400000000,
+      "hold": 10,
+      "live": 1
+    },
+    "expect": {
+      "lthd_pct": 0,
+      "tax": 18685000
+    },
+    "boundary": true
+  },
+  {
+    "why": "2029년 토지·상가 10년: 1년에 2% 그대로 20%(제95조③) — 7,750만×24%−576만=1,284만 원",
+    "today": "2029-01-01",
+    "input": {
+      "asset": "land",
+      "status": "general",
+      "expense": 0,
+      "sale": 500000000,
+      "acquire": 400000000,
+      "hold": 10,
+      "live": 0
+    },
+    "expect": {
+      "lthd_pct": 20,
+      "tax": 12840000
+    }
+  }
 ]

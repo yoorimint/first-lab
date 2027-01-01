@@ -1,4 +1,5 @@
 {
+  "law_checked": ["공인중개사법 시행령|2026-12-29"],
   "basis_date": "2026-11-04", "yearly": false,
   "sources": [
     {"name": "한국산업인력공단 큐넷 공인중개사 시험정보 (시험과목·합격기준)", "url": "https://www.q-net.or.kr/crf005.do?id=crf00503&gSite=L&gId=08&gbnn=gbnSubtab1"},

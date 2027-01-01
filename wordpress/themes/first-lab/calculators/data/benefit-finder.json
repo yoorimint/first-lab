@@ -1,5 +1,5 @@
 {
-  "basis_date": "2026-11-05", "law_checked": ["고용보험법|2026-11-27", "고용보험법|2027-01-01", "기초연금법|2027-01-21", "조세특례제한법|2027-01-01", "조세특례제한법|2027-03-16"], "yearly_checked": 2026,
+  "basis_date": "2026-11-05", "law_checked": ["고용보험법|2026-11-27", "고용보험법|2027-01-01", "기초연금법|2027-01-21", "조세특례제한법|2027-01-01", "조세특례제한법|2027-03-16", "조세특례제한법|2027-06-17", "조세특례제한법|2027-07-01", "조세특례제한법|2027-09-09", "조세특례제한법|2028-01-01", "조세특례제한법|2029-01-01", "기초연금법|2027-04-21", "고용보험법|2028-01-01", "고용보험법 시행규칙|2027-01-01", "고용보험법시행규칙|2027-01-01"], "yearly_checked": 2027,
   "sources": [
     {"name": "한국에너지공단 2026 에너지바우처 지원대상·지원금액", "url": "https://www.energyv.or.kr/info/support_info.do"},
     {"name": "한국에너지공단 에너지바우처 신청안내 (2026년 6월 15일~12월 31일)", "url": "https://www.energyv.or.kr/info/apl_info.do"},
@@ -7,7 +7,7 @@
     {"name": "고용보험법 시행규칙 (제101조·별표 2 정당한 이직 사유)", "url": "https://www.law.go.kr/법령/고용보험법시행규칙"},
     {"name": "고용노동부 실업급여 신청 절차 자주 묻는 질문", "url": "https://www.moel.go.kr/faq/faqView.do?seqRepeat=219"},
     {"name": "고용24 국민내일배움카드 발급 안내 (지원 제외 대상)", "url": "https://m.work24.go.kr/hr/h/a/1100/selectIssuGudn.do"},
-    {"name": "고용노동부고시 제2026-101호 국민내일배움카드 운영규정 제4조 (2026. 1. 1. 시행)", "url": "https://www.moel.go.kr/info/lawinfo/instruction/view.do?bbs_seq=20251201795"},
+    {"name": "고용노동부고시 제2026-123호 국민내일배움카드 운영규정 제4조·제14조·제16조 (2027. 1. 1. 시행)", "url": "https://www.law.go.kr/행정규칙/국민내일배움카드운영규정"},
     {"name": "조세특례제한법 (제100조의3 근로장려금 신청자격·가구 유형, 제100조의4 부양자녀, 제100조의5 1억7천만 원 50%, 제100조의6 기한 후 신청, 제100조의7 95%, 제100조의28 자녀장려금)", "url": "https://www.law.go.kr/법령/조세특례제한법"},
     {"name": "국세청 근로·자녀장려금 신청자격 (2025년 귀속, 총소득·재산 평가)", "url": "https://www.nts.go.kr/nts/cm/cntnts/cntntsView.do?mi=2452&cntntsId=7783"},
     {"name": "대한민국 정책브리핑 2025년 귀속 근로·자녀장려금 신청 (정기 6월 1일, 기한 후 12월 1일까지)", "url": "https://www.korea.kr/news/policyNewsView.do?newsId=148963769"},
@@ -83,7 +83,12 @@
     "conversion_percent_year": 4,
     "apply": "기초연금: 읍·면·동 행정복지센터, 국민연금공단 지사, 복지로에서 신청해요. 만 65세 생일이 속한 달의 1개월 전부터 신청할 수 있어요 (상담 국민연금공단 1355, 보건복지상담센터 129)."
   },
-  "yearly_recheck": "2026-12-31",
-  "yearly_pending": "근로·자녀장려금 소득 기준 인상(정부안 2,600만·3,700만·5,200만 원, 국회 11~12월)·기초연금 선정기준액(12월 말 고시)·에너지바우처(5~6월 공고)·국민내일배움카드 운영규정",
-  "scheduled": [{"from": "2026-12-02", "values": {"eitc": {"income_year": 2026, "income_limit": {"single": 22000000, "one": 32000000, "dual": 44000000}, "type_labels": {"single": "단독가구", "one": "홑벌이 가구", "dual": "맞벌이 가구"}, "dual_each_min": 3000000, "property_limit": 240000000, "property_half": 170000000, "regular_from": "2027-05-01", "regular_until": "2027-05-31", "late_until": "2027-11-30", "late_rate_percent": 95, "apply": "근로·자녀장려금: 홈택스·손택스에서 신청하고, 문의는 장려금 상담센터 1566-3636이에요."}}, "source": {"name": "조세특례제한법 제100조의6①⑧ (신청: 5월 종합소득세 확정신고 기간, 기한 후 신청: 다음 날부터 6개월)", "url": "https://www.law.go.kr/LSW/lsInfoR.do?lsiSeq=284389&efYd=20260918&chrClsCd=010202&ancYnChk=0"}}]
+  "yearly_recheck": "2027-01-08",
+  "yearly_pending": "2027년 기초연금 선정기준액 고시 (2027-01-01 현재 없음) / 2027년 에너지바우처 지원대상·금액·신청 기간 (5~6월 공고)",
+  "scheduled": [{"from": "2026-12-02", "values": {"eitc": {"income_year": 2026, "income_limit": {"single": 22000000, "one": 32000000, "dual": 44000000}, "type_labels": {"single": "단독가구", "one": "홑벌이 가구", "dual": "맞벌이 가구"}, "dual_each_min": 3000000, "property_limit": 240000000, "property_half": 170000000, "regular_from": "2027-05-01", "regular_until": "2027-05-31", "late_until": "2027-11-30", "late_rate_percent": 95, "apply": "근로·자녀장려금: 홈택스·손택스에서 신청하고, 문의는 장려금 상담센터 1566-3636이에요."}}, "source": {"name": "조세특례제한법 제100조의6①⑧ (신청: 5월 종합소득세 확정신고 기간, 기한 후 신청: 다음 날부터 6개월)", "url": "https://www.law.go.kr/LSW/lsInfoR.do?lsiSeq=284389&efYd=20260918&chrClsCd=010202&ancYnChk=0"}},
+    {"from": "2027-04-21", "values": {"pension_residence_years": 5}, "source": {"name": "기초연금법 제3조④ (2026.10.20 개정, 2027.4.21 시행 — 그날부터 신청하는 사람은 19세 이후 국내 거주 5년 이상, 예외는 대통령령)", "url": "https://www.law.go.kr/법령/기초연금법"}, "law_change": "기초연금법|2027-04-21"},
+    {"from": "2027-12-01", "values": {"eitc": {"income_year": 2027, "income_limit": {"single": 26000000, "one": 37000000, "dual": 52000000}, "type_labels": {"single": "단독가구", "one": "홑벌이 가구", "dual": "맞벌이 가구"}, "dual_each_min": 3000000, "property_limit": 240000000, "property_half": 170000000, "regular_from": "2028-05-01", "regular_until": "2028-05-31", "late_until": "2028-11-30", "late_rate_percent": 95, "apply": "근로·자녀장려금: 홈택스·손택스에서 신청하고, 문의는 장려금 상담센터 1566-3636이에요."}}, "source": {"name": "조세특례제한법 제100조의3 (2026.12.22 개정 — 부칙 제61조: 2027년에 번 소득부터 2,600만·3,700만·5,200만 원 미만), 제100조의6 신청 기간", "url": "https://www.law.go.kr/법령/조세특례제한법"}, "law_change": "조세특례제한법|2027-01-01"}
+  ],
+  "pension_year": 2026,
+  "pension_residence_years": 0
 }

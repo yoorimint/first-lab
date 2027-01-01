@@ -1,5 +1,5 @@
 {
-  "won10_keys": ["tax", "local", "total"], "basis_date": "2026-11-05", "law_checked": ["소득세법|2027-01-01", "소득세법 시행령|2027-01-01", "소득세법시행령|2027-01-01", "소득세법 시행령|2026-12-03"], "yearly_checked": 2026,
+  "won10_keys": ["tax", "local", "total", "tax_low", "total_low"], "basis_date": "2026-11-05", "law_checked": ["소득세법 시행령|2027-01-01", "소득세법시행령|2027-01-01", "소득세법 시행령|2026-12-03"], "yearly_checked": 2027,
   "sources": [
     {"name": "국가법령정보센터 소득세법 (제89조 12억원 고가주택, 제95조 장기보유 특별공제, 제103조 기본공제, 제104조 세율·중과)", "url": "https://www.law.go.kr/법령/소득세법"},
     {"name": "국가법령정보센터 소득세법 시행령 (제154조 1세대1주택 2년 보유, 제159조의4 2년 거주, 제160조 고가주택 계산)", "url": "https://www.law.go.kr/법령/소득세법시행령"},
@@ -9,14 +9,22 @@
   ],
   "high_price": 1200000000,
   "basic_deduction": 2500000,
+  "covered_from": "2026-01-01",
+  "long_live": {"deduction": 2500000, "min_live": 10, "max_sale": 3000000000},
   "local_ratio_div": 10,
   "lthd_general": {"min_years": 3, "pct_per_year": 2, "max_pct": 30},
+  "lthd_names": {"house": "장기보유특별공제", "land": "장기보유특별공제"},
+  "lthd_house": {"min_hold": 3, "min_live": 2, "hold_pct_per_year": 2, "hold_max_pct": 30, "live_pct_per_year": 0, "live_max_pct": 0},
+  "lthd_house_cap": null,
   "lthd_one_house": {"min_hold": 3, "min_live": 2, "hold_pct_per_year": 4, "hold_max_pct": 40, "live_pct_per_year": 4, "live_max_pct": 40},
   "short_rates": {
     "house": {"under1": 70, "under2": 60},
     "land": {"under1": 50, "under2": 40}
   },
   "heavy_add_pct": {"heavy2": 20, "heavy3": 30},
+  "heavy_from": "2026-05-10",
+  "heavy_grace_until": "2026-11-09",
+  "heavy_low": {"add": {"heavy2": 5, "heavy3": 10}, "min_hold": 2, "decided": false},
   "brackets": [
     {"upto": 14000000, "rate_pct": 6, "deduction": 0},
     {"upto": 50000000, "rate_pct": 15, "deduction": 1260000},
@@ -27,6 +35,33 @@
     {"upto": 1000000000, "rate_pct": 42, "deduction": 35940000},
     {"upto": null, "rate_pct": 45, "deduction": 65940000}
   ],
-  "yearly_recheck": "2026-12-31",
-  "yearly_pending": "2026 세제개편안(다주택 중과 가산 등) 국회 처리·12월 공포"
+  "yearly_recheck": "2027-02-15",
+  "yearly_pending": "소득세법 시행령 개정(보통 2월 공포): ① 제104조⑧ 낮은 중과(2027년 5·10%p)가 되는 주택 — 나오면 heavy_low.min_hold 를 시행령대로 고치고 decided 를 true 로 (2028년 scheduled 도 같이) ② 제103조① 단서 장기거주주택의 1세대 1주택·특수관계인·거주기간 계산",
+  "scheduled": [
+    {"from": "2027-01-01",
+     "values": {"long_live": {"deduction": 25000000, "min_live": 10, "max_sale": 3000000000}},
+     "texts": [["20%p", "5%p"], ["20%포인트", "5%포인트"]],
+     "source": {"name": "국가법령정보센터 소득세법 (2027년 1월 1일 시행: 제103조① 단서 장기거주주택 기본공제 2,500만 원, 제104조⑧ 한시 중과 2027년 5·10%p)", "url": "https://www.law.go.kr/법령/소득세법"},
+     "law_change": "소득세법|2027-01-01"},
+    {"from": "2028-01-01",
+     "values": {
+       "lthd_names": {"house": "장기거주 소득공제", "land": "장기보유 소득공제"},
+       "lthd_house": {"min_hold": 3, "min_live": 2, "hold_pct_per_year": 1, "hold_max_pct": 15, "live_pct_per_year": 2, "live_max_pct": 30},
+       "lthd_one_house": {"min_hold": 3, "min_live": 2, "hold_pct_per_year": 2, "hold_max_pct": 20, "live_pct_per_year": 6, "live_max_pct": 60},
+       "lthd_house_cap": 2000000000,
+       "heavy_low": {"add": {"heavy2": 10, "heavy3": 15}, "min_hold": 2, "decided": false}
+     },
+     "texts": [["최대 40%", "최대 20%"]],
+     "source": {"name": "국가법령정보센터 소득세법 (2028년 1월 1일 시행: 제95조 장기거주 소득공제 표 1·표 2와 한도 20억 원, 제104조⑧ 한시 중과 2028년 10·15%p)", "url": "https://www.law.go.kr/법령/소득세법"},
+     "law_change": "소득세법|2028-01-01"},
+    {"from": "2029-01-01",
+     "values": {
+       "lthd_house": {"min_hold": 3, "min_live": 2, "hold_pct_per_year": 0, "hold_max_pct": 0, "live_pct_per_year": 2, "live_max_pct": 30},
+       "lthd_one_house": {"min_hold": 3, "min_live": 2, "hold_pct_per_year": 0, "hold_max_pct": 0, "live_pct_per_year": 8, "live_max_pct": 80},
+       "lthd_house_cap": 1000000000,
+       "heavy_low": {"add": null, "min_hold": 2, "decided": false}
+     },
+     "source": {"name": "국가법령정보센터 소득세법 (2029년 이후 양도: 제95조② 거주기간별 공제율만, ⑤ 한도 10억 원, 제104조⑦ 중과 20·30%p)", "url": "https://www.law.go.kr/법령/소득세법"},
+     "law_change": "소득세법|2029-01-01"}
+  ]
 }

@@ -225,5 +225,11 @@
    "income": 30000000
   },
   "expect_error": true
- }
+ },
+  {"why": "2027년 1·2권역 50만 원: 90,909.09 + 10만×40% + 30만×15% = 175,909원 (제58조①3호가목)", "today": "2027-01-01", "input": {"year": "2027", "income": 30000000, "hometown": 500000, "region": "r12"}, "expect": {"hometownCredit": 175909, "total": 175909}, "notes_include": ["아직 시행령으로 정해지지 않았어요"]},
+  {"why": "기준선: 2027년 3권역 20만 원 딱: 90,909.09 + 10만×50% = 140,909원 (같은 항 2호나목)", "today": "2027-01-01", "input": {"year": "2027", "income": 30000000, "hometown": 200000, "region": "r3"}, "expect": {"hometownCredit": 140909}, "boundary": true, "notes_include": ["50%, 20만 원 넘는 부분을 15%"]},
+  {"why": "2027년 3권역 50만 원: 90,909.09 + 50,000 + 30만×15% = 185,909원 (3호나목)", "today": "2027-01-01", "input": {"year": "2027", "income": 30000000, "hometown": 500000, "region": "r3"}, "expect": {"hometownCredit": 185909}},
+  {"why": "2027년 4권역 50만 원: 90,909.09 + 50,000 + 30만×25% = 215,909원 (3호다목)", "today": "2027-01-01", "input": {"year": "2027", "income": 30000000, "hometown": 500000, "region": "r4"}, "expect": {"hometownCredit": 215909}},
+  {"why": "기준선: 2027년 4권역 10만 원 딱 → 지역과 상관없이 90,909원 (1호)", "today": "2027-01-01", "input": {"year": "2027", "income": 30000000, "hometown": 100000, "region": "r4"}, "expect": {"hometownCredit": 90909}, "boundary": true},
+  {"why": "2027-01-01 에 해를 안 고르면 2026년 기부분(올해 초 연말정산): 50만 원 = 175,909원, 지역 안내 없음", "today": "2027-01-01", "input": {"income": 30000000, "hometown": 500000}, "expect": {"hometownCredit": 175909}, "notes_exclude": ["권역"]}
 ]

@@ -164,7 +164,7 @@
         } else if (trait === 'none' && !elderly) {
           results.energy_voucher = [NO, `수급 세대라도 세대원 중 노인(${u.korDate(u.parseDate(ev.elderly_born_by))} 이전 출생)·장애인·영유아·임산부 등 특성 기준에 맞는 사람이 있어야 해요.`, 0];
         } else {
-          const period = energyPeriod === 'closed' ? `올해 신청 기간 끝남 (${u.korDate(u.parseDate(ev.apply_until))}까지). `
+          const period = energyPeriod === 'closed' ? `${ev.year}년분 신청 기간 끝남 (${u.korDate(u.parseDate(ev.apply_until))}까지). `
             : (energyPeriod === 'before' ? `${u.korDate(u.parseDate(ev.apply_from))}부터 신청해요. ` : '');
           results.energy_voucher = [LIKELY, `${period}수급 세대 + 세대원 특성 기준 충족 → ${sizeLabel} 연 ${won(ev.amounts[i])}이에요. 연탄쿠폰·연탄전환 에너지바우처·긴급복지 연료비를 받으면 하절기분 ${won(ev.summer_only_amounts[i])}만 받아요. 세대원 모두 보장시설 수급자면 제외돼요.`, ev.amounts[i]];
         }
@@ -198,7 +198,7 @@
         }
       }
 
-      // 3. 국민내일배움카드: 운영규정 제4조② 지원 제외 대상 (고용노동부고시 제2026-101호)
+      // 3. 국민내일배움카드: 운영규정 제4조② 지원 제외 대상 (고용노동부고시 제2026-123호, 2027.1.1 시행 — 기준 금액은 2026년과 같음)
       {
         const nc = d.naeil_card;
         if (age >= nc.max_age) {
@@ -325,6 +325,9 @@
         `근로·자녀장려금은 ${e.income_year}년 소득과 ${e.income_year}년 6월 1일 기준 재산으로 따져요. 전문직 사업자, 다른 사람의 부양자녀인 사람, 대한민국 국적이 없는 사람(예외 있음)은 신청할 수 없어요.`,
         `기초연금은 본인과 배우자의 지금 소득·재산으로 따져요. ${manwon(bp.luxury_car)} 이상 고급 자동차·회원권은 그 가액을 그대로 소득으로 보고, 자녀 명의 시가표준액 ${manwon(bp.free_rent_house)} 이상 주택에 살면 연 ${bp.free_rent_rate}를 소득(무료임차소득)으로 봐요.`,
       ];
+
+      if (Number(today.slice(0, 4)) > d.pension_year) notes.push(`올해 기초연금 선정기준액을 아직 반영하지 못해 ${d.pension_year}년 금액으로 따졌어요.`);
+      if (d.pension_residence_years) notes.push(`2027년 4월 21일부터 기초연금을 신청하는 사람은 19세 이후 국내에 ${d.pension_residence_years}년 이상 살았어야 해요 (예외는 시행령으로 정해요).`);
 
       return {
         values: {

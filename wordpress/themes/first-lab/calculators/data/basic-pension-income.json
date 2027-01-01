@@ -1,6 +1,6 @@
 {
- "basis_date": "2026-11-11",
- "yearly_checked": 2026, "yearly_recheck": "2027-01-02", "yearly_pending": "2027년 기초연금 선정기준액(단독·부부)·근로소득 공제액 고시 (보건복지부, 12월 말 예상)",
+ "basis_date": "2026-11-11", "law_checked": ["기초연금법|2027-01-21", "기초연금법|2027-04-21"],
+ "yearly_checked": 2026, "yearly_recheck": "2027-01-08", "yearly_pending": "2027년 기초연금 선정기준액(단독·부부)·근로소득 공제액 고시 (보건복지부 — 2027-01-01 법제처·보건복지부 고시 게시판에 아직 없음)",
  "year": 2026,
  "max_input": 1000000000000,
  "sources": [
@@ -28,5 +28,9 @@
  },
  "financial_deduction": 20000000,
  "conversion_pct": 4,
- "interest_deduction": 40000
+ "interest_deduction": 40000,
+  "residence_years": 0,
+  "scheduled": [
+    {"from": "2027-04-21", "values": {"residence_years": 5}, "source": {"name": "기초연금법 제3조④ (2026.10.20 개정, 2027.4.21 시행 — 그날부터 신청하는 사람은 19세 이후 국내 거주 5년 이상, 예외는 대통령령)", "url": "https://www.law.go.kr/법령/기초연금법"}, "law_change": "기초연금법|2027-04-21"}
+  ]
 }

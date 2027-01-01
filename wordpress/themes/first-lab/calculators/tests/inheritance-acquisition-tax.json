@@ -143,5 +143,7 @@
    "total": 0
   },
   "boundary": true
- }
+ },
+  {"why": "2027년: 돌아가신 분이 외국에 주소를 둔 경우도 9개월(지방세법 제20조①). 3억×2.8%=840만, 교육세 0.16% 48만", "today": "2027-01-01", "input": {"kind": "house", "base": 300000000, "one_home": "no", "area": "small"}, "expect": {"tax": 8400000, "edu": 480000, "rural": 0, "total": 8880000}, "boundary": true, "notes_include": ["돌아가신 분이나 상속인 중"]},
+  {"why": "2026년 말까지는 상속인만", "today": "2026-12-31", "input": {"kind": "house", "base": 300000000, "one_home": "no", "area": "small"}, "expect": {"total": 8880000}, "boundary": true, "notes_include": ["외국에 주소를 둔 상속인이 있으면 9개월"]}
 ]

@@ -172,6 +172,8 @@ def old_texts(old, new) -> list[str]:
     """글에서 찾을 옛 값 표기 (바뀐 숫자만)."""
     if not isinstance(old, (int, float)) or isinstance(old, bool) or old == new:
         return []
+    if 1990 <= old <= 2100 and 1990 <= new <= 2100:  # 연도 (1/1: year 2026→2027 을 '2,026원'으로 찾아 '12,026원' 글이 걸림)
+        return []
     if 0 < old < 1:
         return [f"{round(old * 100, 4):g}%"]
     if old >= 1000 and float(old).is_integer():

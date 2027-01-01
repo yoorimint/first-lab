@@ -35,9 +35,13 @@ def _items(body: str) -> list[str]:
     return out
 
 
+def list_item(text: str) -> str:
+    return f"<!-- wp:list-item -->\n<li>{text}</li>\n<!-- /wp:list-item -->"
+
+
 def _list(tag: str, html: str) -> str:
     body = re.sub(rf"^\s*<{tag}\b[^>]*>|</{tag}>\s*$", "", html, flags=re.I)
-    inner = "".join(f"<!-- wp:list-item -->\n<li>{_nested(i.strip())}</li>\n<!-- /wp:list-item -->\n" for i in _items(body))
+    inner = "".join(list_item(_nested(i.strip())) + "\n" for i in _items(body))
     attrs = ' {"ordered":true}' if tag == "ol" else ""
     return f'<!-- wp:list{attrs} -->\n<{tag} class="wp-block-list">\n{inner}</{tag}>\n<!-- /wp:list -->'
 

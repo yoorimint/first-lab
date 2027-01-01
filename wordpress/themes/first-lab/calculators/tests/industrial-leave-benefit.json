@@ -294,5 +294,10 @@
       "daily": 70000,
       "total": 700000
     }
-  }
+  },
+  {"why": "2027년 최고 보상기준: 평균 300,000 → 274,575 × 0.7 = 192,202.5 → 192,202 × 5일 = 961,010 (고시 제2026-113호)", "today": "2027-01-01", "input": {"wage_3m": 27600000, "days_3m": 92, "off_days": 5, "age": "under61", "late_injury": "no"}, "expect": {"avg_wage": 300000, "base": 274575, "d70": 192202, "daily": 192202, "total": 961010}, "boundary": true, "notes_include": ["2027년 기준 금액"]},
+  {"why": "2027년 평균 60,000 → 90% 54,000 < 최저임금액 10,700×8 = 85,600 → 85,600 × 10일 (제54조②)", "today": "2027-01-01", "input": {"wage_3m": 5520000, "days_3m": 92, "off_days": 10, "age": "under61", "late_injury": "no"}, "expect": {"avg_wage": 60000, "daily": 85600, "total": 856000}, "boundary": true},
+  {"why": "2027년 기준선 아래: 평균 97,828 → 70% 68,479.6 ≤ 68,480(85,600의 80%) → 90% 88,045 > 68,480 → 68,480 × 4일", "today": "2027-01-01", "input": {"wage_3m": 9000176, "days_3m": 92, "off_days": 4, "age": "under61", "late_injury": "no"}, "expect": {"avg_wage": 97828, "daily": 68480, "total": 273920}, "boundary": true, "notes_include": ["최저 보상기준 금액의 80%를 넘어"]},
+  {"why": "2027년 기준선 위: 평균 97,830 → 70% 68,481 > 68,480 → 기본 68,481 × 4일", "today": "2027-01-01", "input": {"wage_3m": 9000360, "days_3m": 92, "off_days": 4, "age": "under61", "late_injury": "no"}, "expect": {"avg_wage": 97830, "d70": 68481, "daily": 68481, "total": 273924}, "boundary": true},
+  {"why": "2027년 65세 평균 100,000: 50,000 < 제3호 68,480×70/90 = 53,262.2 → 53,262 (별표 1 제1호 단서)", "today": "2027-01-01", "input": {"wage_3m": 9200000, "days_3m": 92, "off_days": 10, "age": "65", "late_injury": "no"}, "expect": {"daily": 53262}, "boundary": true}
 ]
