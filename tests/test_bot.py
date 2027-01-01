@@ -1459,6 +1459,14 @@ class VerifyPatchesTest(unittest.TestCase):
         stale = dict(self.post("<p>새 문장이에요</p>"), excerpt="옛 요약")
         self.assertEqual(self.v.problems(patches, {1: stale}), ["글 1 요약문 안 바뀜"])
 
+    def test_old_value_moved_to_another_paragraph_is_fine(self):
+        """1/1 #1056: 2026년 금액을 표에서 빼 '2026년에 이직했다면' 문단으로 옮겼는데 '안 고쳐짐'으로 셈. 표에도 남아 있으면 그대로 잡힘."""
+        patches = [{"post": 1, "find": "18,387,000원", "replace_paragraph": "<td>19,053,360원</td>", "tag": "tr"},
+                   {"post": 1, "find": "이 하한은", "replace_paragraph": "2026년 이직자는 18,387,000원이에요."}]
+        moved = "<p>2026년 이직자는 18,387,000원이에요.</p>"
+        self.assertEqual(self.v.problems(patches, {1: self.post("<tr><td>19,053,360원</td></tr>" + moved)}), [])
+        self.assertEqual(len(self.v.problems(patches, {1: self.post("<tr><td>18,387,000원</td></tr>" + moved)})), 1)
+
     def test_later_patch_supersedes(self):
         patches = [{"post": 1, "find": "A 문장", "replace_paragraph": "B 문장이에요"},
                    {"post": 1, "find": "B 문장이에요", "replace_paragraph": "C 문장이에요"}]

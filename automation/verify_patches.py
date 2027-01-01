@@ -30,6 +30,14 @@ def superseded(patch: dict, later: list[dict]) -> bool:
     return any(q["post"] == patch["post"] and q.get("find") and plain(q["find"]) in rep for q in later)
 
 
+def moved(patch: dict, patches: list[dict], body: str) -> bool:
+    """옛 값을 같은 글의 다른 문단으로 일부러 옮겨 적었는지 (1/1 #1056: 2026년 금액을 표에서 '2026년에 이직했다면' 문단으로)."""
+    find = plain(patch["find"])
+    kept = [plain(q.get("replace_paragraph") or q.get("insert_after") or "") for q in patches if q["post"] == patch["post"] and q is not patch]
+    kept = [text for text in kept if find in text and text in body]
+    return bool(kept) and plain(patch["replace_paragraph"]) in body and body.count(find) == sum(text.count(find) for text in kept)
+
+
 def problems(patches: list[dict], posts: dict[int, dict]) -> list[str]:
     out = []
     for n, p in enumerate(patches):
@@ -49,7 +57,7 @@ def problems(patches: list[dict], posts: dict[int, dict]) -> list[str]:
         rep = plain(p["replace_paragraph"])
         # 표 칸처럼 태그째 찾는 패치는 태그째 비교 (태그를 지우면 '<td>200개비</td>' 가 고친 '200개비(…)' 안에 있는 걸로 보임)
         old_left = p["find"] in html.unescape(raw) if "<" in p["find"] else plain(p["find"]) in body
-        if old_left:
+        if old_left and not moved(p, patches, body):
             out.append(f"글 {p['post']} 고치기 전 문구 남음: {p['find'][:40]}")
         # 고친 문구도 고치기 전 문구도 없음 = 그 뒤 글을 다시 씀(보강·쉬운 말) → 실패가 아님, 셀 때 빼고 개수만 (11/21: 571개 중 562개)
     return out
