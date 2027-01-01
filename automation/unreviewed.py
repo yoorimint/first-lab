@@ -147,6 +147,13 @@ def recent_published() -> list[dict]:
     return [{"post_id": int(p["id"]), "title": p["title"]["rendered"]} for p in posts if int(p["id"]) in todo]
 
 
+def yearly_due(today=None) -> list[str]:
+    """값을 다시 볼 날이 된 계산기 (bot/calc_watch.due). 1/1: 글쓰기 작업이 멈춰 있어 /next 로만 넘기던 16개가 매일 점검에 안 보였음."""
+    import datetime as dt
+    from bot.calc_watch import due
+    return [f"{d['id']}: {d['pending'] or str(d['for']) + '년 값 확인'}" for d in due(today or dt.date.today())]
+
+
 def main() -> None:
     state = _get("/maintenance")
     if len(sys.argv) > 1:
@@ -181,6 +188,8 @@ def main() -> None:
             print(f"  근거 대조 {check['counts']}" + (f" 없음: {' / '.join(missing)}" if missing else ""))
     todo_calcs = [c for c in all_calcs() if c not in reviewed_calcs()]
     print(f"# 계산기 검수 필요 {len(todo_calcs)}개" + "".join(f"\n{c}\t{calc_files(c)}" for c in todo_calcs))
+    late = yearly_due()
+    print(f"# 값을 다시 볼 날이 된 계산기 {len(late)}개 — 원문 확인 뒤 data 의 yearly_checked·yearly_recheck 갱신" + "".join(f"\n  {c}" for c in late))
 
 
 if __name__ == "__main__":

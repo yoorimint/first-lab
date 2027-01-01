@@ -1,5 +1,5 @@
 {
-  "basis_date": "2026-11-08", "yearly": false, "law_checked": ["국세기본법|2027-01-01"],
+  "basis_date": "2026-11-08", "yearly": false, "law_checked": ["국고금관리법|2027-07-01", "민법|2028-03-01", "국세기본법|2027-04-01", "국세기본법|2027-06-23", "국세기본법|2028-01-01", "국세기본법|2027-01-01"],
   "max_input": 100000000000, "max_days": 3650,
   "won10_keys": ["full_penalty", "under_penalty", "delay_penalty", "penalty"],
   "sources": [

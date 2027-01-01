@@ -3080,11 +3080,26 @@ class FreshnessTest(unittest.TestCase):
         import datetime as dt
         from bot import freshness
         record = {"laws": [["https://www.law.go.kr/법령/국세기본법", "제47조의4"]], "found": []}
-        got = freshness.problems(record, [], dt.date(2026, 6, 1), dt.date(2026, 11, 5), fetcher=lambda u: self.LAW)
+        got = freshness.problems(record, [], dt.date(2026, 6, 1), dt.date(2026, 11, 5), fetcher=lambda u: self.LAW,
+                                 unchanged=lambda *a: False)
         self.assertEqual(len(got), 1)
         self.assertIn("2026.07.01", got[0])
+        # 1/1 #2354: 조문 글이 확인한 날의 판과 똑같으면(이미 그 내용으로 씀) 보류하지 않음
+        self.assertEqual(freshness.problems(record, [], dt.date(2026, 6, 1), dt.date(2026, 11, 5), fetcher=lambda u: self.LAW,
+                                            unchanged=lambda *a: True), [])
         # 개정 뒤에 쓴 글은 통과
         self.assertEqual(freshness.problems(record, [], dt.date(2026, 7, 2), dt.date(2026, 11, 5), fetcher=lambda u: self.LAW), [])
+
+    def test_text_unchanged_compares_versions(self):
+        import datetime as dt
+        from bot import freshness
+        old, new = ({"date": dt.date(2026, 7, 1)}, {"date": dt.date(2027, 1, 1)})
+        for texts, want in ((("조문 가 <개정 2026.1.1>", "조문 가"), True), (("조문 가", "조문 나"), False)):
+            with mock.patch.object(freshness.law_api, "versions", return_value=[old, new]), \
+                 mock.patch.object(freshness.law_api, "article", side_effect=[{"text": x} for x in texts]):
+                self.assertEqual(freshness.text_unchanged("소득세법", "제164조", dt.date(2026, 12, 31), dt.date(2027, 1, 1)), want)
+        with mock.patch.object(freshness.law_api, "versions", side_effect=OSError):  # 못 읽으면 보류 유지
+            self.assertFalse(freshness.text_unchanged("소득세법", "제164조", dt.date(2026, 12, 31), dt.date(2027, 1, 1)))
 
     def test_old_draft_without_article_checks_whole_law(self):
         """조문 번호 없는 예전 초안: 근거 법령이 검수 뒤 시행됐으면 다시 확인 (11/5 운영자: 공개 직전 확인)."""
@@ -7739,6 +7754,34 @@ firstlab_stats_render_page();
         for other in ("80세 이상은 연금소득세 3.3%를 떼요.", "민간 의무고용률은 2027년 3.3%예요.", "금리는 연 3.3%예요.", "약 13.3%를 떼요."):
             self.assertEqual(known_wrong(f"<p>{other}</p>", day), [], other)
         self.assertTrue(known_wrong("<p>지금은 3.3%를 떼요.</p><p>정부의 2026년 세제개편안에 인적용역 사업소득의 세율을 낮추는 내용이 있어요.</p><p>확정되면 2.2%가 돼요.</p>", day))
+
+    def test_employment_insurance_2027_values(self):
+        """1/1: 고용보험 2027년 값(상한 70,568원·근로자 1.0%·월 보수 80만 원·출산 상한) 없이 옛 값만 적은 글은 막음."""
+        import datetime as dt
+        from bot.condition_gate import known_wrong
+        day, before = dt.date(2027, 1, 1), dt.date(2026, 12, 31)
+        cases = (("<p>2026년 이직자 구직급여는 하루 최대 68,100원이에요.</p>", "<p>2027년 이직자는 70,568원이에요.</p>"),
+                 ("<p>고용보험은 근로자가 0.9%를 내요.</p>", "<p>2027년부터 1.0%예요.</p>"),
+                 ("<p>고용보험은 한 달 60시간 미만이거나 주 15시간 미만이면 원칙적으로 빠져요.</p>", "<p>2027년부터는 월 보수 80만 원이 기준이에요.</p>"),
+                 ("<p>출산전후휴가 급여 상한은 90일 660만 원이에요.</p>", "<p>2027년에는 675만 원이에요.</p>"))
+        for old, new in cases:
+            self.assertTrue(known_wrong(old, day), old)
+            self.assertEqual(known_wrong(old, before), [], old)
+            self.assertEqual(known_wrong(old + new, day), [], old)
+        self.assertTrue(known_wrong("<p>입법예고안은 월 80만 원이에요.</p>", day))
+        for other in ("<p>고용유지지원금은 1명 하루 68,100원까지예요.</p>", "<p>토지 중개보수는 0.9%예요.</p>",
+                      "<p>국민연금은 월 소득 220만 원 이상이면 가입해요.</p>", "<p>주 15시간 미만이면 주휴수당이 없어요.</p>",
+                      "<p>고용보험은 가입하지만, 주 15시간 미만이라 건강보험은 가입하지 않아요.</p>", "<p>30세 미만 월 상한 220만 원보다 적어요.</p>"):
+            self.assertEqual(known_wrong(other, day), [], other)
+
+    def test_yearly_due_calculators_shown_in_daily_check(self):
+        """1/1: 글쓰기가 멈춰도 연초에 다시 볼 계산기가 매일 점검(unreviewed.py)에 나온다."""
+        import datetime as dt
+        sys.path.insert(0, str(ROOT / "automation"))
+        import unreviewed
+        with mock.patch("bot.calc_watch.due", return_value=[{"id": "a", "pending": "고시", "for": 2027}, {"id": "b", "pending": "", "for": 2027}]):
+            self.assertEqual(unreviewed.yearly_due(dt.date(2027, 1, 1)), ["a: 고시", "b: 2027년 값 확인"])
+        self.assertIn("late = yearly_due()", (ROOT / "automation" / "unreviewed.py").read_text(encoding="utf-8"))
 
     def test_age65_same_workplace_known_wrong(self):
         # 12/22 #828: 65세 예외를 '같은 곳에서 계속 일하는 경우'로 좁혀, 회사를 옮긴 사람이 실업급여를 포기할 수 있었음
