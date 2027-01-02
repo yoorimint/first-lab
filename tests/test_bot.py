@@ -5728,6 +5728,13 @@ class NewYearCheckTest(unittest.TestCase):
                      "부양자녀는 연간 소득금액 100만 원 이하예요.", "비사업용 토지는 양도세 기본세율에 20%p를 더해요."):
             self.assertEqual(known_wrong(f"<p>{text}</p>", day), [], text)
 
+    def test_vat_filing_duty_leaves_out_exempt_businesses(self):
+        """1/2 #7758: 면세사업자도 사업자등록은 있는데 '사업자등록이 있으면 매출이 없어도 부가세 신고' 라고 씀."""
+        from bot import condition_gate as cg
+        head = "<p>부가가치세 신고 안내예요.</p>"
+        self.assertTrue(cg.known_wrong(head + "<p>네, 사업자등록이 되어 있으면 매출이 없어도 신고해야 해요.</p>"))
+        self.assertEqual(cg.known_wrong(head + "<p>네, 일반과세자나 간이과세자라면 매출이 없어도 신고해야 해요.</p>"), [])
+
     def test_late_filing_penalty_rules_of_2027(self):
         """1/2: 국세기본법 제48조②2호(1주일 75%)·제47조의4(낸 날까지) 개정을 공개 글만 고치고 대기 글 11편은 빠뜨림 (지방세는 그대로)."""
         import datetime as dt
