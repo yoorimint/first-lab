@@ -81,14 +81,15 @@ def all_services(fetch_fn=None) -> list[dict] | None:
     return rows
 
 
-_ROW = re.compile(r"<tr\b.*?</tr>", re.S | re.I)
+_BLOCK = re.compile(r"<(tr|li|p|h[1-6])\b[^>]*>(.*?)</\1>", re.S | re.I)
 
 
 def only_listed(name: str, text: str) -> bool:
-    """혜택 이름만 표에 나열한 글 (금액·기간을 안 적음) — 내용이 바뀌어도 고칠 것이 없음 (12/31 #9428 두 번 표시)."""
-    rows = [r for r in _ROW.findall(text) if name in r]
-    plain = [re.sub(r"<[^>]+>", " ", r).replace(name, "") for r in rows]
-    return bool(rows) and sum(r.count(name) for r in rows) == text.count(name) and not any(re.search(r"\d", r) for r in plain)
+    """혜택 이름만 표에 나열한 글 (금액·기간을 안 적음) — 내용이 바뀌어도 고칠 것이 없음 (12/31 #9428 두 번 표시).
+    표 밖에서는 '목록에 있어요' 라고 이름만 부르는 문장까지 같은 것으로 봄 (1/2 #9428 이 그래도 또 표시됨)."""
+    blocks = [(tag.lower(), re.sub(r"<[^>]+>", " ", inner)) for tag, inner in _BLOCK.findall(text) if name in inner]
+    listed = [(tag == "tr" or "목록에 있" in plain) and not re.search(r"\d", plain.replace(name, "")) for tag, plain in blocks]
+    return any(tag == "tr" for tag, _ in blocks) and all(listed) and sum(plain.count(name) for _, plain in blocks) == text.count(name)
 
 
 def changed_benefits(rows: list[dict], texts: dict[str, str], before: dict[str, str]) -> tuple[dict[str, list[str]], dict[str, str]]:
