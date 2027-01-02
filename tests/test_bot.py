@@ -3702,6 +3702,10 @@ class LawApiTest(unittest.TestCase):
         self.assertTrue(benefit_watch.only_listed(name, table))
         self.assertFalse(benefit_watch.only_listed(name, table.replace("인천광역시</td></tr>", "50만원</td></tr>")))
         self.assertFalse(benefit_watch.only_listed(name, table + f"<p>{name}은 50만원이에요.</p>"))
+        listed = f"<li>인천에 살고 임신 중이에요: {name}이 목록에 있어요. 50만 원인지는 지자체에 물어보세요.</li>"
+        self.assertTrue(benefit_watch.only_listed(name, table + f"<li>임신 중이에요: {name}이 목록에 있어요.</li>"))
+        self.assertFalse(benefit_watch.only_listed(name, table + listed))
+        self.assertFalse(benefit_watch.only_listed(name, table + f"<p>{name}은 신청해야 받아요.</p>"))
 
     def test_link_watch_flags_only_gone_pages(self):
         """공개 뒤 공식 링크가 없는 페이지가 되면 재확인 표시, 접속 실패·차단은 표시 안 함 (12/28 #8898)."""
@@ -5723,6 +5727,28 @@ class NewYearCheckTest(unittest.TestCase):
         for text in ("2026년분은 월세 1,000만 원까지, 2027년분부터 1,400만 원까지예요.", "하루 8시간이면 85,600원(2026년 82,560원)이에요.",
                      "부양자녀는 연간 소득금액 100만 원 이하예요.", "비사업용 토지는 양도세 기본세율에 20%p를 더해요."):
             self.assertEqual(known_wrong(f"<p>{text}</p>", day), [], text)
+
+    def test_vat_filing_duty_leaves_out_exempt_businesses(self):
+        """1/2 #7758: 면세사업자도 사업자등록은 있는데 '사업자등록이 있으면 매출이 없어도 부가세 신고' 라고 씀."""
+        from bot import condition_gate as cg
+        head = "<p>부가가치세 신고 안내예요.</p>"
+        self.assertTrue(cg.known_wrong(head + "<p>네, 사업자등록이 되어 있으면 매출이 없어도 신고해야 해요.</p>"))
+        self.assertEqual(cg.known_wrong(head + "<p>네, 일반과세자나 간이과세자라면 매출이 없어도 신고해야 해요.</p>"), [])
+
+    def test_late_filing_penalty_rules_of_2027(self):
+        """1/2: 국세기본법 제48조②2호(1주일 75%)·제47조의4(낸 날까지) 개정을 공개 글만 고치고 대기 글 11편은 빠뜨림 (지방세는 그대로)."""
+        import datetime as dt
+        from bot import condition_gate as cg
+        day = dt.date(2027, 1, 2)
+        old = "<p>기한 뒤 1개월 안에 기한후신고를 하면 무신고가산세를 50% 줄여 줘요.</p>"
+        listed = "<p>기한 후 신고를 할 수 있어요.</p><ul><li>기한 뒤 1개월 안: 50%를 깎아 줘요.</li></ul>"
+        for body in (old, listed, "<p>납부지연가산세는 기한 다음 날부터 낸 날 전날까지 20일분이에요.</p>"):
+            self.assertTrue(cg.known_wrong(body, day), body)
+            self.assertEqual(cg.known_wrong(body, dt.date(2026, 12, 20)), [], body)
+        for body in (old + "<p>1주일 안이면 75%를 줄여 줘요.</p>", old + "<p>근거: 지방세기본법 제57조</p>",
+                     "<p>학원비를 1개월 안에 환불하면 50%를 돌려줘요.</p>",
+                     "<p>2027년 1월 1일부터는 낸 날까지 셈해요. 그 전에는 낸 날 전날까지였어요.</p>"):
+            self.assertEqual(cg.known_wrong(body, day), [], body)
 
     def test_inserting_after_list_item_makes_a_list_item(self):
         """1/1 #1165·#1601·#3829·#9586: 목록 항목 뒤에 넣은 안내가 <p> 로 들어가 목록이 깨짐 → 항목으로 넣고, 이미 들어간 것도 바로잡음."""
