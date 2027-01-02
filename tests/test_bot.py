@@ -5728,6 +5728,18 @@ class NewYearCheckTest(unittest.TestCase):
                      "부양자녀는 연간 소득금액 100만 원 이하예요.", "비사업용 토지는 양도세 기본세율에 20%p를 더해요."):
             self.assertEqual(known_wrong(f"<p>{text}</p>", day), [], text)
 
+    def test_waiting_posts_with_changed_laws_are_listed_before_publishing(self):
+        """1/2: 매일 점검이 공개 글만 보여 줘, 같은 개정을 쓴 대기 글은 공개 직전에야 한 편씩 걸림."""
+        sys.path.insert(0, str(ROOT / "automation"))
+        import unreviewed
+        waiting = [{"post_id": 1, "reason": "2027-01-01 가법 / 2026-12-31 나법"}, {"post_id": 2, "reason": "2027-01-01 가법"}, {"post_id": 99, "reason": "2027-01-01 가법"}]
+        soon, text = unreviewed.waiting_lines(waiting, [2, 1, *range(100, 130), 99])
+        self.assertEqual([p["post_id"] for p in soon], [1, 2])
+        self.assertIn("2027-01-01 가법: 1 2", text)
+        self.assertIn("대기 전체 3편", text)
+        php = (ROOT / "wordpress/mu-plugins/first-lab-api.php").read_text(encoding="utf-8")
+        self.assertIn("firstlab_api_law_pending( 'draft' )", php)
+
     def test_vat_filing_duty_leaves_out_exempt_businesses(self):
         """1/2 #7758: 면세사업자도 사업자등록은 있는데 '사업자등록이 있으면 매출이 없어도 부가세 신고' 라고 씀."""
         from bot import condition_gate as cg
