@@ -333,13 +333,19 @@ function firstlab_api_allowed( WP_REST_Request $request ): bool {
 /**
  * 매일 점검용: 최근 봇 기록, 연속 작성 상태, 공개 대기 수, 보류 초안(이유).
  */
-/** 근거 법령·금리 등이 바뀌었는데(곧 바뀌는데) 아직 다시 확인하지 않은 공개 글 (bot/changed.py pending 과 같은 규칙). 글쓰기를 꺼 두면 매일 점검이 본다. */
-function firstlab_api_law_pending(): array {
+/**
+ * 근거 법령·금리 등이 바뀌었는데(곧 바뀌는데) 아직 다시 확인하지 않은 글 (bot/changed.py pending 과 같은 규칙). 글쓰기를 꺼 두면 매일 점검이 본다.
+ * 대기 글($status 'draft')은 확인한 날이 없으면 쓴 날부터 본다 (bot/freshness.check_post 와 같음 — 1/2: 공개 글만 보여 줘 대기 글이 공개 직전에야 한 편씩 걸림).
+ */
+function firstlab_api_law_pending( string $status = 'publish' ): array {
 	$out = array();
-	foreach ( get_posts( array( 'post_status' => 'publish', 'meta_key' => '_firstlab_law_changed', 'numberposts' => -1 ) ) as $post ) {
+	foreach ( get_posts( array( 'post_status' => $status, 'meta_key' => '_firstlab_law_changed', 'numberposts' => -1 ) ) as $post ) {
 		$mark = (string) get_post_meta( $post->ID, '_firstlab_law_changed', true );
 		preg_match_all( '#(?:^| / )(\d{4}-\d{2}-\d{2})#', $mark, $days );
 		$seen = max( (string) get_post_meta( $post->ID, '_firstlab_refreshed', true ), (string) get_post_meta( $post->ID, '_firstlab_verified_at', true ) );
+		if ( '' === $seen && 'draft' === $status ) {
+			$seen = $post->post_date;
+		}
 		if ( $days[1] && max( $days[1] ) > substr( $seen, 0, 10 ) ) {
 			$out[] = array( 'post_id' => $post->ID, 'title' => $post->post_title, 'reason' => $mark );
 		}
@@ -359,6 +365,7 @@ function firstlab_api_maintenance(): array {
 		'ready_count' => count( get_posts( array( 'post_status' => 'draft', 'meta_key' => '_firstlab_queue', 'meta_value' => 'ready', 'numberposts' => -1, 'fields' => 'ids' ) ) ),
 		'held_drafts' => $held,
 		'law_pending' => firstlab_api_law_pending(),
+		'law_waiting' => firstlab_api_law_pending( 'draft' ),
 		// 고쳐도 3번 막혔거나 포기해 30일 쉬는 보류 글 (지우지 않음, 초안으로 남음)
 		'gave_up'     => array_values( array_map(
 			static fn( $p ) => array( 'post_id' => $p->ID, 'title' => $p->post_title, 'reason' => (string) get_post_meta( $p->ID, '_firstlab_hold', true ) ),

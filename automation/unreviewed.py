@@ -190,6 +190,21 @@ def yearly_due(today=None) -> list[str]:
     return [f"{d['id']}: {d['pending'] or str(d['for']) + '년 값 확인'}" for d in due(today or dt.date.today())]
 
 
+WAITING_AHEAD = 20  # 곧 공개될 이만큼만 매일 봄 (하루 2편 공개 → 열흘 치. 대기 글 전체는 수백 편이라 공개 순서대로 나눠 처리)
+
+
+def waiting_lines(waiting: list[dict], order: list) -> tuple[list[dict], str]:
+    """근거가 바뀐 대기 글 중 곧 공개될 것을 바뀐 법별로 묶어 (1/2: 공개 직전에야 한 편씩 걸려, 같은 개정을 쓴 대기 글 13편을 놓침)."""
+    total, ahead = len(waiting), {int(i) for i in order[:WAITING_AHEAD]}
+    waiting = [p for p in waiting if int(p["post_id"]) in ahead]
+    groups: dict[str, list[int]] = {}
+    for p in waiting:
+        for mark in str(p["reason"]).split(" / "):
+            groups.setdefault(mark.strip()[:120], []).append(int(p["post_id"]))
+    head = f"# 근거가 바뀐, 곧 공개될 대기 글 {len(waiting)}편 (대기 전체 {total}편) — 바뀐 조문과 견줘 고치고, 확인했으면 apply_review.py … --verified (안 하면 공개 직전에 보류됨)"
+    return waiting, "\n".join([head] + [f"  {mark}: {' '.join(map(str, ids))}" for mark, ids in sorted(groups.items(), key=lambda g: -len(g[1]))])
+
+
 def main() -> None:
     state = _get("/maintenance")
     if len(sys.argv) > 1:
@@ -211,6 +226,9 @@ def main() -> None:
         for p in changed:
             print(f"  {p['post_id']}: {p['reason']}")
         todo += changed
+        soon, text = waiting_lines(state.get("law_waiting", []), state.get("publish_order_all", []))
+        print(text)
+        todo += [p for p in soon if int(p["post_id"]) not in {int(t["post_id"]) for t in todo}]
         try:
             late_posts = overdue(all_published(), log_rows())
         except Exception as e:  # noqa: BLE001
